@@ -16,7 +16,8 @@ plot_histogram(
   nrow = 4L,
   ncol = 4L,
   parallel = FALSE,
-  plotly = FALSE
+  plotly = FALSE,
+  preserve_order = FALSE
 )
 }
 \arguments{
@@ -43,6 +44,8 @@ plot_histogram(
 \item{parallel}{enable parallel? Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
+
+\item{preserve_order}{If \code{TRUE}, order facets within each page by input column order. The default is alphabetical order within each page.}
 }
 \value{
 invisibly return the named list of ggplot objects
