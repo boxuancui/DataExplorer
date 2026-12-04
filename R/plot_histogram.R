@@ -13,6 +13,7 @@
 #' @param ncol number of columns per page. Default is 4.
 #' @param parallel enable parallel? Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
+#' @param preserve_order If \code{TRUE}, order facets within each page by input column order. The default is alphabetical order within each page.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_histogram
 #' @import data.table
@@ -38,7 +39,8 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
                            title = NULL,
                            ggtheme = theme_gray(), theme_config = list(),
                            nrow = 4L, ncol = 4L,
-                           parallel = FALSE, plotly = FALSE) {
+                           parallel = FALSE, plotly = FALSE,
+                           preserve_order = FALSE) {
   ## Declare variable first to pass R CMD check
   variable <- value <- by_f <- NULL
   ## Check if input is data.table
@@ -62,6 +64,9 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
     }
     dt2 <- dt[variable != by]
     feature_names <- unique(dt2[["variable"]])
+  }
+  if (preserve_order) {
+    dt2[, variable := factor(variable, levels = unique(feature_names))]
   }
   ## Calculate number of pages
   layout <- .getPageLayout(nrow, ncol, length(feature_names))

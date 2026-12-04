@@ -42,3 +42,27 @@ test_that("test by argument for plot_histogram and plot_density", {
   expect_error(plot_histogram(iris, by = "Nonexistent"))
   expect_error(plot_density(iris, by = "Nonexistent"))
 })
+
+test_that("histogram facets can follow column order within each page", {
+  data <- data.frame(z = 1:10, a = 2:11, y = 3:12, b = 4:13)
+  facet_names <- function(plots) {
+    lapply(plots, function(plot) {
+      as.character(ggplot2::ggplot_build(plot)$layout$layout$variable)
+    })
+  }
+
+  alphabetical <- list(page_1 = c("a", "z"), page_2 = c("b", "y"))
+  column_order <- list(page_1 = c("z", "a"), page_2 = c("y", "b"))
+  expect_identical(facet_names(plot_histogram(data, nrow = 1L, ncol = 2L)), alphabetical)
+  expect_identical(
+    facet_names(plot_histogram(data, nrow = 1L, ncol = 2L, preserve_order = TRUE)),
+    column_order
+  )
+
+  data$group <- seq_len(nrow(data))
+  expect_identical(
+    facet_names(plot_histogram(data, by = "group", nrow = 1L, ncol = 2L,
+                               preserve_order = TRUE)),
+    column_order
+  )
+})

@@ -4,6 +4,7 @@
 
 ## Enhancements
 * [#181](https://github.com/boxuancui/DataExplorer/issues/181): Added `by` argument to `plot_histogram` and `plot_density` to break down distributions by a discrete or continuous feature.
+* `plot_histogram(preserve_order = TRUE)` keeps histogram facets in input column order within each page. [#135](https://github.com/boxuancui/DataExplorer/issues/135)
 
 ## Bug Fixes
 * [#169](https://github.com/boxuancui/DataExplorer/issues/169): Charts no longer run off the edge of PDF pages. Report template now uses smaller figure dimensions (6" x 6") for PDF output and keeps larger dimensions (14" x 10") for HTML.
