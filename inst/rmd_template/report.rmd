@@ -113,8 +113,12 @@ if (any(c("plot_bar", "plot_histogram", "plot_density", "plot_qq") %in% names(re
 
 ```{r plot_histogram}
 if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
+  hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
+  hist_dates <- character()
+  if (isTRUE(hist_option[["include_dates"]])) {
+    hist_dates <- DataExplorer:::histogram_date_columns(data)
+  }
+  if (intro[["continuous_columns"]] > 0 || length(hist_dates) > 0L) {
     cat("#### Histogram", fill = TRUE)
     do.call(plot_histogram, c(list("data" = data), hist_option, list("plotly" = use_plotly)))
   }
@@ -122,13 +126,10 @@ if ("plot_histogram" %in% names(report_config)) {
 ```
 
 ```{r plot_response_histogram}
-if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
-      hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
-      cat(paste0("#### Histogram (by ", response, ")"), fill = TRUE)
-      do.call(plot_histogram, c(list("data" = data, "by" = response), hist_option, list("plotly" = use_plotly)))
-    }
+if ("plot_histogram" %in% names(report_config) && !is.null(response)) {
+  if (intro[["continuous_columns"]] > 0 || any(hist_dates != response)) {
+    cat(paste0("#### Histogram (by ", response, ")"), fill = TRUE)
+    do.call(plot_histogram, c(list("data" = data, "by" = response), hist_option, list("plotly" = use_plotly)))
   }
 }
 ```

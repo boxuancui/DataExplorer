@@ -16,7 +16,8 @@ plot_histogram(
   nrow = 4L,
   ncol = 4L,
   parallel = FALSE,
-  plotly = FALSE
+  plotly = FALSE,
+  include_dates = FALSE
 )
 }
 \arguments{
@@ -43,12 +44,20 @@ plot_histogram(
 \item{parallel}{enable parallel? Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
+
+\item{include_dates}{include nonempty Date columns? Default is \code{FALSE}.
+Dates are shown on separate pages with calendar axes. \code{scale_x}
+applies to the numeric pages, and date bin widths are measured in days.}
 }
 \value{
 invisibly return the named list of ggplot objects
 }
 \description{
-Plot histogram for each continuous feature
+Plot histograms for continuous features and optionally Date columns.
+}
+\details{
+To include Date histograms in \code{create_report()}, set the
+  histogram configuration to \code{list(include_dates = TRUE)}.
 }
 \examples{
 # Plot iris data
@@ -62,6 +71,10 @@ set.seed(1)
 skew <- data.frame(replicate(4L, rbeta(1000, 1, 5000)))
 plot_histogram(skew, ncol = 2L)
 plot_histogram(skew, scale_x = "log10", ncol = 2L)
+
+# Preserve calendar axes for Date columns
+observations <- data.frame(level = 1:5, date = as.Date("2026-01-01") + 0:4)
+plot_histogram(observations, include_dates = TRUE)
 }
 \seealso{
 \link[ggplot2]{geom_histogram} \link{plot_density}
