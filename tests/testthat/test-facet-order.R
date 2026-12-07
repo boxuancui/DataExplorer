@@ -7,9 +7,12 @@ facet_names <- function(plots) {
   })
 }
 
-## Columns deliberately not in alphabetical order
+## Columns deliberately not in alphabetical order. Fixed, evenly spread values
+## so every `by` group has enough points (random data could leave a group with
+## fewer than two points and make plot_density warn).
+x <- seq_len(100)
 df <- data.frame(
-  z = rnorm(100), a = rnorm(100), y = rnorm(100), b = rnorm(100),
+  z = x, a = x %% 7, y = x %% 11, b = x %% 13,
   g = rep(c("p", "q"), 50)
 )
 column_order <- list(page_1 = c("z", "a"), page_2 = c("y", "b"))
