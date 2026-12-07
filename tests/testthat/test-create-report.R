@@ -43,3 +43,30 @@ test_that("test if non-existing y throws an error", {
 })
 
 if (file.exists(file_dir)) file.remove(file_dir)
+
+test_that("GitHub Markdown reports use relative figure paths", {
+  skip_on_cran()
+  skip_if(!rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+
+  check_report <- function(format) {
+    output <- tempfile("dataexplorer-report-")
+    on.exit(unlink(output, recursive = TRUE), add = TRUE)
+    old_options <- options(browser = function(url) invisible(NULL))
+    on.exit(options(old_options), add = TRUE)
+
+    create_report(
+      mtcars, output_format = format, output_file = "report.md", output_dir = output,
+      config = list(introduce = list(), plot_histogram = list()), quiet = TRUE
+    )
+
+    markdown <- readLines(file.path(output, "report.md"))
+    images <- grep("^!\\[\\]\\(", markdown, value = TRUE)
+    expect_length(images, 1L)
+    figure <- sub("^!\\[\\]\\(([^)]+)\\).*", "\\1", images)
+    expect_match(figure, "^report_files/figure-(gfm|markdown_github)/plot_histogram-1[.]png$")
+    expect_true(file.exists(file.path(output, figure)))
+  }
+
+  check_report("github_document")
+  check_report(rmarkdown::github_document())
+})
