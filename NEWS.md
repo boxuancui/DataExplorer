@@ -1,3 +1,7 @@
+# DataExplorer (development version)
+## Bug Fixes
+* [#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets in `plot_histogram`, `plot_density`, `plot_qq`, `plot_boxplot` and `plot_scatterplot` now follow the input column order within each page, instead of alphabetical order. This matches the page order and `plot_bar`.
+
 # DataExplorer 0.9.0
 ## New Features
 * [#141](https://github.com/boxuancui/DataExplorer/issues/141): Added `plotly` argument to all plot functions. When `plotly = TRUE`, plots are converted to interactive plotly objects via `plotly::ggplotly()` (requires the plotly package).

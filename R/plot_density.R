@@ -53,15 +53,15 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
   continuous <- split_data$continuous
   feature_names <- names(continuous)
   if (is.null(by)) {
-    dt <- suppressWarnings(melt.data.table(continuous, measure.vars = feature_names, variable.factor = FALSE))
+    dt <- suppressWarnings(melt.data.table(continuous, measure.vars = feature_names))
     dt2 <- dt
   } else {
     by_feature <- data[[by]]
     if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
     if (is.numeric(by_feature)) {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = cut_interval(by_feature, 5)), id.vars = "by_f", variable.factor = FALSE))
+      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = cut_interval(by_feature, 5)), id.vars = "by_f"))
     } else {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = by_feature), id.vars = "by_f", variable.factor = FALSE))
+      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = by_feature), id.vars = "by_f"))
     }
     dt2 <- dt[variable != by]
     feature_names <- unique(dt2[["variable"]])
