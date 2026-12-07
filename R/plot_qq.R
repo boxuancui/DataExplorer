@@ -50,13 +50,13 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
     by_feature <- data[[by]]
     if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
     if (is.numeric(by_feature)) {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = cut_interval(by_feature, 5)), id.vars = "group", variable.factor = FALSE))
+      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = cut_interval(by_feature, 5)), id.vars = "group"))
     } else {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = by_feature), id.vars = "group", variable.factor = FALSE))
+      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = by_feature), id.vars = "group"))
     }
     dt2 <- dt[variable != by]
   } else {
-    dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous), variable.factor = FALSE))
+    dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))
   }
   feature_names <- unique(dt2[["variable"]])
   ## Calculate number of pages (when by is continuous it is removed from plot, so nplots is one less)
