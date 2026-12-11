@@ -70,3 +70,27 @@ test_that("GitHub Markdown reports use relative figure paths", {
   check_report("github_document")
   check_report(rmarkdown::github_document())
 })
+
+test_that("reports skip sections broken down by y when there is nothing else continuous to plot", {
+  skip_on_cran()
+  skip_if(!rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  output <- tempfile("dataexplorer-boxplot-")
+  on.exit(unlink(output, recursive = TRUE), add = TRUE)
+  old_options <- options(browser = function(url) invisible(NULL))
+  on.exit(options(old_options), add = TRUE)
+  render <- function(data, y) {
+    create_report(data, y = y, output_file = "report.html", output_dir = output, quiet = TRUE)
+    readLines(file.path(output, "report.html"), warn = FALSE)
+  }
+  ## No continuous features
+  html <- render(data.frame(plan = rep(c("a", "b"), 50), tier = rep(c("w", "x", "y", "z"), 25)), y = "tier")
+  expect_false(any(grepl('id="boxplot-by-tier"', html, fixed = TRUE)))
+  ## The response is the only continuous feature
+  html <- render(data.frame(amount = seq_len(100) %% 13, plan = rep(c("a", "b"), 50)), y = "amount")
+  for (section in c("histogram-by-amount", "qq-plot-by-amount", "boxplot-by-amount")) {
+    expect_false(any(grepl(paste0('id="', section, '"'), html, fixed = TRUE)))
+  }
+  ## Boxplots still appear when there is something to plot
+  html <- render(iris, y = "Species")
+  expect_true(any(grepl('id="boxplot-by-species"', html, fixed = TRUE)))
+})

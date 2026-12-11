@@ -46,6 +46,8 @@ do_call <- function(fun_name, na_omit = FALSE) {
 
 ## Create global data
 intro <- do_call("introduce")
+## Plots broken down by a feature need another continuous feature to plot
+has_continuous_besides <- function(by) intro[["continuous_columns"]] - is.numeric(data[[by]]) > 0
 
 ```
 
@@ -123,8 +125,8 @@ if ("plot_histogram" %in% names(report_config)) {
 
 ```{r plot_response_histogram}
 if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response)) {
       hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
       cat(paste0("#### Histogram (by ", response, ")"), fill = TRUE)
       do.call(plot_histogram, c(list("data" = data, "by" = response), hist_option, list("plotly" = use_plotly)))
@@ -145,8 +147,8 @@ if ("plot_density" %in% names(report_config)) {
 
 ```{r plot_response_density}
 if ("plot_density" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response)) {
       density_option <- report_config[["plot_density"]][setdiff(names(report_config[["plot_density"]]), "by")]
       cat(paste0("#### Density Estimates (by ", response, ")"), fill = TRUE)
       do.call(plot_density, c(list("data" = data, "by" = response), density_option, list("plotly" = use_plotly)))
@@ -204,8 +206,8 @@ if ("plot_qq" %in% names(report_config)) {
 
 ```{r plot_response_qq}
 if ("plot_qq" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response)) {
       cat(paste0("#### QQ Plot (by ", response, ")"), fill = TRUE)
       do.call(plot_qq, c(list("data" = data, "by" = response), qq_option, list("plotly" = use_plotly)))
     }
@@ -217,7 +219,7 @@ if ("plot_qq" %in% names(report_config)) {
 if ("plot_qq" %in% names(report_config)) {
   if (intro[["continuous_columns"]] > 0) {
     by_value <- report_config[["plot_qq"]][["by"]]
-    if (!is.null(by_value)) {
+    if (!is.null(by_value) && has_continuous_besides(by_value)) {
       if (response != by_value) {
         cat(paste0("#### QQ Plot (by ", by_value, ")"), fill = TRUE)
         do_call("plot_qq")
@@ -263,7 +265,7 @@ if (any(c("plot_boxplot", "plot_scatterplot") %in% names(report_config)) & !is.n
 ```{r plot_response_boxplot}
 if ("plot_boxplot" %in% names(report_config)) {
   boxplot_option <- report_config[["plot_boxplot"]][setdiff(names(report_config[["plot_boxplot"]]), "by")]
-  if (!is.null(response)) {
+  if (!is.null(response) && has_continuous_besides(response)) {
     cat(paste0("#### Boxplot (by ", response, ")"), fill = TRUE)
     do.call(plot_boxplot, c(list("data" = data, "by" = response), boxplot_option, list("plotly" = use_plotly)))
   }
@@ -273,7 +275,7 @@ if ("plot_boxplot" %in% names(report_config)) {
 ```{r plot_by_boxplot}
 if ("plot_boxplot" %in% names(report_config)) {
   by_value <- report_config[["plot_boxplot"]][["by"]]
-  if (!is.null(by_value)) {
+  if (!is.null(by_value) && has_continuous_besides(by_value)) {
     if (response != by_value) {
       cat(paste0("#### Boxplot (by ", by_value, ")"), fill = TRUE)
       do_call("plot_boxplot")

@@ -2,6 +2,7 @@
 ## Bug Fixes
 * [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).
 * [#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets in `plot_histogram`, `plot_density`, `plot_qq`, `plot_boxplot` and `plot_scatterplot` now follow the input column order within each page, instead of alphabetical order. This matches the page order and `plot_bar`.
+* [#193](https://github.com/boxuancui/DataExplorer/issues/193): `create_report()` no longer fails when `y` (or a configured `by`) leaves no other continuous feature to plot; those histogram, density, QQ and boxplot sections are skipped.
 
 # DataExplorer 0.9.0
 ## New Features
