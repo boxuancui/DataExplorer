@@ -26,7 +26,7 @@ plot_bar(
 
 \item{with}{name of continuous feature to be summed. Default is \code{NULL}, i.e., frequency.}
 
-\item{by}{discrete feature name to be broken down by.}
+\item{by}{discrete or date feature name to be broken down by. A date feature is grouped into 5 equal time periods.}
 
 \item{by_position}{position argument in \link[ggplot2]{geom_bar} if \code{by} is supplied. Default is \code{"fill"}.}
 
@@ -58,6 +58,8 @@ Plot bar chart for each discrete feature, based on either frequency or another c
 }
 \details{
 If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function.
+
+Date and date-time features are not plotted as bars. See \link{plot_histogram}.
 }
 \examples{
 # Plot bar charts for diamonds dataset

@@ -197,7 +197,7 @@ plot_bar(final_data, by = "origin", theme_config = list("text" = element_text(si
 
 
 #### Histograms & Density Estimates
-To visualize distributions for all continuous features:
+To visualize distributions for all continuous and date features:
 
 ```{r eda-plot-histogram-template, eval=FALSE}
 plot_histogram(final_data)
@@ -207,7 +207,7 @@ plot_histogram(final_data)
 suppressWarnings(plot_histogram(final_data, nrow = 3L, ncol = 3L))
 ```
 
-Immediately, you could observe that there are datetime features to be further treated, e.g., concatenating year, month and day to form date, and/or adding hour and minute to form datetime.
+Date and date-time features, such as **time_hour**, are shown on their own page with a calendar axis. You could also observe that there are other datetime features to be further treated, e.g., concatenating year, month and day to form date, and/or adding hour and minute to form datetime.
 
 For the purpose of this vignette, I will not go deep into the analytical tasks. However, we should treat the following features based on the output of the histograms.
 
@@ -221,7 +221,7 @@ final_data <- update_columns(final_data, "flight", as.factor)
 final_data <- drop_columns(final_data, c("year_flights", "tz_origin"))
 ```
 
-You may also view the histogram and the density estimates for all continuous features broken down by another feature (discrete or continuous).
+You may also view the histogram and the density estimates for all continuous and date features broken down by another feature (discrete, continuous or date).
 
 ```{r eda-plot-density-template, eval=FALSE}
 plot_density(final_data, by = "origin")

@@ -43,6 +43,8 @@ This function creates a correlation heatmap for all discrete categories.
 }
 \details{
 For discrete features, the function first dummifies all categories, then calculates the correlation matrix (see \link[stats]{cor}) and plots it.
+
+Date and date-time features are left out.
 }
 \examples{
 plot_correlation(iris)
