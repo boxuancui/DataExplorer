@@ -22,7 +22,7 @@ plot_histogram(
 \arguments{
 \item{data}{input data}
 
-\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
+\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous or date feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
 
 \item{binary_as_factor}{treat binary as categorical? Default is \code{TRUE}.}
 
