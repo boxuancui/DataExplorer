@@ -1,4 +1,10 @@
 # DataExplorer 0.10.0
+## Enhancements
+* [#143](https://github.com/boxuancui/DataExplorer/issues/143): Date and date-time features are now treated as time, not as categories:
+  * `plot_histogram` and `plot_density` include them on their own pages with calendar axes, and so do reports.
+  * `plot_bar` no longer plots them as bars; a date `by` is split into 5 equal time periods.
+  * `plot_correlation` and `plot_prcomp` leave them out instead of dummifying them.
+
 ## Bug Fixes
 * [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).
 * [#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets in `plot_histogram`, `plot_density`, `plot_qq`, `plot_boxplot` and `plot_scatterplot` now follow the input column order within each page, instead of alphabetical order. This matches the page order and `plot_bar`.
