@@ -2,7 +2,7 @@
 #'
 #' Plot histogram for each continuous feature
 #' @param data input data
-#' @param by feature name to be broken down by. If \code{NULL}, no grouping. If a continuous feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.
+#' @param by feature name to be broken down by. If \code{NULL}, no grouping. If a continuous or date feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.
 #' @param binary_as_factor treat binary as categorical? Default is \code{TRUE}.
 #' @param geom_histogram_args a list of other arguments to \link[ggplot2]{geom_histogram}
 #' @param scale_x scale of x axis. See \link[ggplot2]{scale_x_continuous} for all options. Default is \code{continuous}.
@@ -55,11 +55,7 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
   } else {
     by_feature <- data[[by]]
     if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
-    if (is.numeric(by_feature)) {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = cut_interval(by_feature, 5)), id.vars = "by_f"))
-    } else {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = by_feature), id.vars = "by_f"))
-    }
+    dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = .groupBy(by_feature)), id.vars = "by_f"))
     dt2 <- dt[variable != by]
     feature_names <- unique(dt2[["variable"]])
   }

@@ -64,3 +64,28 @@
 		lapply(X = X, FUN = FUN)
 	}
 }
+
+#' Detect date features
+#'
+#' Check if a feature is a date or date-time
+#' @param x input vector.
+#' @return \code{TRUE} if \code{x} is a \code{Date} or \code{POSIXt} object.
+#' @keywords internal
+.isDate <- function(x) inherits(x, c("Date", "POSIXt"))
+
+#' Group a feature for breakdown
+#'
+#' Prepare the \code{by} feature for plots that break down distributions.
+#' Numeric and date features are split into 5 equal ranges; other features are returned as is.
+#' @param x input vector.
+#' @return a factor for numeric and date features, otherwise \code{x}.
+#' @keywords internal
+#' @import ggplot2
+.groupBy <- function(x) {
+	if (is.numeric(x)) return(cut_interval(x, 5))
+	if (!.isDate(x)) return(x)
+	groups <- cut_interval(as.numeric(x), 5)
+	breaks <- format(seq(min(x, na.rm = TRUE), max(x, na.rm = TRUE), length.out = 6))
+	levels(groups) <- paste0(c("[", rep("(", 4)), breaks[-6], ",", breaks[-1], "]")
+	groups
+}
