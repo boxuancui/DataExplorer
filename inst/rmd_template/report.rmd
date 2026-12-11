@@ -48,6 +48,11 @@ do_call <- function(fun_name, na_omit = FALSE) {
 intro <- do_call("introduce")
 ## Plots broken down by a feature need another continuous feature to plot
 has_continuous_besides <- function(by) intro[["continuous_columns"]] - is.numeric(data[[by]]) > 0
+## Count date features: they are plotted as distributions, not as categories
+is_date <- function(x) inherits(x, c("Date", "POSIXt")) && !all(is.na(x))
+n_dates <- sum(vapply(data, is_date, TRUE))
+n_bar_columns <- intro[["discrete_columns"]] - n_dates
+n_features <- intro[["continuous_columns"]] + n_bar_columns
 
 ```
 
@@ -115,7 +120,7 @@ if (any(c("plot_bar", "plot_histogram", "plot_density", "plot_qq") %in% names(re
 
 ```{r plot_histogram}
 if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
+  if (intro[["continuous_columns"]] > 0 || n_dates > 0) {
     hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
     cat("#### Histogram", fill = TRUE)
     do.call(plot_histogram, c(list("data" = data), hist_option, list("plotly" = use_plotly)))
@@ -126,7 +131,7 @@ if ("plot_histogram" %in% names(report_config)) {
 ```{r plot_response_histogram}
 if ("plot_histogram" %in% names(report_config)) {
   if (!is.null(response)) {
-    if (has_continuous_besides(response)) {
+    if (has_continuous_besides(response) || n_dates > is_date(data[[response]])) {
       hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
       cat(paste0("#### Histogram (by ", response, ")"), fill = TRUE)
       do.call(plot_histogram, c(list("data" = data, "by" = response), hist_option, list("plotly" = use_plotly)))
@@ -137,7 +142,7 @@ if ("plot_histogram" %in% names(report_config)) {
 
 ```{r plot_density}
 if ("plot_density" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
+  if (intro[["continuous_columns"]] > 0 || n_dates > 0) {
     density_option <- report_config[["plot_density"]][setdiff(names(report_config[["plot_density"]]), "by")]
     cat("#### Density Estimates", fill = TRUE)
     do.call(plot_density, c(list("data" = data), density_option, list("plotly" = use_plotly)))
@@ -148,7 +153,7 @@ if ("plot_density" %in% names(report_config)) {
 ```{r plot_response_density}
 if ("plot_density" %in% names(report_config)) {
   if (!is.null(response)) {
-    if (has_continuous_besides(response)) {
+    if (has_continuous_besides(response) || n_dates > is_date(data[[response]])) {
       density_option <- report_config[["plot_density"]][setdiff(names(report_config[["plot_density"]]), "by")]
       cat(paste0("#### Density Estimates (by ", response, ")"), fill = TRUE)
       do.call(plot_density, c(list("data" = data, "by" = response), density_option, list("plotly" = use_plotly)))
@@ -159,7 +164,7 @@ if ("plot_density" %in% names(report_config)) {
 
 ```{r plot_frequency_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 0) {
+  if (n_bar_columns > 0) {
     bar_option <- report_config[["plot_bar"]][setdiff(names(report_config[["plot_bar"]]), "with")]
     cat("#### Bar Chart (with frequency)", fill = TRUE)
     do.call(plot_bar, c(list("data" = data), bar_option, list("plotly" = use_plotly)))
@@ -169,9 +174,9 @@ if ("plot_bar" %in% names(report_config)) {
 
 ```{r plot_response_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 1) {
-    if (!is.null(response)) {
-      if (!is.numeric(data[[response]])) {
+  if (!is.null(response)) {
+    if (!is.numeric(data[[response]])) {
+      if (n_bar_columns - !is_date(data[[response]]) > 0) {
         cat(paste0("#### Bar Chart (by ", response, ")"), fill = TRUE)
         do.call(plot_bar, c(list("data" = data, "by" = response), bar_option, list("plotly" = use_plotly)))
       }
@@ -182,7 +187,7 @@ if ("plot_bar" %in% names(report_config)) {
 
 ```{r plot_with_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 0) {
+  if (n_bar_columns > 0) {
     with_value <- report_config[["plot_bar"]][["with"]]
     if (!is.null(with_value)) {
       if (response != with_value) {
@@ -232,7 +237,9 @@ if ("plot_qq" %in% names(report_config)) {
 ```{r correlation_analysis}
 if ("plot_correlation" %in% names(report_config)) {
   cat("### Correlation Analysis", fill = TRUE)
-  if (intro[["complete_rows"]] > 0) {
+  if (n_features == 0) {
+    message("No continuous or discrete features! Skipping correlation analysis.")
+  } else if (intro[["complete_rows"]] > 0) {
     do_call("plot_correlation", na_omit = TRUE)
   } else {
     message("Insufficient complete rows! Skipping correlation analysis.")
@@ -243,7 +250,9 @@ if ("plot_correlation" %in% names(report_config)) {
 ```{r principal_component_analysis}
 if ("plot_prcomp" %in% names(report_config)) {
   cat("### Principal Component Analysis", fill = TRUE)
-  if (intro[["complete_rows"]] > 0) {
+  if (n_features - (!is.null(response) && !is_date(data[[response]])) <= 0) {
+    message("No continuous or discrete features! Skipping principal component analysis.")
+  } else if (intro[["complete_rows"]] > 0) {
     if (!is.null(response)) {
       dt <- na.omit(data[, -response, with = FALSE])
       do.call(plot_prcomp, c(list("data" = dt), report_config[["plot_prcomp"]], list("plotly" = use_plotly)))

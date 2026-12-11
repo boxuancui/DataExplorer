@@ -2,7 +2,7 @@
 #'
 #' This function creates boxplot for each continuous feature based on a selected feature.
 #' @param data input data
-#' @param by feature name to be broken down by. If selecting a continuous feature, boxplot will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature.
+#' @param by feature name to be broken down by. If selecting a continuous or date feature, boxplot will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature.
 #' @param binary_as_factor treat binary as categorical? Default is \code{TRUE}.
 #' @param geom_boxplot_args a list of other arguments to \link[ggplot2]{geom_boxplot}
 #' @param geom_jitter_args a list of other arguments to \link[ggplot2]{geom_jitter}. If empty, \link[ggplot2]{geom_jitter} will not be added.
@@ -55,11 +55,7 @@ plot_boxplot <- function(data, by,
   ## Check feature to be broken down
   by_feature <- data[[by]]
   if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
-  if (is.numeric(by_feature)) {
-    dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = cut_interval(by_feature, 5)), id.vars = "by_f"))
-  } else {
-    dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = by_feature), id.vars = "by_f"))
-  }
+  dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = .groupBy(by_feature)), id.vars = "by_f"))
   dt2 <- dt[variable != by]
   feature_names <- unique(dt2[["variable"]])
   ## Calculate number of pages

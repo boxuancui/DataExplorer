@@ -22,7 +22,7 @@ plot_qq(
 \arguments{
 \item{data}{input data}
 
-\item{by}{feature name to be broken down by. If selecting a continuous feature, it will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature. Default is \code{NULL}.}
+\item{by}{feature name to be broken down by. If selecting a continuous or date feature, it will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature. Default is \code{NULL}.}
 
 \item{sampled_rows}{number of rows to sample if data has too many rows. Default is all rows, which means do not sample.}
 

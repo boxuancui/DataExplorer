@@ -3,7 +3,7 @@
 #' Plot bar chart for each discrete feature, based on either frequency or another continuous feature.
 #' @param data input data
 #' @param with name of continuous feature to be summed. Default is \code{NULL}, i.e., frequency.
-#' @param by discrete feature name to be broken down by.
+#' @param by discrete or date feature name to be broken down by. A date feature is grouped into 5 equal time periods.
 #' @param by_position position argument in \link[ggplot2]{geom_bar} if \code{by} is supplied. Default is \code{"fill"}.
 #' @param maxcat maximum categories allowed for each feature. Default is 50.
 #' @param order_bar logical, indicating if bars should be ordered. Default is \code{TRUE}.
@@ -18,6 +18,7 @@
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_bar
 #' @details If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function.
+#' @details Date and date-time features are not plotted as bars. See \link{plot_histogram}.
 #' @import data.table
 #' @import ggplot2
 #' @importFrom stats reorder
@@ -54,9 +55,11 @@ plot_bar <- function(data, with = NULL,
   if (!is.data.table(data)) data <- data.table(data)
   ## Stop if no discrete features
   split_data <- split_columns(data, binary_as_factor = binary_as_factor)
-  if (split_data$num_discrete == 0) stop("No discrete features found!")
-  ## Get discrete features
-  discrete <- split_data$discrete
+  ## Get discrete features (dates are plotted by plot_histogram instead)
+  discrete <- .dropDates(split_data$discrete)
+  ## Split a date `by` feature into time periods
+  if (!is.null(by) && .isDate(data[[by]])) set(discrete, j = by, value = .groupBy(data[[by]]))
+  if (ncol(discrete) == 0) stop("No discrete features found!")
   ## Drop features with categories greater than `maxcat`
   ind <- .ignoreCat(discrete, maxcat = maxcat)
   if (length(ind)) {

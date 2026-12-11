@@ -2,7 +2,7 @@
 #'
 #' Plot quantile-quantile for each continuous feature
 #' @param data input data
-#' @param by feature name to be broken down by. If selecting a continuous feature, it will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature. Default is \code{NULL}.
+#' @param by feature name to be broken down by. If selecting a continuous or date feature, it will be grouped by 5 equal ranges, otherwise, all existing categories for a discrete feature. Default is \code{NULL}.
 #' @param sampled_rows number of rows to sample if data has too many rows. Default is all rows, which means do not sample.
 #' @param geom_qq_args a list of other arguments to \link[ggplot2]{geom_qq}
 #' @param geom_qq_line_args a list of other arguments to \link[ggplot2]{geom_qq_line}
@@ -49,11 +49,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   if (!is.null(by)) {
     by_feature <- data[[by]]
     if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
-    if (is.numeric(by_feature)) {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = cut_interval(by_feature, 5)), id.vars = "group"))
-    } else {
-      dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = by_feature), id.vars = "group"))
-    }
+    dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = .groupBy(by_feature)), id.vars = "group"))
     dt2 <- dt[variable != by]
   } else {
     dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))
