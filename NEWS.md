@@ -4,6 +4,7 @@
   * `plot_histogram` and `plot_density` include them on their own pages with calendar axes, and so do reports.
   * `plot_bar` no longer plots them as bars; a date `by` is split into 5 equal time periods.
   * `plot_correlation` and `plot_prcomp` leave them out instead of dummifying them.
+* [#196](https://github.com/boxuancui/DataExplorer/issues/196): Removed the `reshape2` dependency. `plot_correlation` now reshapes the correlation matrix with base R; the plot is unchanged.
 
 ## Bug Fixes
 * [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).

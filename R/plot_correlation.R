@@ -60,7 +60,7 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
   
   ## Calculate correlation and melt into tidy data format
   cor_args_list <- list("x" = final_data)
-  plot_data <- reshape2::melt(do.call("cor", c(cor_args_list, cor_args)))
+  plot_data <- as.data.frame(as.table(do.call("cor", c(cor_args_list, cor_args))), responseName = "value")
   ## Create ggplot object
   output <- ggplot(plot_data, aes(x = Var1, y = Var2, fill = value)) +
     geom_tile() +
