@@ -4,6 +4,7 @@
   * `plot_histogram` and `plot_density` include them on their own pages with calendar axes, and so do reports.
   * `plot_bar` no longer plots them as bars; a date `by` is split into 5 equal time periods.
   * `plot_correlation` and `plot_prcomp` leave them out instead of dummifying them.
+* [#80](https://github.com/boxuancui/DataExplorer/issues/80): The vignette shows how to put each page of a multi-page plot on its own presentation slide.
 
 ## Bug Fixes
 * [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).
