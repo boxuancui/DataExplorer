@@ -43,6 +43,9 @@ test_that("bar charts leave dates out, and a date `by` is split into time period
   expect_identical(facet_names(p), list(page_1 = "plan"))
   expect_silent(p <- plot_bar(d, by = "month"))
   expect_identical(nlevels(p$page_1$data$month), 5L)
+  expect_silent(p <- plot_bar(d, by = "ts"))
+  expect_identical(levels(p$page_1$data$ts)[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
+  expect_identical(nlevels(p$page_1$data$ts), 5L)
   expect_error(plot_bar(d[c("signup", "ts")]), "No discrete features found!")
 })
 
@@ -87,4 +90,16 @@ test_that("reports handle date columns", {
   html <- render(d[c("plan", "signup")], y = "signup", config = configure_report(add_plot_boxplot = FALSE))
   expect_false(has_section(html, "histogram-by-signup"))
   expect_true(has_section(html, "bar-chart-by-signup"))
+})
+
+test_that("date-times keep their own time zone", {
+  for (tz in c("America/New_York", "Asia/Tokyo")) {
+    ts <- as.POSIXct("2025-01-01", tz = tz) + (seq_len(n) - 1) * 3600
+    ## Period labels are in local time
+    expect_identical(levels(DataExplorer:::.groupBy(ts))[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
+    ## Axis breaks fall on local midnight
+    scale <- x_scale(plot_histogram(data.frame(ts = ts))$page_1)
+    breaks <- as.POSIXct(stats::na.omit(scale$get_breaks()), tz = tz)
+    expect_true(all(format(breaks, "%H:%M") == "00:00"))
+  }
 })
