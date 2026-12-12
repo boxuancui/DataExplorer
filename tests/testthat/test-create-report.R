@@ -94,3 +94,35 @@ test_that("reports skip sections broken down by y when there is nothing else con
   html <- render(iris, y = "Species")
   expect_true(any(grepl('id="boxplot-by-species"', html, fixed = TRUE)))
 })
+
+test_that("PDF reports keep headings above their charts and charts on the page", {
+  skip_on_cran()
+  skip_if(!rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  output <- tempfile("dataexplorer-latex-")
+  on.exit(unlink(output, recursive = TRUE), add = TRUE)
+  old_options <- options(browser = function(url) invisible(NULL))
+  on.exit(options(old_options), add = TRUE)
+  data <- data.frame(
+    amount = seq_len(100) %% 13,
+    plan = rep(c("a", "b"), 50),
+    day = as.Date("2025-01-01") + seq_len(100)
+  )
+  ## The LaTeX source needs only pandoc
+  create_report(data, output_format = rmarkdown::latex_document(), output_file = "report.tex",
+                output_dir = output, quiet = TRUE)
+  latex <- readLines(file.path(output, "report.tex"), warn = FALSE)
+  ## "####" headings stand on their own line instead of running into the chart
+  expect_true(any(grepl("\\renewcommand{\\paragraph}[1]{", latex, fixed = TRUE)))
+  ## Each chart is its own paragraph and is scaled to fit the page
+  charts <- grep("\\includegraphics", latex, fixed = TRUE)
+  expect_gte(length(charts), 3L)
+  expect_true(all(latex[charts + 1L] == ""))
+  expect_true(all(grepl("height=0.65\\textheight,keepaspectratio", latex[charts], fixed = TRUE)))
+  ## The structure diagram only renders in HTML, so its section is left out
+  expect_false(any(grepl("Data Structure", latex, fixed = TRUE)))
+  ## The PDF builds
+  skip_if(!nzchar(Sys.which("pdflatex")), "LaTeX is required to build a PDF")
+  create_report(data, output_format = rmarkdown::pdf_document(), output_file = "report.pdf",
+                output_dir = output, quiet = TRUE)
+  expect_true(file.exists(file.path(output, "report.pdf")))
+})
