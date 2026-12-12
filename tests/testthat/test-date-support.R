@@ -99,7 +99,7 @@ test_that("date-times keep their own time zone", {
     expect_identical(levels(DataExplorer:::.groupBy(ts))[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
     ## Axis breaks fall on local midnight
     scale <- x_scale(plot_histogram(data.frame(ts = ts))$page_1)
-    breaks <- as.POSIXct(stats::na.omit(scale$get_breaks()), tz = tz)
+    breaks <- as.POSIXct(stats::na.omit(scale$get_breaks()), origin = "1970-01-01", tz = tz)
     expect_true(all(format(breaks, "%H:%M") == "00:00"))
   }
 })
