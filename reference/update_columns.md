@@ -41,7 +41,7 @@ str(update_columns(iris, 1L, as.factor))
 #>  $ Petal.Length: num  1.4 1.4 1.3 1.5 1.4 1.7 1.4 1.5 1.4 1.5 ...
 #>  $ Petal.Width : num  0.2 0.2 0.2 0.2 0.2 0.4 0.3 0.2 0.2 0.1 ...
 #>  $ Species     : Factor w/ 3 levels "setosa","versicolor",..: 1 1 1 1 1 1 1 1 1 1 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55d202a0d570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
 str(update_columns(iris, c("Sepal.Width", "Petal.Length"), "as.integer"))
 #> 'data.frame':    150 obs. of  5 variables:
 #>  $ Sepal.Length: num  5.1 4.9 4.7 4.6 5 5.4 4.6 5 4.4 4.9 ...
@@ -49,7 +49,7 @@ str(update_columns(iris, c("Sepal.Width", "Petal.Length"), "as.integer"))
 #>  $ Petal.Length: int  1 1 1 1 1 1 1 1 1 1 ...
 #>  $ Petal.Width : num  0.2 0.2 0.2 0.2 0.2 0.4 0.3 0.2 0.2 0.1 ...
 #>  $ Species     : Factor w/ 3 levels "setosa","versicolor",..: 1 1 1 1 1 1 1 1 1 1 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55d202a0d570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
 
 ## Apply log transformation to all columns
 summary(airquality)
@@ -95,5 +95,5 @@ str(df)
 str(update_columns(df, "a", function(x) as.numeric(levels(x))[x]))
 #> 'data.frame':    10 obs. of  1 variable:
 #>  $ a: num  7 4 9 6 1 5 2 10 3 8
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55d202a0d570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
 ```
