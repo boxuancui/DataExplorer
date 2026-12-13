@@ -41,7 +41,7 @@ There are 3 main goals for **DataExplorer**:
 1. [Feature Engineering](https://en.wikipedia.org/wiki/Feature_engineering)
 1. Data Reporting
 
-The remaining of this guide will be organized in accordance with the goals. As the package evolves, more content will be added.
+The rest of this guide follows these goals in order.
 
 ## Data
 We will be using the [nycflights13](https://cran.r-project.org/package=nycflights13) datasets for this document. If you have not installed the package, please do the following:
@@ -85,7 +85,7 @@ You may also try `plot_str(data_list, type = "r")` for a radial network.
 
 ---
 
-Now let's merge all tables together for a more robust dataset for later sections.
+Now let's merge all tables together into one richer dataset for later sections.
 
 ```{r merge-data}
 merge_airlines <- merge(flights, airlines, by = "carrier", all.x = TRUE)
@@ -113,12 +113,12 @@ To visualize the table above (with some light analysis):
 plot_intro(final_data)
 ```
 
-You should immediately notice some surprises:
+You should immediately notice a surprise:
 
-1. 0.3% complete rows: This means only 0.3% of all rows are not completely missing!
-1. 5.7% missing observations: Given the 0.3% complete rows, there are only 5.7% total missing observations.
+1. 0.3% complete rows: only 0.3% of rows have no missing values at all.
+1. 5.7% missing observations: yet only 5.7% of all values are missing.
 
-Missing values are definitely creating problems. Let's take a look at the missing profiles.
+Few complete rows but few missing values means the missing values are concentrated in a few features. Let's find them.
 
 ### Missing values
 Real-world data is messy, and you can simply use `plot_missing` function to visualize missing profile for each feature.
@@ -131,7 +131,7 @@ plot_missing(final_data)
 plot_missing(final_data, geom_label_args = list(size = 3, label.padding = unit(0.1, "lines")))
 ```
 
-From the chart, **speed** variable is mostly missing, and probably not informative. Looks like we have found the culprit for the 0.3% complete rows. Let's drop it:
+From the chart, **speed** is almost entirely missing (99.7%), so it carries little information, and it is the culprit: without it, 79.5% of rows are complete. Let's drop it:
 
 ```{r eda-drop-speed}
 final_data <- drop_columns(final_data, "speed")
@@ -167,13 +167,13 @@ final_data[which(final_data$manufacturer %in% c("MCDONNELL DOUGLAS AIRCRAFT CO",
 plot_bar(final_data$manufacturer)
 ```
 
-Feature **dst_origin**, **tzone_origin**, **year_flights** and **tz_origin** contains only 1 value, so we should drop them:
+Features **dst_origin** and **tzone_origin** take only 1 value, as the bar charts show. So do the numeric **year_flights** and **tz_origin**, since every flight in the data left New York in 2013. None of them can tell flights apart, so let's drop them:
 
 ```{r eda-drop-bar-features}
 final_data <- drop_columns(final_data, c("dst_origin", "tzone_origin", "year_flights", "tz_origin"))
 ```
 
-Frequently, it is very beneficial to look at bi-variate frequency distribution. For example, to look at discrete features by **arr_delay**:
+Instead of counting rows, the bars can add up a continuous feature with `with`. For example, to see the total **arr_delay** in each category of every discrete feature:
 
 ```{r eda-plot-bar-with-template, eval=FALSE}
 plot_bar(final_data, with = "arr_delay")
@@ -183,7 +183,7 @@ plot_bar(final_data, with = "arr_delay")
 plot_bar(final_data, with = "arr_delay", theme_config = list("text" = element_text(size = 6)))
 ```
 
-The resulting distribution looks quite different from the regular frequency distribution.
+Each bar is now the total arrival delay in minutes, not the number of flights, so a category can rank very differently than it does by count.
 
 You may choose to break out all frequencies by a discrete variable:
 
@@ -209,7 +209,7 @@ suppressWarnings(plot_histogram(final_data, nrow = 3L, ncol = 3L))
 
 Date and date-time features, such as **time_hour**, are shown on their own page with a calendar axis. You could also observe that there are other datetime features to be further treated, e.g., concatenating year, month and day to form date, and/or adding hour and minute to form datetime.
 
-For the purpose of this vignette, I will not go deep into the analytical tasks. However, we should treat the following feature based on the output of the histograms.
+This vignette won't go deep into those analytical tasks, but the histograms do show one feature we should treat right away:
 
 * Set **flight** to categorical, since that is the flight number with no mathematical meaning:
 ```{r eda-update-flight}
@@ -224,29 +224,6 @@ plot_density(final_data, by = "origin")
 
 ```{r eda-plot-density, echo=FALSE, fig.width=8}
 suppressWarnings(plot_density(final_data, by = "origin", nrow = 3L, ncol = 3L))
-```
-
-#### Dates and Date-Times
-**DataExplorer** treats Date and date-time (`POSIXct`) features as time, not as categories:
-
-* `plot_histogram` and `plot_density` show them on their own page with a calendar axis, like **time_hour** above.
-* A date `by` is split into 5 equal time periods, the same way a continuous `by` is split into 5 ranges.
-* `plot_bar` leaves them out, and so do `plot_correlation` and `plot_prcomp`, instead of treating each timestamp as a category.
-
-For example, the hourly **weather** data shows the seasons when each feature is broken down by **time_hour**:
-
-```{r eda-plot-boxplot-date-template, eval=FALSE}
-plot_boxplot(weather[, c("time_hour", "temp", "dewp", "humid", "pressure")], by = "time_hour")
-```
-
-```{r eda-plot-boxplot-date, echo=FALSE, fig.width=8, fig.height=6}
-plot_boxplot(
-  weather[, c("time_hour", "temp", "dewp", "humid", "pressure")],
-  by = "time_hour",
-  geom_boxplot_args = list("na.rm" = TRUE),
-  nrow = 2L,
-  ncol = 2L
-)
 ```
 
 #### QQ Plot
@@ -273,7 +250,7 @@ plot_qq(
 )
 ```
 
-From the chart, **air_time**, **distance** and **seats** seems skewed on both tails. Let's apply a simple log transformation and plot them again.
+From the chart, **air_time**, **distance** and **seats** seem skewed on both tails. Let's apply a simple log transformation and plot them again.
 
 ```{r eda-plot-qq-log-features-template, eval=FALSE}
 log_qq_data <- update_columns(qq_data, 2:4, function(x) log(x + 1))
@@ -315,7 +292,7 @@ plot_qq(
 ```
 
 ### Correlation Analysis
-To visualize correlation heatmap for all non-missing features:
+To visualize the correlation heatmap, using only rows without missing values:
 
 ```{r eda-plot-correlation, fig.width=8, fig.height=8}
 plot_correlation(na.omit(final_data), maxcat = 5L)
@@ -329,7 +306,7 @@ plot_correlation(na.omit(final_data), type = "d")
 ```
 
 ### Principal Component Analysis
-While you can always do `plot_prcomp(na.omit(final_data))` directly, but PCA works better with cleaner data. To perform and visualize PCA on some selected features:
+You could run `plot_prcomp(na.omit(final_data))` directly, but PCA works better on a few chosen, clean features:
 
 ```{r eda-plot-prcomp, fig.width=8, fig.height=8}
 pca_df <- na.omit(final_data[, c("origin", "dep_delay", "arr_delay", "air_time", "year_planes", "seats")])
@@ -337,20 +314,20 @@ pca_df <- na.omit(final_data[, c("origin", "dep_delay", "arr_delay", "air_time",
 plot_prcomp(pca_df, variance_cap = 0.9, nrow = 2L, ncol = 2L)
 ```
 
-With `variance_cap = 0.9`, the first 4 principal components are retained, capturing roughly 84% of the total variance. Let's interpret the first four:
+`variance_cap` is a ceiling: components are kept while their cumulative variance stays within it. Here the first 4 principal components capture roughly 84% of the total variance, and a fifth would take it to 94%, past the 90% cap. Let's interpret the four:
 
-* **PC1 (~25% variance) - Flight delay severity.** The dominant loadings are `dep_delay` (0.60) and `arr_delay` (0.61), both pointing in the same direction. This is unsurprising since departure and arrival delays are tightly coupled. A high PC1 score indicates a severely delayed flight. The small negative loadings on `air_time` and `seats` hint that longer flights on larger aircraft tend to absorb delays slightly better.
+* **PC1 (~25% variance) - Flight delay severity.** The dominant loadings are `dep_delay` (0.60) and `arr_delay` (0.61), both pointing in the same direction. This is unsurprising since departure and arrival delays are tightly coupled. A high PC1 score indicates a severely delayed flight.
 * **PC2 (~22% variance) - Long-haul route profile (JFK hub).** `origin_JFK` (0.53), `air_time` (0.47), and `seats` (0.36) all load positively, while `origin_LGA` (-0.30) loads negatively. This component separates JFK's international and long-haul flights, which use larger, wide-body aircraft, from LaGuardia's shorter domestic routes on smaller planes. In essence, PC2 captures the type of route rather than whether it was delayed.
-* **PC3 (~19% variance) - LaGuardia vs. Newark contrast.** `origin_LGA` (0.68) and `origin_EWR` (-0.64) dominate this component. Since PC2 already isolated the JFK effect, PC3 picks up the remaining airport distinction: LaGuardia vs. Newark. These two airports serve overlapping domestic markets but differ in carrier mix and runway configurations. The secondary loading on `year_planes` (-0.26) suggests that fleet age varies slightly between the two airports.
-* **PC4 (~18% variance) - Aircraft age vs. size trade-off.** `year_planes` (0.51) loads positively while `seats` (-0.47) and `air_time` (-0.38) load negatively. This reflects a trade-off between newer, smaller regional jets and older, larger wide-body aircraft that fly longer routes. Newer planes in the fleet tend to be narrower-body, shorter-range models, whereas older planes (lower `year_planes`) tend to be wide-bodies with more seats covering longer distances.
+* **PC3 (~19% variance) - LaGuardia vs. Newark contrast.** `origin_LGA` (0.68) and `origin_EWR` (-0.64) dominate this component. Since PC2 already isolated the JFK effect, PC3 picks up the remaining airport distinction: LaGuardia vs. Newark. The secondary loading on `year_planes` (-0.26) suggests that fleet age varies slightly between the two airports.
+* **PC4 (~18% variance) - Aircraft age vs. size trade-off.** `year_planes` (0.51) loads positively while `seats` (-0.47) and `air_time` (-0.38) load negatively. Newer planes in this fleet tend to be smaller and fly shorter routes, while older planes (lower `year_planes`) tend to have more seats and fly longer ones.
 
 Together, these four components reveal that the main sources of variation in this flight data are (1) delay behavior, (2) route length and aircraft class, (3) departure airport identity, and (4) fleet age composition, a clean separation of operationally distinct dimensions.
 
 ### Slicing & Dicing
-Often, slicing and dicing data in different ways could be crucial to your analysis, and yields insights quickly.
+Breaking every feature down by one other feature, often the one you want to predict, is a quick way to find relationships.
 
 #### Boxplots
-Suppose you would like to build a model to predict arrival delays, you may visualize the distribution of all continuous features based on arrival delays with a boxplot:
+Suppose you want to build a model to predict arrival delays. A boxplot shows the distribution of every continuous feature within each range of arrival delay:
 
 ```{r eda-plot-boxplot-template, eval=FALSE}
 ## Reduce data size for demo purpose
@@ -365,7 +342,32 @@ arr_delay_df <- final_data[, c("arr_delay", "month", "day", "hour", "minute", "d
 plot_boxplot(arr_delay_df, by = "arr_delay", geom_boxplot_args = list("na.rm" = TRUE), nrow = 3L, ncol = 3L)
 ```
 
-Among all the subtle changes in correlation with arrival delays, you could immediately spot that planes with 300+ seats tend to have much longer delays (16 ~ 21 hours). You may now drill down further to verify or generate more hypotheses.
+The clearest pattern is **dep_delay**: its median climbs from about -2 minutes in the lowest range to 229, 510, 825 and 1,132 minutes in the next four, so a late departure is the best early sign of a late arrival. Flights in the longer ranges also tend to leave later in the day (**hour**).
+
+Before reading too much into the higher boxes, check how many flights they hold. The 5 ranges are equal in width, and arrival delay is heavily skewed: they hold 323,807, 3,465, 45, 25 and 4 flights. A difference in the top range, such as larger **seats**, rests on only 4 flights.
+
+#### Dates and Date-Times
+**DataExplorer** treats Date and date-time (`POSIXct`) features as time, not as categories:
+
+* `plot_histogram` and `plot_density` show them on their own page with a calendar axis, like **time_hour** above.
+* A date `by` is split into 5 equal time periods, the same way **arr_delay** was split into 5 ranges above.
+* `plot_bar` leaves them out, and so do `plot_correlation` and `plot_prcomp`, instead of treating each timestamp as a category.
+
+For example, the hourly **weather** data shows the seasons when each feature is broken down by **time_hour**:
+
+```{r eda-plot-boxplot-date-template, eval=FALSE}
+plot_boxplot(weather[, c("time_hour", "temp", "dewp", "humid", "pressure")], by = "time_hour")
+```
+
+```{r eda-plot-boxplot-date, echo=FALSE, fig.width=8, fig.height=6}
+plot_boxplot(
+  weather[, c("time_hour", "temp", "dewp", "humid", "pressure")],
+  by = "time_hour",
+  geom_boxplot_args = list("na.rm" = TRUE),
+  nrow = 2L,
+  ncol = 2L
+)
+```
 
 #### Scatterplots
 An alternative visualization is scatterplot. For example:
@@ -381,7 +383,7 @@ arr_delay_df2 <- final_data[, c("arr_delay", "dep_time", "dep_delay", "arr_time"
 plot_scatterplot(arr_delay_df2, by = "arr_delay", sampled_rows = 1000L, geom_point_args = list("size" = 0.5, "na.rm" = TRUE))
 ```
 
-#### Interactive Plots
+### Interactive Plots
 All plotting functions in **DataExplorer** support an optional `plotly = TRUE` argument that converts static **ggplot2** charts into interactive [plotly](https://plotly.com/r/) widgets. This is especially useful when you are exploring large, messy datasets where hovering, zooming, and panning can reveal patterns that are hard to see in a static image.
 
 To use this feature, install the **plotly** package:
@@ -412,7 +414,7 @@ You can click-and-drag to zoom into a specific range, then double-click to reset
 plot_correlation(final_data, plotly = TRUE)
 ```
 
-##### Known limitations
+#### Known limitations
 The `plotly = TRUE` option relies on `plotly::ggplotly()` to convert **ggplot2** objects. While this works well for most chart types, there are known limitations:
 
 * **`geom_label` rendering**: Functions that use `geom_label` (e.g., `plot_missing`, `plot_intro`, `plot_prcomp`) may render label text incorrectly in plotly. The labels can overlap, lose their background boxes, or display with unexpected formatting. This is an upstream limitation of `ggplotly()`'s translation of `geom_label`.
@@ -420,7 +422,7 @@ The `plotly = TRUE` option relies on `plotly::ggplotly()` to convert **ggplot2**
 * **`coord_flip` translation**: Charts using `coord_flip` may not render identically in plotly. Hover text and axis labels can be swapped.
 * **PDF reports**: The `plotly` option only applies to HTML output. When generating PDF reports, static **ggplot2** plots are always used regardless of the `plotly` argument.
 
-#### Presentations
+### Presentations
 When there are more features than fit on one page, plot functions draw several pages, and slide formats (e.g., `ioslides_presentation`, `beamer_presentation`) put every page on the same slide. Each function also returns its pages, so you can give every page its own slide:
 
 ````markdown
@@ -444,19 +446,21 @@ Feature engineering is the process of creating new features from existing ones. 
 For functions in this section, it is preferred to use [data.table](https://cran.r-project.org/package=data.table) objects as input, and they will be [updated by reference](https://cran.r-project.org/package=data.table/vignettes/datatable-reference-semantics.html). Otherwise, output object will be returned matching the input class.
 
 ### Replace missing values
-Missing values may have meanings for a feature. Other than imputation methods, we may also set them to some logical values. For example, for discrete features, we may want to group missing values to a new category. For continuous features, we may want to set missing values to a known number based on existing knowledge.
+A missing value can carry meaning. Instead of imputing it, you may set it to a value that says what it means: a new category for discrete features, or a known number for continuous features when you know what the number should be.
 
-In **DataExplorer**, this can be done by `set_missing`. The function automatically matches the argument for either discrete or continuous features, i.e., if you specify a number, all missing continuous values will be set to that number. If you specify a string, all missing discrete values will be set to that string. If you supply both, both types will be set.
+In **DataExplorer**, this is done by `set_missing`. A number is used for missing continuous values and a string for missing discrete values, and `list(0L, "unknown")` sets both.
+
+Here, plane and destination details are missing when a flight's plane or destination isn't in the reference tables, so "unknown" is a fair category. The missing numbers need more care: a missing **arr_delay** is a cancelled or diverted flight, and setting it to 0 would record it as on time. So let's set only the discrete features:
 
 ```{r fe-set-missing, collapse=TRUE}
 ## Return data.frame
-final_df <- set_missing(final_data, list(0L, "unknown"))
+final_df <- set_missing(final_data, "unknown")
 plot_missing(final_df)
 
 ## Update data.table by reference
 # library(data.table)
 # final_dt <- data.table(final_data)
-# set_missing(final_dt, list(0L, "unknown"))
+# set_missing(final_dt, "unknown")
 # plot_missing(final_dt)
 ```
 
@@ -469,7 +473,7 @@ Take **manufacturer** feature for example, suppose we want to group the long tai
 group_category(data = final_data, feature = "manufacturer", threshold = 0.2)
 ```
 
-As we can see, manufacturer will be shrinked down to 4 categories, i.e., AIRBUS, BOEING, EMBRAER, and OTHER. If you like this threshold, you may specify `update = TRUE` to update the original dataset:
+As we can see, AIRBUS, BOEING and EMBRAER would be kept, and the rest grouped into OTHER. If you like this threshold, add `update = TRUE` to get the updated data back. A data.table is updated in place; any other data frame comes back as a new object, so assign it:
 
 ```{r fe-group-category-count-update, results='hide'}
 final_df <- group_category(data = final_data, feature = "manufacturer", threshold = 0.2, update = TRUE)
@@ -482,7 +486,7 @@ Instead of shrinking categories by frequency, you may also group the categories 
 group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance")
 ```
 
-Similarly, if you like it, you may add `update = TRUE` to update the original dataset.
+Similarly, if you like it, add `update = TRUE` and assign the result:
 
 ```{r fe-group-category-metric-update, results='hide'}
 final_df <- group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance", update = TRUE)
@@ -517,7 +521,7 @@ diagonalNetwork(
 Note the `maxcat` argument. If a discrete feature has more categories than `maxcat`, it will not be dummified. As a result, it will be returned untouched.
 
 ### Drop features
-After viewing the feature distribution, you often want to drop features that are insignificant. For example, features like **dst_dest** has mostly one value, and it doesn't provide any valuable information. You can use `drop_columns` to quickly drop features. The function takes either names or column indices.
+After viewing the feature distributions, you often want to drop features that carry little information. For example, **dst_dest** has mostly one value. You can use `drop_columns` to quickly drop features. The function takes either names or column indices.
 
 ```{r fe-drop-columns}
 identical(
@@ -545,7 +549,7 @@ plot_bar(transformed_data$seats)
 ```
 
 ## Data Reporting
-To organize all the data profiling statistics into a report, you may use the `create_report` function. It will run most of the EDA functions and output a html file.
+To organize all the data profiling statistics into a report, you may use the `create_report` function. It runs most of the EDA functions and writes an HTML file. Pass `output_format = rmarkdown::pdf_document()` or `rmarkdown::github_document()` for a PDF or Markdown report instead.
 
 ```{r dr-create-report, eval=FALSE}
 create_report(final_data)
@@ -563,7 +567,7 @@ You may also generate a fully interactive HTML report with `plotly = TRUE`:
 create_report(final_data, y = "arr_delay", plotly = TRUE)
 ```
 
-You may also customize each individual section using `configure_report` function. It returns all specified arguments in a list, and then will be passed to `do.call` to be invoked. There are 3 types of arguments in this function:
+You may also customize each section with `configure_report`. It returns a list of settings that `create_report` passes on to each section's function. It takes 3 types of arguments:
 
 1. switches (`add_*`): turn on/off a section
 1. arguments (`*_args`): customize each section
@@ -610,7 +614,6 @@ config <- list(
   ),
   "plot_missing" = list(),
   "plot_histogram" = list(),
-  "plot_density" = list(),
   "plot_qq" = list(sampled_rows = 1000L),
   "plot_bar" = list(),
   "plot_correlation" = list("cor_args" = list("use" = "pairwise.complete.obs")),
