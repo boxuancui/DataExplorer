@@ -21,3 +21,12 @@ test_that("test return object", {
 	plot_obj <- plot_correlation(iris)
 	expect_true(is_ggplot(plot_obj))
 })
+
+test_that("heatmap data keeps every pair of features in column order", {
+  dt <- data.frame("b" = c(1, 2, 3, 4, 5), "a" = c(2, 1, 4, 3, 5), "c" = c(5, 3, 1, 2, 4))
+  plot_data <- plot_correlation(dt)$data
+  expect_equal(levels(plot_data$Var1), c("b", "a", "c"))
+  expect_equal(levels(plot_data$Var2), c("b", "a", "c"))
+  expect_equal(nrow(plot_data), 9L)
+  expect_equal(plot_data$value[plot_data$Var1 == "a" & plot_data$Var2 == "b"], cor(dt$a, dt$b))
+})
