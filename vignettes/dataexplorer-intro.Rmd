@@ -402,6 +402,24 @@ The `plotly = TRUE` option relies on `plotly::ggplotly()` to convert **ggplot2**
 * **`coord_flip` translation**: Charts using `coord_flip` may not render identically in plotly. Hover text and axis labels can be swapped.
 * **PDF reports**: The `plotly` option only applies to HTML output. When generating PDF reports, static **ggplot2** plots are always used regardless of the `plotly` argument.
 
+#### Presentations
+When there are more features than fit on one page, plot functions draw several pages, and slide formats (e.g., `ioslides_presentation`, `beamer_presentation`) put every page on the same slide. Each function also returns its pages, so you can give every page its own slide:
+
+````markdown
+`r ''````{r, include = FALSE}
+histograms <- plot_histogram(final_data)
+```
+
+`r ''````{r, echo = FALSE, results = "asis"}
+for (page in histograms) {
+  cat("\n\n## Histograms\n\n")
+  print(page)
+}
+```
+````
+
+The first chunk draws nothing (`include = FALSE`) and keeps the pages. The second starts a new slide titled "Histograms" before each page.
+
 ## Feature Engineering
 Feature engineering is the process of creating new features from existing ones. Newly engineered features often generate valuable insights.
 
