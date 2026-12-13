@@ -19,13 +19,12 @@ Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](h
 
 [Exploratory Data Analysis
 (EDA)](https://en.wikipedia.org/wiki/Exploratory_data_analysis) is the
-initial and an important phase of data analysis/predictive modeling.
-During this process, analysts/modelers will have a first look of the
-data, and thus generate relevant hypotheses and decide next steps.
-However, the EDA process could be a hassle at times. This
-[R](https://cran.r-project.org/) package aims to automate most of data
-handling and visualization, so that users could focus on studying the
-data and extracting insights.
+first, and an important, phase of data analysis and predictive modeling.
+During this process, analysts take a first look at the data, form
+hypotheses and decide what to do next. However, EDA can be a hassle.
+This [R](https://cran.r-project.org/) package automates most of the data
+handling and visualization, so that you can focus on studying the data
+and finding insights.
 
 ## Installation
 
@@ -35,30 +34,28 @@ The package can be installed directly from CRAN.
 install.packages("DataExplorer")
 ```
 
-However, the latest stable version (if any) could be found on
-[GitHub](https://github.com/boxuancui/DataExplorer), and installed using
-`devtools` package.
+A stable version not yet on CRAN may be available from the `master`
+branch on [GitHub](https://github.com/boxuancui/DataExplorer):
 
 ``` r
-if (!require(devtools)) install.packages("devtools")
-devtools::install_github("boxuancui/DataExplorer")
+# install.packages("pak")
+pak::pak("boxuancui/DataExplorer")
 ```
 
-If you would like to install the latest [development
-version](https://github.com/boxuancui/DataExplorer/tree/develop), you
-may install the develop branch.
+To try the latest [development
+version](https://github.com/boxuancui/DataExplorer/tree/develop),
+install the `develop` branch:
 
 ``` r
-if (!require(devtools)) install.packages("devtools")
-devtools::install_github("boxuancui/DataExplorer", ref = "develop")
+pak::pak("boxuancui/DataExplorer@develop")
 ```
 
 ## Examples
 
-The package is extremely easy to use. Almost everything could be done in
-one line of code. Please refer to the package manuals for more
-information. You may also find the package vignettes
-[here](https://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.html).
+Almost everything takes one line of code. See the function reference for
+details, and the [introduction
+vignette](https://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.html)
+for a full walk-through.
 
 #### Report
 
@@ -80,7 +77,11 @@ library(ggplot2)
 create_report(diamonds, y = "price")
 ```
 
-#### Visualization
+Reports are HTML by default. Pass
+`output_format = rmarkdown::pdf_document()` or
+`rmarkdown::github_document()` for a PDF or GitHub Markdown report.
+
+#### Individual Functions
 
 Instead of running `create_report`, you may also run each function
 individually for your analysis, e.g.,
@@ -119,7 +120,7 @@ plot_missing(airquality)
 ``` r
 ## Left: frequency distribution of all discrete variables
 plot_bar(diamonds)
-## Right: `price` distribution of all discrete variables
+## Right: total `price` in each category of all discrete variables
 plot_bar(diamonds, with = "price")
 ```
 
@@ -140,7 +141,7 @@ plot_histogram(diamonds)
 ![](man/figures/README-plot-histogram-1.png)<!-- -->
 
 ``` r
-## View histogram of all continuous variables
+## View histogram of all continuous variables by a discrete variable
 plot_histogram(diamonds, by = "cut")
 ```
 
@@ -203,7 +204,8 @@ plot_prcomp(diamonds, maxcat = 5L)
 
 Date and date-time columns are treated as time, not as categories.
 `plot_histogram` and `plot_density` show them on their own page with a
-calendar axis, and a date `by` is split into 5 equal time periods:
+calendar axis, and a date `by` is split into 5 equal time periods. For
+example, with ggplot2’s `economics` data:
 
 ``` r
 ## View every economic indicator over 5 periods of time
@@ -238,14 +240,16 @@ for details.
 
 #### Feature Engineering
 
-To make quick updates to your data:
+These functions make quick updates to your data. A data.table is updated
+in place; any other data frame comes back as a new object, so assign the
+result:
 
 ``` r
 ## Group bottom 20% `clarity` by frequency
-group_category(diamonds, feature = "clarity", threshold = 0.2, update = TRUE)
+diamonds2 <- group_category(diamonds, feature = "clarity", threshold = 0.2, update = TRUE)
 
 ## Group bottom 20% `clarity` by `price`
-group_category(diamonds, feature = "clarity", threshold = 0.2, measure = "price", update = TRUE)
+diamonds3 <- group_category(diamonds, feature = "clarity", threshold = 0.2, measure = "price", update = TRUE)
 
 ## Dummify diamonds dataset
 dummify(diamonds)
