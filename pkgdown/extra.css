@@ -1,0 +1,220 @@
+/* DataExplorer site: the logo's navy, and ggplot2's gray panel with white gridlines,
+   the background every DataExplorer chart is drawn on. */
+:root {
+  --de-navy: #1D3B5E;
+  --de-ink: #1F2933;
+  --de-panel: #EBEBEB;
+  --de-rule: #D5DAE0;
+  --de-muted: #5B6773;
+  --de-coral: #F8766D; /* ggplot2's first hue; decoration only, too light for text */
+}
+
+/* Navbar: quiet white bar; the current page is marked like a highlighted bar */
+.navbar {
+  border-bottom: 1px solid var(--de-rule);
+  box-shadow: none;
+}
+.navbar-brand {
+  color: var(--de-navy) !important;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.navbar .nav-text,
+.navbar .nav-text.text-muted {
+  color: var(--de-muted) !important;
+  font-size: 0.85rem;
+}
+.navbar .nav-link {
+  border-bottom: 3px solid transparent;
+  padding-bottom: 0.35rem;
+}
+.navbar .nav-item.active .nav-link,
+.navbar .nav-link.active {
+  border-bottom-color: var(--de-coral);
+  background: none;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--de-ink);
+  letter-spacing: -0.01em;
+}
+main h2 {
+  margin-top: 2.5rem;
+}
+
+/* Home: the title sits on a ggplot2 panel */
+.template-home .page-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 1.5rem 0 2rem;
+  padding: 2rem 2rem 2rem 2.25rem;
+  min-height: 0;
+  border: 0;
+  background-color: var(--de-panel);
+  background-image:
+    linear-gradient(to right, #FFFFFF 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, #FFFFFF 1.5px, transparent 1.5px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 48px 48px, 48px 48px;
+  background-position: -1px -1px;
+}
+.template-home .page-header h1 {
+  order: 1;
+  margin: 0;
+  font-size: clamp(2.4rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--de-navy);
+  letter-spacing: -0.02em;
+}
+.template-home .page-header img.logo {
+  order: 2;
+  float: none;
+  width: 110px;
+  margin: 0;
+  background: #FFFFFF;
+  border-radius: 0.25rem;
+  padding: 0.35rem;
+}
+
+/* Badges line up under the panel */
+.template-home .page-header + p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 2rem;
+}
+.template-home .page-header + p a {
+  line-height: 0;
+}
+
+/* Other pages: logo beside the title, without the panel */
+.page-header {
+  border-bottom-color: var(--de-rule);
+}
+
+/* Code: same gray panel as the charts */
+pre,
+div.sourceCode {
+  background-color: var(--de-panel);
+  border: 0;
+  border-radius: 0.25rem;
+}
+pre code {
+  font-size: 0.9rem;
+}
+:not(pre) > code {
+  color: var(--de-navy);
+  background-color: #F1F3F5;
+  padding: 0.1em 0.3em;
+  border-radius: 0.2rem;
+}
+a > code,
+a:not(.anchor) code {
+  color: inherit;
+  background-color: transparent;
+}
+
+/* Links: underlined, with a thicker line on hover */
+main a:not(.anchor):not(.btn) {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+main a:not(.anchor):not(.btn):hover {
+  text-decoration-thickness: 2px;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--de-coral);
+  outline-offset: 2px;
+}
+
+/* Sidebar */
+aside h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-top: 1.75rem;
+  color: var(--de-ink);
+}
+aside .list-unstyled li {
+  margin-bottom: 0.3rem;
+}
+#toc .nav-link.active {
+  background-color: var(--de-panel);
+  color: var(--de-navy);
+  border-left: 3px solid var(--de-coral);
+  border-radius: 0;
+}
+
+/* Reference index: function names as links, descriptions muted */
+.template-reference-index main h2 {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--de-rule);
+}
+.template-reference-index main .section > p,
+.template-reference-index main .section > div > p {
+  color: var(--de-muted);
+  max-width: 42rem;
+}
+.template-reference-index dl {
+  display: grid;
+  grid-template-columns: minmax(12rem, max-content) 1fr;
+  column-gap: 1.5rem;
+  row-gap: 0.4rem;
+}
+.template-reference-index dt {
+  font-weight: 400;
+}
+.template-reference-index dt code {
+  color: var(--de-navy);
+  background: none;
+  padding: 0;
+  font-weight: 700;
+}
+.template-reference-index dd {
+  margin: 0;
+  color: var(--de-muted);
+}
+@media (max-width: 575.98px) {
+  .template-reference-index dl {
+    grid-template-columns: 1fr;
+    row-gap: 0;
+  }
+  .template-reference-index dd {
+    margin-bottom: 0.6rem;
+  }
+}
+
+/* Figures and tables */
+main img {
+  max-width: 100%;
+  height: auto;
+}
+.table {
+  --bs-table-striped-bg: #F5F6F7;
+}
+
+footer {
+  color: var(--de-muted);
+  border-top-color: var(--de-rule);
+}
+
+@media (max-width: 575.98px) {
+  .template-home .page-header {
+    padding: 1.25rem;
+  }
+  .template-home .page-header img.logo {
+    width: 76px;
+  }
+}
+
+/* pkgdown's light navbar uses Bootstrap's gray "light"; keep it white */
+.navbar.bg-light {
+  background-color: #FFFFFF !important;
+}
