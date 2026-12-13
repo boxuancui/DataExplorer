@@ -28,6 +28,14 @@ opts_chunk$set(
   results = "asis",
   warning = TRUE
 )
+## PDF: scale charts to the page, leaving room for their headings in portrait and landscape
+pdf_chart_height <- "0.65\\textheight"
+if (knitr::is_latex_output()) {
+  opts_chunk$set(out.width = "\\linewidth", out.height = pdf_chart_height, out.extra = "keepaspectratio")
+  ## One paragraph per chart, so pages of a multi-page plot stack instead of running off the page
+  plot_hook <- knit_hooks$get("plot")
+  knit_hooks$set(plot = function(x, options) paste0(plot_hook(x, options), "\n\n"))
+}
 
 ## Get user data
 data <- params$data
@@ -54,6 +62,24 @@ n_dates <- sum(vapply(data, is_date, TRUE))
 n_bar_columns <- intro[["discrete_columns"]] - n_dates
 n_features <- intro[["continuous_columns"]] + n_bar_columns
 
+```
+
+```{r latex_headings}
+## PDF: put "####" headings on their own line (LaTeX runs them into the chart that follows),
+## and start a new page before a heading when its chart would not fit below it
+if (knitr::is_latex_output()) {
+  cat(
+    "\\makeatletter",
+    ## Same as \\needspace from the needspace package, which a report cannot load
+    "\\newcommand{\\DEneedspace}[1]{\\par\\penalty-100\\begingroup\\setlength{\\dimen@}{#1}\\dimen@ii\\pagegoal\\advance\\dimen@ii-\\pagetotal\\ifdim\\dimen@>\\dimen@ii\\ifdim\\dimen@ii>\\z@\\vfil\\fi\\break\\fi\\endgroup}",
+    "\\makeatother",
+    "\\let\\DEsubsubsection\\subsubsection",
+    sprintf("\\renewcommand{\\subsubsection}{\\DEneedspace{\\dimexpr%s+0.9in\\relax}\\DEsubsubsection}", pdf_chart_height),
+    "\\let\\DEparagraph\\paragraph",
+    sprintf("\\renewcommand{\\paragraph}[1]{\\DEneedspace{\\dimexpr%s+0.4in\\relax}\\DEparagraph{#1}\\mbox{}}", pdf_chart_height),
+    sep = "\n"
+  )
+}
 ```
 
 ```{r introduce}
@@ -92,7 +118,8 @@ if ("plot_intro" %in% names(report_config)) {
 ```
 
 ```{r data_structure}
-if ("plot_str" %in% names(report_config)) {
+## The network diagram only renders in HTML
+if ("plot_str" %in% names(report_config) && knitr::is_html_output()) {
   str_object <- do.call(plot_str, c(list("data" = data, "max_level" = report_config[["plot_str"]][["max_level"]], "print_network" = FALSE)))
   plot_option <- report_config[["plot_str"]][setdiff(names(report_config[["plot_str"]]), c("type", "max_level", "print_network"))]
   ## Render content
