@@ -69,3 +69,22 @@ test_that("plotly = FALSE is default and unchanged behavior", {
   out_intro <- plot_intro(iris)
   expect_true(is_ggplot(out_intro))
 })
+
+test_that("plotly = TRUE keeps calendar labels on date pages", {
+  skip_if_not_installed("plotly")
+  n <- 300
+  d <- data.frame(
+    amount = seq_len(n) %% 17,
+    signup = as.Date("2025-01-01") + seq_len(n) - 1,
+    ts = as.POSIXct("2025-01-01", tz = "UTC") + (seq_len(n) - 1) * 3600
+  )
+  for (fun in list(plot_histogram, plot_density)) {
+    expect_silent(p <- fun(d, plotly = TRUE))
+    for (page in c("page_2", "page_3")) {
+      built <- plotly::plotly_build(suppressWarnings(plotly::ggplotly(p[[page]])))
+      tick_text <- built$x$layout$xaxis$ticktext
+      expect_true(length(tick_text) > 0)
+      expect_false(any(grepl("^[-0-9.e+]+$", tick_text)))
+    }
+  }
+})
