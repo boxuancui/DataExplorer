@@ -10,6 +10,7 @@
 * [#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets in `plot_histogram`, `plot_density`, `plot_qq`, `plot_boxplot` and `plot_scatterplot` now follow the input column order within each page, instead of alphabetical order. This matches the page order and `plot_bar`.
 * [#191](https://github.com/boxuancui/DataExplorer/issues/191): A Date or date-time `by` feature in `plot_histogram`, `plot_density`, `plot_boxplot` and `plot_qq` is now split into 5 equal time periods, like a numeric `by`. Previously the grouping broke with ggplot2 warnings.
 * [#193](https://github.com/boxuancui/DataExplorer/issues/193): `create_report()` no longer fails when `y` (or a configured `by`) leaves no other continuous feature to plot; those histogram, density, QQ and boxplot sections are skipped.
+* [#200](https://github.com/boxuancui/DataExplorer/issues/200): PDF reports now keep each chart under its heading and within the page, in portrait and landscape, and leave out the "Data Structure" section, whose diagram only renders in HTML.
 
 # DataExplorer 0.9.0
 ## New Features
