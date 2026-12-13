@@ -28,6 +28,14 @@ opts_chunk$set(
   results = "asis",
   warning = TRUE
 )
+## PDF: scale charts to the page, leaving room for their headings in portrait and landscape
+pdf_chart_height <- "0.65\\textheight"
+if (knitr::is_latex_output()) {
+  opts_chunk$set(out.width = "\\linewidth", out.height = pdf_chart_height, out.extra = "keepaspectratio")
+  ## One paragraph per chart, so pages of a multi-page plot stack instead of running off the page
+  plot_hook <- knit_hooks$get("plot")
+  knit_hooks$set(plot = function(x, options) paste0(plot_hook(x, options), "\n\n"))
+}
 
 ## Get user data
 data <- params$data
@@ -46,7 +54,32 @@ do_call <- function(fun_name, na_omit = FALSE) {
 
 ## Create global data
 intro <- do_call("introduce")
+## Plots broken down by a feature need another continuous feature to plot
+has_continuous_besides <- function(by) intro[["continuous_columns"]] - is.numeric(data[[by]]) > 0
+## Count date features: they are plotted as distributions, not as categories
+is_date <- function(x) inherits(x, c("Date", "POSIXt")) && !all(is.na(x))
+n_dates <- sum(vapply(data, is_date, TRUE))
+n_bar_columns <- intro[["discrete_columns"]] - n_dates
+n_features <- intro[["continuous_columns"]] + n_bar_columns
 
+```
+
+```{r latex_headings}
+## PDF: put "####" headings on their own line (LaTeX runs them into the chart that follows),
+## and start a new page before a heading when its chart would not fit below it
+if (knitr::is_latex_output()) {
+  cat(
+    "\\makeatletter",
+    ## Same as \\needspace from the needspace package, which a report cannot load
+    "\\newcommand{\\DEneedspace}[1]{\\par\\penalty-100\\begingroup\\setlength{\\dimen@}{#1}\\dimen@ii\\pagegoal\\advance\\dimen@ii-\\pagetotal\\ifdim\\dimen@>\\dimen@ii\\ifdim\\dimen@ii>\\z@\\vfil\\fi\\break\\fi\\endgroup}",
+    "\\makeatother",
+    "\\let\\DEsubsubsection\\subsubsection",
+    sprintf("\\renewcommand{\\subsubsection}{\\DEneedspace{\\dimexpr%s+0.9in\\relax}\\DEsubsubsection}", pdf_chart_height),
+    "\\let\\DEparagraph\\paragraph",
+    sprintf("\\renewcommand{\\paragraph}[1]{\\DEneedspace{\\dimexpr%s+0.4in\\relax}\\DEparagraph{#1}\\mbox{}}", pdf_chart_height),
+    sep = "\n"
+  )
+}
 ```
 
 ```{r introduce}
@@ -85,7 +118,8 @@ if ("plot_intro" %in% names(report_config)) {
 ```
 
 ```{r data_structure}
-if ("plot_str" %in% names(report_config)) {
+## The network diagram only renders in HTML
+if ("plot_str" %in% names(report_config) && knitr::is_html_output()) {
   str_object <- do.call(plot_str, c(list("data" = data, "max_level" = report_config[["plot_str"]][["max_level"]], "print_network" = FALSE)))
   plot_option <- report_config[["plot_str"]][setdiff(names(report_config[["plot_str"]]), c("type", "max_level", "print_network"))]
   ## Render content
@@ -113,7 +147,7 @@ if (any(c("plot_bar", "plot_histogram", "plot_density", "plot_qq") %in% names(re
 
 ```{r plot_histogram}
 if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
+  if (intro[["continuous_columns"]] > 0 || n_dates > 0) {
     hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
     cat("#### Histogram", fill = TRUE)
     do.call(plot_histogram, c(list("data" = data), hist_option, list("plotly" = use_plotly)))
@@ -123,8 +157,8 @@ if ("plot_histogram" %in% names(report_config)) {
 
 ```{r plot_response_histogram}
 if ("plot_histogram" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response) || n_dates > is_date(data[[response]])) {
       hist_option <- report_config[["plot_histogram"]][setdiff(names(report_config[["plot_histogram"]]), "by")]
       cat(paste0("#### Histogram (by ", response, ")"), fill = TRUE)
       do.call(plot_histogram, c(list("data" = data, "by" = response), hist_option, list("plotly" = use_plotly)))
@@ -135,7 +169,7 @@ if ("plot_histogram" %in% names(report_config)) {
 
 ```{r plot_density}
 if ("plot_density" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
+  if (intro[["continuous_columns"]] > 0 || n_dates > 0) {
     density_option <- report_config[["plot_density"]][setdiff(names(report_config[["plot_density"]]), "by")]
     cat("#### Density Estimates", fill = TRUE)
     do.call(plot_density, c(list("data" = data), density_option, list("plotly" = use_plotly)))
@@ -145,8 +179,8 @@ if ("plot_density" %in% names(report_config)) {
 
 ```{r plot_response_density}
 if ("plot_density" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response) || n_dates > is_date(data[[response]])) {
       density_option <- report_config[["plot_density"]][setdiff(names(report_config[["plot_density"]]), "by")]
       cat(paste0("#### Density Estimates (by ", response, ")"), fill = TRUE)
       do.call(plot_density, c(list("data" = data, "by" = response), density_option, list("plotly" = use_plotly)))
@@ -157,7 +191,7 @@ if ("plot_density" %in% names(report_config)) {
 
 ```{r plot_frequency_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 0) {
+  if (n_bar_columns > 0) {
     bar_option <- report_config[["plot_bar"]][setdiff(names(report_config[["plot_bar"]]), "with")]
     cat("#### Bar Chart (with frequency)", fill = TRUE)
     do.call(plot_bar, c(list("data" = data), bar_option, list("plotly" = use_plotly)))
@@ -167,9 +201,9 @@ if ("plot_bar" %in% names(report_config)) {
 
 ```{r plot_response_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 1) {
-    if (!is.null(response)) {
-      if (!is.numeric(data[[response]])) {
+  if (!is.null(response)) {
+    if (!is.numeric(data[[response]])) {
+      if (n_bar_columns - !is_date(data[[response]]) > 0) {
         cat(paste0("#### Bar Chart (by ", response, ")"), fill = TRUE)
         do.call(plot_bar, c(list("data" = data, "by" = response), bar_option, list("plotly" = use_plotly)))
       }
@@ -180,7 +214,7 @@ if ("plot_bar" %in% names(report_config)) {
 
 ```{r plot_with_bar}
 if ("plot_bar" %in% names(report_config)) {
-  if (intro[["discrete_columns"]] > 0) {
+  if (n_bar_columns > 0) {
     with_value <- report_config[["plot_bar"]][["with"]]
     if (!is.null(with_value)) {
       if (response != with_value) {
@@ -204,8 +238,8 @@ if ("plot_qq" %in% names(report_config)) {
 
 ```{r plot_response_qq}
 if ("plot_qq" %in% names(report_config)) {
-  if (intro[["continuous_columns"]] > 0) {
-    if (!is.null(response)) {
+  if (!is.null(response)) {
+    if (has_continuous_besides(response)) {
       cat(paste0("#### QQ Plot (by ", response, ")"), fill = TRUE)
       do.call(plot_qq, c(list("data" = data, "by" = response), qq_option, list("plotly" = use_plotly)))
     }
@@ -217,7 +251,7 @@ if ("plot_qq" %in% names(report_config)) {
 if ("plot_qq" %in% names(report_config)) {
   if (intro[["continuous_columns"]] > 0) {
     by_value <- report_config[["plot_qq"]][["by"]]
-    if (!is.null(by_value)) {
+    if (!is.null(by_value) && has_continuous_besides(by_value)) {
       if (response != by_value) {
         cat(paste0("#### QQ Plot (by ", by_value, ")"), fill = TRUE)
         do_call("plot_qq")
@@ -230,7 +264,9 @@ if ("plot_qq" %in% names(report_config)) {
 ```{r correlation_analysis}
 if ("plot_correlation" %in% names(report_config)) {
   cat("### Correlation Analysis", fill = TRUE)
-  if (intro[["complete_rows"]] > 0) {
+  if (n_features == 0) {
+    message("No continuous or discrete features! Skipping correlation analysis.")
+  } else if (intro[["complete_rows"]] > 0) {
     do_call("plot_correlation", na_omit = TRUE)
   } else {
     message("Insufficient complete rows! Skipping correlation analysis.")
@@ -241,7 +277,9 @@ if ("plot_correlation" %in% names(report_config)) {
 ```{r principal_component_analysis}
 if ("plot_prcomp" %in% names(report_config)) {
   cat("### Principal Component Analysis", fill = TRUE)
-  if (intro[["complete_rows"]] > 0) {
+  if (n_features - (!is.null(response) && !is_date(data[[response]])) <= 0) {
+    message("No continuous or discrete features! Skipping principal component analysis.")
+  } else if (intro[["complete_rows"]] > 0) {
     if (!is.null(response)) {
       dt <- na.omit(data[, -response, with = FALSE])
       do.call(plot_prcomp, c(list("data" = dt), report_config[["plot_prcomp"]], list("plotly" = use_plotly)))
@@ -263,7 +301,7 @@ if (any(c("plot_boxplot", "plot_scatterplot") %in% names(report_config)) & !is.n
 ```{r plot_response_boxplot}
 if ("plot_boxplot" %in% names(report_config)) {
   boxplot_option <- report_config[["plot_boxplot"]][setdiff(names(report_config[["plot_boxplot"]]), "by")]
-  if (!is.null(response)) {
+  if (!is.null(response) && has_continuous_besides(response)) {
     cat(paste0("#### Boxplot (by ", response, ")"), fill = TRUE)
     do.call(plot_boxplot, c(list("data" = data, "by" = response), boxplot_option, list("plotly" = use_plotly)))
   }
@@ -273,7 +311,7 @@ if ("plot_boxplot" %in% names(report_config)) {
 ```{r plot_by_boxplot}
 if ("plot_boxplot" %in% names(report_config)) {
   by_value <- report_config[["plot_boxplot"]][["by"]]
-  if (!is.null(by_value)) {
+  if (!is.null(by_value) && has_continuous_besides(by_value)) {
     if (response != by_value) {
       cat(paste0("#### Boxplot (by ", by_value, ")"), fill = TRUE)
       do_call("plot_boxplot")

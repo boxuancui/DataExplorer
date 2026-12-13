@@ -17,6 +17,7 @@
 #' @keywords plot_prcomp
 #' @details When cumulative explained variance exceeds \code{variance_cap}, remaining principal components will be ignored. Set \code{variance_cap} to 1 for all principal components.
 #' @details Discrete features containing more categories than \code{maxcat} specifies will be ignored.
+#' @details Date and date-time features are left out.
 #' @note Discrete features will be \link{dummify}-ed first before passing to \link[stats]{prcomp}.
 #' @note Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
 #' @note Features with zero variance are dropped.
@@ -40,8 +41,9 @@ plot_prcomp <- function(data,
                         parallel = FALSE, plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   pc <- pct <- cum_pct <- Feature <- variable <- value <- NULL
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  ## Check if input is data.table and leave dates out
+  data <- .dropDates(data)
+  if (ncol(data) == 0) stop("No continuous or discrete features found!")
   ## Dummify data
   dt <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
   zv_search <- sapply(dt, function(x) length(unique(x)) == 1)

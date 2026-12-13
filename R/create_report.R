@@ -119,6 +119,27 @@ create_report <- function(data,
   if (is_pdf && !grepl("\\.pdf$", output_file, ignore.case = TRUE)) {
     output_file <- paste0(sub("\\.[^.]+$", "", output_file), ".pdf")
   }
+  ## Knit GitHub Markdown beside its figures so the links are relative.
+  is_github_markdown <- identical(output_format, "github_document") ||
+    (is.list(output_format) && length(output_format$pandoc$to) == 1L &&
+      grepl("^(gfm|markdown_github)([+-]|$)", output_format$pandoc$to))
+  if (is_github_markdown && !is.null(output_dir)) {
+    if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
+    template <- tempfile("dataexplorer-", tmpdir = output_dir, fileext = ".Rmd")
+    on.exit(unlink(template), add = TRUE)
+    if (!file.copy(report_dir, template)) {
+      stop("Cannot copy the report template to ", output_dir, call. = FALSE)
+    }
+    report_dir <- template
+    if (is.null(output_file) || is.na(output_file)) {
+      output_file <- "report"
+    } else if (inherits(output_file, "AsIs")) {
+      output_file <- I(basename(output_file))
+    } else {
+      output_file <- basename(output_file)
+    }
+    output_dir <- NULL
+  }
   ## Render report
   report_path <- suppressWarnings(render(
     input = report_dir,

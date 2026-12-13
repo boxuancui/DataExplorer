@@ -65,7 +65,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Create plot function
-  dt <- suppressWarnings(melt.data.table(data, id.vars = by, variable.factor = FALSE))
+  dt <- suppressWarnings(melt.data.table(data, id.vars = by))
   feature_names <- unique(dt[["variable"]])
   ## Calculate number of pages
   layout <- .getPageLayout(nrow, ncol, length(feature_names))

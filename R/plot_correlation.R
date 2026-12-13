@@ -1,6 +1,6 @@
-#' Create correlation heatmap for discrete features
+#' Create correlation heatmap
 #'
-#' This function creates a correlation heatmap for all discrete categories.
+#' This function creates a correlation heatmap for all features. Discrete features are dummified first.
 #' @param data input data
 #' @param type column type to be included in correlation calculation. "all" for all columns, "discrete" for discrete features, "continuous" for continuous features.
 #' @param maxcat maximum categories allowed for each discrete feature. The default is 20.
@@ -13,6 +13,7 @@
 #' @return invisibly return the ggplot object
 #' @keywords plot_correlation
 #' @details For discrete features, the function first dummifies all categories, then calculates the correlation matrix (see \link[stats]{cor}) and plots it.
+#' @details Date and date-time features are left out.
 #' @import data.table
 #' @import ggplot2
 #' @importFrom stats cor
@@ -32,8 +33,9 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
                              plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   Var1 <- Var2 <- value <- NULL
-  ## Set data to data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  ## Set data to data.table and leave dates out
+  data <- .dropDates(data)
+  if (ncol(data) == 0) stop("No continuous or discrete features found!")
   ## Split data
   split_data <- split_columns(data)
   ## Match column type and raise appropriate alerts if necessary
@@ -58,7 +60,7 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
   
   ## Calculate correlation and melt into tidy data format
   cor_args_list <- list("x" = final_data)
-  plot_data <- reshape2::melt(do.call("cor", c(cor_args_list, cor_args)))
+  plot_data <- as.data.frame(as.table(do.call("cor", c(cor_args_list, cor_args))), responseName = "value")
   ## Create ggplot object
   output <- ggplot(plot_data, aes(x = Var1, y = Var2, fill = value)) +
     geom_tile() +

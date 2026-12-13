@@ -2,7 +2,24 @@ url: http://boxuancui.github.io/DataExplorer/
 
 template:
   bootstrap: 5
-  bootswatch: sandstone
+  bslib:
+    base_font: {google: {family: "Figtree", wght: [400, 600, 700]}}
+    heading_font: {google: {family: "Figtree", wght: [400, 600, 700]}}
+    code_font: {google: {family: "Atkinson Hyperlegible Mono", wght: [400, 700]}}
+    font-size-base: 1.0625rem
+    line-height-base: 1.6
+    headings-font-weight: 700
+    body-color: "#1F2933"
+    primary: "#1D3B5E"
+    link-color: "#1D4E89"
+    border-color: "#D5DAE0"
+    border-radius: 0.25rem
+    navbar-bg: "#FFFFFF"
+    navbar-light-color: "#3E4C5A"
+    navbar-light-hover-color: "#1D3B5E"
+    navbar-light-active-color: "#1D3B5E"
+    code-color: "#1D3B5E"
+    pre-bg: "#EBEBEB"
   includes:
     in_header: |
       <!-- Google tag (gtag.js) -->
@@ -18,12 +35,32 @@ template:
 development:
   mode: auto
 
+home:
+  title: "DataExplorer: Automate Data Exploration and Treatment"
+  description: >
+    Profile a dataset in one line of R: a full report, or individual charts
+    of distributions, missing values, correlations and principal components.
+
+navbar:
+  bg: light
+  type: light
+  structure:
+    left: [intro, reference, news]
+    right: [search, github]
+  components:
+    intro:
+      text: Get started
+      href: articles/dataexplorer-intro.html
+
 reference:
 - title: Package
   desc: ~
   contents: '`DataExplorer-package`'
 - title: Data Exploration
-  desc: ~
+  desc: >
+    Describe a dataset, then plot its distributions, missing values,
+    correlations and principal components. Every plot function returns
+    ggplot2 objects, one per page, and takes `plotly = TRUE` for interactive charts.
   contents:
   - '`introduce`'
   - '`plot_bar`'
@@ -39,7 +76,9 @@ reference:
   - '`plot_str`'
   - '`profile_missing`'
 - title: Feature Engineering
-  desc: ~
+  desc: >
+    Fix what the plots reveal: fill missing values, group sparse categories,
+    dummify, update or drop columns. A data.table is updated by reference.
   contents:
   - '`drop_columns`'
   - '`dummify`'
@@ -48,7 +87,9 @@ reference:
   - '`split_columns`'
   - '`update_columns`'
 - title: Reporting
-  desc: ~
+  desc: >
+    Put the whole exploration into one HTML, PDF or GitHub Markdown report,
+    and choose which sections it includes.
   contents:
   - '`configure_report`'
   - '`create_report`'

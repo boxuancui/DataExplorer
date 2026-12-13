@@ -199,6 +199,21 @@ plot_prcomp(diamonds, maxcat = 5L)
 
 ![](man/figures/README-plot_prcomp-1.png)<!-- -->![](man/figures/README-plot_prcomp-2.png)<!-- -->
 
+#### Dates
+
+Date and date-time columns are treated as time, not as categories.
+`plot_histogram` and `plot_density` show them on their own page with a
+calendar axis, and a date `by` is split into 5 equal time periods:
+
+``` r
+## View every economic indicator over 5 periods of time
+plot_boxplot(economics, by = "date")
+```
+
+![](man/figures/README-plot-boxplot-date-1.png)<!-- -->
+
+`plot_bar`, `plot_correlation` and `plot_prcomp` leave date columns out.
+
 #### Interactive Plots
 
 All plotting functions support `plotly = TRUE` to generate interactive

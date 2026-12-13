@@ -22,13 +22,13 @@ plot_density(
 \arguments{
 \item{data}{input data}
 
-\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
+\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous or date feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
 
 \item{binary_as_factor}{treat binary as categorical? Default is \code{TRUE}.}
 
 \item{geom_density_args}{a list of other arguments to \link[ggplot2]{geom_density}}
 
-\item{scale_x}{scale of x axis. See \link[ggplot2]{scale_x_continuous} for all options. Default is \code{continuous}.}
+\item{scale_x}{scale of x axis for continuous features. See \link[ggplot2]{scale_x_continuous} for all options. Default is \code{continuous}. Date features always use a calendar axis.}
 
 \item{title}{plot title}
 
@@ -48,7 +48,8 @@ plot_density(
 invisibly return the named list of ggplot objects
 }
 \description{
-Plot density estimates for each continuous feature
+Plot density estimates for each continuous and date feature.
+Dates and date-times are shown on their own pages with calendar axes.
 }
 \examples{
 # Plot iris data

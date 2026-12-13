@@ -54,6 +54,8 @@ Visualize output of \link[stats]{prcomp}.
 When cumulative explained variance exceeds \code{variance_cap}, remaining principal components will be ignored. Set \code{variance_cap} to 1 for all principal components.
 
 Discrete features containing more categories than \code{maxcat} specifies will be ignored.
+
+Date and date-time features are left out.
 }
 \note{
 Discrete features will be \link{dummify}-ed first before passing to \link[stats]{prcomp}.

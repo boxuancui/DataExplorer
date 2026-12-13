@@ -22,13 +22,13 @@ plot_histogram(
 \arguments{
 \item{data}{input data}
 
-\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
+\item{by}{feature name to be broken down by. If \code{NULL}, no grouping. If a continuous or date feature, values are grouped into 5 equal ranges; otherwise all categories of a discrete feature are used.}
 
 \item{binary_as_factor}{treat binary as categorical? Default is \code{TRUE}.}
 
 \item{geom_histogram_args}{a list of other arguments to \link[ggplot2]{geom_histogram}}
 
-\item{scale_x}{scale of x axis. See \link[ggplot2]{scale_x_continuous} for all options. Default is \code{continuous}.}
+\item{scale_x}{scale of x axis for continuous features. See \link[ggplot2]{scale_x_continuous} for all options. Default is \code{continuous}. Date features always use a calendar axis.}
 
 \item{title}{plot title}
 
@@ -48,7 +48,8 @@ plot_histogram(
 invisibly return the named list of ggplot objects
 }
 \description{
-Plot histogram for each continuous feature
+Plot histogram for each continuous and date feature.
+Dates and date-times are shown on their own pages with calendar axes.
 }
 \examples{
 # Plot iris data
@@ -62,6 +63,13 @@ set.seed(1)
 skew <- data.frame(replicate(4L, rbeta(1000, 1, 5000)))
 plot_histogram(skew, ncol = 2L)
 plot_histogram(skew, scale_x = "log10", ncol = 2L)
+
+# Dates are plotted on a calendar axis
+events <- data.frame(
+  amount = rlnorm(100),
+  date = as.Date("2025-01-01") + sample.int(365, 100, TRUE)
+)
+plot_histogram(events)
 }
 \seealso{
 \link[ggplot2]{geom_histogram} \link{plot_density}

@@ -1,3 +1,20 @@
+# DataExplorer 0.10.0
+## Enhancements
+* [#80](https://github.com/boxuancui/DataExplorer/issues/80): The vignette shows how to put each page of a multi-page plot on its own presentation slide.
+* [#143](https://github.com/boxuancui/DataExplorer/issues/143): Date and date-time features are now treated as time, not as categories:
+  * `plot_histogram` and `plot_density` include them on their own pages with calendar axes, and so do reports.
+  * `plot_bar` no longer plots them as bars; a date `by` is split into 5 equal time periods.
+  * `plot_correlation` and `plot_prcomp` leave them out instead of dummifying them.
+* [#196](https://github.com/boxuancui/DataExplorer/issues/196): Removed the `reshape2` dependency. `plot_correlation` now reshapes the correlation matrix with base R; the plot is unchanged.
+* [#202](https://github.com/boxuancui/DataExplorer/issues/202): The README and vignette show how Date and date-time features are handled.
+
+## Bug Fixes
+* [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).
+* [#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets in `plot_histogram`, `plot_density`, `plot_qq`, `plot_boxplot` and `plot_scatterplot` now follow the input column order within each page, instead of alphabetical order. This matches the page order and `plot_bar`.
+* [#191](https://github.com/boxuancui/DataExplorer/issues/191): A Date or date-time `by` feature in `plot_histogram`, `plot_density`, `plot_boxplot` and `plot_qq` is now split into 5 equal time periods, like a numeric `by`. Previously the grouping broke with ggplot2 warnings.
+* [#193](https://github.com/boxuancui/DataExplorer/issues/193): `create_report()` no longer fails when `y` (or a configured `by`) leaves no other continuous feature to plot; those histogram, density, QQ and boxplot sections are skipped.
+* [#200](https://github.com/boxuancui/DataExplorer/issues/200): PDF reports now keep each chart under its heading and within the page, in portrait and landscape, and leave out the "Data Structure" section, whose diagram only renders in HTML.
+
 # DataExplorer 0.9.0
 ## New Features
 * [#141](https://github.com/boxuancui/DataExplorer/issues/141): Added `plotly` argument to all plot functions. When `plotly = TRUE`, plots are converted to interactive plotly objects via `plotly::ggplotly()` (requires the plotly package).
