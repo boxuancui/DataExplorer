@@ -107,9 +107,19 @@ test_that("PDF reports keep headings above their charts and charts on the page",
     plan = rep(c("a", "b"), 50),
     day = as.Date("2025-01-01") + seq_len(100)
   )
-  ## The LaTeX source needs only pandoc
-  create_report(data, output_format = rmarkdown::latex_document(), output_file = "report.tex",
-                output_dir = output, quiet = TRUE)
+  ## Render the template to LaTeX source, which needs only pandoc
+  ## (create_report always builds a PDF from LaTeX output, which needs LaTeX)
+  rmarkdown::render(
+    system.file("rmd_template/report.rmd", package = "DataExplorer"),
+    output_format = rmarkdown::latex_document(),
+    output_file = "report.tex",
+    output_dir = output,
+    intermediates_dir = output,
+    params = list(data = data.table::data.table(data), report_config = configure_report(), response = NULL,
+                  set_title = "Data Profiling Report", plotly = FALSE),
+    envir = new.env(parent = asNamespace("DataExplorer")),
+    quiet = TRUE
+  )
   latex <- readLines(file.path(output, "report.tex"), warn = FALSE)
   ## "####" headings stand on their own line instead of running into the chart
   expect_true(any(grepl("\\renewcommand{\\paragraph}[1]{", latex, fixed = TRUE)))
