@@ -469,7 +469,7 @@ Take **manufacturer** feature for example, suppose we want to group the long tai
 group_category(data = final_data, feature = "manufacturer", threshold = 0.2)
 ```
 
-As we can see, manufacturer will be shrinked down to 4 categories, i.e., AIRBUS, BOEING, EMBRAER, and OTHER. If you like this threshold, you may specify `update = TRUE` to update the original dataset:
+As we can see, manufacturer will be reduced to 4 categories, i.e., AIRBUS, BOEING, EMBRAER, and OTHER. If you like this threshold, you may specify `update = TRUE` to update the original dataset:
 
 ```{r fe-group-category-count-update, results='hide'}
 final_df <- group_category(data = final_data, feature = "manufacturer", threshold = 0.2, update = TRUE)
