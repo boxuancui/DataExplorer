@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_correlation.R
 \name{plot_correlation}
 \alias{plot_correlation}
-\title{Create correlation heatmap for discrete features}
+\title{Create correlation heatmap}
 \usage{
 plot_correlation(
   data,
@@ -39,7 +39,7 @@ plot_correlation(
 invisibly return the ggplot object
 }
 \description{
-This function creates a correlation heatmap for all discrete categories.
+This function creates a correlation heatmap for all features. Discrete features are dummified first.
 }
 \details{
 For discrete features, the function first dummifies all categories, then calculates the correlation matrix (see \link[stats]{cor}) and plots it.
