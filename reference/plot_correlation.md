@@ -1,6 +1,7 @@
-# Create correlation heatmap for discrete features
+# Create correlation heatmap
 
-This function creates a correlation heatmap for all discrete categories.
+This function creates a correlation heatmap for all features. Discrete
+features are dummified first.
 
 ## Usage
 
@@ -72,6 +73,8 @@ invisibly return the ggplot object
 For discrete features, the function first dummifies all categories, then
 calculates the correlation matrix (see
 [cor](https://rdrr.io/r/stats/cor.html)) and plots it.
+
+Date and date-time features are left out.
 
 ## Examples
 

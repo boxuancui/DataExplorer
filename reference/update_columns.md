@@ -41,7 +41,7 @@ str(update_columns(iris, 1L, as.factor))
 #>  $ Petal.Length: num  1.4 1.4 1.3 1.5 1.4 1.7 1.4 1.5 1.4 1.5 ...
 #>  $ Petal.Width : num  0.2 0.2 0.2 0.2 0.2 0.4 0.3 0.2 0.2 0.1 ...
 #>  $ Species     : Factor w/ 3 levels "setosa","versicolor",..: 1 1 1 1 1 1 1 1 1 1 ...
-#>  - attr(*, ".internal.selfref")=<externalptr> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x6445ca497570> 
 str(update_columns(iris, c("Sepal.Width", "Petal.Length"), "as.integer"))
 #> 'data.frame':    150 obs. of  5 variables:
 #>  $ Sepal.Length: num  5.1 4.9 4.7 4.6 5 5.4 4.6 5 4.4 4.9 ...
@@ -49,7 +49,7 @@ str(update_columns(iris, c("Sepal.Width", "Petal.Length"), "as.integer"))
 #>  $ Petal.Length: int  1 1 1 1 1 1 1 1 1 1 ...
 #>  $ Petal.Width : num  0.2 0.2 0.2 0.2 0.2 0.4 0.3 0.2 0.2 0.1 ...
 #>  $ Species     : Factor w/ 3 levels "setosa","versicolor",..: 1 1 1 1 1 1 1 1 1 1 ...
-#>  - attr(*, ".internal.selfref")=<externalptr> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x6445ca497570> 
 
 ## Apply log transformation to all columns
 summary(airquality)
@@ -60,7 +60,7 @@ summary(airquality)
 #>  Mean   : 42.13   Mean   :185.9   Mean   : 9.958   Mean   :77.88  
 #>  3rd Qu.: 63.25   3rd Qu.:258.8   3rd Qu.:11.500   3rd Qu.:85.00  
 #>  Max.   :168.00   Max.   :334.0   Max.   :20.700   Max.   :97.00  
-#>  NA's   :37       NA's   :7                                       
+#>  NAs    :37       NAs    :7                                       
 #>      Month            Day      
 #>  Min.   :5.000   Min.   : 1.0  
 #>  1st Qu.:6.000   1st Qu.: 8.0  
@@ -77,7 +77,7 @@ summary(update_columns(airquality, names(airquality), log))
 #>  Mean   :3.419   Mean   :5.008   Mean   :2.2272   Mean   :4.347  
 #>  3rd Qu.:4.147   3rd Qu.:5.556   3rd Qu.:2.4423   3rd Qu.:4.443  
 #>  Max.   :5.124   Max.   :5.811   Max.   :3.0301   Max.   :4.575  
-#>  NA's   :37      NA's   :7                                       
+#>  NAs    :37      NAs    :7                                       
 #>      Month            Day       
 #>  Min.   :1.609   Min.   :0.000  
 #>  1st Qu.:1.792   1st Qu.:2.079  
@@ -95,5 +95,5 @@ str(df)
 str(update_columns(df, "a", function(x) as.numeric(levels(x))[x]))
 #> 'data.frame':    10 obs. of  1 variable:
 #>  $ a: num  7 4 9 6 1 5 2 10 3 8
-#>  - attr(*, ".internal.selfref")=<externalptr> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x6445ca497570> 
 ```

@@ -8,6 +8,11 @@
 
 ## Data Exploration
 
+Describe a dataset, then plot its distributions, missing values,
+correlations and principal components. Every plot function returns
+ggplot2 objects, one per page, and takes `plotly = TRUE` for interactive
+charts.
+
 - [`introduce()`](http://boxuancui.github.io/DataExplorer/reference/introduce.md)
   : Describe basic information
 - [`plot_bar()`](http://boxuancui.github.io/DataExplorer/reference/plot_bar.md)
@@ -15,7 +20,7 @@
 - [`plot_boxplot()`](http://boxuancui.github.io/DataExplorer/reference/plot_boxplot.md)
   : Create boxplot for continuous features
 - [`plot_correlation()`](http://boxuancui.github.io/DataExplorer/reference/plot_correlation.md)
-  : Create correlation heatmap for discrete features
+  : Create correlation heatmap
 - [`plot_density()`](http://boxuancui.github.io/DataExplorer/reference/plot_density.md)
   : Plot density estimates
 - [`plot_histogram()`](http://boxuancui.github.io/DataExplorer/reference/plot_histogram.md)
@@ -37,6 +42,9 @@
 
 ## Feature Engineering
 
+Fix what the plots reveal: fill missing values, group sparse categories,
+dummify, update or drop columns. A data.table is updated by reference.
+
 - [`drop_columns()`](http://boxuancui.github.io/DataExplorer/reference/drop_columns.md)
   : Drop selected variables
 - [`dummify()`](http://boxuancui.github.io/DataExplorer/reference/dummify.md)
@@ -51,6 +59,9 @@
   : Update variable types or values
 
 ## Reporting
+
+Put the whole exploration into one HTML, PDF or GitHub Markdown report,
+and choose which sections it includes.
 
 - [`configure_report()`](http://boxuancui.github.io/DataExplorer/reference/configure_report.md)
   : Configure report template

@@ -91,6 +91,8 @@ principal components.
 Discrete features containing more categories than `maxcat` specifies
 will be ignored.
 
+Date and date-time features are left out.
+
 ## Note
 
 Discrete features will be

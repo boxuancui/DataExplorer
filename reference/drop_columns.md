@@ -31,6 +31,11 @@ object class.
 ``` r
 # Load packages
 library(data.table)
+#> 
+#> Attaching package: ‘data.table’
+#> The following object is masked from ‘package:base’:
+#> 
+#>     %notin%
 
 # Generate data
 dt <- data.table(sapply(setNames(letters, letters), function(x) {assign(x, rnorm(10))}))

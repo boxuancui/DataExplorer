@@ -29,8 +29,8 @@ plot_qq(
 
 - by:
 
-  feature name to be broken down by. If selecting a continuous feature,
-  it will be grouped by 5 equal ranges, otherwise, all existing
+  feature name to be broken down by. If selecting a continuous or date
+  feature, it will be grouped by 5 equal ranges, otherwise, all existing
   categories for a discrete feature. Default is `NULL`.
 
 - sampled_rows:

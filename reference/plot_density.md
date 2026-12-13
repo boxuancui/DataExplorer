@@ -1,6 +1,7 @@
 # Plot density estimates
 
-Plot density estimates for each continuous feature
+Plot density estimates for each continuous and date feature. Dates and
+date-times are shown on their own pages with calendar axes.
 
 ## Usage
 
@@ -30,8 +31,8 @@ plot_density(
 - by:
 
   feature name to be broken down by. If `NULL`, no grouping. If a
-  continuous feature, values are grouped into 5 equal ranges; otherwise
-  all categories of a discrete feature are used.
+  continuous or date feature, values are grouped into 5 equal ranges;
+  otherwise all categories of a discrete feature are used.
 
 - binary_as_factor:
 
@@ -44,9 +45,10 @@ plot_density(
 
 - scale_x:
 
-  scale of x axis. See
+  scale of x axis for continuous features. See
   [scale_x_continuous](https://ggplot2.tidyverse.org/reference/scale_continuous.html)
-  for all options. Default is `continuous`.
+  for all options. Default is `continuous`. Date features always use a
+  calendar axis.
 
 - title:
 
