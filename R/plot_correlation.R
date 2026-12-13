@@ -1,6 +1,6 @@
-#' Create correlation heatmap for discrete features
+#' Create correlation heatmap
 #'
-#' This function creates a correlation heatmap for all discrete categories.
+#' This function creates a correlation heatmap for all features. Discrete features are dummified first.
 #' @param data input data
 #' @param type column type to be included in correlation calculation. "all" for all columns, "discrete" for discrete features, "continuous" for continuous features.
 #' @param maxcat maximum categories allowed for each discrete feature. The default is 20.

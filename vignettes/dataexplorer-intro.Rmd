@@ -209,16 +209,11 @@ suppressWarnings(plot_histogram(final_data, nrow = 3L, ncol = 3L))
 
 Date and date-time features, such as **time_hour**, are shown on their own page with a calendar axis. You could also observe that there are other datetime features to be further treated, e.g., concatenating year, month and day to form date, and/or adding hour and minute to form datetime.
 
-For the purpose of this vignette, I will not go deep into the analytical tasks. However, we should treat the following features based on the output of the histograms.
+For the purpose of this vignette, I will not go deep into the analytical tasks. However, we should treat the following feature based on the output of the histograms.
 
 * Set **flight** to categorical, since that is the flight number with no mathematical meaning:
 ```{r eda-update-flight}
 final_data <- update_columns(final_data, "flight", as.factor)
-```
-
-* Remove **year_flights** and **tz_origin** since there is only one value:
-```{r eda-drop-histogram-features}
-final_data <- drop_columns(final_data, c("year_flights", "tz_origin"))
 ```
 
 You may also view the histogram and the density estimates for all continuous and date features broken down by another feature (discrete, continuous or date).
@@ -229,6 +224,29 @@ plot_density(final_data, by = "origin")
 
 ```{r eda-plot-density, echo=FALSE, fig.width=8}
 suppressWarnings(plot_density(final_data, by = "origin", nrow = 3L, ncol = 3L))
+```
+
+#### Dates and Date-Times
+**DataExplorer** treats Date and date-time (`POSIXct`) features as time, not as categories:
+
+* `plot_histogram` and `plot_density` show them on their own page with a calendar axis, like **time_hour** above.
+* A date `by` is split into 5 equal time periods, the same way a continuous `by` is split into 5 ranges.
+* `plot_bar` leaves them out, and so do `plot_correlation` and `plot_prcomp`, instead of treating each timestamp as a category.
+
+For example, the hourly **weather** data shows the seasons when each feature is broken down by **time_hour**:
+
+```{r eda-plot-boxplot-date-template, eval=FALSE}
+plot_boxplot(weather[, c("time_hour", "temp", "dewp", "humid", "pressure")], by = "time_hour")
+```
+
+```{r eda-plot-boxplot-date, echo=FALSE, fig.width=8, fig.height=6}
+plot_boxplot(
+  weather[, c("time_hour", "temp", "dewp", "humid", "pressure")],
+  by = "time_hour",
+  geom_boxplot_args = list("na.rm" = TRUE),
+  nrow = 2L,
+  ncol = 2L
+)
 ```
 
 #### QQ Plot
@@ -564,7 +582,7 @@ configure_report(
 )
 ```
 
-The output can be passed directly to `config` argument in `create_repot`, e.g.,
+The output can be passed directly to `config` argument in `create_report`, e.g.,
 
 ```{r dr-create-report-customize, eval=FALSE}
 config <- configure_report(
