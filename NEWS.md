@@ -1,10 +1,11 @@
 # DataExplorer 0.10.0
 ## Enhancements
+* [#80](https://github.com/boxuancui/DataExplorer/issues/80): The vignette shows how to put each page of a multi-page plot on its own presentation slide.
 * [#143](https://github.com/boxuancui/DataExplorer/issues/143): Date and date-time features are now treated as time, not as categories:
   * `plot_histogram` and `plot_density` include them on their own pages with calendar axes, and so do reports.
   * `plot_bar` no longer plots them as bars; a date `by` is split into 5 equal time periods.
   * `plot_correlation` and `plot_prcomp` leave them out instead of dummifying them.
-* [#80](https://github.com/boxuancui/DataExplorer/issues/80): The vignette shows how to put each page of a multi-page plot on its own presentation slide.
+* [#196](https://github.com/boxuancui/DataExplorer/issues/196): Removed the `reshape2` dependency. `plot_correlation` now reshapes the correlation matrix with base R; the plot is unchanged.
 
 ## Bug Fixes
 * [#134](https://github.com/boxuancui/DataExplorer/issues/134): `create_report()` now writes relative figure paths for GitHub Markdown output (`github_document`).
