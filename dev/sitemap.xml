@@ -9,9 +9,14 @@
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/DataExplorer-package.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/configure_report.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/create_report.html</loc></url>
+<url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-dateNames.html</loc></url>
+<url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-distributionPages.html</loc></url>
+<url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-dropDates.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-getAllMissing.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-getPageLayout.html</loc></url>
+<url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-groupBy.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-ignoreCat.html</loc></url>
+<url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-isDate.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dot-lapply.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/drop_columns.html</loc></url>
 <url><loc>http://boxuancui.github.io/DataExplorer/dev/reference/dummify.html</loc></url>

@@ -24,6 +24,7 @@ for this document. If you have not installed the package, please do the
 following:
 
 ``` r
+
 install.packages("nycflights13")
 library(nycflights13)
 ```
@@ -40,6 +41,7 @@ If you want to quickly visualize the structure of all, you may do the
 following:
 
 ``` r
+
 library(DataExplorer)
 data_list <- list(airlines, airports, flights, planes, weather)
 plot_str(data_list)
@@ -53,6 +55,7 @@ Now let’s merge all tables together for a more robust dataset for later
 sections.
 
 ``` r
+
 merge_airlines <- merge(flights, airlines, by = "carrier", all.x = TRUE)
 merge_planes <- merge(merge_airlines, planes, by = "tailnum", all.x = TRUE, suffixes = c("_flights", "_planes"))
 merge_airports_origin <- merge(merge_planes, airports, by.x = "origin", by.y = "faa", all.x = TRUE, suffixes = c("_carrier", "_origin"))
@@ -68,6 +71,7 @@ are usually applied.
 To get introduced to your newly created dataset:
 
 ``` r
+
 introduce(final_data)
 ```
 
@@ -86,6 +90,7 @@ introduce(final_data)
 To visualize the table above (with some light analysis):
 
 ``` r
+
 plot_intro(final_data)
 ```
 
@@ -107,6 +112,7 @@ Real-world data is messy, and you can simply use `plot_missing` function
 to visualize missing profile for each feature.
 
 ``` r
+
 plot_missing(final_data)
 ```
 
@@ -117,6 +123,7 @@ informative. Looks like we have found the culprit for the 0.3% complete
 rows. Let’s drop it:
 
 ``` r
+
 final_data <- drop_columns(final_data, "speed")
 ```
 
@@ -130,13 +137,13 @@ Note: You may store the missing data profile with
 To visualize frequency distributions for all discrete features:
 
 ``` r
+
 plot_bar(final_data)
 ```
 
-    ## 5 columns ignored with more than 50 categories.
+    ## 4 columns ignored with more than 50 categories.
     ## dest: 105 categories
     ## tailnum: 4044 categories
-    ## time_hour: 6936 categories
     ## model: 128 categories
     ## name: 102 categories
 
@@ -153,6 +160,7 @@ identify the following duplications:
 Let’s clean it up and look at the **manufacturer** distribution again:
 
 ``` r
+
 final_data[which(final_data$manufacturer == "AIRBUS INDUSTRIE"),]$manufacturer <- "AIRBUS"
 final_data[which(final_data$manufacturer == "CANADAIR LTD"),]$manufacturer <- "CANADAIR"
 final_data[which(final_data$manufacturer %in% c("MCDONNELL DOUGLAS AIRCRAFT CO", "MCDONNELL DOUGLAS CORPORATION")),]$manufacturer <- "MCDONNELL DOUGLAS"
@@ -166,6 +174,7 @@ Feature **dst_origin**, **tzone_origin**, **year_flights** and
 **tz_origin** contains only 1 value, so we should drop them:
 
 ``` r
+
 final_data <- drop_columns(final_data, c("dst_origin", "tzone_origin", "year_flights", "tz_origin"))
 ```
 
@@ -174,13 +183,13 @@ distribution. For example, to look at discrete features by
 **arr_delay**:
 
 ``` r
+
 plot_bar(final_data, with = "arr_delay")
 ```
 
-    ## 5 columns ignored with more than 50 categories.
+    ## 4 columns ignored with more than 50 categories.
     ## dest: 105 categories
     ## tailnum: 4044 categories
-    ## time_hour: 6936 categories
     ## model: 128 categories
     ## name: 102 categories
 
@@ -192,13 +201,13 @@ frequency distribution.
 You may choose to break out all frequencies by a discrete variable:
 
 ``` r
+
 plot_bar(final_data, by = "origin")
 ```
 
-    ## 5 columns ignored with more than 50 categories.
+    ## 4 columns ignored with more than 50 categories.
     ## dest: 105 categories
     ## tailnum: 4044 categories
-    ## time_hour: 6936 categories
     ## model: 128 categories
     ## name: 102 categories
 
@@ -206,45 +215,65 @@ plot_bar(final_data, by = "origin")
 
 #### Histograms & Density Estimates
 
-To visualize distributions for all continuous features:
+To visualize distributions for all continuous and date features:
 
 ``` r
+
 plot_histogram(final_data)
 ```
 
-![](dataexplorer-intro_files/figure-html/eda-plot-histogram-1.png)![](dataexplorer-intro_files/figure-html/eda-plot-histogram-2.png)![](dataexplorer-intro_files/figure-html/eda-plot-histogram-3.png)
+![](dataexplorer-intro_files/figure-html/eda-plot-histogram-1.png)![](dataexplorer-intro_files/figure-html/eda-plot-histogram-2.png)![](dataexplorer-intro_files/figure-html/eda-plot-histogram-3.png)![](dataexplorer-intro_files/figure-html/eda-plot-histogram-4.png)
 
-Immediately, you could observe that there are datetime features to be
-further treated, e.g., concatenating year, month and day to form date,
-and/or adding hour and minute to form datetime.
+Date and date-time features, such as **time_hour**, are shown on their
+own page with a calendar axis. You could also observe that there are
+other datetime features to be further treated, e.g., concatenating year,
+month and day to form date, and/or adding hour and minute to form
+datetime.
 
 For the purpose of this vignette, I will not go deep into the analytical
-tasks. However, we should treat the following features based on the
+tasks. However, we should treat the following feature based on the
 output of the histograms.
 
 - Set **flight** to categorical, since that is the flight number with no
   mathematical meaning:
 
 ``` r
+
 final_data <- update_columns(final_data, "flight", as.factor)
 ```
 
-- Remove **year_flights** and **tz_origin** since there is only one
-  value:
-
-``` r
-final_data <- drop_columns(final_data, c("year_flights", "tz_origin"))
-```
-
 You may also view the histogram and the density estimates for all
-continuous features broken down by another feature (discrete or
-continuous).
+continuous and date features broken down by another feature (discrete,
+continuous or date).
 
 ``` r
+
 plot_density(final_data, by = "origin")
 ```
 
-![](dataexplorer-intro_files/figure-html/eda-plot-density-1.png)![](dataexplorer-intro_files/figure-html/eda-plot-density-2.png)![](dataexplorer-intro_files/figure-html/eda-plot-density-3.png)
+![](dataexplorer-intro_files/figure-html/eda-plot-density-1.png)![](dataexplorer-intro_files/figure-html/eda-plot-density-2.png)![](dataexplorer-intro_files/figure-html/eda-plot-density-3.png)![](dataexplorer-intro_files/figure-html/eda-plot-density-4.png)
+
+#### Dates and Date-Times
+
+**DataExplorer** treats Date and date-time (`POSIXct`) features as time,
+not as categories:
+
+- `plot_histogram` and `plot_density` show them on their own page with a
+  calendar axis, like **time_hour** above.
+- A date `by` is split into 5 equal time periods, the same way a
+  continuous `by` is split into 5 ranges.
+- `plot_bar` leaves them out, and so do `plot_correlation` and
+  `plot_prcomp`, instead of treating each timestamp as a category.
+
+For example, the hourly **weather** data shows the seasons when each
+feature is broken down by **time_hour**:
+
+``` r
+
+plot_boxplot(weather[, c("time_hour", "temp", "dewp", "humid", "pressure")], by = "time_hour")
+```
+
+![](dataexplorer-intro_files/figure-html/eda-plot-boxplot-date-1.png)
 
 #### QQ Plot
 
@@ -258,6 +287,7 @@ Note: The function will take a long time with many observations, so you
 may choose to specify an appropriate `sampled_rows`:
 
 ``` r
+
 qq_data <- final_data[, c("arr_delay", "air_time", "distance", "seats")]
 
 plot_qq(qq_data, sampled_rows = 1000L)
@@ -269,6 +299,7 @@ From the chart, **air_time**, **distance** and **seats** seems skewed on
 both tails. Let’s apply a simple log transformation and plot them again.
 
 ``` r
+
 log_qq_data <- update_columns(qq_data, 2:4, function(x) log(x + 1))
 
 plot_qq(log_qq_data[, 2:4], sampled_rows = 1000L)
@@ -280,6 +311,7 @@ The distribution looks better now! If necessary, you may also view the
 QQ plot by another feature:
 
 ``` r
+
 qq_data <- final_data[, c("name_origin", "arr_delay", "air_time", "distance", "seats")]
 
 plot_qq(qq_data, by = "name_origin", sampled_rows = 1000L)
@@ -292,13 +324,13 @@ plot_qq(qq_data, by = "name_origin", sampled_rows = 1000L)
 To visualize correlation heatmap for all non-missing features:
 
 ``` r
+
 plot_correlation(na.omit(final_data), maxcat = 5L)
-## 11 features with more than 5 categories ignored!
+## 10 features with more than 5 categories ignored!
 ## dest: 100 categories
 ## tailnum: 3246 categories
 ## carrier: 16 categories
 ## flight: 3773 categories
-## time_hour: 6642 categories
 ## name_carrier: 16 categories
 ## manufacturer: 24 categories
 ## model: 121 categories
@@ -312,6 +344,7 @@ plot_correlation(na.omit(final_data), maxcat = 5L)
 You may also choose to visualize only discrete/continuous features with:
 
 ``` r
+
 plot_correlation(na.omit(final_data), type = "c")
 plot_correlation(na.omit(final_data), type = "d")
 ```
@@ -323,6 +356,7 @@ PCA works better with cleaner data. To perform and visualize PCA on some
 selected features:
 
 ``` r
+
 pca_df <- na.omit(final_data[, c("origin", "dep_delay", "arr_delay", "air_time", "year_planes", "seats")])
 
 plot_prcomp(pca_df, variance_cap = 0.9, nrow = 2L, ncol = 2L)
@@ -380,6 +414,7 @@ may visualize the distribution of all continuous features based on
 arrival delays with a boxplot:
 
 ``` r
+
 ## Reduce data size for demo purpose
 arr_delay_df <- final_data[, c("arr_delay", "month", "day", "hour", "minute", "dep_delay", "distance", "year_planes", "seats")]
 
@@ -399,6 +434,7 @@ or generate more hypotheses.
 An alternative visualization is scatterplot. For example:
 
 ``` r
+
 arr_delay_df2 <- final_data[, c("arr_delay", "dep_time", "dep_delay", "arr_time", "air_time", "distance", "year_planes", "seats")]
 
 plot_scatterplot(arr_delay_df2, by = "arr_delay", sampled_rows = 1000L)
@@ -418,12 +454,14 @@ static image.
 To use this feature, install the **plotly** package:
 
 ``` r
+
 install.packages("plotly")
 ```
 
 **Basic usage**: Simply pass `plotly = TRUE` to any plot function:
 
 ``` r
+
 plot_bar(final_data, plotly = TRUE)
 ```
 
@@ -435,6 +473,7 @@ categories on and off via the legend.
 distributions overlap or have long tails:
 
 ``` r
+
 plot_histogram(final_data, plotly = TRUE)
 ```
 
@@ -448,6 +487,7 @@ version lets you hover over individual cells to see the exact variable
 pair and correlation coefficient:
 
 ``` r
+
 plot_correlation(final_data, plotly = TRUE)
 ```
 
@@ -472,6 +512,29 @@ there are known limitations:
 - **PDF reports**: The `plotly` option only applies to HTML output. When
   generating PDF reports, static **ggplot2** plots are always used
   regardless of the `plotly` argument.
+
+#### Presentations
+
+When there are more features than fit on one page, plot functions draw
+several pages, and slide formats (e.g., `ioslides_presentation`,
+`beamer_presentation`) put every page on the same slide. Each function
+also returns its pages, so you can give every page its own slide:
+
+```` markdown
+```{r, include = FALSE}
+histograms <- plot_histogram(final_data)
+```
+
+```{r, echo = FALSE, results = "asis"}
+for (page in histograms) {
+  cat("\n\n## Histograms\n\n")
+  print(page)
+}
+```
+````
+
+The first chunk draws nothing (`include = FALSE`) and keeps the pages.
+The second starts a new slide titled “Histograms” before each page.
 
 ## Feature Engineering
 
@@ -501,6 +564,7 @@ discrete values will be set to that string. If you supply both, both
 types will be set.
 
 ``` r
+
 ## Return data.frame
 final_df <- set_missing(final_data, list(0L, "unknown"))
 ## Column [dep_time]: Set 8255 missing values to 0
@@ -530,6 +594,7 @@ plot_missing(final_df)
 
 ``` r
 
+
 ## Update data.table by reference
 # library(data.table)
 # final_dt <- data.table(final_data)
@@ -549,6 +614,7 @@ long tail to another category. We could try with bottom 20% (by count)
 first:
 
 ``` r
+
 group_category(data = final_data, feature = "manufacturer", threshold = 0.2)
 ##   manufacturer   cnt       pct   cum_pct
 ## 1       AIRBUS 88193 0.2618744 0.2618744
@@ -561,6 +627,7 @@ AIRBUS, BOEING, EMBRAER, and OTHER. If you like this threshold, you may
 specify `update = TRUE` to update the original dataset:
 
 ``` r
+
 final_df <- group_category(data = final_data, feature = "manufacturer", threshold = 0.2, update = TRUE)
 plot_bar(final_df$manufacturer)
 ```
@@ -573,6 +640,7 @@ bucket the carrier with bottom 20% distance traveled, you may do the
 following:
 
 ``` r
+
 group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance")
 ##             name_carrier      cnt       pct   cum_pct
 ## 1  United Air Lines Inc. 89705524 0.2561422 0.2561422
@@ -585,6 +653,7 @@ Similarly, if you like it, you may add `update = TRUE` to update the
 original dataset.
 
 ``` r
+
 final_df <- group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance", update = TRUE)
 plot_bar(final_df$name_carrier)
 ```
@@ -599,6 +668,7 @@ structure, so that only eligible discrete features will be turned into
 binary format.
 
 ``` r
+
 plot_str(
   list(
     "original" = final_data,
@@ -633,6 +703,7 @@ can use `drop_columns` to quickly drop features. The function takes
 either names or column indices.
 
 ``` r
+
 identical(
   drop_columns(final_data, c("dst_dest", "tzone_dest")),
   drop_columns(final_data, c(36, 37))
@@ -648,6 +719,7 @@ different type, e.g., continuous to discrete. To quickly set all time
 related features to discrete:
 
 ``` r
+
 temporal_features <- c("month", "day", "hour", "minute", "tz_dest")
 final_data <- update_columns(final_data, temporal_features, as.factor)
 str(final_data[, c("month", "day", "hour", "minute", "tz_dest")])
@@ -663,6 +735,7 @@ You may also use this function to transform selected features with a
 customized function:
 
 ``` r
+
 bin_seat <- function(x) cut(x, breaks = c(0L, 50L, 100L, 150L, 200L, 500L))
 transformed_data <- update_columns(final_data, "seats", bin_seat)
 
@@ -678,6 +751,7 @@ the `create_report` function. It will run most of the EDA functions and
 output a html file.
 
 ``` r
+
 create_report(final_data)
 ```
 
@@ -686,6 +760,7 @@ variable (if applicable) to automate various bivariate analyses. For
 example,
 
 ``` r
+
 create_report(final_data, y = "arr_delay")
 ```
 
@@ -693,6 +768,7 @@ You may also generate a fully interactive HTML report with
 `plotly = TRUE`:
 
 ``` r
+
 create_report(final_data, y = "arr_delay", plotly = TRUE)
 ```
 
@@ -708,6 +784,7 @@ this function:
 To turn off a few sections and set a global theme:
 
 ``` r
+
 configure_report(
   add_plot_str = FALSE,
   add_plot_qq = FALSE,
@@ -764,9 +841,10 @@ configure_report(
 ```
 
 The output can be passed directly to `config` argument in
-`create_repot`, e.g.,
+`create_report`, e.g.,
 
 ``` r
+
 config <- configure_report(
   add_plot_str = FALSE,
   add_plot_qq = FALSE,
@@ -782,6 +860,7 @@ To configure the report without using `configure_report` function, you
 may edit the template below and pass it directly to `config` argument:
 
 ``` r
+
 config <- list(
   "introduce" = list(),
   "plot_intro" = list(),

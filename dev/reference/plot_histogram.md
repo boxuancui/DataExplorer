@@ -1,6 +1,7 @@
 # Plot histogram
 
-Plot histogram for each continuous feature
+Plot histogram for each continuous and date feature. Dates and
+date-times are shown on their own pages with calendar axes.
 
 ## Usage
 
@@ -30,8 +31,8 @@ plot_histogram(
 - by:
 
   feature name to be broken down by. If `NULL`, no grouping. If a
-  continuous feature, values are grouped into 5 equal ranges; otherwise
-  all categories of a discrete feature are used.
+  continuous or date feature, values are grouped into 5 equal ranges;
+  otherwise all categories of a discrete feature are used.
 
 - binary_as_factor:
 
@@ -44,9 +45,10 @@ plot_histogram(
 
 - scale_x:
 
-  scale of x axis. See
+  scale of x axis for continuous features. See
   [scale_x_continuous](https://ggplot2.tidyverse.org/reference/scale_continuous.html)
-  for all options. Default is `continuous`.
+  for all options. Default is `continuous`. Date features always use a
+  calendar axis.
 
 - title:
 
@@ -105,4 +107,13 @@ skew <- data.frame(replicate(4L, rbeta(1000, 1, 5000)))
 plot_histogram(skew, ncol = 2L)
 
 plot_histogram(skew, scale_x = "log10", ncol = 2L)
+
+
+# Dates are plotted on a calendar axis
+events <- data.frame(
+  amount = rlnorm(100),
+  date = as.Date("2025-01-01") + sample.int(365, 100, TRUE)
+)
+plot_histogram(events)
+
 ```

@@ -31,9 +31,9 @@ plot_boxplot(
 
 - by:
 
-  feature name to be broken down by. If selecting a continuous feature,
-  boxplot will be grouped by 5 equal ranges, otherwise, all existing
-  categories for a discrete feature.
+  feature name to be broken down by. If selecting a continuous or date
+  feature, boxplot will be grouped by 5 equal ranges, otherwise, all
+  existing categories for a discrete feature.
 
 - binary_as_factor:
 

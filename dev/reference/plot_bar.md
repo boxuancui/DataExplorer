@@ -37,7 +37,8 @@ plot_bar(
 
 - by:
 
-  discrete feature name to be broken down by.
+  discrete or date feature name to be broken down by. A date feature is
+  grouped into 5 equal time periods.
 
 - by_position:
 
@@ -96,6 +97,9 @@ invisibly return the named list of ggplot objects
 
 If a discrete feature contains more categories than `maxcat` specifies,
 it will not be passed to the plotting function.
+
+Date and date-time features are not plotted as bars. See
+[plot_histogram](http://boxuancui.github.io/DataExplorer/dev/reference/plot_histogram.md).
 
 ## Examples
 

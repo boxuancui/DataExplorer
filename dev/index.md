@@ -31,6 +31,7 @@ data and extracting insights.
 The package can be installed directly from CRAN.
 
 ``` r
+
 install.packages("DataExplorer")
 ```
 
@@ -39,6 +40,7 @@ However, the latest stable version (if any) could be found on
 `devtools` package.
 
 ``` r
+
 if (!require(devtools)) install.packages("devtools")
 devtools::install_github("boxuancui/DataExplorer")
 ```
@@ -48,6 +50,7 @@ version](https://github.com/boxuancui/DataExplorer/tree/develop), you
 may install the develop branch.
 
 ``` r
+
 if (!require(devtools)) install.packages("devtools")
 devtools::install_github("boxuancui/DataExplorer", ref = "develop")
 ```
@@ -66,6 +69,7 @@ To get a report for the
 dataset:
 
 ``` r
+
 library(DataExplorer)
 create_report(airquality)
 ```
@@ -75,6 +79,7 @@ To get a report for the
 dataset with response variable **price**:
 
 ``` r
+
 library(ggplot2)
 create_report(diamonds, y = "price")
 ```
@@ -85,6 +90,7 @@ Instead of running `create_report`, you may also run each function
 individually for your analysis, e.g.,
 
 ``` r
+
 ## View basic description for airquality data
 introduce(airquality)
 ```
@@ -102,6 +108,7 @@ introduce(airquality)
 | memory_usage         | 6,376 |
 
 ``` r
+
 ## Plot basic description for airquality data
 plot_intro(airquality)
 ```
@@ -109,6 +116,7 @@ plot_intro(airquality)
 ![](reference/figures/README-plot-intro-1.png)
 
 ``` r
+
 ## View missing value distribution for airquality data
 plot_missing(airquality)
 ```
@@ -116,6 +124,7 @@ plot_missing(airquality)
 ![](reference/figures/README-plot-missing-1.png)
 
 ``` r
+
 ## Left: frequency distribution of all discrete variables
 plot_bar(diamonds)
 ## Right: `price` distribution of all discrete variables
@@ -125,6 +134,7 @@ plot_bar(diamonds, with = "price")
 ![](reference/figures/README-plot-bar-1.png)
 
 ``` r
+
 ## View frequency distribution by a discrete variable
 plot_bar(diamonds, by = "cut")
 ```
@@ -132,6 +142,7 @@ plot_bar(diamonds, by = "cut")
 ![](reference/figures/README-plot-bar-by-1.png)
 
 ``` r
+
 ## View histogram of all continuous variables
 plot_histogram(diamonds)
 ```
@@ -139,6 +150,7 @@ plot_histogram(diamonds)
 ![](reference/figures/README-plot-histogram-1.png)
 
 ``` r
+
 ## View histogram of all continuous variables
 plot_histogram(diamonds, by = "cut")
 ```
@@ -146,6 +158,7 @@ plot_histogram(diamonds, by = "cut")
 ![](reference/figures/README-plot-histogram-by-1.png)
 
 ``` r
+
 ## View estimated density distribution of all continuous variables
 plot_density(diamonds)
 ```
@@ -153,6 +166,7 @@ plot_density(diamonds)
 ![](reference/figures/README-plot-density-1.png)
 
 ``` r
+
 ## View quantile-quantile plot of all continuous variables
 plot_qq(diamonds)
 ```
@@ -160,6 +174,7 @@ plot_qq(diamonds)
 ![](reference/figures/README-plot-qq-1.png)
 
 ``` r
+
 ## View quantile-quantile plot of all continuous variables by feature `cut`
 plot_qq(diamonds, by = "cut")
 ```
@@ -167,6 +182,7 @@ plot_qq(diamonds, by = "cut")
 ![](reference/figures/README-plot-qq-cut-1.png)
 
 ``` r
+
 ## View overall correlation heatmap
 plot_correlation(diamonds)
 ```
@@ -174,6 +190,7 @@ plot_correlation(diamonds)
 ![](reference/figures/README-plot_correlation-1.png)
 
 ``` r
+
 ## View bivariate continuous distribution based on `cut`
 plot_boxplot(diamonds, by = "cut")
 ```
@@ -181,6 +198,7 @@ plot_boxplot(diamonds, by = "cut")
 ![](reference/figures/README-plot_boxplot-1.png)
 
 ``` r
+
 ## Scatterplot `price` with all other continuous features
 plot_scatterplot(split_columns(diamonds)$continuous, by = "price", sampled_rows = 1000L)
 ```
@@ -188,6 +206,7 @@ plot_scatterplot(split_columns(diamonds)$continuous, by = "price", sampled_rows 
 ![](reference/figures/README-plot_scatterplot-1.png)
 
 ``` r
+
 ## Visualize principal component analysis
 plot_prcomp(diamonds, maxcat = 5L)
 ```
@@ -200,11 +219,53 @@ plot_prcomp(diamonds, maxcat = 5L)
 
 ![](reference/figures/README-plot_prcomp-1.png)![](reference/figures/README-plot_prcomp-2.png)
 
+#### Dates
+
+Date and date-time columns are treated as time, not as categories.
+`plot_histogram` and `plot_density` show them on their own page with a
+calendar axis, and a date `by` is split into 5 equal time periods:
+
+``` r
+
+## View every economic indicator over 5 periods of time
+plot_boxplot(economics, by = "date")
+```
+
+![](reference/figures/README-plot-boxplot-date-1.png)
+
+`plot_bar`, `plot_correlation` and `plot_prcomp` leave date columns out.
+
+#### Interactive Plots
+
+All plotting functions support `plotly = TRUE` to generate interactive
+charts (requires the [plotly](https://plotly.com/r/) package). Hover,
+zoom, and pan to explore your data:
+
+``` r
+
+plot_histogram(diamonds, plotly = TRUE)
+```
+
+You can also generate a fully interactive HTML report:
+
+``` r
+
+create_report(diamonds, y = "price", plotly = TRUE)
+```
+
+**Note:** The plotly conversion relies on
+[`plotly::ggplotly()`](https://rdrr.io/pkg/plotly/man/ggplotly.html),
+which has known limitations with `geom_label` and `facet_wrap` (some
+labels or facet panels may not render correctly). See the
+[vignette](https://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.html)
+for details.
+
 #### Feature Engineering
 
 To make quick updates to your data:
 
 ``` r
+
 ## Group bottom 20% `clarity` by frequency
 group_category(diamonds, feature = "clarity", threshold = 0.2, update = TRUE)
 
