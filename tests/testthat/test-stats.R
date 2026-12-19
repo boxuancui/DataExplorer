@@ -131,3 +131,80 @@ test_that("introduce is the intro statistics in the input's class", {
   expect_identical(class(out), "data.frame")
   expect_equal(data.table(out), s$tables$intro)
 })
+
+test_that(".stats_bar counts each category", {
+  dt <- data.table(g = c("a", "a", "b"))
+  s <- .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), with = NULL, by = NULL, maxcat = 50)
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "bar")
+  expect_named(s$tables, c("counts", "ignored", "features"))
+  counts <- s$tables$counts
+  expect_named(counts, c("variable", "value", "frequency"))
+  expect_identical(as.character(counts$variable), c("g", "g"))
+  expect_identical(counts$value, c("a", "b"))
+  expect_identical(counts$frequency, c(2L, 1L))
+  expect_identical(nrow(s$tables$ignored), 0L)
+  expect_identical(s$tables$features$feature, "g")
+  expect_identical(s$notes, character())
+})
+
+test_that(".stats_bar sums `with` and breaks down by `by`", {
+  dt <- data.table(g = c("a", "a", "b", "b"), h = c("x", "y", "x", "x"), v = c(1, 2, 5, NA))
+  meta <- .col_meta(dt, binary_as_factor = TRUE)
+  with_v <- .stats_bar(dt, meta, with = "v", by = NULL, maxcat = 50)$tables$counts
+  expect_identical(with_v[variable == "g", frequency], c(3, 5))
+  by_h <- .stats_bar(dt, meta, with = NULL, by = "h", maxcat = 50)
+  expect_named(by_h$tables$counts, c("variable", "value", "h", "frequency"))
+  expect_identical(by_h$tables$counts$frequency, c(1L, 1L, 2L))
+  ## `by` keeps its page slot, as it always has
+  expect_identical(by_h$tables$features$feature, c("g", "h"))
+})
+
+test_that(".stats_bar ignores features above maxcat, with today's message as a note", {
+  dt <- data.table(g = letters[1:3], h = c("x", "x", "y"))
+  s <- .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), with = NULL, by = NULL, maxcat = 2)
+  expect_identical(s$tables$ignored, data.table(name = "g", categories = 3))
+  expect_identical(s$tables$features$feature, "h")
+  expect_identical(s$notes, "1 columns ignored with more than 2 categories.\ng: 3 categories\n")
+  expect_message(
+    .with_notes(.stats_bar(dt, .col_meta(dt), with = NULL, by = NULL, maxcat = 2), quote(plot_bar(dt))),
+    "1 columns ignored with more than 2 categories.\ng: 3 categories\n\n", fixed = TRUE
+  )
+})
+
+test_that(".stats_bar skips data without discrete features, with today's messages", {
+  dt <- data.table(x = 1:3 + 0.5)
+  cnd <- tryCatch(.stats_bar(dt, .col_meta(dt), NULL, NULL, 50), error = identity)
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionMessage(cnd), "No discrete features found!")
+  dt <- data.table(g = letters[1:3])
+  cnd <- tryCatch(suppressMessages(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2)), error = identity)
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionMessage(cnd), "Note: All discrete features ignored! Nothing to plot!")
+  ## The note comes before the error
+  conds <- character()
+  try(withCallingHandlers(
+    .with_notes(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2), quote(plot_bar(dt))),
+    message = function(m) {conds <<- c(conds, "message"); invokeRestart("muffleMessage")},
+    error = function(e) conds <<- c(conds, class(e)[1])
+  ), silent = TRUE)
+  expect_identical(conds, c("message", "dataexplorer_skip"))
+})
+
+test_that("plot_bar errors keep their call", {
+  cnd <- tryCatch(plot_bar(data.frame(x = 1:3 + 0.5)), error = identity)
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionCall(cnd), quote(plot_bar(data.frame(x = 1:3 + 0.5))))
+  cnd <- tryCatch(plot_bar(iris, by = "nope"), error = identity)
+  expect_false(inherits(cnd, "dataexplorer_skip"))
+  expect_identical(conditionMessage(cnd), "nope is not found as a discrete feature!")
+  expect_identical(conditionCall(cnd), quote(plot_bar(iris, by = "nope")))
+})
+
+test_that("plot_bar coercion warnings for `with` keep their call", {
+  df <- data.frame(g = c("a", "b", "a"), v = c("1", "x", "2"))
+  w <- tryCatch(plot_bar(df, with = "v"), warning = identity)
+  expect_s3_class(w, "simpleWarning")
+  expect_identical(conditionMessage(w), "NAs introduced by coercion")
+  expect_identical(conditionCall(w), quote(plot_bar(df, with = "v")))
+})
