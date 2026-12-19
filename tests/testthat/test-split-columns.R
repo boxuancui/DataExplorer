@@ -74,3 +74,25 @@ test_that("test binary categories", {
   expect_setequal(names(df_output_true$discrete), c("a", "b", "c", "d", "e", "g", "h"))
   expect_setequal(names(df_output_true$continuous), "f")
 })
+
+test_that("all-missing columns are counted and left out of both feature types", {
+  dt <- data.table(
+    "a" = seq.int(10L),
+    "b" = rep(NA_character_, 10L),
+    "c" = rep(NA_integer_, 10L),
+    "d" = as.numeric(seq.int(10L)) / 3
+  )
+  for (input in list(dt, as.data.frame(dt))) {
+    out <- split_columns(input)
+    expect_equal(out$num_all_missing, 2L)
+    expect_equal(names(out$continuous), c("a", "d"))
+    expect_equal(out$num_continuous, 2L)
+    expect_equal(out$num_discrete, 0L)
+    expect_equal(ncol(out$discrete), 0L)
+  }
+  ## Partly missing columns are not all-missing
+  out <- split_columns(data.table("a" = c(1, NA), "b" = c(NA_character_, "x"), "c" = c(NA_real_, NA)))
+  expect_equal(out$num_all_missing, 1L)
+  expect_equal(names(out$continuous), "a")
+  expect_equal(names(out$discrete), "b")
+})

@@ -1,47 +1,79 @@
-dir_name <- getwd()
-file_name <- "testthat-report.html"
-file_dir <- file.path(dir_name, file_name)
+## Reports are rendered into temporary directories; create_report() always opens a browser (#225),
+## which render_manifest() replaces with a no-op. See helper-report.R.
+airquality_config <- list(
+  introduce = list(), plot_intro = list(), plot_missing = list(), plot_histogram = list(nrow = 1L, ncol = 2L)
+)
 
-test_that("test overall functionalities", {
+test_that("report 1: y = Species", {
   skip_on_cran()
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Species",
-                report_title = "1/6: Set y as Species", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Sepal.Length",
-                report_title = "2/6: Set y as Sepal.Length", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name,
-                config = list("introduce" = list(), "plot_prcomp" = list()),
-                report_title = "3/6: `introduce` & `plot_prcomp`", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Species",
-                config = list("plot_bar" = list("with" = "Sepal.Length"), "plot_prcomp" = list()),
-                report_title = "4/6: Set y as Species; `plot_bar` with Sepal.Length; `plot_prcomp`",
-                quiet = TRUE)
-  create_report(data.frame("a" = seq.int(5L), "b" = rep(NA, 5L)),
-                output_file = file_name, output_dir = dir_name,
-                config = list("plot_correlation" = list(), "plot_prcomp" = list()),
-                report_title = "5/6: Detect 0 complete rows", quiet = TRUE)
-  create_report(airquality, y = "Ozone", plotly = TRUE,
-                config = list(
-                    "introduce" = list(),
-                    "plot_intro" = list(),
-                    "plot_missing" = list(),
-                    "plot_histogram" = list(nrow = 1L, ncol = 2L)
-                ),
-                output_file = file_name, output_dir = dir_name,
-                report_title = "6/6: Test plotly", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, quiet = TRUE)
-  Sys.sleep(5)
-  expect_true(file.exists(file_dir))
-  expect_gte(file.info(file_dir)$size, 100000)
-  if (file.exists(file_dir)) expect_true(file.remove(file_dir))
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Species", report_title = "1/7: Set y as Species")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 2: y = Sepal.Length", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Sepal.Length", report_title = "2/7: Set y as Sepal.Length")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 3: introduce and plot_prcomp only", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, config = list(introduce = list(), plot_prcomp = list()),
+                       report_title = "3/7: `introduce` & `plot_prcomp`")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 4: y = Species, plot_bar with Sepal.Length, plot_prcomp", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Species",
+                       config = list(plot_bar = list(with = "Sepal.Length"), plot_prcomp = list()),
+                       report_title = "4/7: Set y as Species; `plot_bar` with Sepal.Length; `plot_prcomp`")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 5: 0 complete rows", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(data.frame(a = seq.int(5L), b = rep(NA, 5L)),
+                       config = list(plot_correlation = list(), plot_prcomp = list()),
+                       report_title = "5/7: Detect 0 complete rows")
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "Insufficient complete rows", all = FALSE)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 6: airquality with plotly", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(airquality, y = "Ozone", plotly = TRUE, config = airquality_config,
+                       report_title = "6/7: Test plotly")
+  expect_length(m$errors, 0)
+  expect_gt(m$plotly, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 7: default iris", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris)
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
 })
 
 test_that("test if non-existing y throws an error", {
   skip_on_cran()
+  withr::local_options(browser = function(url) invisible(url))
+  withr::local_dir(withr::local_tempdir())
   expect_error(create_report(iris, y = "abc"))
-  if (file.exists(file_dir)) file.remove(file_dir)
 })
-
-if (file.exists(file_dir)) file.remove(file_dir)
 
 test_that("GitHub Markdown reports use relative figure paths", {
   skip_on_cran()

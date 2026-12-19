@@ -21,11 +21,16 @@ test_that("test return object", {
 	expect_true(is_ggplot(plot_obj))
 })
 
-test_that("heatmap data keeps every pair of features in column order", {
+test_that("heatmap keeps every pair of features in column order", {
   dt <- data.frame("b" = c(1, 2, 3, 4, 5), "a" = c(2, 1, 4, 3, 5), "c" = c(5, 3, 1, 2, 4))
-  plot_data <- plot_correlation(dt)$data
-  expect_equal(levels(plot_data$Var1), c("b", "a", "c"))
-  expect_equal(levels(plot_data$Var2), c("b", "a", "c"))
-  expect_equal(nrow(plot_data), 9L)
-  expect_equal(plot_data$value[plot_data$Var1 == "a" & plot_data$Var2 == "b"], cor(dt$a, dt$b))
+  p <- plot_correlation(dt)
+  expect_equal(axis_labels(p, "x"), c("b", "a", "c"))
+  expect_equal(axis_labels(p, "y"), c("b", "a", "c"))
+  ## One tile and one printed coefficient per pair
+  tiles <- ggplot2::layer_data(p, 1L)
+  labels <- ggplot2::layer_data(p, 2L)
+  expect_equal(nrow(tiles), 9L)
+  expect_equal(nrow(labels), 9L)
+  ## Coefficient of a (x = 2) against b (y = 1)
+  expect_equal(as.numeric(labels$label[labels$x == 2 & labels$y == 1]), round(cor(dt$a, dt$b), 2))
 })

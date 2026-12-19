@@ -1,9 +1,3 @@
-## Facet labels of each page, in display order
-facet_names <- function(plots) {
-  lapply(plots, function(plot) {
-    as.character(ggplot2::ggplot_build(plot)$layout$layout$variable)
-  })
-}
 x_scale <- function(plot) ggplot2::ggplot_build(plot)$layout$panel_scales_x[[1]]
 
 n <- 300
@@ -40,21 +34,22 @@ test_that("bar charts leave dates out, and a date `by` is split into time period
   expect_silent(p <- plot_bar(d))
   expect_identical(facet_names(p), list(page_1 = "plan"))
   expect_silent(p <- plot_bar(d, by = "month"))
-  expect_identical(nlevels(p$page_1$data$month), 5L)
+  expect_identical(length(legend_levels(p$page_1)), 5L)
   expect_silent(p <- plot_bar(d, by = "ts"))
-  expect_identical(levels(p$page_1$data$ts)[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
-  expect_identical(nlevels(p$page_1$data$ts), 5L)
+  expect_identical(legend_levels(p$page_1)[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
+  expect_identical(length(legend_levels(p$page_1)), 5L)
   expect_error(plot_bar(d[c("signup", "ts")]), "No discrete features found!")
 })
 
 test_that("correlation and principal component analysis leave dates out", {
   features <- c("amount", "plan_free", "plan_pro", "plan_team")
   corr <- plot_correlation(d[c("amount", "plan", "month", "signup")])
-  expect_setequal(as.character(unique(corr$data$Var1)), features)
+  expect_setequal(axis_labels(corr, "x"), features)
+  expect_setequal(axis_labels(corr, "y"), features)
   corr_d <- plot_correlation(d[c("plan", "month")], type = "d")
-  expect_setequal(as.character(unique(corr_d$data$Var1)), features[-1])
+  expect_setequal(axis_labels(corr_d, "x"), features[-1])
   pca <- suppressWarnings(plot_prcomp(d[c("amount", "plan", "month", "signup")]))
-  expect_setequal(pca$page_1$data$Feature, features)
+  expect_setequal(axis_labels(pca$page_1, "y"), features)
   expect_error(plot_correlation(d[c("signup", "ts")]), "No continuous or discrete features found!")
   expect_error(plot_prcomp(d[c("signup", "ts")]), "No continuous or discrete features found!")
 })
@@ -94,7 +89,7 @@ test_that("date-times keep their own time zone", {
   for (tz in c("America/New_York", "Asia/Tokyo")) {
     ts <- as.POSIXct("2025-01-01", tz = tz) + (seq_len(n) - 1) * 3600
     ## Period labels are in local time
-    expect_identical(levels(DataExplorer:::.groupBy(ts))[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
+    expect_identical(legend_levels(plot_bar(data.frame(g = "u", ts = ts), by = "ts")$page_1)[1], "[2025-01-01 00:00:00,2025-01-03 11:48:00]")
     ## Axis breaks fall on local midnight
     scale <- x_scale(plot_histogram(data.frame(ts = ts))$page_1)
     breaks <- as.POSIXct(stats::na.omit(scale$get_breaks()), origin = "1970-01-01", tz = tz)

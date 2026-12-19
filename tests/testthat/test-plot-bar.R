@@ -34,3 +34,37 @@ test_that("test binary categories", {
   expect_silent(plot_bar(df, with = "a", binary_as_factor = FALSE))
   expect_error(plot_bar(df, by = "c"))
 })
+
+test_that("features above `maxcat` categories are reported and left out", {
+  dt <- data.frame(
+    a = factor(rep(1, 10)),
+    b = factor(rep(1:2, 5)),
+    c = factor(rep(1:5, 2)),
+    d = factor(1:10)
+  )
+  ignored_message <- function(maxcat) {
+    msg <- NULL
+    p <- withCallingHandlers(
+      plot_bar(dt, maxcat = maxcat),
+      message = function(m) {
+        msg <<- conditionMessage(m)
+        invokeRestart("muffleMessage")
+      }
+    )
+    list(message = msg, facets = facet_names(p))
+  }
+  out <- ignored_message(1L)
+  expect_identical(out$message, "3 columns ignored with more than 1 categories.\nb: 2 categories\nc: 5 categories\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = "a"))
+  out <- ignored_message(2L)
+  expect_identical(out$message, "2 columns ignored with more than 2 categories.\nc: 5 categories\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = c("a", "b")))
+  out <- ignored_message(5L)
+  expect_identical(out$message, "1 columns ignored with more than 5 categories.\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = c("a", "b", "c")))
+  ## Nothing to ignore
+  expect_silent(p <- plot_bar(dt, maxcat = 10L))
+  expect_identical(facet_names(p), list(page_1 = c("a", "b", "c", "d")))
+  ## Everything ignored
+  expect_error(suppressMessages(plot_bar(dt, maxcat = 0L)), "All discrete features ignored")
+})
