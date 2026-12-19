@@ -42,7 +42,8 @@ plot_missing <- function(data,
   ## Declare variable first to pass R CMD check
   num_missing <- pct_missing <- Band <- NULL
   ## Profile missing values
-  missing_value <- data.table(profile_missing(data))
+  input <- .as_dt(data)
+  missing_value <- .stats_missing(input$dt, .col_meta(input$dt))$tables$profile
   if (missing_only) missing_value <- missing_value[num_missing > 0]
   ## Sort group based on value
   group <- group[sort.list(unlist(group))]

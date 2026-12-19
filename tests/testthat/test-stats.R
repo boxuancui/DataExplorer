@@ -83,3 +83,25 @@ test_that(".stats_note is silent without .with_notes and returns its text", {
   expect_silent(out <- .stats_note("quiet"))
   expect_identical(out, "quiet")
 })
+
+test_that(".stats_missing profiles missing values per column", {
+  dt <- data.table(a = c(1, NA, 3), b = c(NA, NA, "x"), c = 1:3)
+  s <- .stats_missing(dt, .col_meta(dt))
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "missing")
+  expect_named(s$tables, "profile")
+  p <- s$tables$profile
+  expect_identical(as.character(p$feature), c("a", "b", "c"))
+  expect_identical(levels(p$feature), c("b", "a", "c"))
+  expect_identical(p$num_missing, c(1L, 2L, 0L))
+  expect_equal(p$pct_missing, c(1 / 3, 2 / 3, 0))
+  expect_identical(s$notes, character())
+  expect_null(s$skipped)
+})
+
+test_that("profile_missing is the missing statistics in the input's class", {
+  s <- .stats_missing(data.table(airquality), .col_meta(data.table(airquality)))
+  out <- profile_missing(airquality)
+  expect_identical(class(out), "data.frame")
+  expect_equal(data.table(out), s$tables$profile)
+})

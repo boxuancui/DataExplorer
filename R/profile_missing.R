@@ -11,18 +11,8 @@
 #' profile_missing(airquality)
 
 profile_missing <- function(data) {
-	## Declare variable first to pass R CMD check
-	feature <- num_missing <- pct_missing <- NULL
 	input <- .as_dt(data)
-	data <- input$dt
-	## Extract missing value distribution (counted here, not by .col_meta: with no columns sapply gives a list,
-	## and profile_missing has always stopped with an error)
-	missing_value <- data.table(
-		"feature" = names(data),
-		"num_missing" = sapply(data, function(x) {sum(is.na(x))})
-	)
-	missing_value[, feature := factor(feature, levels = feature[order(-rank(num_missing))])]
-	missing_value[, pct_missing := num_missing / nrow(data)][]
+	stats <- .stats_missing(input$dt, .col_meta(input$dt))
 	## Set data class back to original
-	input$restore(missing_value)
+	input$restore(stats$tables$profile)
 }
