@@ -32,6 +32,19 @@
 	list(plots = lapply(layout, function(i) build_page(features[i])), layout = layout)
 }
 
+#' Rows of one page
+#'
+#' Select the rows of long data whose \code{variable} is one of the page's features.
+#' The rows are computed outside \code{[}, so data.table never reads \code{features} as a column of the same name.
+#' @param dt long data.table with a \code{variable} column.
+#' @param features features of the page.
+#' @return the matching rows of \code{dt}.
+#' @noRd
+.page_rows <- function(dt, features) {
+	rows <- dt[["variable"]] %in% features
+	dt[rows]
+}
+
 #' Present pages of plots
 #'
 #' Facet, title and theme each page, then draw it (or convert it to plotly).

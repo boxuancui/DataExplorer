@@ -59,7 +59,7 @@ plot_boxplot <- function(data, by,
   feature_names <- unique(dt2[["variable"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
-    base_plot <- ggplot(dt2[variable %in% features], aes(x = by_f, y = value)) +
+    base_plot <- ggplot(.page_rows(dt2, features), aes(x = by_f, y = value)) +
       do.call("geom_boxplot", geom_boxplot_args) +
       do.call(paste0("scale_y_", scale_y), list()) +
       coord_flip() +

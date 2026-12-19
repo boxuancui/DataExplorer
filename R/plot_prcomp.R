@@ -91,7 +91,7 @@ plot_prcomp <- function(data,
   feature_names <- rotation_dt[["Feature"]]
   ## Create list of ggplot objects
   pages <- .paginate(paste0("PC", seq_len(ncol(rotation_dt) - 1L)), nrow, ncol, function(features) {
-    ggplot(melt_rotation_dt[variable %in% features], aes(x = Feature, y = value)) +
+    ggplot(.page_rows(melt_rotation_dt, features), aes(x = Feature, y = value)) +
       geom_bar(stat = "identity") +
       coord_flip() +
       ylab("Relative Importance")

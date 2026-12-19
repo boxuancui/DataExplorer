@@ -70,7 +70,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   feature_names <- unique(dt[["variable"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
-    base_plot <- ggplot(dt[variable %in% features], aes(x = .data[[by]], y = .data[["value"]])) +
+    base_plot <- ggplot(.page_rows(dt, features), aes(x = .data[[by]], y = .data[["value"]])) +
       do.call("geom_point", geom_point_args) +
       coord_flip() +
       xlab(by)

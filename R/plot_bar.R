@@ -97,10 +97,10 @@ plot_bar <- function(data, with = NULL,
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
     if (order_bar) {
-      base_plot <- ggplot(dt2[variable %in% features],
+      base_plot <- ggplot(.page_rows(dt2, features),
                           aes(x = reorder(facet_value, frequency), y = frequency))
     } else {
-      base_plot <- ggplot(dt2[variable %in% features], aes(x = value, y = frequency))
+      base_plot <- ggplot(.page_rows(dt2, features), aes(x = value, y = frequency))
     }
     if (is.null(by)) {
       base_plot2 <- base_plot +

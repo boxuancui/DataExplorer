@@ -61,11 +61,11 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## Create list of ggplot objects
   pages <- .paginate(feature_names[seq_len(nplots)], nrow, ncol, function(features) {
     if (is.null(by)) {
-      ggplot(dt2[variable %in% features], aes(sample = value)) +
+      ggplot(.page_rows(dt2, features), aes(sample = value)) +
         do.call("geom_qq", geom_qq_args) +
         do.call("geom_qq_line", geom_qq_line_args)
     } else {
-      ggplot(dt2[variable %in% features], aes(sample = value, color = group)) +
+      ggplot(.page_rows(dt2, features), aes(sample = value, color = group)) +
         do.call("geom_qq", geom_qq_args) +
         do.call("geom_qq_line", geom_qq_line_args)
     }

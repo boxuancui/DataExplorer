@@ -85,3 +85,17 @@ test_that(".check_parallel warns once per session, and only for TRUE", {
   expect_null(out)
   expect_no_warning(.check_parallel(TRUE))
 })
+
+test_that("pages keep their features when a column shares a name used in the page code", {
+  pdf(NULL)
+  on.exit(dev.off())
+  ## The old code read a column named `x` instead of the page indices; a column named `features` must not break pages either
+  for (by in c("x", "features", "rows")) {
+    d <- data.frame(a = 1:6, b = 6:1, c = c(2, 4, 1, 5, 3, 6), by = c(1, 2, 3, 1, 2, 3))
+    names(d)[4] <- by
+    out <- plot_scatterplot(d, by = by, nrow = 1L, ncol = 2L)
+    expect_identical(facet_names(out), list(page_1 = c("a", "b"), page_2 = "c"))
+  }
+  dt <- data.table::data.table(variable = c("p", "q", "r"), features = "zzz", rows = FALSE)
+  expect_identical(.page_rows(dt, c("p", "r"))$variable, c("p", "r"))
+})

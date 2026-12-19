@@ -76,7 +76,7 @@
 		} else {
 			do.call(paste0("scale_x_", scale_x), list())
 		}
-		.paginate(unique(dt[["variable"]]), nrow, ncol, function(features) FUN(dt[variable %in% features]) + x_scale)
+		.paginate(unique(dt[["variable"]]), nrow, ncol, function(features) FUN(.page_rows(dt, features)) + x_scale)
 	})
 	layout <- unlist(lapply(pages, "[[", "layout"), recursive = FALSE)
 	names(layout) <- paste("Page", seq_along(layout))
