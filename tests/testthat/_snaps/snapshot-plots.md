@@ -16,10 +16,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -94,10 +105,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -172,10 +194,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -250,10 +283,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -328,10 +372,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -406,10 +461,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -484,10 +550,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -562,10 +639,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -640,10 +728,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -718,10 +817,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -811,10 +921,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -889,10 +1010,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -967,10 +1099,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1045,10 +1188,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1123,10 +1277,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1201,10 +1366,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1279,10 +1455,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1357,10 +1544,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1435,10 +1633,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1513,10 +1722,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1591,10 +1811,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1669,10 +1900,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1747,10 +1989,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -1850,10 +2103,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -1929,10 +2193,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2008,10 +2283,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2087,10 +2373,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2166,10 +2463,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2245,10 +2553,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2324,10 +2643,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2403,10 +2733,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2482,10 +2823,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2561,10 +2913,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2640,10 +3003,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2719,10 +3093,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2786,10 +3171,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2865,10 +3261,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2959,10 +3366,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -2976,7 +3394,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "120", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 1 4 7 29 5", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 1 4 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 7 29 5", "c0a9b752936651a1194dbf23b88d602b"]
+                      "value": ["GeomBar", "120", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 1 4 7 29 5", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 1 4 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 7 29 5", "3bb4668fb571f07baa4fc23b084dc607"]
                     }
                   ]
                 },
@@ -3038,10 +3456,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3055,7 +3484,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "180", "1 8.24914 24.4138 86.2241 334 60.95", "0 1 4 5.25 31 4.85556", "-1.87931 8.06897 23.5776 84.6207 328.362 59.2603", "1.51724 8.63621 25.8276 88.1638 339.638 62.6397", "0 0 0 0 0 0", "0 1 4 5.25 31 4.85556", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 5.25 31 4.85556", "b63c393c9781357680252edaf54a04e6"]
+                      "value": ["GeomBar", "180", "1 8.24914 24.4138 86.2241 334 60.95", "0 1 4 5.25 31 4.85556", "-1.87931 8.06897 23.5776 84.6207 328.362 59.2603", "1.51724 8.63621 25.8276 88.1638 339.638 62.6397", "0 0 0 0 0 0", "0 1 4 5.25 31 4.85556", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 5.25 31 4.85556", "11ce560910da1c7c3f6ac45b01de5c50"]
                     }
                   ]
                 },
@@ -3117,10 +3546,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3134,7 +3574,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "210", "0.2 3.87629 6.35086 63.1293 3099 264.219", "0 1 11 59 586 66.6667", "0.177586 3.82759 6.29216 62.8341 3051.19 257.275", "0.222414 3.93444 6.40957 63.4246 3146.81 271.162", "0 0 0 0 0 0", "0 1 11 59 586 66.6667", "7", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 11 59 586 66.6667", "bbaffde210f955a1c9f0aa50456c9cf1"]
+                      "value": ["GeomBar", "210", "0.2 3.87629 6.35086 63.1293 3099 264.219", "0 1 11 59 586 66.6667", "0.177586 3.82759 6.29216 62.8341 3051.19 257.275", "0.222414 3.93444 6.40957 63.4246 3146.81 271.162", "0 0 0 0 0 0", "0 1 11 59 586 66.6667", "7", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 11 59 586 66.6667", "8051cc2ecbf87cf0b82c4d7f95004dd3"]
                     }
                   ]
                 },
@@ -3196,10 +3636,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3213,7 +3664,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "270", "1 4.0824 6.77586 28.025 472 58.6348", "0 0 0 1 15 1.06667", "0.87931 4.01027 6.68103 27.6198 465.088 57.227", "1.12069 4.13915 6.87069 28.4302 478.912 60.0427", "0 0 0 0 0 0", "0 0 0 1 15 1.06667", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "0 0 0 1 15 1.06667", "634438af946d20687a5f7bd80af49e46"]
+                      "value": ["GeomBar", "270", "1 4.0824 6.77586 28.025 472 58.6348", "0 0 0 1 15 1.06667", "0.87931 4.01027 6.68103 27.6198 465.088 57.227", "1.12069 4.13915 6.87069 28.4302 478.912 60.0427", "0 0 0 0 0 0", "0 0 0 1 15 1.06667", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "0 0 0 1 15 1.06667", "0cc2a91145dd3b172022619efea657cc"]
                     }
                   ]
                 },
@@ -3275,10 +3726,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3342,10 +3804,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3409,10 +3882,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3488,10 +3972,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3567,10 +4062,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3646,10 +4152,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3725,10 +4242,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3804,10 +4332,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3821,7 +4360,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "360", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 0 0 2 29 1.66667", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 0 0 2 29 1.66667", "4", "1 1 2 3 3 2", "3", "1", "0 0 0 2 29 1.66667", "148d517300ecdeb04ab4832e2f4c46df"]
+                      "value": ["GeomBar", "360", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 0 0 2 29 1.66667", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 0 0 2 29 1.66667", "4", "1 1 2 3 3 2", "3", "1", "0 0 0 2 29 1.66667", "7c66a76a98e1836c9a3bc58297cb78b6"]
                     }
                   ]
                 },
@@ -3883,10 +4422,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3950,10 +4500,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -3967,7 +4528,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "180", "20089 20167.5 20246.9 20327.3 20423 20247.2", "0 0 3 4 25 3.33333", "20083.2 20161.9 20241.5 20322 20417.2 20241.8", "20094.2 20173.1 20252.4 20332.6 20428.8 20252.7", "0 0 0 0 0 0", "0 0 3 4 25 3.33333", "2", "1 1 2 3 3 2", "3", "1", "0 0 3 4 25 3.33333", "9c8b41bba7ce17e6fa777f39120e8ced"]
+                      "value": ["GeomBar", "180", "20089 20167.5 20246.9 20327.3 20423 20247.2", "0 0 3 4 25 3.33333", "20083.2 20161.9 20241.5 20322 20417.2 20241.8", "20094.2 20173.1 20252.4 20332.6 20428.8 20252.7", "0 0 0 0 0 0", "0 0 3 4 25 3.33333", "2", "1 1 2 3 3 2", "3", "1", "0 0 3 4 25 3.33333", "ad5852052de52e2dcf0b4d39d2787f6e"]
                     }
                   ]
                 },
@@ -4017,10 +4578,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4034,7 +4606,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "180", "1735690000 1735960000 1736240000 1736510000 1736780000 1736240000", "2 3 3 4 4 3.33333", "1735670000 1735940000 1736220000 1736490000 1736770000 1736220000", "1735710000 1735980000 1736260000 1736530000 1736800000 1736260000", "0 0 0 0 0 0", "2 3 3 4 4 3.33333", "2", "1 1 2 3 3 2", "3", "1", "2 3 3 4 4 3.33333", "bfe86be94ad42925bf4c7fb070ae3892"]
+                      "value": ["GeomBar", "180", "1735690000 1735960000 1736240000 1736510000 1736780000 1736240000", "2 3 3 4 4 3.33333", "1735670000 1735940000 1736220000 1736490000 1736770000 1736220000", "1735710000 1735980000 1736260000 1736530000 1736800000 1736260000", "0 0 0 0 0 0", "2 3 3 4 4 3.33333", "2", "1 1 2 3 3 2", "3", "1", "2 3 3 4 4 3.33333", "6169d53c555c3681f67493fce0d65bf7"]
                     }
                   ]
                 },
@@ -4096,10 +4668,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4113,7 +4696,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "150", "0 3.86207 8 12.1379 16 8", "0 0 3 4 4 2", "-0.275862 3.58621 7.72414 11.8621 15.7241 7.72414", "0.275862 4.13793 8.27586 12.4138 16.2759 8.27586", "0 0 0 0 0 0", "0 0 3 4 4 2", "1", "1 2 3 4 5 3", "5", "1", "0 0 3 4 4 2", "df9d6db309aa17f12d569980e6cdcaa7"]
+                      "value": ["GeomBar", "150", "0 3.86207 8 12.1379 16 8", "0 0 3 4 4 2", "-0.275862 3.58621 7.72414 11.8621 15.7241 7.72414", "0.275862 4.13793 8.27586 12.4138 16.2759 8.27586", "0 0 0 0 0 0", "0 0 3 4 4 2", "1", "1 2 3 4 5 3", "5", "1", "0 0 3 4 4 2", "32ef687b6cc1c213505af946f9f9a00c"]
                     }
                   ]
                 },
@@ -4163,10 +4746,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4180,7 +4774,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "150", "20089 20169.6 20256 20342.4 20423 20256", "0 0 0 5 5 2", "20083.2 20163.9 20250.2 20336.6 20417.2 20250.2", "20094.8 20175.4 20261.8 20348.1 20428.8 20261.8", "0 0 0 0 0 0", "0 0 0 5 5 2", "1", "1 2 3 4 5 3", "5", "1", "0 0 0 5 5 2", "f29605cae23dd9d8ede1eca62f290125"]
+                      "value": ["GeomBar", "150", "20089 20169.6 20256 20342.4 20423 20256", "0 0 0 5 5 2", "20083.2 20163.9 20250.2 20336.6 20417.2 20250.2", "20094.8 20175.4 20261.8 20348.1 20428.8 20261.8", "0 0 0 0 0 0", "0 0 0 5 5 2", "1", "1 2 3 4 5 3", "5", "1", "0 0 0 5 5 2", "3fa90244e59534c0961924b6e2c5eac7"]
                     }
                   ]
                 },
@@ -4230,10 +4824,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4247,7 +4852,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "300", "1735690000 1735960000 1736240000 1736510000 1736780000 1736240000", "0 0 0 0 11 2", "1735670000 1735940000 1736220000 1736490000 1736770000 1736220000", "1735710000 1735980000 1736260000 1736530000 1736800000 1736260000", "0 0 0 0 0 0", "0 0 0 0 11 2", "2", "1 2 3 4 5 3", "5", "1", "0 0 0 0 11 2", "1d528beba66265afc01fc65255043630"]
+                      "value": ["GeomBar", "300", "1735690000 1735960000 1736240000 1736510000 1736780000 1736240000", "0 0 0 0 11 2", "1735670000 1735940000 1736220000 1736490000 1736770000 1736220000", "1735710000 1735980000 1736260000 1736530000 1736800000 1736260000", "0 0 0 0 0 0", "0 0 0 0 11 2", "2", "1 2 3 4 5 3", "5", "1", "0 0 0 0 11 2", "e64c31bfaa7e64d8ec888d38f090d689"]
                     }
                   ]
                 },
@@ -4309,10 +4914,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4326,7 +4942,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "720", "1 3.89655 9.2 38.425 472 65.2142", "0 0 0 0 12 0.355556", "0.87931 3.8578 8.93707 36.9013 465.088 63.639", "1.12069 3.97875 9.46293 39.9487 478.912 66.7894", "0 0 0 0 0 0", "0 0 0 0 12 0.355556", "8", "1 1 2 3 3 2", "3", "1", "0 0 0 0 12 0.355556", "cc27e5a4f75a91c1f925287ee9968323"]
+                      "value": ["GeomBar", "720", "1 3.89655 9.2 38.425 472 65.2142", "0 0 0 0 12 0.355556", "0.87931 3.8578 8.93707 36.9013 465.088 63.639", "1.12069 3.97875 9.46293 39.9487 478.912 66.7894", "0 0 0 0 0 0", "0 0 0 0 12 0.355556", "8", "1 1 2 3 3 2", "3", "1", "0 0 0 0 12 0.355556", "94fcdda1ca8cddfa2cc190a08cf72738"]
                     }
                   ]
                 },
@@ -4388,10 +5004,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4405,7 +5032,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "120", "-1 0.153844 0.458672 0.68129 0.897627 0.339046", "0 0 3 7 29 5", "-1.0241 0.132152 0.448488 0.675783 0.893073 0.32679", "-0.975898 0.175537 0.466337 0.685845 0.902182 0.351302", "0 0 0 0 0 0", "0 0 3 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 0 3 7 29 5", "5c769873a8bc1741329c395ef175b702"]
+                      "value": ["GeomBar", "120", "-1 0.153844 0.458672 0.68129 0.897627 0.339046", "0 0 3 7 29 5", "-1.0241 0.132152 0.448488 0.675783 0.893073 0.32679", "-0.975898 0.175537 0.466337 0.685845 0.902182 0.351302", "0 0 0 0 0 0", "0 0 3 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 0 3 7 29 5", "3362dba0455d260c12ff4eb908beb8d7"]
                     }
                   ]
                 },
@@ -4467,10 +5094,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4534,10 +5172,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4613,10 +5262,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4630,7 +5290,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "120", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 1 4 7 29 5", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 1 4 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 7 29 5", "c0a9b752936651a1194dbf23b88d602b"]
+                      "value": ["GeomBar", "120", "0.1 2.01379 3.42414 5.27759 7.9 3.6375", "0 1 4 7 29 5", "0.0586207 1.96121 3.35259 5.18578 7.83793 3.57586", "0.141379 2.10043 3.48966 5.35991 7.96207 3.69914", "0 0 0 0 0 0", "0 1 4 7 29 5", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "0 1 4 7 29 5", "3bb4668fb571f07baa4fc23b084dc607"]
                     }
                   ]
                 },
@@ -4707,10 +5367,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4724,7 +5395,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "2048", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "0 0 0 0 0 0", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 22.501 38.4922 58.889 159.252 44.8566", "129615877ee441a594e9ee29692dea25"]
+                      "value": ["GeomDensity", "2048", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "0 0 0 0 0 0", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 22.501 38.4922 58.889 159.252 44.8566", "7ecf0a03957a85c812eb76716e8642ee"]
                     }
                   ]
                 },
@@ -4786,10 +5457,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4803,7 +5485,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "3072", "1 8.39726 24.9824 86.5093 334 60.95", "0.000227467 0.00473757 0.0236682 0.051899 0.207613 0.0521665", "0 0 0 0 0 0", "0.000227467 0.00473757 0.0236682 0.051899 0.207613 0.0521665", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "0.0263862 0.645467 3.62124 7.94055 31.7648 7.94353", "b85655626bd1f3a4205090755f3844f5"]
+                      "value": ["GeomDensity", "3072", "1 8.39726 24.9824 86.5093 334 60.95", "0.000227467 0.00473757 0.0236682 0.051899 0.207613 0.0521665", "0 0 0 0 0 0", "0.000227467 0.00473757 0.0236682 0.051899 0.207613 0.0521665", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "0.0263862 0.645467 3.62124 7.94055 31.7648 7.94353", "f98e2b393590b7a70e78621809f6574f"]
                     }
                   ]
                 },
@@ -4865,10 +5547,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4882,7 +5575,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "4608", "1 4.07016 6.72896 28.025 472 58.6348", "0.000468243 0.0143258 0.120836 0.222799 0.675073 0.159319", "0 0 0 0 0 0", "0.000468243 0.0143258 0.120836 0.222799 0.675073 0.159319", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "0.0149838 0.458425 3.86676 7.12956 21.6023 5.09822", "9abaa826c143c5fd4b062c152c975ca6"]
+                      "value": ["GeomDensity", "4608", "1 4.07016 6.72896 28.025 472 58.6348", "0.000468243 0.0143258 0.120836 0.222799 0.675073 0.159319", "0 0 0 0 0 0", "0.000468243 0.0143258 0.120836 0.222799 0.675073 0.159319", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "0.0149838 0.458425 3.86676 7.12956 21.6023 5.09822", "7a036384488401b504e289908a28cd75"]
                     }
                   ]
                 },
@@ -4944,10 +5637,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -4961,7 +5665,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "512", "0 4 8 12 16 8", "0.0364055 0.0558414 0.0591265 0.0599698 0.060002 0.0564937", "0 0 0 0 0 0", "0.0364055 0.0558414 0.0591265 0.0599698 0.060002 0.0564937", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "10.9217 16.7524 17.738 17.9909 18.0006 16.9481", "77a6a25559129d49cc22cb710ae2f835"]
+                      "value": ["GeomDensity", "512", "0 4 8 12 16 8", "0.0364055 0.0558414 0.0591265 0.0599698 0.060002 0.0564937", "0 0 0 0 0 0", "0.0364055 0.0558414 0.0591265 0.0599698 0.060002 0.0564937", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "10.9217 16.7524 17.738 17.9909 18.0006 16.9481", "3a204ab53e24965c87eef09de6984fe5"]
                     }
                   ]
                 },
@@ -5011,10 +5715,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5028,7 +5743,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "1024", "20089 20167.9 20246.8 20325.7 20423 20247.2", "0.00169327 0.00271185 0.0027496 0.00332889 0.00333334 0.00288319", "0 0 0 0 0 0", "0.00169327 0.00271185 0.0027496 0.00332889 0.00333334 0.00288319", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "0.507982 0.813555 0.824879 0.998666 1 0.864958", "6e96c92a8479041a1ce2d4a8e50f1687"]
+                      "value": ["GeomDensity", "1024", "20089 20167.9 20246.8 20325.7 20423 20247.2", "0.00169327 0.00271185 0.0027496 0.00332889 0.00333334 0.00288319", "0 0 0 0 0 0", "0.00169327 0.00271185 0.0027496 0.00332889 0.00333334 0.00288319", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "0.507982 0.813555 0.824879 0.998666 1 0.864958", "695db988116532271c61a9b042aed144"]
                     }
                   ]
                 },
@@ -5078,10 +5793,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5095,7 +5821,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "1024", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "4.70354e-07 8.65817e-07 9.24715e-07 9.25923e-07 9.25926e-07 8.65027e-07", "0 0 0 0 0 0", "4.70354e-07 8.65817e-07 9.24715e-07 9.25923e-07 9.25926e-07 8.65027e-07", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "0.000141106 0.000259745 0.000277414 0.000277777 0.000277778 0.000259508", "984d716638cc163de85690239070410b"]
+                      "value": ["GeomDensity", "1024", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "4.70354e-07 8.65817e-07 9.24715e-07 9.25923e-07 9.25926e-07 8.65027e-07", "0 0 0 0 0 0", "4.70354e-07 8.65817e-07 9.24715e-07 9.25923e-07 9.25926e-07 8.65027e-07", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "0.000141106 0.000259745 0.000277414 0.000277777 0.000277778 0.000259508", "fef75a42f9e731ea552f436def1db103"]
                     }
                   ]
                 },
@@ -5157,10 +5883,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5174,7 +5911,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "a5bf71586ab477283b4eae1e61981e81"]
+                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "e32a9aa444eed462aaf32b987d80665b"]
                     }
                   ]
                 },
@@ -5236,10 +5973,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5253,7 +6001,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "a5bf71586ab477283b4eae1e61981e81"]
+                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "e32a9aa444eed462aaf32b987d80665b"]
                     }
                   ]
                 },
@@ -5315,10 +6063,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5332,7 +6091,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "512", "-0.835629 -0.227901 0.379826 0.987553 1.59528 0.379826", "0.116341 0.266817 0.363283 0.403052 0.445486 0.329508", "0 0 0 0 0 0", "0.116341 0.266817 0.363283 0.403052 0.445486 0.329508", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "1.16341 2.66817 3.63283 4.03052 4.45486 3.29508", "8dc7978ef1235be33585e8dfd5e8432e"]
+                      "value": ["GeomDensity", "512", "-0.835629 -0.227901 0.379826 0.987553 1.59528 0.379826", "0.116341 0.266817 0.363283 0.403052 0.445486 0.329508", "0 0 0 0 0 0", "0.116341 0.266817 0.363283 0.403052 0.445486 0.329508", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "1.16341 2.66817 3.63283 4.03052 4.45486 3.29508", "00fd4caaf01e5e8def38809b7d49d4c2"]
                     }
                   ]
                 },
@@ -5394,10 +6153,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5411,7 +6181,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "a5bf71586ab477283b4eae1e61981e81"]
+                      "value": ["GeomDensity", "512", "1 3.25 5.5 7.75 10 5.5", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "0 0 0 0 0 0", "0.0616002 0.0830825 0.0947351 0.0988604 0.0996809 0.0898242", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "0.616002 0.830825 0.947351 0.988604 0.996809 0.898242", "e32a9aa444eed462aaf32b987d80665b"]
                     }
                   ]
                 },
@@ -5473,10 +6243,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5490,7 +6271,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "6144", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0 1.02506e-10 0.0729756 0.509835 7.51951 0.313858", "0 0 0 0 0 0", "0 1.02506e-10 0.0729756 0.509835 7.51951 0.313858", "4", "1 1 2 3 3 2", "1", "3", "0 5.1253e-09 3.64878 25.4918 375.976 15.6929", "c9e78d40f9f05ade635fc45a93e0308b"]
+                      "value": ["GeomDensity", "6144", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0 1.02506e-10 0.0729756 0.509835 7.51951 0.313858", "0 0 0 0 0 0", "0 1.02506e-10 0.0729756 0.509835 7.51951 0.313858", "4", "1 1 2 3 3 2", "1", "3", "0 5.1253e-09 3.64878 25.4918 375.976 15.6929", "70117986294ef62b6bd9420f9aa3955e"]
                     }
                   ]
                 },
@@ -5552,10 +6333,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5569,7 +6361,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "1536", "0 4 8 12 16 8", "0.0340396 0.053738 0.0586364 0.0598949 0.0599975 0.0555097", "0 0 0 0 0 0", "0.0340396 0.053738 0.0586364 0.0598949 0.0599975 0.0555097", "1", "1 1 2 3 3 2", "1", "3", "3.40396 5.3738 5.86364 5.98949 5.99975 5.55097", "ecf41d1e10393fdd573938443ec147df"]
+                      "value": ["GeomDensity", "1536", "0 4 8 12 16 8", "0.0340396 0.053738 0.0586364 0.0598949 0.0599975 0.0555097", "0 0 0 0 0 0", "0.0340396 0.053738 0.0586364 0.0598949 0.0599975 0.0555097", "1", "1 1 2 3 3 2", "1", "3", "3.40396 5.3738 5.86364 5.98949 5.99975 5.55097", "cfedd5eb4e30aa6af882ab9ae4471e38"]
                     }
                   ]
                 },
@@ -5619,10 +6411,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5636,7 +6439,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "3072", "20089 20167.9 20246.8 20325.7 20423 20247.2", "0.000676651 0.00259361 0.0028567 0.00330651 0.00333333 0.0028357", "0 0 0 0 0 0", "0.000676651 0.00259361 0.0028567 0.00330651 0.00333333 0.0028357", "2", "1 1 2 3 3 2", "1", "3", "0.0676651 0.259361 0.28567 0.330651 0.333333 0.28357", "0f5d4d35da6bd014ab9921b325217828"]
+                      "value": ["GeomDensity", "3072", "20089 20167.9 20246.8 20325.7 20423 20247.2", "0.000676651 0.00259361 0.0028567 0.00330651 0.00333333 0.0028357", "0 0 0 0 0 0", "0.000676651 0.00259361 0.0028567 0.00330651 0.00333333 0.0028357", "2", "1 1 2 3 3 2", "1", "3", "0.0676651 0.259361 0.28567 0.330651 0.333333 0.28357", "e9370cf98c915d955384197ed133af88"]
                     }
                   ]
                 },
@@ -5686,10 +6489,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5703,7 +6517,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "3072", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "4.5704e-07 8.21127e-07 9.18516e-07 9.25782e-07 9.25925e-07 8.49654e-07", "0 0 0 0 0 0", "4.5704e-07 8.21127e-07 9.18516e-07 9.25782e-07 9.25925e-07 8.49654e-07", "2", "1 1 2 3 3 2", "1", "3", "4.5704e-05 8.21127e-05 9.18516e-05 9.25782e-05 9.25925e-05 8.49654e-05", "ac10bf83b09e1d4e9045e31e2c477845"]
+                      "value": ["GeomDensity", "3072", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "4.5704e-07 8.21127e-07 9.18516e-07 9.25782e-07 9.25925e-07 8.49654e-07", "0 0 0 0 0 0", "4.5704e-07 8.21127e-07 9.18516e-07 9.25782e-07 9.25925e-07 8.49654e-07", "2", "1 1 2 3 3 2", "1", "3", "4.5704e-05 8.21127e-05 9.18516e-05 9.25782e-05 9.25925e-05 8.49654e-05", "31a09291d46db6281fc72634df246b51"]
                     }
                   ]
                 },
@@ -5765,10 +6579,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5782,7 +6607,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "2560", "0 4 8 12 16 8", "0.0302516 0.0506559 0.054775 0.062602 0.0664297 0.0549595", "0 0 0 0 0 0", "0.0302516 0.0506559 0.054775 0.062602 0.0664297 0.0549595", "1", "1 2 3 4 5 3", "1", "5", "1.81509 3.03936 3.2865 3.75612 3.98578 3.29757", "f79fb44ea04028c751b0981461d49af4"]
+                      "value": ["GeomDensity", "2560", "0 4 8 12 16 8", "0.0302516 0.0506559 0.054775 0.062602 0.0664297 0.0549595", "0 0 0 0 0 0", "0.0302516 0.0506559 0.054775 0.062602 0.0664297 0.0549595", "1", "1 2 3 4 5 3", "1", "5", "1.81509 3.03936 3.2865 3.75612 3.98578 3.29757", "c3b299412cd1d7cc2fcc9994886c7c81"]
                     }
                   ]
                 },
@@ -5832,10 +6657,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5849,7 +6685,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "2560", "20089 20172.5 20256 20339.5 20423 20256", "0.00176877 0.00252803 0.00271349 0.00272871 0.00274708 0.00257895", "0 0 0 0 0 0", "0.00176877 0.00252803 0.00271349 0.00272871 0.00274708 0.00257895", "1", "1 2 3 4 5 3", "1", "5", "0.106126 0.151682 0.162809 0.163723 0.164825 0.154737", "98274fffae3a62539e9299ad285305f0"]
+                      "value": ["GeomDensity", "2560", "20089 20172.5 20256 20339.5 20423 20256", "0.00176877 0.00252803 0.00271349 0.00272871 0.00274708 0.00257895", "0 0 0 0 0 0", "0.00176877 0.00252803 0.00271349 0.00272871 0.00274708 0.00257895", "1", "1 2 3 4 5 3", "1", "5", "0.106126 0.151682 0.162809 0.163723 0.164825 0.154737", "74237d6105d90a81f69f835dac4a4381"]
                     }
                   ]
                 },
@@ -5899,10 +6735,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5916,7 +6763,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "5120", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "0 7.77198e-24 1.18092e-21 4.03328e-07 4.62958e-06 9.0946e-07", "0 0 0 0 0 0", "0 7.77198e-24 1.18092e-21 4.03328e-07 4.62958e-06 9.0946e-07", "2", "1 2 3 4 5 3", "1", "5", "0 4.66319e-22 7.08553e-20 2.41997e-05 0.000277775 5.45676e-05", "6bcbb4e601e46f1e05577b0d069c51e4"]
+                      "value": ["GeomDensity", "5120", "1735690000 1735970000 1736240000 1736510000 1736780000 1736240000", "0 7.77198e-24 1.18092e-21 4.03328e-07 4.62958e-06 9.0946e-07", "0 0 0 0 0 0", "0 7.77198e-24 1.18092e-21 4.03328e-07 4.62958e-06 9.0946e-07", "2", "1 2 3 4 5 3", "1", "5", "0 4.66319e-22 7.08553e-20 2.41997e-05 0.000277775 5.45676e-05", "0f02e56145e6bf00ccc21ab8a7998547"]
                     }
                   ]
                 },
@@ -5978,10 +6825,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -5995,7 +6853,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "12288", "1 3.90075 9.2 38.425 472 65.2142", "0 3.0571e-05 0.0281101 0.208726 2.6296 0.16433", "0 0 0 0 0 0", "0 3.0571e-05 0.0281101 0.208726 2.6296 0.16433", "8", "1 1 2 3 3 2", "1", "3", "0 0.000313212 0.304839 2.10113 36.8144 1.73456", "cffb07d9c800d6de8494910bfe4bce0e"]
+                      "value": ["GeomDensity", "12288", "1 3.90075 9.2 38.425 472 65.2142", "0 3.0571e-05 0.0281101 0.208726 2.6296 0.16433", "0 0 0 0 0 0", "0 3.0571e-05 0.0281101 0.208726 2.6296 0.16433", "8", "1 1 2 3 3 2", "1", "3", "0 0.000313212 0.304839 2.10113 36.8144 1.73456", "744491325f13b99fdea220e8c9784ba2"]
                     }
                   ]
                 },
@@ -6057,10 +6915,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6074,7 +6943,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "2048", "-1 0.149286 0.456829 0.682658 0.897627 0.339046", "0.150802 0.570678 1.33421 3.22296 7.36855 2.07508", "0 0 0 0 0 0", "0.150802 0.570678 1.33421 3.22296 7.36855 2.07508", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "22.6202 85.6016 200.132 483.444 1105.28 311.262", "65e1cb7bfd370d5a1e6cd428f10ffdde"]
+                      "value": ["GeomDensity", "2048", "-1 0.149286 0.456829 0.682658 0.897627 0.339046", "0.150802 0.570678 1.33421 3.22296 7.36855 2.07508", "0 0 0 0 0 0", "0.150802 0.570678 1.33421 3.22296 7.36855 2.07508", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "22.6202 85.6016 200.132 483.444 1105.28 311.262", "f57b61755f112a8b09ecd54088caffd1"]
                     }
                   ]
                 },
@@ -6136,10 +7005,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6153,7 +7033,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "1024", "2 3.20117 4.36008 6.09824 7.9 4.65", "0.0285972 0.136634 0.320597 0.39414 1.06168 0.340801", "0 0 0 0 0 0", "0.0285972 0.136634 0.320597 0.39414 1.06168 0.340801", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 20.4951 48.0895 59.121 159.252 51.1201", "330197db78b96425fc2c500b2204614f"]
+                      "value": ["GeomDensity", "1024", "2 3.20117 4.36008 6.09824 7.9 4.65", "0.0285972 0.136634 0.320597 0.39414 1.06168 0.340801", "0 0 0 0 0 0", "0.0285972 0.136634 0.320597 0.39414 1.06168 0.340801", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 20.4951 48.0895 59.121 159.252 51.1201", "3d7c2f72e13ff90707c246512357345a"]
                     }
                   ]
                 },
@@ -6203,10 +7083,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6220,7 +7111,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "1024", "0.1 1.21194 2.06556 3.94711 6.9 2.625", "0.0414263 0.162542 0.228046 0.383265 0.4975 0.257288", "0 0 0 0 0 0", "0.0414263 0.162542 0.228046 0.383265 0.4975 0.257288", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "6.21395 24.3814 34.2068 57.4897 74.625 38.5932", "2c419d92fc53c7e2ede21d4fe23623fb"]
+                      "value": ["GeomDensity", "1024", "0.1 1.21194 2.06556 3.94711 6.9 2.625", "0.0414263 0.162542 0.228046 0.383265 0.4975 0.257288", "0 0 0 0 0 0", "0.0414263 0.162542 0.228046 0.383265 0.4975 0.257288", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "6.21395 24.3814 34.2068 57.4897 74.625 38.5932", "60fd3786576862411eecc6b00de9c133"]
                     }
                   ]
                 },
@@ -6282,10 +7173,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6299,7 +7201,7 @@
                           "value": ["geom", "nrow", "x", "y", "ymin", "ymax", "PANEL", "group", "fill", "colour", "count", "md5"]
                         }
                       },
-                      "value": ["GeomDensity", "2048", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "0 0 0 0 0 0", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 22.501 38.4922 58.889 159.252 44.8566", "129615877ee441a594e9ee29692dea25"]
+                      "value": ["GeomDensity", "2048", "0.1 2.03875 3.41605 5.28425 7.9 3.6375", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "0 0 0 0 0 0", "0.0285972 0.150007 0.256614 0.392593 1.06168 0.299044", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "4.28957 22.501 38.4922 58.889 159.252 44.8566", "7ecf0a03957a85c812eb76716e8642ee"]
                     }
                   ]
                 },
@@ -6376,10 +7278,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6455,10 +7368,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6534,10 +7458,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6613,10 +7548,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6692,10 +7638,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6771,10 +7728,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6850,10 +7818,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -6929,10 +7908,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7008,10 +7998,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7087,10 +8088,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7154,10 +8166,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7233,10 +8256,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7327,10 +8361,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7344,7 +8389,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "69f3a833ba0452a60d7dde3a6f203fa7"]
+                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "567536466f6c1cd8c165d34f98190564"]
                     }
                   ]
                 },
@@ -7406,10 +8451,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7423,7 +8479,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "765", "1 18 31.5 63.25 168 42.1293", "1 8 16 80 334 58.1445", "5", "-1 -1 -1 -1 -1 -1", "1", "1", "c7cc452687f407fe434384e672c22347"]
+                      "value": ["GeomPoint", "765", "1 18 31.5 63.25 168 42.1293", "1 8 16 80 334 58.1445", "5", "-1 -1 -1 -1 -1 -1", "1", "1", "ca3571896a7d04cee76e59164fc95efb"]
                     }
                   ]
                 },
@@ -7485,10 +8541,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7502,7 +8569,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "18000", "326 2804 2878 2982 3099 2626.34", "1 5 39 96 237 54.9181", "9", "1 316.75 452 629 644 432.304", "1", "1", "b4626de2fb92cad8e4140118356d97d8"]
+                      "value": ["GeomPoint", "18000", "326 2804 2878 2982 3099 2626.34", "1 5 39 96 237 54.9181", "9", "1 316.75 452 629 644 432.304", "1", "1", "028c248d03688e4699ef1bf2e1ae0295"]
                     }
                   ]
                 },
@@ -7564,10 +8631,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7581,7 +8659,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "288", "10.4 15.425 19.2 22.8 33.9 20.0906", "0 2.58125 4 18.9 472 45.8656", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "562ff7972941c4d8f80763fe742316ed"]
+                      "value": ["GeomPoint", "288", "10.4 15.425 19.2 22.8 33.9 20.0906", "0 2.58125 4 18.9 472 45.8656", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "e4b3853045dabf67adf8dd1553111a93"]
                     }
                   ]
                 },
@@ -7631,10 +8709,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7710,10 +8799,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7789,10 +8889,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7806,7 +8917,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "1800", "20089 20163.8 20238.5 20313.2 20388 20238.5", "1 2 7 75.25 300 53.26", "6", "1 159 321 336 338 246.667", "1", "1", "327f7bae273fb6f710523f69eff6f5d7"]
+                      "value": ["GeomPoint", "1800", "20089 20163.8 20238.5 20313.2 20388 20238.5", "1 2 7 75.25 300 53.26", "6", "1 159 321 336 338 246.667", "1", "1", "3363f0313fcdbefaa5c81969d6c733ee"]
                     }
                   ]
                 },
@@ -7868,10 +8979,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7885,7 +9007,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "1 1 2 3 3 2", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "1 1 2 3 3 2", "1", "1", "d6daddce8eced3287ac91725f27cf0ae"]
+                      "value": ["GeomPoint", "600", "1 1 2 3 3 2", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "1 1 2 3 3 2", "1", "1", "05a2e2a685227f2aebffd3006af3c725"]
                     }
                   ]
                 },
@@ -7947,10 +9069,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -7964,7 +9097,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "18000", "1 3 4 5 5 3.7665", "1 13 51 125 365 74.4156", "9", "1 1312 1904 2488 2777 1770.53", "1", "1", "26ea8169a62a3faeefaf55ad76c4df19"]
+                      "value": ["GeomPoint", "18000", "1 3 4 5 5 3.7665", "1 13 51 125 365 74.4156", "9", "1 1312 1904 2488 2777 1770.53", "1", "1", "009b0d7dcd261eff986df07e11bd572c"]
                     }
                   ]
                 },
@@ -8026,10 +9159,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8043,7 +9187,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "0.633468 0.70757 0.763428 0.80618 0.897627 0.762357", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "4d4ebd7376da12f75c39166d4303b228"]
+                      "value": ["GeomPoint", "600", "0.633468 0.70757 0.763428 0.80618 0.897627 0.762357", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "96a0addb62dd88f9f93e11ddb3746443"]
                     }
                   ]
                 },
@@ -8105,10 +9249,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8122,7 +9277,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 7 12 21 43 14.8833", "2", "1 16 21 33 55 23.37", "1", "1", "d7423316c7d775e7a4fbf3cd360f0b22"]
+                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 7 12 21 43 14.8833", "2", "1 16 21 33 55 23.37", "1", "1", "a57c9bfa35392a16f20975d96226f305"]
                     }
                   ]
                 },
@@ -8172,10 +9327,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8189,7 +9355,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 2 3 10 22 5.99667", "2", "1 10 22.5 24 25 16.9967", "1", "1", "c788ad8756fed7c097bdbc53df08b6f5"]
+                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 2 3 10 22 5.99667", "2", "1 10 22.5 24 25 16.9967", "1", "1", "07f63cb31929613324d1b3fd7e7ec71d"]
                     }
                   ]
                 },
@@ -8251,10 +9417,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8268,7 +9445,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "69f3a833ba0452a60d7dde3a6f203fa7"]
+                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "567536466f6c1cd8c165d34f98190564"]
                     }
                   ]
                 },
@@ -8345,10 +9522,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8362,7 +9550,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 6.80937e-17", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "bc378cde03456e0bf63387cd2e596d9a"]
+                      "value": ["GeomPoint", "600", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 6.80937e-17", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "8460e555b446f66010c926db61728c14"]
                     },
                     {
                       "type": "character",
@@ -8435,10 +9623,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8452,7 +9651,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "874", "-2.71961 -0.669357 0 0.669357 2.71961 -2.03244e-18", "1 8 19.5 78 334 56.0189", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "c1018ad90d0038d1b590bd140d229551"]
+                      "value": ["GeomPoint", "874", "-2.71961 -0.669357 0 0.669357 2.71961 -2.03244e-18", "1 8 19.5 78 334 56.0189", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "252c002827c8a176b95eb05997937f45"]
                     },
                     {
                       "type": "character",
@@ -8525,10 +9724,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8542,7 +9752,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "14000", "-3.48076 -0.674097 0 0.674097 3.48076 5.45595e-18", "0.2 3.6775 5.95 61.3 3099 394.467", "7", "-1 -1 -1 -1 -1 -1", "1", "1", "cead76a870ed14899da21190211ecc9c"]
+                      "value": ["GeomPoint", "14000", "-3.48076 -0.674097 0 0.674097 3.48076 5.45595e-18", "0.2 3.6775 5.95 61.3 3099 394.467", "7", "-1 -1 -1 -1 -1 -1", "1", "1", "356150ea7b4e1583ec6b4e26fe3ac31b"]
                     },
                     {
                       "type": "character",
@@ -8615,10 +9825,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8632,7 +9853,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "288", "-2.15387 -0.650703 0 0.650703 2.15387 -6.16791e-18", "0 2.58125 6 22.825 472 47.6882", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "1f5432e5de0632d207c2f1932d1f4eb0"]
+                      "value": ["GeomPoint", "288", "-2.15387 -0.650703 0 0.650703 2.15387 -6.16791e-18", "0 2.58125 6 22.825 472 47.6882", "9", "-1 -1 -1 -1 -1 -1", "1", "1", "b69b6e1f4583090e9c60bdef5b518df4"]
                     },
                     {
                       "type": "character",
@@ -8693,10 +9914,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8783,10 +10015,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8800,7 +10043,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "-2.9352 -0.671877 6.98226e-17 0.671877 2.9352 5.32907e-17", "0 4 8 12 16 7.92667", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "bb5afae97132a0eb57b8194eea6df7c1"]
+                      "value": ["GeomPoint", "300", "-2.9352 -0.671877 6.98226e-17 0.671877 2.9352 5.32907e-17", "0 4 8 12 16 7.92667", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "c5ecff05da4c950f984a843ec6c310f9"]
                     },
                     {
                       "type": "character",
@@ -8873,10 +10116,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -8963,10 +10217,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9053,10 +10318,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9143,10 +10419,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9233,10 +10520,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9250,7 +10548,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "-2.32635 -0.67449 0 0.67449 2.32635 4.44089e-18", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "1 1 2 3 3 2", "1", "3", "0e27392dc4d0284b81d3edebfc9a0577"]
+                      "value": ["GeomPoint", "600", "-2.32635 -0.67449 0 0.67449 2.32635 4.44089e-18", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "1 1 2 3 3 2", "1", "3", "e54cf9f9a00e9f1d26f5e5bbe3c9f7f8"]
                     },
                     {
                       "type": "character",
@@ -9323,10 +10621,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9340,7 +10649,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "-2.57583 -0.666705 0 0.666705 2.57583 -2.66454e-17", "0 4 8 12 16 7.92667", "1", "1 1 2 3 3 2", "1", "3", "aebd079f5a0d472221e8503fc52be4a9"]
+                      "value": ["GeomPoint", "300", "-2.57583 -0.666705 0 0.666705 2.57583 -2.66454e-17", "0 4 8 12 16 7.92667", "1", "1 1 2 3 3 2", "1", "3", "ce689f85f984658f5429e6b359432c9a"]
                     },
                     {
                       "type": "character",
@@ -9413,10 +10722,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9430,7 +10750,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "-2.39398 -0.661607 -6.93889e-17 0.661607 2.39398 5.32907e-17", "0 4 8 12 16 7.92667", "1", "1 2 3 4 5 3", "1", "5", "72fbc8dac74e7ffa895a8e98dac7d645"]
+                      "value": ["GeomPoint", "300", "-2.39398 -0.661607 -6.93889e-17 0.661607 2.39398 5.32907e-17", "0 4 8 12 16 7.92667", "1", "1 2 3 4 5 3", "1", "5", "00f08a8acf6d04480754b0f2abfcd527"]
                     },
                     {
                       "type": "character",
@@ -9503,10 +10823,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9520,7 +10851,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 4.14483e-17", "2 3 4.35 5.8 7.9 4.45033", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "07694849f53bc3dc9ff51fd5370d35bd"]
+                      "value": ["GeomPoint", "300", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 4.14483e-17", "2 3 4.35 5.8 7.9 4.45033", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "4dc8033a57d26e697dc62168cd540087"]
                     },
                     {
                       "type": "character",
@@ -9581,10 +10912,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9598,7 +10940,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 4.14483e-17", "0.1 1.3 1.7 4.325 6.9 2.47867", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "1f70c646ba6f6ab6c1ae909a64ac117f"]
+                      "value": ["GeomPoint", "300", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 4.14483e-17", "0.1 1.3 1.7 4.325 6.9 2.47867", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "7b3437bc178969e3d8c7eb0958d6f19b"]
                     },
                     {
                       "type": "character",
@@ -9671,10 +11013,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -9688,7 +11041,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 6.80937e-17", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "bc378cde03456e0bf63387cd2e596d9a"]
+                      "value": ["GeomPoint", "600", "-2.71305 -0.67449 -6.93889e-17 0.67449 2.71305 6.80937e-17", "0.1 1.7 3.2 5.1 7.9 3.4645", "4", "-1 -1 -1 -1 -1 -1", "1", "1", "8460e555b446f66010c926db61728c14"]
                     },
                     {
                       "type": "character",
@@ -9766,10 +11119,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -9844,10 +11208,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -9922,10 +11297,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -9939,7 +11325,7 @@
                       "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "md5"]
                     }
                   },
-                  "value": ["GeomTile", "729", "1 7 14 21 27 14", "1 7 14 21 27 14", "0.5 6.5 13.5 20.5 26.5 13.5", "1.5 7.5 14.5 21.5 27.5 14.5", "0.5 6.5 13.5 20.5 26.5 13.5", "1.5 7.5 14.5 21.5 27.5 14.5", "1", "1 183 365 547 729 365", "137", "1", "d61879d008768c420dde4be965d15de7"]
+                  "value": ["GeomTile", "729", "1 7 14 21 27 14", "1 7 14 21 27 14", "0.5 6.5 13.5 20.5 26.5 13.5", "1.5 7.5 14.5 21.5 27.5 14.5", "0.5 6.5 13.5 20.5 26.5 13.5", "1.5 7.5 14.5 21.5 27.5 14.5", "1", "1 183 365 547 729 365", "137", "1", "c0e19590491ee41e3c109fbddbc3efb7"]
                 }
               ]
             },
@@ -9989,10 +11375,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10006,7 +11403,7 @@
                       "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "md5"]
                     }
                   },
-                  "value": ["GeomTile", "121", "1 3 6 9 11 6", "1 3 6 9 11 6", "0.5 2.5 5.5 8.5 10.5 5.5", "1.5 3.5 6.5 9.5 11.5 6.5", "0.5 2.5 5.5 8.5 10.5 5.5", "1.5 3.5 6.5 9.5 11.5 6.5", "1", "1 31 61 91 121 61", "54", "1", "1793ba9053d2783ae2af4061ce664cdc"]
+                  "value": ["GeomTile", "121", "1 3 6 9 11 6", "1 3 6 9 11 6", "0.5 2.5 5.5 8.5 10.5 5.5", "1.5 3.5 6.5 9.5 11.5 6.5", "0.5 2.5 5.5 8.5 10.5 5.5", "1.5 3.5 6.5 9.5 11.5 6.5", "1", "1 31 61 91 121 61", "54", "1", "877011615763fef9046da72ea266dbcd"]
                 },
                 {
                   "type": "character",
@@ -10017,7 +11414,7 @@
                       "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "label", "md5"]
                     }
                   },
-                  "value": ["GeomText", "121", "1 3 6 9 11 6", "1 3 6 9 11 6", "1", "1 31 61 91 121 61", "54", "1", "-0.87 -0.58 0.06 0.7 1 0.0454545", "3ad26ec4a45501a66bb9ff1420740f50"]
+                  "value": ["GeomText", "121", "1 3 6 9 11 6", "1 3 6 9 11 6", "1", "1 31 61 91 121 61", "54", "1", "-0.87 -0.58 0.06 0.7 1 0.0454545", "e0b8ccaddee3a1f71f60518ee73c3adf"]
                 }
               ]
             },
@@ -10067,10 +11464,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10145,10 +11553,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10223,10 +11642,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10301,10 +11731,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10379,10 +11820,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10457,10 +11909,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10474,7 +11937,7 @@
                       "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "md5"]
                     }
                   },
-                  "value": ["GeomTile", "400", "1 5.75 10.5 15.25 20 10.5", "1 5.75 10.5 15.25 20 10.5", "0.5 5.25 10 14.75 19.5 10", "1.5 6.25 11 15.75 20.5 11", "0.5 5.25 10 14.75 19.5 10", "1.5 6.25 11 15.75 20.5 11", "1", "1 100.75 200.5 300.25 400 200.5", "93", "1", "c18913fa938a093de544defc1ca44879"]
+                  "value": ["GeomTile", "400", "1 5.75 10.5 15.25 20 10.5", "1 5.75 10.5 15.25 20 10.5", "0.5 5.25 10 14.75 19.5 10", "1.5 6.25 11 15.75 20.5 11", "0.5 5.25 10 14.75 19.5 10", "1.5 6.25 11 15.75 20.5 11", "1", "1 100.75 200.5 300.25 400 200.5", "93", "1", "4a4c9168f443ff10c6c252319f635e3b"]
                 },
                 {
                   "type": "character",
@@ -10485,7 +11948,7 @@
                       "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "label", "md5"]
                     }
                   },
-                  "value": ["GeomText", "400", "1 5.75 10.5 15.25 20 10.5", "1 5.75 10.5 15.25 20 10.5", "1", "1 100.75 200.5 300.25 400 200.5", "93", "1", "-0.43 -0.08 -0.02 0.02 1 0.00445", "f3859916db8ff25d8cab43abab969f95"]
+                  "value": ["GeomText", "400", "1 5.75 10.5 15.25 20 10.5", "1 5.75 10.5 15.25 20 10.5", "1", "1 100.75 200.5 300.25 400 200.5", "93", "1", "-0.43 -0.08 -0.02 0.02 1 0.00445", "d4769e43017879c894e6686a38ba65c4"]
                 }
               ]
             },
@@ -10535,10 +11998,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10613,10 +12087,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10691,10 +12176,21 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["layers", "panels", "strips", "x_scale", "labels"]
+              "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
             }
           },
           "value": [
+            {
+              "type": "character",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                }
+              },
+              "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+            },
             {
               "type": "list",
               "attributes": {},
@@ -10794,10 +12290,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -10872,10 +12379,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -10951,10 +12469,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11029,10 +12558,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11046,7 +12586,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "243", "1 7 14 21 27 14", "0 0 0.00279507 0.0877112 0.609503 0.0687827", "0.55 6.55 13.55 20.55 26.55 13.55", "1.45 7.45 14.45 21.45 27.45 14.45", "-0.698473 -0.0688383 0 0 0 -0.0616418", "0 0 0.00279507 0.0877112 0.609503 0.0687827", "9", "1 7 14 21 27 14", "1", "1", "850354d501a29229a7d473f48aeada32"]
+                      "value": ["GeomBar", "243", "1 7 14 21 27 14", "0 0 0.00279507 0.0877112 0.609503 0.0687827", "0.55 6.55 13.55 20.55 26.55 13.55", "1.45 7.45 14.45 21.45 27.45 14.45", "-0.698473 -0.0688383 0 0 0 -0.0616418", "0 0 0.00279507 0.0877112 0.609503 0.0687827", "9", "1 7 14 21 27 14", "1", "1", "f2d36e975de31ff5439724ccae138806"]
                     }
                   ]
                 },
@@ -11096,10 +12636,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11113,7 +12664,7 @@
                           "value": ["geom", "nrow", "x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomBar", "108", "1 7 14 21 27 14", "0 0 0.00381372 0.0978304 0.721998 0.0655859", "0.55 6.55 13.55 20.55 26.55 13.55", "1.45 7.45 14.45 21.45 27.45 14.45", "-0.750554 -0.0575151 0 0 0 -0.0602555", "0 0 0.00381372 0.0978304 0.721998 0.0655859", "4", "1 7 14 21 27 14", "1", "1", "623bab2634cbfc00b1503d5fd3ba49f5"]
+                      "value": ["GeomBar", "108", "1 7 14 21 27 14", "0 0 0.00381372 0.0978304 0.721998 0.0655859", "0.55 6.55 13.55 20.55 26.55 13.55", "1.45 7.45 14.45 21.45 27.45 14.45", "-0.750554 -0.0575151 0 0 0 -0.0602555", "0 0 0.00381372 0.0978304 0.721998 0.0655859", "4", "1 7 14 21 27 14", "1", "1", "6b01bf502bb8f6ac32bab9c84b33f6c7"]
                     }
                   ]
                 },
@@ -11175,10 +12726,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11253,10 +12815,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11332,10 +12905,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11410,10 +12994,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11489,10 +13084,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11567,10 +13173,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11646,10 +13263,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11724,10 +13352,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11803,10 +13442,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11881,10 +13531,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -11960,10 +13621,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -12038,10 +13710,21 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["layers", "panels", "strips", "x_scale", "labels"]
+                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
                 }
               },
               "value": [
+                {
+                  "type": "character",
+                  "attributes": {
+                    "names": {
+                      "type": "character",
+                      "attributes": {},
+                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                    }
+                  },
+                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                },
                 {
                   "type": "list",
                   "attributes": {},
@@ -12363,7 +14046,7 @@
                   "value": ["nrow", "Species", "md5"]
                 }
               },
-              "value": ["150", "3", "b183de5aa151d1a0e1b4a4525ffd5960"]
+              "value": ["150", "3", "4d68908dd7592da72b5b89ccfa02eb5c"]
             },
             {
               "type": "character",
@@ -12374,7 +14057,7 @@
                   "value": ["nrow", "Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width", "md5"]
                 }
               },
-              "value": ["150", "4.3 5.1 5.8 6.4 7.9 5.84333", "2 2.8 3 3.3 4.4 3.05733", "1 1.6 4.35 5.1 6.9 3.758", "0.1 0.3 1.3 1.8 2.5 1.19933", "87983007edca15391347363428d4663e"]
+              "value": ["150", "4.3 5.1 5.8 6.4 7.9 5.84333", "2 2.8 3 3.3 4.4 3.05733", "1 1.6 4.35 5.1 6.9 3.758", "0.1 0.3 1.3 1.8 2.5 1.19933", "bc35feedabccaa119bf4737d64215373"]
             },
             {
               "type": "character",
@@ -12441,7 +14124,7 @@
                   "value": ["nrow", "Ozone", "Solar.R", "Wind", "Temp", "Month", "Day", "md5"]
                 }
               },
-              "value": ["153", "1 18 31.5 63.25 168 42.1293", "7 115.75 205 258.75 334 185.932", "1.7 7.4 9.7 11.5 20.7 9.95752", "56 72 79 85 97 77.8824", "5 6 7 8 9 6.99346", "1 8 16 23 31 15.8039", "aba3d83471d28feb134f334586158374"]
+              "value": ["153", "1 18 31.5 63.25 168 42.1293", "7 115.75 205 258.75 334 185.932", "1.7 7.4 9.7 11.5 20.7 9.95752", "56 72 79 85 97 77.8824", "5 6 7 8 9 6.99346", "1 8 16 23 31 15.8039", "0f1b8a7b99136594c6b6df806863647c"]
             },
             {
               "type": "character",
@@ -12497,7 +14180,7 @@
                   "value": ["nrow", "cut", "color", "clarity", "md5"]
                 }
               },
-              "value": ["2000", "5", "7", "8", "38f41c5e56d1f88879631b44ea4e3be7"]
+              "value": ["2000", "5", "7", "8", "8f9b15624a282762f576a866537a37f4"]
             },
             {
               "type": "character",
@@ -12508,7 +14191,7 @@
                   "value": ["nrow", "carat", "depth", "table", "price", "x", "y", "z", "md5"]
                 }
               },
-              "value": ["2000", "0.2 0.7 0.72 0.8 1.5 0.711885", "53 61 61.8 62.6 69.5 61.783", "51 56 57 59 70 57.5896", "326 2804 2878 2982 3099 2626.34", "3.79 5.66 5.78 5.95 7.26 5.67144", "3.75 5.68 5.79 5.95 7.09 5.67005", "2.27 3.48 3.56 3.6725 4.7 3.50339", "c7ce1ca94f30f890c935460d32be63bb"]
+              "value": ["2000", "0.2 0.7 0.72 0.8 1.5 0.711885", "53 61 61.8 62.6 69.5 61.783", "51 56 57 59 70 57.5896", "326 2804 2878 2982 3099 2626.34", "3.79 5.66 5.78 5.95 7.26 5.67144", "3.75 5.68 5.79 5.95 7.09 5.67005", "2.27 3.48 3.56 3.6725 4.7 3.50339", "610a62cd01d4dfb067fa2a56206292d9"]
             },
             {
               "type": "character",
@@ -12631,7 +14314,7 @@
                   "value": ["nrow", "plan", "signup", "month", "ts", "ts_ny", "md5"]
                 }
               },
-              "value": ["300", "3", "300", "12", "300", "300", "64854dcebdb5a3f5b1f4b34b63b23d4a"]
+              "value": ["300", "3", "300", "12", "300", "300", "0f5e60d376c77343b2b15c33133a06d5"]
             },
             {
               "type": "character",
@@ -12642,7 +14325,7 @@
                   "value": ["nrow", "amount", "md5"]
                 }
               },
-              "value": ["300", "0 4 8 12 16 7.92667", "1962d425afde496f1cfb304273cdedc3"]
+              "value": ["300", "0 4 8 12 16 7.92667", "0526edad8f026db894afe6a1cfcdb89f"]
             },
             {
               "type": "character",
@@ -12971,7 +14654,7 @@
               "value": ["nrow", "Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width", "Species_setosa", "Species_versicolor", "Species_virginica", "md5"]
             }
           },
-          "value": ["150", "4.3 5.1 5.8 6.4 7.9 5.84333", "2 2.8 3 3.3 4.4 3.05733", "1 1.6 4.35 5.1 6.9 3.758", "0.1 0.3 1.3 1.8 2.5 1.19933", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "d9a18386f6a04a225d3fd63234ccf1fc"]
+          "value": ["150", "4.3 5.1 5.8 6.4 7.9 5.84333", "2 2.8 3 3.3 4.4 3.05733", "1 1.6 4.35 5.1 6.9 3.758", "0.1 0.3 1.3 1.8 2.5 1.19933", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "8fd9b182987692f20908816cea70a435"]
         },
         {
           "type": "character",
@@ -12982,7 +14665,7 @@
               "value": ["nrow", "amount", "signup", "ts", "ts_ny", "plan_free", "plan_pro", "plan_team", "month_2025.01.01", "month_2025.02.01", "month_2025.03.01", "month_2025.04.01", "month_2025.05.01", "month_2025.06.01", "month_2025.07.01", "month_2025.08.01", "month_2025.09.01", "month_2025.10.01", "month_2025.11.01", "month_2025.12.01", "md5"]
             }
           },
-          "value": ["300", "0 4 8 12 16 7.92667", "300", "300", "300", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0d69591323ef6fe984644fb82366084c"]
+          "value": ["300", "0 4 8 12 16 7.92667", "300", "300", "300", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 1 1 0.333333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "0 0 0 0 1 0.0833333", "56af0ec0eed3c68ac06b0b5c84999255"]
         }
       ]
     }

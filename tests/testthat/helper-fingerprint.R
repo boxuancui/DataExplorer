@@ -7,13 +7,11 @@ snap_df <- function(df) vapply(as.data.frame(df), snap_value, character(1))
 ## A layer of at most 100 rows keeps all its rounded rows. A larger one is reduced to its row count,
 ## a summary of each column, and the md5 of its rounded content, so any change still fails the snapshot.
 md5_of <- function(df) {
-  rounded <- lapply(df, function(v) as.character(if (is.numeric(v)) signif(as.numeric(v), 6) else v))
-  bytes <- serialize(rounded, NULL, version = 3)
-  ## Drop the header, which records the R version that wrote it, so the hash is the same on every R
-  nelen <- readBin(bytes[15:18], "integer", endian = "big")
+  ## Hash explicit text (not the doubles or their serialized form), so only the rounded values matter
+  txt <- vapply(df, function(v) paste(if (is.numeric(v)) sprintf("%.6g", v) else as.character(v), collapse = "\r"), character(1))
   f <- tempfile()
   on.exit(unlink(f))
-  writeBin(bytes[-seq_len(18L + nelen)], f)
+  writeBin(charToRaw(paste(names(df), txt, sep = "\n", collapse = "\n\n")), f)
   unname(tools::md5sum(f))
 }
 layer_summary <- function(df, max_rows = 100L) {
@@ -45,7 +43,19 @@ fingerprint <- function(p) {
   panels <- snap_df(layout)
   facet_vars <- setdiff(names(layout), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y"))
   strips <- snap_df(layout[facet_vars])
+  theme <- ggplot2::complete_theme(p$theme)
+  bg <- ggplot2::calc_element("panel.background", theme)
+  border <- ggplot2::calc_element("panel.border", theme)
+  legend_pos <- ggplot2::calc_element("legend.position", theme)
   list(
+    ## One named vector for coord, theme and legend (keeps the snapshot compact)
+    style = c(
+      coord = class(b$layout$coord)[1L],
+      theme_complete = as.character(isTRUE(attr(p$theme, "complete"))),
+      legend_position = snap_value(legend_pos),
+      panel_background_fill = snap_value(bg$fill),
+      panel_border_class = class(border)[1L]
+    ),
     layers = layers,
     panels = panels,
     strips = strips,
