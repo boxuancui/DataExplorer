@@ -57,8 +57,9 @@ plot_bar <- function(data, with = NULL,
   ## Count categories of discrete features
   meta <- .col_meta(data, binary_as_factor = binary_as_factor)
   stats <- .with_notes(.stats_bar(data, meta, with, by, maxcat), sys.call())
-  dt2 <- stats$tables$counts
   feature_names <- stats$tables$features$feature
+  ## Label bars on a copy, leaving the statistics as they are
+  dt2 <- copy(stats$tables$counts)
   dt2[, facet_value := paste0(value, "___", variable)]
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
