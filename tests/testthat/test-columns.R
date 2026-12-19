@@ -79,7 +79,7 @@ test_that(".as_dt converts a data.frame to a copy and restores its class", {
   input <- .as_dt(df)
   expect_true(data.table::is.data.table(input$dt))
   expect_identical(names(input$dt), names(df))
-  data.table::set(input$dt, j = "int", value = 0L)
+  data.table::set(input$dt, i = 1L, j = "int", value = 0L)
   expect_identical(df$int, c(1L, 2L, 3L, NA))
   restored <- input$restore(input$dt)
   expect_identical(class(restored), "data.frame")
