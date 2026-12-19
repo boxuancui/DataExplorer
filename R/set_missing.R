@@ -41,12 +41,10 @@
 
 set_missing <- function(data, value, exclude = NULL) {
   if (!(length(value) %in% seq(2))) stop("Please specify one single value or a list of two values!")
-  ## Check if input is data.table
+  ## Set data to data.table (data.table input is changed in place)
+  input <- .as_dt(data)
   is_data_table <- is.data.table(data)
-  ## Detect input data class
-  data_class <- class(data)
-  ## Set data to data.table
-  if (!is_data_table) data <- data.table(data)
+  data <- input$dt
 
   if (!is.numeric(exclude)) {
     exclude_ind <- which(names(data) %in% exclude)
@@ -85,8 +83,5 @@ set_missing <- function(data, value, exclude = NULL) {
     }
   }
   ## Set data class back to original
-  if (!is_data_table) {
-    class(data) <- data_class
-    return(data)
-  }
+  if (!is_data_table) return(input$restore(data))
 }

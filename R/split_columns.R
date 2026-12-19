@@ -22,42 +22,17 @@
 #' output$num_all_missing
 
 split_columns <- function(data, binary_as_factor = FALSE) {
-  ## Check if input is data.table
-  is_data_table <- is.data.table(data)
-  ## Detect input data class
-  data_class <- class(data)
-  ## Set data to data.table
-  if (!is_data_table) data <- data.table(data)
-  ## Find indicies for each feature type
-  all_missing_ind <- which(.getAllMissing(data))
-  if (binary_as_factor) {
-    binary_ind <- which(vapply(data, function(x) {length(setdiff(unique(x), NA)) <= 2L}, TRUE))
-    numeric_ind <- setdiff(which(vapply(data, is.numeric, TRUE)), c(all_missing_ind, binary_ind))
-    discrete_ind <- setdiff(c(which(vapply(data, function(x) !is.numeric(x), TRUE)), binary_ind), all_missing_ind)
-  } else {
-    numeric_ind <- setdiff(which(vapply(data, is.numeric, TRUE)), all_missing_ind)
-    discrete_ind <- setdiff(which(vapply(data, function(x) !is.numeric(x), TRUE)), all_missing_ind)
-  }
-  ## Count number of discrete, continuous and all-missing features
-  n_all_missing <- length(all_missing_ind)
-  n_continuous <- length(numeric_ind)
-  n_discrete <- length(discrete_ind)
-  ## Create object for continuous features
-  continuous <- data[, numeric_ind, with = FALSE]
-  setnames(continuous, make.names(names(continuous)))
-  ## Create object for discrete features
-  discrete <- data[, discrete_ind, with = FALSE]
-  setnames(discrete, make.names(names(discrete)))
-  ## Set data class back to original
-  if (!is_data_table) class(discrete) <- class(continuous) <- data_class
+  input <- .as_dt(data)
+  meta <- .col_meta(input$dt, binary_as_factor = binary_as_factor)
+  ## Dates are discrete here; names are passed through make.names
+  continuous <- .select_cols(input$dt, meta, "continuous")
+  discrete <- .select_cols(input$dt, meta, c("discrete", "date", "datetime"))
   ## Set return object
-  return(
-    list(
-      "discrete" = discrete,
-      "continuous" = continuous,
-      "num_discrete" = n_discrete,
-      "num_continuous" = n_continuous,
-      "num_all_missing" = n_all_missing
-    )
+  list(
+    "discrete" = input$restore(discrete),
+    "continuous" = input$restore(continuous),
+    "num_discrete" = ncol(discrete),
+    "num_continuous" = ncol(continuous),
+    "num_all_missing" = sum(meta$kind == "all_missing")
   )
 }

@@ -41,10 +41,8 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Stop if no continuous features
-  split_obj <- split_columns(data)
-  if (split_obj$num_continuous == 0) stop("No Continuous Features!")
-  ## Get continuous features
-  continuous <- split_obj$continuous
+  continuous <- .select_cols(data, .col_meta(data), "continuous")
+  if (ncol(continuous) == 0) stop("No Continuous Features!")
   ## Check feature to be broken down
   if (!is.null(by)) {
     by_feature <- data[[by]]

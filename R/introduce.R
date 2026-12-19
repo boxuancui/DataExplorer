@@ -23,26 +23,22 @@
 #' introduce(mtcars)
 
 introduce <- function(data) {
-	## Check and set to data.table
-	is_data_table <- is.data.table(data)
-	data_class <- class(data)
-	if (!is.data.table(data)) data <- data.table(data)
-
-	split_data <- split_columns(data)
+	input <- .as_dt(data)
+	data <- input$dt
+	meta <- .col_meta(data)
 
 	output <- data.table(
 		"rows" = nrow(data),
 		"columns" = ncol(data),
-		"discrete_columns" = split_data[["num_discrete"]],
-		"continuous_columns" = split_data[["num_continuous"]],
-		"all_missing_columns" = split_data[["num_all_missing"]],
-		"total_missing_values" = sum(is.na(data)),
+		"discrete_columns" = length(.cols(meta, c("discrete", "date", "datetime"))),
+		"continuous_columns" = length(.cols(meta, "continuous")),
+		"all_missing_columns" = length(.cols(meta, "all_missing")),
+		"total_missing_values" = sum(meta$n_missing),
 		"complete_rows" = sum(complete.cases(data)),
 		"total_observations" = nrow(data) * ncol(data),
 		"memory_usage" = as.numeric(object.size(data))
 	)
 
 	## Set data class back to original
-	if (!is_data_table) class(output) <- data_class
-	output
+	input$restore(output)
 }

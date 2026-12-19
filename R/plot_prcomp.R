@@ -41,8 +41,8 @@ plot_prcomp <- function(data,
                         parallel = FALSE, plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   pc <- pct <- cum_pct <- Feature <- variable <- value <- NULL
-  ## Check if input is data.table and leave dates out
-  data <- .dropDates(data)
+  ## Set data to data.table and leave dates out
+  data <- .drop_dates(data)
   if (ncol(data) == 0) stop("No continuous or discrete features found!")
   ## Dummify data
   dt <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)

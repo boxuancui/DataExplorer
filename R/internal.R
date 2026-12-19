@@ -1,29 +1,3 @@
-#' Truncate category
-#'
-#' Output index and name for features that will be ignored
-#' @param dt input data object.
-#' @param maxcat maximum categories allowed for each discrete feature.
-#' @return a named vector containing number of categories for to-be-ignored features.
-#' @noRd
-#' @import data.table
-.ignoreCat <- function(dt, maxcat) {
-	if (!is.data.table(dt)) dt <- data.table(dt)
-	n_cat <- vapply(dt, function(x) {length(unique(x))}, 0)
-	n_cat[which(n_cat > maxcat)]
-}
-
-#' Get all missing columns
-#'
-#' Get number of columns with all values missing
-#' @param dt input data object.
-#' @return a named logical vector indicating if a column has only missing values.
-#' @noRd
-#' @import data.table
-.getAllMissing <- function(dt) {
-	if (!is.data.table(dt)) dt <- data.table(dt)
-	vapply(dt, function(x) sum(is.na(x)) == length(x), TRUE)
-}
-
 #' Calculate page layout index
 #'
 #' Calculate column index on each page based on row and column counts
@@ -90,26 +64,6 @@
 	groups
 }
 
-#' Get date feature names
-#'
-#' Find features that are dates or date-times
-#' @param dt input data object.
-#' @return a character vector of feature names.
-#' @noRd
-.dateNames <- function(dt) names(dt)[vapply(dt, .isDate, TRUE)]
-
-#' Drop date features
-#'
-#' Remove dates and date-times from features that are treated as categories
-#' @param dt input data object.
-#' @return \code{dt} without date features.
-#' @noRd
-#' @import data.table
-.dropDates <- function(dt) {
-	if (!is.data.table(dt)) dt <- data.table(dt)
-	dt[, setdiff(names(dt), .dateNames(dt)), with = FALSE]
-}
-
 #' Create distribution pages
 #'
 #' Melt continuous and date features and lay them out in pages for distribution plots.
@@ -128,13 +82,16 @@
 #' @import ggplot2
 .distributionPages <- function(data, by, binary_as_factor, scale_x, nrow, ncol, parallel, FUN) {
 	variable <- NULL
-	split_data <- split_columns(data, binary_as_factor = binary_as_factor)
-	dates <- split_data$discrete[, .dateNames(split_data$discrete), with = FALSE]
-	if (split_data$num_continuous == 0 && ncol(dates) == 0) stop("No continuous or date features found!")
+	meta <- .col_meta(data, binary_as_factor = binary_as_factor)
+	continuous <- .select_cols(data, meta, "continuous")
+	## Dates are selected by name, as they always have been (a duplicated name gives its first column, #227)
+	discrete <- .select_cols(data, meta, c("discrete", "date", "datetime"))
+	dates <- discrete[, names(discrete)[vapply(discrete, .isDate, TRUE)], with = FALSE]
+	if (ncol(continuous) == 0 && ncol(dates) == 0) stop("No continuous or date features found!")
 	## Group features by type: numbers, dates, date-times
 	date_type <- vapply(dates, function(x) if (inherits(x, "Date")) "date" else "datetime", "")
 	groups <- c(
-		list(split_data$continuous),
+		list(continuous),
 		lapply(unique(date_type), function(type) dates[, names(date_type)[date_type == type], with = FALSE])
 	)
 	groups <- Filter(function(features) ncol(features) > 0, groups)

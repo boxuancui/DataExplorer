@@ -28,7 +28,8 @@ Suggests:
     plotly,
     vdiffr,
     bit64,
-    withr
+    withr,
+    tibble
 SystemRequirements: pandoc (>= 1.12.3) - http://pandoc.org
 License: MIT + file LICENSE
 Language: en-US
