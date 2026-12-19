@@ -1,6 +1,5 @@
 Meta
 doc
-.Rbuildignore
 .Rapp.history
 .Rhistory
 *.Rproj

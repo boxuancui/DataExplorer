@@ -1,22 +1,20 @@
-context("plotly option")
-
 test_that("plotly = TRUE runs when plotly package is installed", {
   skip_if_not_installed("plotly")
 
   # Multiple-panel plots return list of ggplots (unchanged structure when plotly = TRUE)
   expect_silent(plot_bar(iris, plotly = TRUE))
   out_bar <- plot_bar(iris, plotly = TRUE)
-  expect_is(out_bar, "list")
+  expect_type(out_bar, "list")
   expect_true(length(out_bar) >= 1L)
 
   expect_silent(plot_histogram(iris, ncol = 2L, plotly = TRUE))
   out_hist <- plot_histogram(iris, ncol = 2L, plotly = TRUE)
-  expect_is(out_hist, "list")
+  expect_type(out_hist, "list")
   expect_true(all(vapply(out_hist, is_ggplot, TRUE)))
 
   expect_silent(plot_density(iris, ncol = 2L, plotly = TRUE))
   out_dens <- plot_density(iris, ncol = 2L, plotly = TRUE)
-  expect_is(out_dens, "list")
+  expect_type(out_dens, "list")
   expect_true(all(vapply(out_dens, is_ggplot, TRUE)))
 
   # Single-panel plots
@@ -38,7 +36,7 @@ test_that("plotly = TRUE with plot_boxplot and plot_qq when plotly is installed"
 
   expect_silent(plot_boxplot(iris, by = "Species", ncol = 2L, plotly = TRUE))
   out_box <- plot_boxplot(iris, by = "Species", ncol = 2L, plotly = TRUE)
-  expect_is(out_box, "list")
+  expect_type(out_box, "list")
   expect_true(all(vapply(out_box, is_ggplot, TRUE)))
 
   # plotly::ggplotly + facet_wrap can fail on some CI dependency combos
@@ -47,7 +45,7 @@ test_that("plotly = TRUE with plot_boxplot and plot_qq when plotly is installed"
   if (inherits(out_qq, "try-error") && grepl("Names must be unique", as.character(out_qq), fixed = TRUE)) {
     skip("Skipping known upstream plotly facet conversion issue on this environment")
   }
-  expect_is(out_qq, "list")
+  expect_type(out_qq, "list")
   expect_true(all(vapply(out_qq, is_ggplot, TRUE)))
 })
 
@@ -60,7 +58,7 @@ test_that("plotly = TRUE throws informative error when plotly is not installed",
 test_that("plotly = FALSE is default and unchanged behavior", {
   # Regression: default remains static ggplot
   out_bar <- plot_bar(iris)
-  expect_is(out_bar, "list")
+  expect_type(out_bar, "list")
   expect_true(is_ggplot(out_bar[[1]]))
 
   out_miss <- plot_missing(airquality)

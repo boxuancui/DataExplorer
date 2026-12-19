@@ -1,4 +1,3 @@
-context("create report")
 library(ggplot2)
 
 test_that("test switches", {

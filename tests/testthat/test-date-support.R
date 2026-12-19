@@ -1,5 +1,3 @@
-context("date support")
-
 ## Facet labels of each page, in display order
 facet_names <- function(plots) {
   lapply(plots, function(plot) {

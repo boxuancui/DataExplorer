@@ -19,11 +19,12 @@ library(parallel)
 library(DataExplorer)
 library(data.table)
 library(ggplot2)
-library(nycflights13)
+if (requireNamespace("nycflights13", quietly = TRUE)) library(nycflights13)
 library(networkD3)
 set.seed(1)
 
 opts_chunk$set(
+eval = requireNamespace("nycflights13", quietly = TRUE),
 collapse = TRUE,
 fig.width = 6,
 fig.height = 6,

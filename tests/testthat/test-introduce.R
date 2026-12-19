@@ -1,5 +1,3 @@
-context("introduce")
-
 test_that("test introduce output", {
   df <- data.frame(
     "A" = letters,
@@ -17,5 +15,5 @@ test_that("test introduce output", {
   expect_equal(output[["all_missing_columns"]], 2L)
   expect_equal(output[["total_missing_values"]], 54L)
   expect_equal(output[["total_observations"]], 156L)
-  expect_is(output[["memory_usage"]], "numeric")
+  expect_type(output[["memory_usage"]], "double")
 })

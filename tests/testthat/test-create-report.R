@@ -1,4 +1,3 @@
-context("create report")
 dir_name <- getwd()
 file_name <- "testthat-report.html"
 file_dir <- file.path(dir_name, file_name)

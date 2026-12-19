@@ -1,15 +1,14 @@
-context("group category")
 data("diamonds", package = "ggplot2")
 
 test_that("test non-data.table objects without update", {
-  expect_is(group_category(iris, "Species", 0.2), "data.frame")
+  expect_s3_class(group_category(iris, "Species", 0.2), "data.frame")
   expect_lt(sum(group_category(iris, "Species", 0.2)[["cnt"]]), nrow(iris))
   expect_lt(sum(group_category(iris, "Species", 0.2, "Sepal.Length")[["cnt"]]), sum(iris$Sepal.Length))
 })
 
 test_that("test data.table objects without update", {
   dt <- data.table(iris)
-  expect_is(group_category(dt, "Species", 0.2), "data.table")
+  expect_s3_class(group_category(dt, "Species", 0.2), "data.table")
   expect_lt(sum(group_category(dt, "Species", 0.2)[["cnt"]]), nrow(dt))
   expect_lt(sum(group_category(dt, "Species", 0.2, "Sepal.Length")[["cnt"]]), sum(dt$Sepal.Length))
 })
@@ -47,7 +46,7 @@ test_that("test excluding columns", {
 })
 
 test_that("test non-data.table objects with update", {
-  expect_is(group_category(iris, "Species", 0.2, update = TRUE), "data.frame")
+  expect_s3_class(group_category(iris, "Species", 0.2, update = TRUE), "data.frame")
   expect_equal(class(group_category(diamonds, "cut", 0.2, update = TRUE)), class(diamonds))
   expect_equal(dim(group_category(iris, "Species", 0.2, update = TRUE)), dim(iris))
 })

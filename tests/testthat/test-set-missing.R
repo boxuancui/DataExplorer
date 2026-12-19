@@ -1,5 +1,3 @@
-context("set missing values")
-
 test_that("test single numerical value", {
   dt <- data.table(iris)
   for (j in 1:4) set(dt, i = sample.int(150, j * 30), j, value = NA_integer_)

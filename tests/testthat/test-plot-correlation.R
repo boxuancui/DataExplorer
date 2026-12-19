@@ -1,4 +1,3 @@
-context("plot correlation heatmap")
 data(diamonds, package = "ggplot2")
 
 test_that("test normal functions", {

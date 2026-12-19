@@ -13,7 +13,8 @@ Automated data exploration process for analytic tasks and predictive modeling, s
 \seealso{
 Useful links:
 \itemize{
-  \item \url{http://boxuancui.github.io/DataExplorer/}
+  \item \url{https://boxuancui.github.io/DataExplorer/}
+  \item \url{https://github.com/boxuancui/DataExplorer}
   \item Report bugs at \url{https://github.com/boxuancui/DataExplorer/issues}
 }
 

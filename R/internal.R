@@ -4,7 +4,7 @@
 #' @param dt input data object.
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @return a named vector containing number of categories for to-be-ignored features.
-#' @keywords internal
+#' @noRd
 #' @import data.table
 .ignoreCat <- function(dt, maxcat) {
 	if (!is.data.table(dt)) dt <- data.table(dt)
@@ -17,7 +17,7 @@
 #' Get number of columns with all values missing
 #' @param dt input data object.
 #' @return a named logical vector indicating if a column has only missing values.
-#' @keywords internal
+#' @noRd
 #' @import data.table
 .getAllMissing <- function(dt) {
 	if (!is.data.table(dt)) dt <- data.table(dt)
@@ -31,7 +31,7 @@
 #' @param ncol number of columns per page
 #' @param n number of features
 #' @return a list containing column indices for each page
-#' @keywords internal
+#' @noRd
 #' @importFrom stats setNames
 .getPageLayout <- function(nrow, ncol, n) {
 	pp <- nrow * ncol
@@ -48,7 +48,7 @@
 #' @param X a vector (atomic or list) or an expression object
 #' @param FUN the function to be applied to each element of X
 #' @return list of output from input
-#' @keywords internal
+#' @noRd
 #' @importFrom parallel detectCores
 #' @importFrom parallel mclapply
 .lapply <- function(parallel, X, FUN) {
@@ -70,7 +70,7 @@
 #' Check if a feature is a date or date-time
 #' @param x input vector.
 #' @return \code{TRUE} if \code{x} is a \code{Date} or \code{POSIXt} object.
-#' @keywords internal
+#' @noRd
 .isDate <- function(x) inherits(x, c("Date", "POSIXt"))
 
 #' Group a feature for breakdown
@@ -79,7 +79,7 @@
 #' Numeric and date features are split into 5 equal ranges; other features are returned as is.
 #' @param x input vector.
 #' @return a factor for numeric and date features, otherwise \code{x}.
-#' @keywords internal
+#' @noRd
 #' @import ggplot2
 .groupBy <- function(x) {
 	if (is.numeric(x)) return(cut_interval(x, 5))
@@ -95,7 +95,7 @@
 #' Find features that are dates or date-times
 #' @param dt input data object.
 #' @return a character vector of feature names.
-#' @keywords internal
+#' @noRd
 .dateNames <- function(dt) names(dt)[vapply(dt, .isDate, TRUE)]
 
 #' Drop date features
@@ -103,7 +103,7 @@
 #' Remove dates and date-times from features that are treated as categories
 #' @param dt input data object.
 #' @return \code{dt} without date features.
-#' @keywords internal
+#' @noRd
 #' @import data.table
 .dropDates <- function(dt) {
 	if (!is.data.table(dt)) dt <- data.table(dt)
@@ -123,7 +123,7 @@
 #' @param parallel enable parallel?
 #' @param FUN function to create a ggplot object from the melted data of one page.
 #' @return a list containing \code{plot_list} and \code{page_layout} for \link{plotDataExplorer}.
-#' @keywords internal
+#' @noRd
 #' @import data.table
 #' @import ggplot2
 .distributionPages <- function(data, by, binary_as_factor, scale_x, nrow, ncol, parallel, FUN) {
