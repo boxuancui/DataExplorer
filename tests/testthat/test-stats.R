@@ -168,6 +168,28 @@ test_that(".stats_bar sums `with` and breaks down by `by`", {
   expect_identical(by_h$tables$features$feature, c("g", "h"))
 })
 
+test_that(".stats_bar groups a date `by` into 5 time periods", {
+  dt <- data.table(g = rep(c("a", "b"), 5), d = as.Date("2020-01-01") + 0:9)
+  s <- .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), with = NULL, by = "d", maxcat = 50)
+  counts <- s$tables$counts
+  expect_named(counts, c("variable", "value", "d", "frequency"))
+  expect_s3_class(counts$d, "factor")
+  expect_identical(levels(counts$d), levels(.groupBy(dt$d)))
+  expect_identical(as.character(unique(counts$variable)), "g")
+  expect_identical(sum(counts$frequency), 10L)
+  expect_identical(s$tables$features$feature, c("g", "d"))
+})
+
+test_that(".stats_bar sums `with` broken down by `by`", {
+  dt <- data.table(g = c("a", "a", "b", "b"), h = c("x", "y", "x", "x"), v = c(1, 2, 5, 7))
+  counts <- .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), with = "v", by = "h", maxcat = 50)$tables$counts
+  expect_named(counts, c("variable", "value", "h", "frequency"))
+  expect_identical(as.character(counts$variable), c("g", "g", "g"))
+  expect_identical(counts$value, c("a", "a", "b"))
+  expect_identical(counts$h, c("x", "y", "x"))
+  expect_identical(counts$frequency, c(1, 2, 12))
+})
+
 test_that(".stats_bar ignores features above maxcat, with today's message as a note", {
   dt <- data.table(g = letters[1:3], h = c("x", "x", "y"))
   s <- .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), with = NULL, by = NULL, maxcat = 2)
@@ -186,7 +208,7 @@ test_that(".stats_bar skips data without discrete features, with today's message
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionMessage(cnd), "No discrete features found!")
   dt <- data.table(g = letters[1:3])
-  cnd <- tryCatch(suppressMessages(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2)), error = identity)
+  cnd <- tryCatch(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2), error = identity)
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionMessage(cnd), "Note: All discrete features ignored! Nothing to plot!")
   ## The note comes before the error
@@ -347,6 +369,16 @@ test_that(".stats_distribution breaks groups down by a grouped `by` feature", {
   groups <- .stats_distribution(dt, .col_meta(dt), by = "x", binary_as_factor = TRUE)$tables$groups
   expect_identical(as.character(unique(groups$continuous$variable)), "y")
   expect_s3_class(groups$continuous$by_f, "factor")
+  expect_length(levels(groups$continuous$by_f), 5L)
+})
+
+test_that(".stats_distribution breaks groups down by a date `by` grouped into 5 time periods", {
+  dt <- data.table(x = c(5, 3, 1, 2, 4, 6), d = as.Date("2020-01-01") + c(0, 10, 20, 30, 40, 50))
+  groups <- .stats_distribution(dt, .col_meta(dt), by = "d", binary_as_factor = TRUE)$tables$groups
+  ## The `by` date is left out of the date group, which is then empty
+  expect_named(groups, "continuous")
+  expect_named(groups$continuous, c("by_f", "variable", "value"))
+  expect_identical(groups$continuous$by_f, .groupBy(dt$d))
   expect_length(levels(groups$continuous$by_f), 5L)
 })
 
