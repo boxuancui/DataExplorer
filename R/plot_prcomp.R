@@ -104,7 +104,7 @@ plot_prcomp <- function(data,
   ## Plot objects
   class(varexp_plot) <- c("single", class(varexp_plot))
   class(plot_list) <- c("multiple", class(plot_list))
-  if (plotly && isTRUE(getOption("knitr.in.progress")) && requireNamespace("htmltools", quietly = TRUE)) {
+  if (plotly && isTRUE(getOption("knitr.in.progress"))) {
     out1 <- plotDataExplorer(
       plot_obj = varexp_plot,
       title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
