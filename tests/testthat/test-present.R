@@ -78,12 +78,19 @@ test_that("plots no longer carry the internal single/multiple classes", {
   expect_false(any(internal %in% unlist(lapply(pca, class))))
 })
 
-test_that(".check_parallel warns once per session, and only for TRUE", {
-  rm(list = ls(.warned_once), envir = .warned_once)
+test_that(".check_parallel warns once per session, for any value other than FALSE", {
+  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
+  reset()
+  withr::defer(reset())
+  msg <- "`parallel` is deprecated and ignored; plots are built serially."
   expect_no_warning(.check_parallel(FALSE))
-  expect_warning(out <- .check_parallel(TRUE), "`parallel` is deprecated and ignored; plots are built serially.", fixed = TRUE)
+  expect_warning(out <- .check_parallel(TRUE), msg, fixed = TRUE)
   expect_null(out)
   expect_no_warning(.check_parallel(TRUE))
+  for (value in list(1, NA, "yes")) {
+    reset()
+    expect_warning(.check_parallel(value), msg, fixed = TRUE)
+  }
 })
 
 test_that("pages keep their features when a column shares a name used in the page code", {
@@ -98,4 +105,14 @@ test_that("pages keep their features when a column shares a name used in the pag
   }
   dt <- data.table::data.table(variable = c("p", "q", "r"), features = "zzz", rows = FALSE)
   expect_identical(.page_rows(dt, c("p", "r"))$variable, c("p", "r"))
+})
+
+test_that("distribution and QQ pages keep their features when a repeated name leaves an `x` column (#235)", {
+  pdf(NULL)
+  on.exit(dev.off())
+  ## Melting keeps the second `x` as an id column, which the old page code read as the page indices
+  d <- data.table::data.table(x = c(1, 4, 2, 8), g = c("u", "v", "u", "v"), x = c(9, 3, 5, 1), y = c(2, 2, 3, 1), check.names = FALSE)
+  expect_identical(facet_names(plot_histogram(d)), list(page_1 = c("x", "y")))
+  expect_identical(facet_names(plot_density(d, nrow = 1L, ncol = 1L)), list(page_1 = "x", page_2 = "y"))
+  expect_identical(facet_names(plot_qq(d)), list(page_1 = c("x", "y")))
 })

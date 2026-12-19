@@ -1,9 +1,9 @@
 # DataExplorer (development version)
 * Now requires R 4.1 or later, as ggplot2 already does.
-* `plotDataExplorer()` and its `grid`, `single` and `multiple` methods are deprecated and warn when called. The `plot_*` functions no longer use them; they will be removed in a future release.
-* The `parallel` argument of `plot_bar`, `plot_boxplot`, `plot_density`, `plot_histogram`, `plot_prcomp`, `plot_qq` and `plot_scatterplot` is deprecated and ignored: plots are always built serially, and `parallel = TRUE` warns once per session. The `parallel` package is no longer imported.
-* Returned plots no longer carry the internal "single" and "multiple" classes, e.g., `class(plot_missing(airquality))` no longer starts with "single".
-* `plot_scatterplot(by = "x")`, and `plot_histogram`, `plot_density` and `plot_qq` on data with a repeated column name that leaves a column called `x`, now plot every feature on its page. Before, a column named `x` was mistaken for the page's feature indices, so pages showed the wrong features or failed to draw.
+* [#218](https://github.com/boxuancui/DataExplorer/issues/218): `plotDataExplorer()` and its `grid`, `single` and `multiple` methods are deprecated and warn when called. The `plot_*` functions no longer use them; they will be removed in a future release.
+* [#218](https://github.com/boxuancui/DataExplorer/issues/218): The `parallel` argument of `plot_bar`, `plot_boxplot`, `plot_density`, `plot_histogram`, `plot_prcomp`, `plot_qq` and `plot_scatterplot` is deprecated and ignored: plots are always built serially, and any value other than `FALSE` warns once per session. The `parallel` package is no longer imported.
+* [#218](https://github.com/boxuancui/DataExplorer/issues/218): Returned plots no longer carry the internal "single" and "multiple" classes, e.g., `class(plot_missing(airquality))` no longer starts with "single".
+* [#235](https://github.com/boxuancui/DataExplorer/issues/235): `plot_scatterplot(by = "x")`, and `plot_histogram`, `plot_density` and `plot_qq` on data with a repeated column name that leaves a column called `x`, now plot every feature on its page. Before, a column named `x` was mistaken for the page's feature indices, so pages showed the wrong features or failed to draw.
 
 # DataExplorer 0.10.0
 ## Enhancements

@@ -124,12 +124,12 @@
 
 #' Check the deprecated parallel argument
 #'
-#' Plots are always built serially; \code{parallel = TRUE} warns once per session.
+#' Plots are always built serially; any value other than \code{FALSE} warns once per session.
 #' @param parallel value of the \code{parallel} argument.
 #' @return \code{NULL}, invisibly.
 #' @noRd
 .check_parallel <- function(parallel) {
-	if (isTRUE(parallel) && is.null(.warned_once$parallel)) {
+	if (!identical(parallel, FALSE) && is.null(.warned_once$parallel)) {
 		.warned_once$parallel <- TRUE
 		warning("`parallel` is deprecated and ignored; plots are built serially.", call. = FALSE)
 	}

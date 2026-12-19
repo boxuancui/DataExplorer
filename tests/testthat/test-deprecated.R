@@ -90,10 +90,36 @@ test_that("plotDataExplorer methods warn when called directly", {
   expect_true(all(vapply(out$value, is_ggplot, TRUE)))
 })
 
+test_that("plotDataExplorer() warns and dispatches grid-classed plots", {
+  pdf(NULL)
+  on.exit(dev.off())
+  p <- deprecated_plot()
+  plots <- list(p, p)
+  class(plots) <- c("grid", class(plots))
+  n <- 0L
+  out <- withVisible(withCallingHandlers(
+    plotDataExplorer(
+      plots, title = "t", ggtheme = theme_light(), theme_config = list(),
+      page_layout = list("Page 1" = 1L, "Page 2" = 2L), nrow = 1L, ncol = 1L
+    ),
+    warning = function(w) {
+      expect_match(conditionMessage(w), "deprecated")
+      n <<- n + 1L
+      invokeRestart("muffleWarning")
+    }
+  ))
+  expect_identical(n, 1L)
+  expect_false(out$visible)
+  expect_length(out$value, 2L)
+  expect_identical(fingerprint(out$value[[1]]), fingerprint(p + theme_light()))
+})
+
 test_that("parallel = TRUE warns once per session and is ignored", {
   pdf(NULL)
   on.exit(dev.off())
-  rm(list = ls(.warned_once), envir = .warned_once)
+  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
+  reset()
+  withr::defer(reset())
   expect_warning(
     out <- plot_histogram(iris, parallel = TRUE),
     "`parallel` is deprecated and ignored; plots are built serially.",
@@ -107,7 +133,9 @@ test_that("parallel = TRUE warns once per session and is ignored", {
 test_that("parallel = FALSE never warns", {
   pdf(NULL)
   on.exit(dev.off())
-  rm(list = ls(.warned_once), envir = .warned_once)
+  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
+  reset()
+  withr::defer(reset())
   expect_no_warning(plot_qq(iris, parallel = FALSE))
   expect_no_warning(plot_boxplot(iris, by = "Species"))
 })

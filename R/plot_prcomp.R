@@ -88,7 +88,6 @@ plot_prcomp <- function(data,
     data.table(pca$rotation)[, seq.int(nrow(pc_var2)), with = FALSE]
   )
   melt_rotation_dt <- melt.data.table(rotation_dt, id.vars = "Feature")
-  feature_names <- rotation_dt[["Feature"]]
   ## Create list of ggplot objects
   pages <- .paginate(paste0("PC", seq_len(ncol(rotation_dt) - 1L)), nrow, ncol, function(features) {
     ggplot(.page_rows(melt_rotation_dt, features), aes(x = Feature, y = value)) +
