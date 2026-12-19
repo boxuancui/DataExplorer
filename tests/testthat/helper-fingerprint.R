@@ -1,28 +1,56 @@
 ## Numbers are rounded to 6 significant digits and stored as text, since JSON snapshots do not
-## round-trip doubles exactly; everything else is stored as text too.
-snap_value <- function(v) as.character(if (is.numeric(v)) signif(as.numeric(v), 6) else v)
-snap_df <- function(df) lapply(as.data.frame(df), snap_value)
+## round-trip doubles exactly; everything else is stored as text too. A vector becomes one string,
+## which keeps the snapshot files small.
+snap_value <- function(v) paste(as.character(if (is.numeric(v)) signif(as.numeric(v), 6) else v), collapse = " ")
+snap_df <- function(df) vapply(as.data.frame(df), snap_value, character(1))
+
+## A layer of at most 100 rows keeps all its rounded rows. A larger one is reduced to its row count,
+## a summary of each column, and the md5 of its rounded content, so any change still fails the snapshot.
+md5_of <- function(df) {
+  rounded <- lapply(df, function(v) as.character(if (is.numeric(v)) signif(as.numeric(v), 6) else v))
+  bytes <- serialize(rounded, NULL, version = 3)
+  ## Drop the header, which records the R version that wrote it, so the hash is the same on every R
+  nelen <- readBin(bytes[15:18], "integer", endian = "big")
+  f <- tempfile()
+  on.exit(unlink(f))
+  writeBin(bytes[-seq_len(18L + nelen)], f)
+  unname(tools::md5sum(f))
+}
+layer_summary <- function(df, max_rows = 100L) {
+  if (nrow(df) <= max_rows) return(snap_df(df))
+  out <- list(nrow = as.character(nrow(df)))
+  for (nm in names(df)) {
+    v <- df[[nm]]
+    out[[nm]] <- if (is.numeric(v)) {
+      v <- v[is.finite(v)]
+      snap_value(if (length(v)) c(min(v), unname(stats::quantile(v, c(.25, .5, .75))), max(v), mean(v)))
+    } else {
+      as.character(length(unique(as.character(v))))
+    }
+  }
+  out$md5 <- md5_of(df)
+  unlist(out)
+}
 
 ## Fingerprints of ggplot objects, used by the snapshot tests to detect any change in a chart.
 fingerprint <- function(p) {
   b <- ggplot2::ggplot_build(p)
   cols <- c("x", "y", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour", "label", "count")
-  norm <- snap_value
   layers <- lapply(seq_along(b$data), function(i) {
     ld <- as.data.frame(b$data[[i]])
-    out <- lapply(ld[intersect(cols, names(ld))], norm)
-    c(list(geom = class(p$layers[[i]]$geom)[1L]), out)
+    ld <- ld[intersect(cols, names(ld))]
+    c(geom = class(p$layers[[i]]$geom)[1L], layer_summary(ld))
   })
   layout <- as.data.frame(b$layout$layout)
-  panels <- lapply(layout, as.character)
+  panels <- snap_df(layout)
   facet_vars <- setdiff(names(layout), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y"))
-  strips <- lapply(layout[facet_vars], as.character)
+  strips <- snap_df(layout[facet_vars])
   list(
     layers = layers,
     panels = panels,
     strips = strips,
     x_scale = class(b$layout$panel_scales_x[[1L]])[1L],
-    labels = lapply(ggplot2::get_labs(p), function(l) if (is.language(l) || is.function(l)) deparse(l) else as.character(l))
+    labels = vapply(ggplot2::get_labs(p), function(l) snap_value(if (is.language(l) || is.function(l)) deparse(l) else l), character(1))
   )
 }
 

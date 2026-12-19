@@ -128,9 +128,19 @@ test_that("introduce, profile_missing and split_columns are unchanged", {
   for (f in c("introduce", "profile_missing")) {
     expect_snapshot_value(lapply(D, function(x) snap_df(get(f)(x))), style = "json2")
   }
-  expect_snapshot_value(lapply(D, function(x) lapply(split_columns(x), snap_df)), style = "json2")
+  expect_snapshot_value(lapply(D, function(x) lapply(split_columns(x), function(df) layer_summary(as.data.frame(df)))), style = "json2")
 })
 
 test_that("dummify is unchanged", {
-  expect_snapshot_value(list(iris = snap_df(dummify(iris)), dates = snap_df(dummify(snap_d))), style = "json2")
+  expect_snapshot_value(list(iris = layer_summary(dummify(iris)), dates = layer_summary(as.data.frame(dummify(snap_d)))), style = "json2")
+})
+
+test_that("plot_str is unchanged", {
+  nested <- list(a = list(b = 1, c = list(d = "x", e = 1:3)), f = letters)
+  expect_snapshot_value(list(
+    iris = plot_str(iris, print_network = FALSE),
+    airquality = plot_str(airquality, print_network = FALSE),
+    nested = plot_str(nested, print_network = FALSE),
+    nested_level1 = plot_str(nested, max_level = 1, print_network = FALSE)
+  ), style = "json2")
 })
