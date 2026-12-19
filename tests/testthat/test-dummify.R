@@ -1,10 +1,9 @@
-context("dummify")
 data("diamonds", package = "ggplot2")
 
 test_that("test return object class", {
   expect_equal(class(diamonds), class(dummify(diamonds, maxcat = 5L)))
   expect_equal(class(iris), class(dummify(iris)))
-  expect_is(dummify(data.table("D" = letters[1:5])), "data.table")
+  expect_s3_class(dummify(data.table("D" = letters[1:5])), "data.table")
 })
 
 test_that("test messages and warnings", {
@@ -30,5 +29,5 @@ test_that("test binary outcome", {
 })
 
 test_that("test continuous features", {
-  expect_equivalent(split_columns(diamonds)$continuous, split_columns(dummify(diamonds))$continuous[, 1:7])
+  expect_equal(split_columns(diamonds)$continuous, split_columns(dummify(diamonds))$continuous[, 1:7], ignore_attr = TRUE)
 })

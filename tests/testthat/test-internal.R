@@ -1,5 +1,3 @@
-context("internal")
-
 test_that(".ignoreCat", {
   suppressWarnings(RNGversion("3.5.0"))
   set.seed(1)

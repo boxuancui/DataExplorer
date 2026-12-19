@@ -1,5 +1,3 @@
-context("date by")
-
 d <- data.frame(
   amount = seq(1, 300) %% 17,
   score = seq(1, 300) %% 23,
