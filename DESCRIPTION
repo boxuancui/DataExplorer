@@ -18,7 +18,6 @@ Imports:
     stats,
     utils,
     tools,
-    parallel,
     htmltools
 Suggests:
     testthat (>= 3.0.0),

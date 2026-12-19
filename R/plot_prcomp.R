@@ -11,7 +11,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page
 #' @param ncol number of columns per page
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_prcomp
@@ -39,6 +39,7 @@ plot_prcomp <- function(data,
                         ggtheme = theme_gray(),
                         theme_config = list(), nrow = 3L, ncol = 3L,
                         parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   pc <- pct <- cum_pct <- Feature <- variable <- value <- NULL
   ## Set data to data.table and leave dates out
@@ -88,68 +89,36 @@ plot_prcomp <- function(data,
   )
   melt_rotation_dt <- melt.data.table(rotation_dt, id.vars = "Feature")
   feature_names <- rotation_dt[["Feature"]]
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, ncol(rotation_dt) - 1L)
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      ggplot(melt_rotation_dt[variable %in% paste0("PC", x)], aes(x = Feature, y = value)) +
-        geom_bar(stat = "identity") +
-        coord_flip() +
-        ylab("Relative Importance")
-    }
-  )
+  pages <- .paginate(paste0("PC", seq_len(ncol(rotation_dt) - 1L)), nrow, ncol, function(features) {
+    ggplot(melt_rotation_dt[variable %in% features], aes(x = Feature, y = value)) +
+      geom_bar(stat = "identity") +
+      coord_flip() +
+      ylab("Relative Importance")
+  })
   ## Plot objects
-  class(varexp_plot) <- c("single", class(varexp_plot))
-  class(plot_list) <- c("multiple", class(plot_list))
-  if (plotly && isTRUE(getOption("knitr.in.progress"))) {
-    out1 <- plotDataExplorer(
-      plot_obj = varexp_plot,
-      title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = TRUE
+  page_0 <- .present_single(
+    plot = varexp_plot,
+    title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
+    ggtheme = ggtheme,
+    theme_config = theme_config,
+    plotly = plotly
+  )
+  pc_pages <- .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
+    title = title,
+    ggtheme = ggtheme,
+    theme_config = theme_config,
+    plotly = plotly,
+    facet_wrap_args = list(
+      "facet" = ~ variable,
+      "nrow" = nrow,
+      "ncol" = ncol,
+      "scales" = "free_x"
     )
-    out2 <- plotDataExplorer(
-      plot_obj = plot_list,
-      page_layout = layout,
-      title = title,
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = TRUE,
-      facet_wrap_args = list(
-        "facet" = ~ variable,
-        "nrow" = nrow,
-        "ncol" = ncol,
-        "scales" = "free_x"
-      )
-    )
-    return(tagList(out1, out2))
-  }
-  invisible(c(
-    list(
-      "page_0" = plotDataExplorer(
-        plot_obj = varexp_plot,
-        title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
-        ggtheme = ggtheme,
-        theme_config = theme_config,
-        plotly = plotly
-      )),
-    plotDataExplorer(
-      plot_obj = plot_list,
-      page_layout = layout,
-      title = title,
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = plotly,
-      facet_wrap_args = list(
-        "facet" = ~ variable,
-        "nrow" = nrow,
-        "ncol" = ncol,
-        "scales" = "free_x"
-      )
-    )
-  ))
+  )
+  ## In knitr, plotly objects are returned together for rendering
+  if (plotly && isTRUE(getOption("knitr.in.progress"))) return(tagList(page_0, pc_pages))
+  invisible(c(list("page_0" = page_0), pc_pages))
 }

@@ -13,7 +13,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page
 #' @param ncol number of columns per page
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_scatterplot
@@ -58,6 +58,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
                              ggtheme = theme_gray(), theme_config = list(),
                              nrow = 3L, ncol = 3L,
                              parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   variable <- NULL
   ## Check if input is data.table
@@ -67,28 +68,21 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## Create plot function
   dt <- suppressWarnings(melt.data.table(data, id.vars = by))
   feature_names <- unique(dt[["variable"]])
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, length(feature_names))
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      base_plot <- ggplot(dt[variable %in% feature_names[x]], aes(x = .data[[by]], y = .data[["value"]])) +
-        do.call("geom_point", geom_point_args) +
-        coord_flip() +
-        xlab(by)
-      if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
-      if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
-      if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
-      base_plot
-    }
-  )
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
+    base_plot <- ggplot(dt[variable %in% features], aes(x = .data[[by]], y = .data[["value"]])) +
+      do.call("geom_point", geom_point_args) +
+      coord_flip() +
+      xlab(by)
+    if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
+    if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
+    if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
+    base_plot
+  })
   ## Plot objects
-  class(plot_list) <- c("multiple", class(plot_list))
-  plotDataExplorer(
-    plot_obj = plot_list,
-    page_layout = layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

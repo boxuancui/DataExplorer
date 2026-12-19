@@ -1,44 +1,3 @@
-#' Calculate page layout index
-#'
-#' Calculate column index on each page based on row and column counts
-#' @param nrow number of rows per page
-#' @param ncol number of columns per page
-#' @param n number of features
-#' @return a list containing column indices for each page
-#' @noRd
-#' @importFrom stats setNames
-.getPageLayout <- function(nrow, ncol, n) {
-	pp <- nrow * ncol
-	pages <- ceiling(n / pp)
-	lapply(setNames(seq.int(pages), paste("Page", seq.int(pages))), function(pg) {
-		seq.int(from = pp * (pg - 1L) + 1L, to = min(n, pp * pg))
-	})
-}
-
-#' Parallelization
-#'
-#' Parallelize jobs based on condition
-#' @param parallel enable parallel?
-#' @param X a vector (atomic or list) or an expression object
-#' @param FUN the function to be applied to each element of X
-#' @return list of output from input
-#' @noRd
-#' @importFrom parallel detectCores
-#' @importFrom parallel mclapply
-.lapply <- function(parallel, X, FUN) {
-	if (parallel) {
-		mclapply(
-			X = X,
-			FUN = FUN,
-			mc.preschedule = TRUE,
-			mc.silent = TRUE,
-			mc.cores = max(1L, detectCores() - 1L)
-		)
-	} else {
-		lapply(X = X, FUN = FUN)
-	}
-}
-
 #' Detect date features
 #'
 #' Check if a feature is a date or date-time
@@ -74,13 +33,12 @@
 #' @param scale_x scale of x axis for continuous features.
 #' @param nrow number of rows per page.
 #' @param ncol number of columns per page.
-#' @param parallel enable parallel?
 #' @param FUN function to create a ggplot object from the melted data of one page.
-#' @return a list containing \code{plot_list} and \code{page_layout} for \link{plotDataExplorer}.
+#' @return a list containing \code{plots} and \code{layout} for \code{.present_pages}.
 #' @noRd
 #' @import data.table
 #' @import ggplot2
-.distributionPages <- function(data, by, binary_as_factor, scale_x, nrow, ncol, parallel, FUN) {
+.distributionPages <- function(data, by, binary_as_factor, scale_x, nrow, ncol, FUN) {
 	variable <- NULL
 	meta <- .col_meta(data, binary_as_factor = binary_as_factor)
 	continuous <- .select_cols(data, meta, "continuous")
@@ -110,8 +68,6 @@
 	}
 	## Create pages
 	pages <- lapply(melted, function(dt) {
-		feature_names <- unique(dt[["variable"]])
-		layout <- .getPageLayout(nrow, ncol, length(feature_names))
 		value <- dt[["value"]]
 		x_scale <- if (inherits(value, "Date")) {
 			scale_x_date()
@@ -120,16 +76,9 @@
 		} else {
 			do.call(paste0("scale_x_", scale_x), list())
 		}
-		plot_list <- .lapply(
-			parallel = parallel,
-			X = layout,
-			FUN = function(x) FUN(dt[variable %in% feature_names[x]]) + x_scale
-		)
-		list(plot_list = plot_list, layout = layout)
+		.paginate(unique(dt[["variable"]]), nrow, ncol, function(features) FUN(dt[variable %in% features]) + x_scale)
 	})
-	page_layout <- unlist(lapply(pages, "[[", "layout"), recursive = FALSE)
-	names(page_layout) <- paste("Page", seq_along(page_layout))
-	plot_list <- unlist(lapply(pages, "[[", "plot_list"), recursive = FALSE)
-	class(plot_list) <- c("multiple", class(plot_list))
-	list(plot_list = plot_list, page_layout = page_layout)
+	layout <- unlist(lapply(pages, "[[", "layout"), recursive = FALSE)
+	names(layout) <- paste("Page", seq_along(layout))
+	list(plots = unlist(lapply(pages, "[[", "plots"), recursive = FALSE), layout = layout)
 }

@@ -13,7 +13,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}
 #' @param nrow number of rows per page. Default is 3.
 #' @param ncol number of columns per page. Default is 3.
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_bar
@@ -49,6 +49,7 @@ plot_bar <- function(data, with = NULL,
                      ggtheme = theme_gray(), theme_config = list(),
                      nrow = 3L, ncol = 3L,
                      parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   frequency <- measure <- variable <- value <- facet_value <- NULL
   ## Check if input is data.table
@@ -93,39 +94,32 @@ plot_bar <- function(data, with = NULL,
     dt2 <- dt_tmp[, list(frequency = sum(frequency)), by = c("variable", "value", by)]
   }
   dt2[, facet_value := paste0(value, "___", variable)]
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, ncol(discrete))
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      if (order_bar) {
-        base_plot <- ggplot(dt2[variable %in% feature_names[x]],
-                            aes(x = reorder(facet_value, frequency), y = frequency))
-      } else {
-        base_plot <- ggplot(dt2[variable %in% feature_names[x]], aes(x = value, y = frequency))
-      }
-      if (is.null(by)) {
-        base_plot2 <- base_plot +
-          geom_bar(stat = "identity") +
-          ylab(ifelse(is.null(with), "Frequency", toTitleCase(with)))
-      } else {
-        base_plot2 <- base_plot +
-          geom_bar(stat = "identity", aes(fill = .data[[by]]), position = by_position) +
-          ylab("")
-      }
-      base_plot2 +
-        scale_x_discrete(labels = function(x) tstrsplit(x, "___")[[1]]) +
-        coord_flip() +
-        xlab("")
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
+    if (order_bar) {
+      base_plot <- ggplot(dt2[variable %in% features],
+                          aes(x = reorder(facet_value, frequency), y = frequency))
+    } else {
+      base_plot <- ggplot(dt2[variable %in% features], aes(x = value, y = frequency))
     }
-  )
+    if (is.null(by)) {
+      base_plot2 <- base_plot +
+        geom_bar(stat = "identity") +
+        ylab(ifelse(is.null(with), "Frequency", toTitleCase(with)))
+    } else {
+      base_plot2 <- base_plot +
+        geom_bar(stat = "identity", aes(fill = .data[[by]]), position = by_position) +
+        ylab("")
+    }
+    base_plot2 +
+      scale_x_discrete(labels = function(x) tstrsplit(x, "___")[[1]]) +
+      coord_flip() +
+      xlab("")
+  })
   ## Plot objects
-  class(plot_list) <- c("multiple", class(plot_list))
-  plotDataExplorer(
-    plot_obj = plot_list,
-    page_layout = layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

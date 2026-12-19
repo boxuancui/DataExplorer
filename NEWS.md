@@ -1,5 +1,7 @@
 # DataExplorer (development version)
 * Now requires R 4.1 or later, as ggplot2 already does.
+* The `parallel` argument of `plot_bar`, `plot_boxplot`, `plot_density`, `plot_histogram`, `plot_prcomp`, `plot_qq` and `plot_scatterplot` is deprecated and ignored: plots are always built serially, and `parallel = TRUE` warns once per session. The `parallel` package is no longer imported.
+* Returned plots no longer carry the internal "single" and "multiple" classes, e.g., `class(plot_missing(airquality))` no longer starts with "single".
 
 # DataExplorer 0.10.0
 ## Enhancements
