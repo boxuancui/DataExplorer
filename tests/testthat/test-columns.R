@@ -197,3 +197,12 @@ test_that(".drop_dates_meta drops dates by name and keeps metadata in step", {
   expect_identical(names(out$dt), "a")
   expect_identical(out$meta$kind, "continuous")
 })
+
+test_that(".binary_as_discrete gives the kinds .col_meta gives with binary_as_factor", {
+  dt <- data.table::as.data.table(columns_fixture())
+  meta <- .col_meta(dt)
+  expect_identical(.binary_as_discrete(meta), .col_meta(dt, binary_as_factor = TRUE))
+  ## The input is not modified, and applying it twice changes nothing
+  expect_identical(meta, .col_meta(dt))
+  expect_identical(.binary_as_discrete(.binary_as_discrete(meta)), .binary_as_discrete(meta))
+})

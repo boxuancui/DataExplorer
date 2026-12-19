@@ -21,7 +21,9 @@ test_that("validate_de_stats rejects malformed objects", {
   expect_error(validate_de_stats(new_de_stats("a", tables = list(x = 1:3))), "tables")
   expect_error(validate_de_stats(new_de_stats("a", notes = 1)), "notes")
   expect_error(validate_de_stats(new_de_stats("a", skipped = c("x", "y"))), "skipped")
+  expect_error(validate_de_stats(new_de_stats("a", tables = list(x = list(data.table(a = 1), 1:3)))), "tables")
   expect_silent(validate_de_stats(new_de_stats("a", tables = list(m = diag(2)), skipped = "why")))
+  expect_silent(validate_de_stats(new_de_stats("a", tables = list(groups = list(a = data.table(a = 1), b = data.table(b = 2))))))
 })
 
 test_that("format and print show section, table dimensions and notes", {
@@ -301,4 +303,66 @@ test_that(".stats_prcomp skips data it cannot analyse, with today's messages in 
   expect_identical(conditionMessage(conds[[2]]), "infinite or missing values in 'x'\n")
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionMessage(cnd), "\nConsider passing `na.omit(data)` as input.")
+})
+
+test_that(".stats_distribution melts numbers, dates and date-times into separate groups", {
+  dt <- data.table(
+    x = c(1.5, 2.5, 3.5), b = c(0, 1, 0), g = c("u", "v", "u"),
+    d = as.Date("2020-01-01") + 0:2, t = as.POSIXct("2020-01-01", tz = "UTC") + 3600 * 0:2, e = as.Date("2021-01-01") + 0:2
+  )
+  s <- .stats_distribution(dt, .col_meta(dt), by = NULL, binary_as_factor = TRUE)
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "distribution")
+  expect_named(s$tables, "groups")
+  groups <- s$tables$groups
+  expect_named(groups, c("continuous", "date", "datetime"))
+  expect_identical(levels(groups$continuous$variable), "x")
+  expect_identical(groups$continuous$value, c(1.5, 2.5, 3.5))
+  expect_identical(levels(groups$date$variable), c("d", "e"))
+  expect_s3_class(groups$date$value, "Date")
+  expect_s3_class(groups$datetime$value, "POSIXct")
+  ## A binary number is continuous unless binary_as_factor
+  groups2 <- .stats_distribution(dt, .col_meta(dt), by = NULL, binary_as_factor = FALSE)$tables$groups
+  expect_identical(levels(groups2$continuous$variable), c("x", "b"))
+  expect_identical(format(s), c("<de_stats: distribution>", "  groups: 3 x 2, 6 x 2, 3 x 2"))
+})
+
+test_that(".stats_distribution breaks groups down by a grouped `by` feature", {
+  dt <- data.table(x = c(1, 2, 3, 4, 5), y = c(5, 3, 1, 2, 4), g = c("u", "v", "u", "v", "u"))
+  groups <- .stats_distribution(dt, .col_meta(dt), by = "g", binary_as_factor = TRUE)$tables$groups
+  expect_named(groups$continuous, c("by_f", "variable", "value"))
+  expect_identical(groups$continuous$by_f, rep(dt$g, 2))
+  ## A numeric `by` is cut into 5 ranges and left out of the features
+  groups <- .stats_distribution(dt, .col_meta(dt), by = "x", binary_as_factor = TRUE)$tables$groups
+  expect_identical(as.character(unique(groups$continuous$variable)), "y")
+  expect_s3_class(groups$continuous$by_f, "factor")
+  expect_length(levels(groups$continuous$by_f), 5L)
+})
+
+test_that(".stats_distribution skips data without continuous or date features, with today's messages", {
+  skip_msg <- function(dt, by = NULL) {
+    cnd <- tryCatch(.stats_distribution(dt, .col_meta(dt), by, TRUE), error = identity)
+    expect_s3_class(cnd, "dataexplorer_skip")
+    conditionMessage(cnd)
+  }
+  expect_identical(skip_msg(data.table(g = c("a", "b"), b = c(0, 1))), "No continuous or date features found!")
+  expect_identical(skip_msg(data.table(x = c(1, 2, 3)), by = "x"), "No continuous or date features found!")
+  ## An unknown `by` is an error, not a skip, and carries plot_histogram's call (it used to carry the internal .distributionPages call)
+  cnd <- tryCatch(plot_histogram(iris, by = "nope"), error = identity)
+  expect_false(inherits(cnd, "dataexplorer_skip"))
+  expect_identical(conditionMessage(cnd), "Feature \"nope\" not found!")
+  expect_identical(conditionCall(cnd), quote(plot_histogram(iris, by = "nope")))
+})
+
+test_that("every section's statistics are valid de_stats objects", {
+  dt <- data.table(iris, d = as.Date("2020-01-01") + seq_len(150))
+  meta <- .col_meta(dt)
+  for (s in list(
+    .stats_missing(dt, meta),
+    .stats_intro(dt, meta),
+    .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, NULL, 50),
+    .stats_correlation(dt, meta, "all", 20L, list()),
+    .stats_prcomp(dt, meta, 50L, list(scale. = TRUE), 0.8),
+    .stats_distribution(dt, meta, NULL, TRUE)
+  )) expect_identical(validate_de_stats(s), s)
 })

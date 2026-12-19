@@ -3,7 +3,7 @@
 #' The statistics of one report section, computed without drawing anything: plot functions draw them,
 #' and other readers (such as the report planner) can use the same numbers.
 #' @param section name of the section, e.g. "bar".
-#' @param tables a named list of data.tables (or matrices).
+#' @param tables a named list of data.tables (or matrices, or lists of data.tables).
 #' @param notes character vector of notes, each the exact text of the message or warning the plot function emits.
 #' @param skipped \code{NULL}, or the reason the section was skipped.
 #' @return an object of class \code{de_stats}: a list with \code{section}, \code{tables}, \code{notes} and \code{skipped}.
@@ -27,8 +27,9 @@ validate_de_stats <- function(x) {
 	if (length(tables) && (is.null(names(tables)) || any(!nzchar(names(tables))))) {
 		stop("`tables` must be named.")
 	}
-	if (!all(vapply(tables, function(t) is.data.frame(t) || is.matrix(t), TRUE))) {
-		stop("`tables` must contain data frames or matrices.")
+	is_tables <- function(t) .is_table(t) || (is.list(t) && all(vapply(t, .is_table, TRUE)))
+	if (!all(vapply(tables, is_tables, TRUE))) {
+		stop("`tables` must contain data frames, matrices or lists of them.")
 	}
 	if (!is.character(x$notes)) stop("`notes` must be a character vector.")
 	if (!is.null(x$skipped) && (!is.character(x$skipped) || length(x$skipped) != 1L)) {
@@ -36,6 +37,12 @@ validate_de_stats <- function(x) {
 	}
 	invisible(x)
 }
+
+#' Is it a table?
+#' @param t object to check.
+#' @return \code{TRUE} for a data frame or a matrix.
+#' @noRd
+.is_table <- function(t) is.data.frame(t) || is.matrix(t)
 
 #' Format and print statistics
 #'
@@ -46,9 +53,10 @@ validate_de_stats <- function(x) {
 #' @noRd
 #' @export
 format.de_stats <- function(x, ...) {
+	dims <- function(t) paste0(nrow(t), " x ", ncol(t))
 	tables <- vapply(names(x$tables), function(nm) {
 		t <- x$tables[[nm]]
-		paste0("  ", nm, ": ", nrow(t), " x ", ncol(t))
+		paste0("  ", nm, ": ", if (.is_table(t)) dims(t) else paste(vapply(t, dims, ""), collapse = ", "))
 	}, "", USE.NAMES = FALSE)
 	notes <- unlist(lapply(x$notes, function(note) {
 		lines <- strsplit(note, "\n", fixed = TRUE)[[1]]

@@ -130,3 +130,17 @@
 	dt <- .drop_dates(dt)
 	list(dt = dt, meta = .col_meta(dt))
 }
+
+#' Treat binary numbers as discrete
+#'
+#' Relabel numeric columns with at most two distinct values as discrete, giving the kinds
+#' \code{.col_meta(dt, binary_as_factor = TRUE)} gives, from metadata computed without it.
+#' @param meta output of \code{.col_meta}.
+#' @return a modified copy of \code{meta}.
+#' @noRd
+#' @import data.table
+.binary_as_discrete <- function(meta) {
+	meta <- copy(meta)
+	set(meta, i = which(meta$kind == "continuous" & meta$n_unique <= 2L), j = "kind", value = "discrete")
+	meta
+}
