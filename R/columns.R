@@ -125,6 +125,14 @@
 	dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
 }
 
+#' Does dropping dates change the data?
+#'
+#' \code{TRUE} when \code{.drop_dates} would change \code{dt}: it has date or date-time columns (including
+#' all-missing ones, which \code{.col_meta} calls "all_missing"), or duplicated names.
+#' @param dt input data.table.
+#' @noRd
+.has_dates <- function(dt) anyDuplicated(names(dt)) > 0 || any(vapply(dt, .isDate, TRUE))
+
 #' Drop date columns, keeping column metadata in step
 #'
 #' \code{.drop_dates}, with the metadata of what is left. When there are no dates and no duplicated names,
@@ -134,7 +142,7 @@
 #' @return a list with \code{dt} and \code{meta}.
 #' @noRd
 .drop_dates_meta <- function(dt, meta) {
-	if (!anyDuplicated(names(dt)) && !any(vapply(dt, .isDate, TRUE))) return(list(dt = dt, meta = meta))
+	if (!.has_dates(dt)) return(list(dt = dt, meta = meta))
 	dt <- .drop_dates(dt)
 	list(dt = dt, meta = .col_meta(dt))
 }

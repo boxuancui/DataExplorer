@@ -261,9 +261,11 @@ test_that(".stats_prcomp computes explained variance and rotation", {
   s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
   expect_s3_class(s, "de_stats")
   expect_identical(s$section, "prcomp")
-  expect_named(s$tables, c("variance", "rotation"))
+  expect_named(s$tables, c("variance", "rotation", "dropped"))
   v <- s$tables$variance
-  expect_named(v, c("pc", "var", "pct", "cum_pct"))
+  expect_named(v, c("pc", "var", "pct", "cum_pct", "kept"))
+  expect_identical(v$kept, c(TRUE, FALSE, FALSE, FALSE))
+  expect_identical(s$tables$dropped, data.table(name = character(0)))
   expect_identical(v$pc, paste0("PC", 1:4))
   expect_equal(v$pct[1], 0.7296, tolerance = 1e-4)
   expect_equal(v$cum_pct[4], 1)
@@ -285,6 +287,7 @@ test_that(".stats_prcomp drops zero-variance features, with today's warning as a
   text <- "The following features are dropped due to zero variance:\n\t* k\n"
   s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
   expect_identical(s$notes, text)
+  expect_identical(s$tables$dropped, data.table(name = "k"))
   expect_identical(s$tables$rotation$Feature, c("r", "s"))
   w <- tryCatch(.with_notes(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))), warning = identity)
   expect_s3_class(w, "simpleWarning")

@@ -49,7 +49,7 @@ plot_prcomp <- function(data,
   pc_var <- stats$tables$variance
   rotation_dt <- stats$tables$rotation
   ## Components kept under variance_cap (the ones in rotation_dt)
-  pc_var2 <- pc_var[cum_pct <= max(variance_cap, min(pc_var$cum_pct))]
+  pc_var2 <- pc_var[pc_var$kept, !"kept"]
   ## Create explained variance plot
   varexp_plot <- ggplot(pc_var2, aes(x = reorder(pc, pct), y = pct)) +
     geom_bar(stat = "identity") +

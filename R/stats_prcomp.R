@@ -3,14 +3,16 @@
 #' Run \link[stats]{prcomp} on the features, with discrete features dummified, dates left out and
 #' zero-variance features dropped.
 #' @param dt input data.table.
-#' @param meta output of \code{.col_meta(dt)}.
+#' @param meta output of \code{.col_meta(dt)} (unused: dummify classifies the columns; kept for a common signature).
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
-#'   \item{variance: \code{pc}, \code{var}, \code{pct} and \code{cum_pct} of every principal component}
-#'   \item{rotation: \code{Feature} and the rotation of the components kept under \code{variance_cap}}
+#'   \item{variance: \code{pc}, \code{var}, \code{pct} and \code{cum_pct} of every principal component, and
+#'   whether it is \code{kept} under \code{variance_cap}}
+#'   \item{rotation: \code{Feature} and the rotation of the kept components}
+#'   \item{dropped: \code{name} of the features dropped for zero variance}
 #' }
 #' and, when features are dropped, the zero-variance warning as a note.
 #' Stops with a \code{dataexplorer_skip} error when there are no features, or when prcomp fails on missing values.
@@ -18,13 +20,11 @@
 #' @import data.table
 #' @importFrom stats prcomp
 .stats_prcomp <- function(dt, meta, maxcat, prcomp_args, variance_cap) {
-	## Declare variable first to pass R CMD check
-	cum_pct <- NULL
 	## Errors carry the plot function's call, as they always have
 	call <- sys.call(sys.parent())
 	notes <- character()
-	## Leave dates out
-	data <- .drop_dates_meta(dt, meta)$dt
+	## Leave dates out (prcomp needs no column metadata: dummify classifies the columns it gets)
+	data <- if (.has_dates(dt)) .drop_dates(dt) else dt
 	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
 	## Dummify data
 	pc_data <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
@@ -36,6 +36,7 @@
 		), collapse = ""), "warning"))
 		drop_columns(pc_data, which(zv_search))
 	}
+	dropped <- if (any(zv_search)) names(zv_search)[which(zv_search)] else character(0)
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
 	## Analyze principal components (other failures carry on with no components, as they always have: #226)
 	pca <- tryCatch(
@@ -54,12 +55,19 @@
 		"pct" = var_exp / sum(var_exp),
 		"cum_pct" = cumsum(var_exp) / sum(var_exp)
 	)
+	## Components kept under variance_cap (at least the first)
 	min_cum_pct <- min(pc_var$cum_pct)
-	pc_var2 <- pc_var[cum_pct <= max(variance_cap, min_cum_pct)]
+	kept <- pc_var$cum_pct <= max(variance_cap, min_cum_pct)
+	set(pc_var, j = "kept", value = !is.na(kept) & kept)
+	pc_var2 <- pc_var[pc_var$kept]
 	## Format rotation data
 	rotation_dt <- data.table(
 		"Feature" = rownames(pca$rotation),
 		data.table(pca$rotation)[, seq.int(nrow(pc_var2)), with = FALSE]
 	)
-	new_de_stats("prcomp", tables = list(variance = pc_var, rotation = rotation_dt), notes = notes)
+	new_de_stats(
+		"prcomp",
+		tables = list(variance = pc_var, rotation = rotation_dt, dropped = data.table(name = dropped)),
+		notes = notes
+	)
 }

@@ -219,3 +219,10 @@ test_that(".col_meta(unique = FALSE) skips distinct values and keeps kinds and m
   ## binary_as_factor needs distinct values
   expect_error(.col_meta(dt, binary_as_factor = TRUE, unique = FALSE), "binary_as_factor")
 })
+
+test_that(".has_dates sees dates, all-missing dates and duplicated names", {
+  expect_false(.has_dates(data.table::data.table(a = 1, b = "x")))
+  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date("2020-01-01"))))
+  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date(NA))))
+  expect_true(.has_dates(data.table::data.table(a = 1, a = 2, check.names = FALSE)))
+})
