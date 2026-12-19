@@ -45,12 +45,10 @@
 group_category <- function(data, feature, threshold, measure, update = FALSE, category_name = "OTHER", exclude = NULL) {
   ## Declare variable first to pass R CMD check
   cnt <- pct <- cum_pct <- NULL
-  ## Check if input is data.table
+  ## Set data to data.table (data.table input is changed in place)
+  input <- .as_dt(data)
   is_data_table <- is.data.table(data)
-  ## Detect input data class
-  data_class <- class(data)
-  ## Set data to data.table
-  if (!is_data_table) data <- data.table(data)
+  data <- input$dt
   ## Set feature to discrete
   set(data, j = feature, value = as.character(data[[feature]]))
   if (missing(measure)) {
@@ -66,13 +64,9 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
   ## Collapse categories if update is true, else return distribution for analysis
   if (update) {
     data[!(get(feature) %in% c(top_cat, exclude)), c(feature) := category_name]
-    if (!is_data_table) {
-      class(data) <- data_class
-      return(data)
-    }
+    if (!is_data_table) return(input$restore(data))
   } else {
     output <- var[cum_pct <= (1 - threshold)]
-    class(output) <- data_class
-    return(output)
+    return(input$restore(output))
   }
 }
