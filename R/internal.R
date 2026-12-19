@@ -84,7 +84,9 @@
 	variable <- NULL
 	meta <- .col_meta(data, binary_as_factor = binary_as_factor)
 	continuous <- .select_cols(data, meta, "continuous")
-	dates <- .select_cols(data, meta, c("date", "datetime"))
+	## Dates are selected by name, as they always have been (a duplicated name gives its first column, #227)
+	discrete <- .select_cols(data, meta, c("discrete", "date", "datetime"))
+	dates <- discrete[, names(discrete)[vapply(discrete, .isDate, TRUE)], with = FALSE]
 	if (ncol(continuous) == 0 && ncol(dates) == 0) stop("No continuous or date features found!")
 	## Group features by type: numbers, dates, date-times
 	date_type <- vapply(dates, function(x) if (inherits(x, "Date")) "date" else "datetime", "")

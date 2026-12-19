@@ -33,10 +33,8 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
                              plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   Var1 <- Var2 <- value <- NULL
-  ## Set data to data.table (a vector becomes column "dt", as it always has) and leave dates out
-  dt <- data
-  if (!is.data.table(dt)) dt <- data.table(dt)
-  data <- dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
+  ## Set data to data.table and leave dates out
+  data <- .drop_dates(data)
   if (ncol(data) == 0) stop("No continuous or discrete features found!")
   ## Split data
   meta <- .col_meta(data)

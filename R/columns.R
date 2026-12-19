@@ -94,3 +94,25 @@
 	setnames(out, make.names(names(out)))
 	out
 }
+
+#' Count categories
+#'
+#' Number of distinct values in each column, the way \code{maxcat} has always counted them:
+#' \code{NA} and \code{NaN} are each one category (unlike \code{n_unique} in \code{.col_meta}).
+#' @param dt input data.table.
+#' @return a named numeric vector.
+#' @noRd
+.n_categories <- function(dt) vapply(dt, function(x) length(unique(x)), 0)
+
+#' Drop date columns
+#'
+#' Columns that are not dates or date-times, including dates with every value missing.
+#' Columns are selected by name, as they always have been, so a duplicated name keeps only its first column (#227).
+#' @param dt input data; anything else than a data.table is converted (a vector becomes column \code{dt}).
+#' @return a data.table.
+#' @noRd
+#' @import data.table
+.drop_dates <- function(dt) {
+	if (!is.data.table(dt)) dt <- data.table(dt)
+	dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
+}

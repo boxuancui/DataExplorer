@@ -55,13 +55,12 @@ plot_bar <- function(data, with = NULL,
   if (!is.data.table(data)) data <- data.table(data)
   ## Get discrete features (dates are plotted by plot_histogram instead)
   meta <- .col_meta(data, binary_as_factor = binary_as_factor)
-  discrete <- .select_cols(data, meta, "discrete")
+  discrete <- .drop_dates(.select_cols(data, meta, c("discrete", "date", "datetime")))
   ## Split a date `by` feature into time periods
   if (!is.null(by) && .isDate(data[[by]])) set(discrete, j = by, value = .groupBy(data[[by]]))
   if (ncol(discrete) == 0) stop("No discrete features found!")
   ## Drop features with categories greater than `maxcat`
-  ## (NA and NaN each count as a category, so this is not .col_meta's n_unique)
-  n_cat <- vapply(discrete, function(x) length(unique(x)), 0)
+  n_cat <- .n_categories(discrete)
   ind <- n_cat[which(n_cat > maxcat)]
   if (length(ind)) {
     message(length(ind), " columns ignored with more than ", maxcat, " categories.\n", paste0(names(ind), ": ", ind, " categories\n"))

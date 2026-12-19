@@ -42,8 +42,8 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
   }
   
   if (ncol(discrete) > 0) {
-    ## Count valid features (NA and NaN each count as a category, so this is not .col_meta's n_unique)
-    n_cat <- vapply(discrete, function(x) length(unique(x)), 0)
+    ## Count valid features
+    n_cat <- .n_categories(discrete)
     ind <- n_cat[which(n_cat > maxcat)]
     if (!is.null(select)) {
       ## Remove maxcat names from select
