@@ -1,14 +1,27 @@
 ## Numbers are rounded to 6 significant digits and stored as text, since JSON snapshots do not
 ## round-trip doubles exactly; everything else is stored as text too. A vector becomes one string,
 ## which keeps the snapshot files small.
-snap_value <- function(v) paste(as.character(if (is.numeric(v)) signif(as.numeric(v), 6) else v), collapse = " ")
+snap_value <- function(v) paste(as.character(if (is.numeric(v)) signif(snap_zero(v), 6) else v), collapse = " ")
+## Floating-point noise around zero differs between platforms: values below 1e-9 of the column's
+## largest magnitude are set to zero before any rounding
+snap_zero <- function(v) {
+  v <- as.numeric(v)
+  m <- suppressWarnings(max(abs(v[is.finite(v)])))
+  if (is.finite(m)) v[!is.na(v) & is.finite(v) & abs(v) < 1e-9 * m] <- 0
+  v
+}
+## Plot snapshots are recorded on macOS and only compared there
+skip_unless_snapshot_platform <- function() {
+  testthat::skip_on_cran()
+  testthat::skip_if_not(Sys.info()[["sysname"]] == "Darwin", "plot snapshots are recorded on macOS")
+}
 snap_df <- function(df) vapply(as.data.frame(df), snap_value, character(1))
 
 ## A layer of at most 100 rows keeps all its rounded rows. A larger one is reduced to its row count,
 ## a summary of each column, and the md5 of its rounded content, so any change still fails the snapshot.
 md5_of <- function(df) {
   ## Hash explicit text (not the doubles or their serialized form), so only the rounded values matter
-  txt <- vapply(df, function(v) paste(if (is.numeric(v)) sprintf("%.6g", v) else as.character(v), collapse = "\r"), character(1))
+  txt <- vapply(df, function(v) paste(if (is.numeric(v)) sprintf("%.6g", snap_zero(v)) else as.character(v), collapse = "\r"), character(1))
   f <- tempfile()
   on.exit(unlink(f))
   writeBin(charToRaw(paste(names(df), txt, sep = "\n", collapse = "\n\n")), f)

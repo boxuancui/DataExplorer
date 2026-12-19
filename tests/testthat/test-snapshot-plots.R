@@ -23,10 +23,12 @@ snap_cases <- function(fun, cases) {
 ##   plot_boxplot / plot_scatterplot: dates and binary as the continuous `by` ("Faceting variables must have at least one value")
 ##   plot_prcomp: airquality (missing values), and the datasets with no usable columns
 test_that("plot_intro is unchanged", {
+  skip_unless_snapshot_platform()
   expect_snapshot_value(snap_cases("plot_intro", c(each(), list(styled = with_style("iris")))), style = "json2")
 })
 
 test_that("plot_missing is unchanged", {
+  skip_unless_snapshot_platform()
   cases <- c(each(), list(
     `airquality-missing_only` = S("airquality", missing_only = TRUE),
     `airquality-group` = S("airquality", group = list(A = 0.1, B = 1)),
@@ -37,6 +39,7 @@ test_that("plot_missing is unchanged", {
 })
 
 test_that("plot_bar is unchanged", {
+  skip_unless_snapshot_platform()
   cases <- c(each(setdiff(all_ds, c("airquality", "allna", "single"))), list(
     `diamonds-by-discrete` = S("diamonds", by = "cut"),
     `dates-by-date` = S("dates", by = "signup"),
@@ -60,10 +63,12 @@ hist_cases <- c(each(), list(
 ))
 
 test_that("plot_histogram is unchanged", {
+  skip_unless_snapshot_platform()
   expect_snapshot_value(snap_cases("plot_histogram", hist_cases), style = "json2")
 })
 
 test_that("plot_density is unchanged", {
+  skip_unless_snapshot_platform()
   ## diamonds is left out: its 7 curves of 512 points each make the snapshot large and are covered by the other datasets
   expect_snapshot_value(snap_cases("plot_density", hist_cases[names(hist_cases) != "diamonds"]), style = "json2")
 })
@@ -85,14 +90,17 @@ xy_cases <- function(scale_arg) {
 }
 
 test_that("plot_boxplot is unchanged", {
+  skip_unless_snapshot_platform()
   expect_snapshot_value(snap_cases("plot_boxplot", xy_cases("scale_y")), style = "json2")
 })
 
 test_that("plot_scatterplot is unchanged", {
+  skip_unless_snapshot_platform()
   expect_snapshot_value(snap_cases("plot_scatterplot", xy_cases("scale_x")), style = "json2")
 })
 
 test_that("plot_qq is unchanged", {
+  skip_unless_snapshot_platform()
   cases <- c(each(), list(
     `iris-by-discrete` = S("iris", by = "Species"),
     `dates-by-discrete` = S("dates", by = "plan"),
@@ -104,6 +112,7 @@ test_that("plot_qq is unchanged", {
 })
 
 test_that("plot_correlation is unchanged", {
+  skip_unless_snapshot_platform()
   cases <- c(each(), list(
     `diamonds-discrete` = S("diamonds", type = "d"),
     `diamonds-continuous` = S("diamonds", type = "c"),
@@ -114,6 +123,7 @@ test_that("plot_correlation is unchanged", {
 })
 
 test_that("plot_prcomp is unchanged", {
+  skip_unless_snapshot_platform()
   cases <- c(each(c("iris", "diamonds", "mtcars", "spaces")), list(
     `iris-variance_cap` = S("iris", variance_cap = 0.9),
     `diamonds-maxcat` = S("diamonds", maxcat = 3),
@@ -125,6 +135,7 @@ test_that("plot_prcomp is unchanged", {
 
 ## The numbers behind the charts
 test_that("introduce, profile_missing and split_columns are unchanged", {
+  skip_unless_snapshot_platform()
   for (f in c("introduce", "profile_missing")) {
     expect_snapshot_value(lapply(D, function(x) snap_df(get(f)(x))), style = "json2")
   }
@@ -132,10 +143,12 @@ test_that("introduce, profile_missing and split_columns are unchanged", {
 })
 
 test_that("dummify is unchanged", {
+  skip_unless_snapshot_platform()
   expect_snapshot_value(list(iris = layer_summary(dummify(iris)), dates = layer_summary(as.data.frame(dummify(snap_d)))), style = "json2")
 })
 
 test_that("plot_str is unchanged", {
+  skip_unless_snapshot_platform()
   nested <- list(a = list(b = 1, c = list(d = "x", e = 1:3)), f = letters)
   expect_snapshot_value(list(
     iris = plot_str(iris, print_network = FALSE),
