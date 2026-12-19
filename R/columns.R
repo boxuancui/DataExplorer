@@ -1,0 +1,96 @@
+#' Normalise input data
+#'
+#' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's class.
+#' @param data input data.
+#' @return a list with \code{dt}, the input as a data.table (a copy, unless the input already is a data.table),
+#' and \code{restore}, a function setting the input's class on a result (the identity for data.table input).
+#' @details A vector becomes one column named \code{data}, as \code{data.table()} names it after this argument;
+#' that is the name every exported function has always shown for vector input.
+#' @noRd
+#' @import data.table
+.as_dt <- function(data) {
+	if (is.data.table(data)) return(list(dt = data, restore = identity))
+	data_class <- class(data)
+	list(
+		dt = data.table(data),
+		restore = function(x) {
+			class(x) <- data_class
+			x
+		}
+	)
+}
+
+#' Classify columns
+#'
+#' Describe each column in one pass: its kind, missing values and distinct values.
+#' @param dt input data.table.
+#' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
+#' @return a data.table with one row per column, in input order:
+#' \itemize{
+#'   \item{name: original column name}
+#'   \item{kind: "all_missing" (every value missing, including no rows), "date" (Date), "datetime" (POSIXt),
+#'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
+#'   when \code{binary_as_factor} is \code{TRUE})}
+#'   \item{binary: exactly two distinct values?}
+#'   \item{n_missing: number of missing values (\code{is.na})}
+#'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
+#'   \item{constant: exactly one distinct value?}
+#' }
+#' @noRd
+#' @import data.table
+.col_meta <- function(dt, binary_as_factor = FALSE) {
+	n_rows <- nrow(dt)
+	cols <- lapply(dt, function(x) {
+		u <- unique(x)
+		n_missing <- sum(is.na(x))
+		n_unique <- length(u) - (NA %in% u)
+		kind <- if (n_missing == n_rows) {
+			"all_missing"
+		} else if (inherits(x, "Date")) {
+			"date"
+		} else if (inherits(x, "POSIXt")) {
+			"datetime"
+		} else if (is.numeric(x) && !(binary_as_factor && n_unique <= 2L)) {
+			"continuous"
+		} else {
+			"discrete"
+		}
+		list(kind = kind, n_missing = as.integer(n_missing), n_unique = as.integer(n_unique))
+	})
+	n_unique <- vapply(cols, "[[", 0L, "n_unique", USE.NAMES = FALSE)
+	data.table(
+		name = names(dt),
+		kind = vapply(cols, "[[", "", "kind", USE.NAMES = FALSE),
+		binary = n_unique == 2L,
+		n_missing = vapply(cols, "[[", 0L, "n_missing", USE.NAMES = FALSE),
+		n_unique = n_unique,
+		constant = n_unique == 1L
+	)
+}
+
+#' Select column names by kind
+#'
+#' @param meta output of \code{.col_meta}.
+#' @param kinds kinds of columns to keep.
+#' @return a character vector of column names, in input order.
+#' @noRd
+.cols <- function(meta, kinds) meta$name[meta$kind %in% kinds]
+
+#' Select columns by kind, as split_columns returns them
+#'
+#' Columns of the given kinds, with numeric columns after the others and names passed through
+#' \code{make.names}: the order and names split_columns has always used, which the plots show.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @param kinds kinds of columns to keep.
+#' @return a data.table.
+#' @noRd
+#' @import data.table
+.select_cols <- function(dt, meta, kinds) {
+	ind <- which(meta$kind %in% kinds)
+	is_num <- vapply(ind, function(j) is.numeric(dt[[j]]), TRUE)
+	out <- dt[, c(ind[!is_num], ind[is_num]), with = FALSE]
+	## Non-syntactic names are renamed (#222)
+	setnames(out, make.names(names(out)))
+	out
+}
