@@ -208,3 +208,42 @@ test_that("plot_bar coercion warnings for `with` keep their call", {
   expect_identical(conditionMessage(w), "NAs introduced by coercion")
   expect_identical(conditionCall(w), quote(plot_bar(df, with = "v")))
 })
+
+test_that(".stats_correlation computes the correlation matrix", {
+  dt <- data.table(iris)
+  s <- .stats_correlation(dt, .col_meta(dt), "continuous", 20L, list())
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "correlation")
+  expect_named(s$tables, "matrix")
+  m <- s$tables$matrix
+  expect_identical(dim(m), c(4L, 4L))
+  expect_equal(m["Sepal.Length", "Petal.Length"], 0.8717538, tolerance = 1e-6)
+  ## Discrete features are dummified
+  m_all <- .stats_correlation(dt, .col_meta(dt), "all", 20L, list())$tables$matrix
+  expect_identical(colnames(m_all), c(names(iris)[1:4], paste0("Species_", levels(iris$Species))))
+  m_disc <- .stats_correlation(dt, .col_meta(dt), "discrete", 20L, list())$tables$matrix
+  expect_identical(dim(m_disc), c(3L, 3L))
+  ## cor_args are passed to cor
+  aq <- data.table(airquality)
+  m_aq <- .stats_correlation(aq, .col_meta(aq), "all", 20L, list(use = "pairwise.complete.obs"))$tables$matrix
+  expect_false(anyNA(m_aq))
+})
+
+test_that(".stats_correlation leaves dates out, also when given all columns", {
+  dt <- data.table(a = c(1, 3, 2, 5), b = c(2, 1, 4, 3), d = as.Date("2020-01-01") + 0:3)
+  m <- .stats_correlation(dt, .col_meta(dt), "all", 20L, list())$tables$matrix
+  expect_identical(colnames(m), c("a", "b"))
+})
+
+test_that(".stats_correlation skips data it cannot correlate, with today's messages", {
+  skip_msg <- function(dt, type) {
+    cnd <- tryCatch(.stats_correlation(dt, .col_meta(dt), type, 20L, list()), error = identity)
+    expect_s3_class(cnd, "dataexplorer_skip")
+    conditionMessage(cnd)
+  }
+  expect_identical(skip_msg(data.table(d = as.Date("2020-01-01") + 0:2), "all"), "No continuous or discrete features found!")
+  expect_identical(skip_msg(data.table(g = c("a", "b", "a")), "continuous"), "Not enough continuous features!")
+  expect_identical(skip_msg(data.table(x = c(1, 2, 4)), "discrete"), "No discrete features found!")
+  cnd <- tryCatch(plot_correlation(data.frame(x = c(1, 2, 4)), type = "d"), error = identity)
+  expect_identical(conditionCall(cnd), quote(plot_correlation(data.frame(x = c(1, 2, 4)), type = "d")))
+})
