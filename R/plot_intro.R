@@ -22,7 +22,8 @@ plot_intro <- function(data, geom_label_args = list(), title = NULL, ggtheme = t
   ## Declare variable first to pass R CMD check
   id <- dimension <- variable <- value <- NULL
   ## Get intro data
-  intro <- introduce(data)
+  input <- .as_dt(data)
+  intro <- .stats_intro(input$dt, .col_meta(input$dt))$tables$intro
   memory_usage <- intro[["memory_usage"]]
   class(memory_usage) <- "object_size"
   memory_usage_string <- format(memory_usage, unit = "auto")

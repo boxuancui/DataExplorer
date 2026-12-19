@@ -105,3 +105,29 @@ test_that("profile_missing is the missing statistics in the input's class", {
   expect_identical(class(out), "data.frame")
   expect_equal(data.table(out), s$tables$profile)
 })
+
+test_that(".stats_intro describes rows, columns and missing values in one row", {
+  dt <- data.table(a = c(1, NA, 3), b = c("x", "y", "z"), d = as.Date("2020-01-01") + 0:2, e = NA)
+  s <- .stats_intro(dt, .col_meta(dt))
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "intro")
+  expect_named(s$tables, "intro")
+  intro <- s$tables$intro
+  expect_identical(nrow(intro), 1L)
+  expect_identical(intro$rows, 3L)
+  expect_identical(intro$columns, 4L)
+  expect_identical(intro$discrete_columns, 2L)
+  expect_identical(intro$continuous_columns, 1L)
+  expect_identical(intro$all_missing_columns, 1L)
+  expect_identical(intro$total_missing_values, 4L)
+  expect_identical(intro$complete_rows, 0L)
+  expect_identical(intro$total_observations, 12L)
+  expect_identical(intro$memory_usage, as.numeric(object.size(dt)))
+})
+
+test_that("introduce is the intro statistics in the input's class", {
+  s <- .stats_intro(data.table(iris), .col_meta(data.table(iris)))
+  out <- introduce(iris)
+  expect_identical(class(out), "data.frame")
+  expect_equal(data.table(out), s$tables$intro)
+})
