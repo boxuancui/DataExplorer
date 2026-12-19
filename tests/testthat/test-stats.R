@@ -309,6 +309,8 @@ test_that(".stats_prcomp skips data it cannot analyse, with today's messages in 
   expect_identical(conditionMessage(conds[[2]]), "infinite or missing values in 'x'\n")
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionMessage(cnd), "\nConsider passing `na.omit(data)` as input.")
+  expect_identical(cnd$section, "prcomp")
+  expect_identical(cnd$notes, c("The following features are dropped due to zero variance:\n\t* k\n", "infinite or missing values in 'x'"))
 })
 
 test_that(".stats_distribution melts numbers, dates and date-times into separate groups", {
@@ -371,4 +373,29 @@ test_that("every section's statistics are valid de_stats objects", {
     .stats_prcomp(dt, meta, 50L, list(scale. = TRUE), 0.8),
     .stats_distribution(dt, meta, NULL, TRUE)
   )) expect_identical(validate_de_stats(s), s)
+})
+
+test_that("skip conditions carry their section and the notes recorded so far", {
+  dt <- data.table(g = letters[1:3])
+  cnd <- tryCatch(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2), error = identity)
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionMessage(cnd), "Note: All discrete features ignored! Nothing to plot!")
+  expect_identical(cnd$section, "bar")
+  expect_identical(cnd$notes, "1 columns ignored with more than 2 categories.\ng: 3 categories\n")
+})
+
+test_that(".stats_or_skip turns a skip into skipped statistics, keeping earlier notes", {
+  dt <- data.table(g = letters[1:3])
+  s <- .stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, NULL, 2), "bar")
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "bar")
+  expect_identical(s$tables, list())
+  expect_identical(s$skipped, "Note: All discrete features ignored! Nothing to plot!")
+  expect_identical(s$notes, "1 columns ignored with more than 2 categories.\ng: 3 categories\n")
+  expect_identical(validate_de_stats(s), s)
+  ## Statistics that run are returned as they are
+  ok <- .stats_bar(dt, .col_meta(dt), NULL, NULL, 50)
+  expect_identical(.stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, NULL, 50), "bar"), ok)
+  ## Other errors are not caught
+  expect_error(.stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, "nope", 50), "bar"), "nope is not found")
 })

@@ -25,7 +25,7 @@
 	notes <- character()
 	## Leave dates out
 	data <- .drop_dates_meta(dt, meta)$dt
-	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call)
+	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
 	## Dummify data
 	pc_data <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
 	zv_search <- sapply(pc_data, function(x) length(unique(x)) == 1)
@@ -42,7 +42,7 @@
 		do.call("prcomp", c(prcomp_args_list, prcomp_args)),
 		error = function(e) {
 			notes <<- c(notes, .stats_note(e$message))
-			if (grepl("missing", e$message)) .stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call())
+			if (grepl("missing", e$message)) .stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call(), "prcomp", notes)
 		}
 	)
 

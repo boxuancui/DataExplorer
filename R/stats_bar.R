@@ -28,7 +28,7 @@
 	discrete <- .drop_dates(.select_cols(dt, meta, c("discrete", "date", "datetime")))
 	## Split a date `by` feature into time periods
 	if (!is.null(by) && .isDate(dt[[by]])) set(discrete, j = by, value = .groupBy(dt[[by]]))
-	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call)
+	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "bar", notes)
 	## Drop features with categories greater than `maxcat`
 	n_cat <- .n_categories(discrete)
 	ind <- n_cat[which(n_cat > maxcat)]
@@ -38,7 +38,7 @@
 			paste0(names(ind), ": ", ind, " categories\n")
 		), collapse = "")))
 		drop_columns(discrete, names(ind))
-		if (length(discrete) == 0) .stats_skip("Note: All discrete features ignored! Nothing to plot!", call)
+		if (length(discrete) == 0) .stats_skip("Note: All discrete features ignored! Nothing to plot!", call, "bar", notes)
 	}
 	## Aggregate feature categories
 	feature_names <- names(discrete)

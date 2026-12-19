@@ -21,7 +21,7 @@
 	## Dates are selected by name, as they always have been (a duplicated name gives its first column, #227)
 	discrete <- .select_cols(dt, meta, c("discrete", "date", "datetime"))
 	dates <- discrete[, names(discrete)[vapply(discrete, .isDate, TRUE)], with = FALSE]
-	if (ncol(continuous) == 0 && ncol(dates) == 0) .stats_skip("No continuous or date features found!", call)
+	if (ncol(continuous) == 0 && ncol(dates) == 0) .stats_skip("No continuous or date features found!", call, "distribution")
 	## Group features by type: numbers, dates, date-times
 	date_type <- vapply(dates, function(x) if (inherits(x, "Date")) "date" else "datetime", "")
 	groups <- c(
@@ -40,7 +40,7 @@
 			suppressWarnings(melt.data.table(data.table(features, "by_f" = by_f), id.vars = "by_f"))[variable != by]
 		})
 		melted <- Filter(function(group) nrow(group) > 0, melted)
-		if (length(melted) == 0) .stats_skip("No continuous or date features found!", call)
+		if (length(melted) == 0) .stats_skip("No continuous or date features found!", call, "distribution")
 	}
 	new_de_stats("distribution", tables = list(groups = melted))
 }

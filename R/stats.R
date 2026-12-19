@@ -77,12 +77,29 @@ print.de_stats <- function(x, ...) {
 #' Skip a section
 #'
 #' Signal that a section cannot run on this data, with the message its plot function has always given.
-#' Callers can catch the condition by its class, \code{dataexplorer_skip}.
+#' Callers can catch the condition by its class, \code{dataexplorer_skip}; it also carries the section and the
+#' notes recorded before the skip.
 #' @param message the error message.
 #' @param call the call to report, usually the plot function's.
+#' @param section name of the section.
+#' @param notes notes recorded so far.
 #' @noRd
-.stats_skip <- function(message, call = NULL) {
-	stop(errorCondition(message, class = "dataexplorer_skip", call = call))
+.stats_skip <- function(message, call = NULL, section = NA_character_, notes = character()) {
+	stop(errorCondition(message, class = "dataexplorer_skip", call = call, section = section, notes = notes))
+}
+
+#' Statistics, or why they were skipped
+#'
+#' Evaluate statistics; when the section is skipped, return statistics that say why, with the notes recorded
+#' before the skip. Other errors are not caught.
+#' @param expr expression computing statistics.
+#' @param section name of the section.
+#' @return a \code{de_stats} object.
+#' @noRd
+.stats_or_skip <- function(expr, section) {
+	tryCatch(expr, dataexplorer_skip = function(e) {
+		new_de_stats(section, notes = e$notes, skipped = conditionMessage(e))
+	})
 }
 
 #' Record a note

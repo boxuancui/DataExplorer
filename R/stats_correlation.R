@@ -17,19 +17,19 @@
 	## Leave dates out
 	input <- .drop_dates_meta(dt, meta)
 	data <- input$dt
-	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call)
+	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "correlation")
 	## Split data
 	continuous <- .select_cols(data, input$meta, "continuous")
 	discrete <- .select_cols(data, input$meta, "discrete")
 	## Match column type and raise appropriate alerts if necessary
 	col_type <- match.arg(type)
 	if (col_type == "continuous") {
-		if (ncol(continuous) == 0) .stats_skip("Not enough continuous features!", call)
+		if (ncol(continuous) == 0) .stats_skip("Not enough continuous features!", call, "correlation")
 		final_data <- continuous
 	}
 
 	if (col_type == "discrete") {
-		if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call)
+		if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "correlation")
 		final_data <- split_columns(dummify(discrete, maxcat = maxcat))$continuous
 	}
 
