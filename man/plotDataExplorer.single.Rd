@@ -23,7 +23,8 @@
 invisibly return the ggplot object
 }
 \description{
-Plot single DataExplorer object
+Plot single DataExplorer object.
+Deprecated: this function will be removed in a future release.
 }
 \seealso{
 \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.multiple}

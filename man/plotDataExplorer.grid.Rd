@@ -39,7 +39,8 @@
 invisibly return the named list of ggplot objects
 }
 \description{
-Plot multiple DataExplorer objects using grid.arrange
+Plot multiple DataExplorer objects using grid.arrange.
+Deprecated: this function will be removed in a future release.
 }
 \seealso{
 \link{plotDataExplorer} \link{plotDataExplorer.single} \link{plotDataExplorer.multiple}
