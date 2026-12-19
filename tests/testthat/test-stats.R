@@ -101,6 +101,12 @@ test_that(".stats_missing profiles missing values per column", {
   expect_null(s$skipped)
 })
 
+test_that(".stats_missing keeps today's error for data without columns", {
+  cnd <- tryCatch(profile_missing(data.frame()), error = identity)
+  expect_identical(conditionMessage(cnd), "non-numeric argument to binary operator")
+  expect_identical(conditionCall(cnd), quote(num_missing / nrow(data)))
+})
+
 test_that("profile_missing is the missing statistics in the input's class", {
   s <- .stats_missing(data.table(airquality), .col_meta(data.table(airquality)))
   out <- profile_missing(airquality)

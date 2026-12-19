@@ -10,13 +10,14 @@
 .stats_missing <- function(dt, meta) {
 	## Declare variable first to pass R CMD check
 	feature <- num_missing <- pct_missing <- NULL
-	## With no columns, profile_missing has always stopped with an error (the counts used to come from sapply,
-	## which gives list() then); list() keeps that error
+	## With no columns, profile_missing has always stopped with an error in `num_missing / nrow(data)` (the counts
+	## used to come from sapply, which gives list() then); list() and the name `data` keep that error as it was
+	data <- dt
 	missing_value <- data.table(
-		"feature" = names(dt),
-		"num_missing" = if (ncol(dt)) meta$n_missing else list()
+		"feature" = names(data),
+		"num_missing" = if (ncol(data)) meta$n_missing else list()
 	)
 	missing_value[, feature := factor(feature, levels = feature[order(-rank(num_missing))])]
-	missing_value[, pct_missing := num_missing / nrow(dt)][]
+	missing_value[, pct_missing := num_missing / nrow(data)][]
 	new_de_stats("missing", tables = list(profile = missing_value))
 }
