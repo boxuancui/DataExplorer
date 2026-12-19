@@ -15,7 +15,6 @@ vignette: >
 ```{r setup, include=FALSE}
 library(rmarkdown)
 library(knitr)
-library(parallel)
 library(DataExplorer)
 library(data.table)
 library(ggplot2)

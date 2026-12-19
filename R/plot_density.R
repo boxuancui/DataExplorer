@@ -12,7 +12,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page. Default is 4.
 #' @param ncol number of columns per page. Default is 4.
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_density
@@ -43,12 +43,13 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
                          ggtheme = theme_gray(), theme_config = list(),
                          nrow = 4L, ncol = 4L,
                          parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Check if input is data.table
   if (!is.data.table(data)) data <- data.table(data)
   ## Create ggplot objects for each page
   pages <- .distributionPages(
     data = data, by = by, binary_as_factor = binary_as_factor, scale_x = scale_x,
-    nrow = nrow, ncol = ncol, parallel = parallel,
+    nrow = nrow, ncol = ncol,
     FUN = function(page) {
       if (is.null(by)) {
         ggplot(page, aes(x = .data[["value"]])) +
@@ -63,9 +64,9 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
     }
   )
   ## Plot objects
-  plotDataExplorer(
-    plot_obj = pages$plot_list,
-    page_layout = pages$page_layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

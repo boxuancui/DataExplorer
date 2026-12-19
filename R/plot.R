@@ -1,6 +1,7 @@
 #' Default DataExplorer plotting function
 #'
-#' S3 method for plotting various DataExplorer objects
+#' S3 method for plotting various DataExplorer objects.
+#' Deprecated: the \code{plot_*} functions draw their plots themselves; this function will be removed in a future release.
 #' @param plot_obj plot object
 #' @param title plot title
 #' @param ggtheme complete ggplot2 themes
@@ -28,12 +29,14 @@
 #'   )
 #' )
 plotDataExplorer <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, ...) {
+  .Deprecated("plot_* functions")
   UseMethod("plotDataExplorer")
 }
 
 #' Plot objects with gridExtra
 #'
-#' Plot multiple DataExplorer objects using grid.arrange
+#' Plot multiple DataExplorer objects using grid.arrange.
+#' Deprecated: this function will be removed in a future release.
 #' @param plot_obj list of ggplot objects
 #' @param title plot title
 #' @param ggtheme complete ggplot2 themes
@@ -51,6 +54,27 @@ plotDataExplorer <- function(plot_obj, title, ggtheme, theme_config, plotly = FA
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.single} \link{plotDataExplorer.multiple}
 plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, nrow, ncol, ...) {
+  ## The generic has already warned when it dispatched here
+  if (!exists(".Generic", inherits = FALSE)) .Deprecated("plot_* functions")
+  .present_grid(plot_obj, title, ggtheme, theme_config, plotly, page_layout, nrow, ncol)
+}
+
+#' Arrange plots in a grid
+#'
+#' Theme each plot and arrange them on pages with \link[gridExtra]{grid.arrange} (or plotly subplots).
+#' @param plot_obj list of ggplot objects.
+#' @param title plot title.
+#' @param ggtheme complete ggplot2 themes.
+#' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
+#' @param plotly convert to interactive plotly objects?
+#' @param page_layout a list of page indices with associated plot indices.
+#' @param nrow number of rows per page.
+#' @param ncol number of columns per page.
+#' @return invisibly return the list of themed ggplot objects, or a \code{tagList} of plotly objects for plotly in knitr.
+#' @noRd
+#' @import ggplot2
+#' @import gridExtra
+.present_grid <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, nrow, ncol) {
   plot_list <- lapply(plot_obj, function(p) {
     p +
       eval(ggtheme) +
@@ -58,9 +82,7 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
   })
   
   if (plotly) {
-    if (!requireNamespace("plotly", quietly = TRUE)) {
-      stop("Package \"plotly\" is required for plotly = TRUE. Install it with install.packages(\"plotly\").")
-    }
+    .check_plotly()
     if (length(page_layout) > 1) {
       pl_list <- lapply(names(page_layout), function(pg_name) {
         index <- page_layout[[pg_name]]
@@ -91,7 +113,8 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
 
 #' Plot single object
 #'
-#' Plot single DataExplorer object
+#' Plot single DataExplorer object.
+#' Deprecated: this function will be removed in a future release.
 #' @param plot_obj single ggplot object
 #' @param title plot title
 #' @param ggtheme complete ggplot2 themes
@@ -105,27 +128,15 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.multiple}
 plotDataExplorer.single <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, ...) {
-  plot_obj <- plot_obj +
-    ggtitle(title) +
-    eval(ggtheme) +
-    do.call(theme, theme_config)
-  
-  if (plotly) {
-    if (!requireNamespace("plotly", quietly = TRUE)) {
-      stop("Package \"plotly\" is required for plotly = TRUE. Install it with install.packages(\"plotly\").")
-    }
-    pl <- suppressWarnings(plotly::ggplotly(plot_obj))
-    if (isTRUE(getOption("knitr.in.progress"))) return(pl)
-    print(pl)
-  } else {
-    print(plot_obj)
-  }
-  invisible(plot_obj)
+  ## The generic has already warned when it dispatched here
+  if (!exists(".Generic", inherits = FALSE)) .Deprecated("plot_* functions")
+  .present_single(plot_obj, title, ggtheme, theme_config, plotly)
 }
 
 #' Plot multiple objects
 #'
-#' Plot multiple DataExplorer objects with the defined layout
+#' Plot multiple DataExplorer objects with the defined layout.
+#' Deprecated: this function will be removed in a future release.
 #' @param plot_obj list of ggplot objects separated by page
 #' @param page_layout a list of page indices with associated plot indices
 #' @param facet_wrap_args a list of other arguments to \link[ggplot2]{facet_wrap}
@@ -142,27 +153,7 @@ plotDataExplorer.single <- function(plot_obj, title, ggtheme, theme_config, plot
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.single}
 plotDataExplorer.multiple <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, facet_wrap_args = list(), ...) {
-  n <- length(page_layout)
-  plot_list <- lapply(setNames(seq.int(n), paste0("page_", seq.int(n))), function(i) {
-    plot_obj[[i]] +
-      do.call("facet_wrap", facet_wrap_args) +
-      labs(title = title, caption = ifelse(n > 1, names(page_layout)[i], "")) +
-      ggtitle(title) +
-      eval(ggtheme) +
-      do.call(theme, theme_config)
-  })
-  
-  if (plotly) {
-    if (!requireNamespace("plotly", quietly = TRUE)) {
-      stop("Package \"plotly\" is required for plotly = TRUE. Install it with install.packages(\"plotly\").")
-    }
-    pl_list <- lapply(plot_list, function(p) suppressWarnings(plotly::ggplotly(p)))
-    if (isTRUE(getOption("knitr.in.progress"))) {
-      return(do.call(htmltools::tagList, pl_list))
-    }
-    invisible(lapply(pl_list, print))
-  } else {
-    invisible(capture.output(print(plot_list)))
-  }
-  invisible(plot_list)
+  ## The generic has already warned when it dispatched here
+  if (!exists(".Generic", inherits = FALSE)) .Deprecated("plot_* functions")
+  .present_pages(plot_obj, page_layout, facet_wrap_args, title, ggtheme, theme_config, plotly)
 }

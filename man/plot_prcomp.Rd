@@ -40,7 +40,7 @@ plot_prcomp(
 
 \item{ncol}{number of columns per page}
 
-\item{parallel}{enable parallel? Default is \code{FALSE}.}
+\item{parallel}{deprecated and ignored; plots are built serially. Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
 }

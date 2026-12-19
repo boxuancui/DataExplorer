@@ -80,9 +80,8 @@ plot_missing <- function(data,
   output <- output +
     do.call("geom_label", c(geom_label_args_list, geom_label_args))
   ## Plot object
-  class(output) <- c("single", class(output))
-  plotDataExplorer(
-    plot_obj = output,
+  .present_single(
+    plot = output,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

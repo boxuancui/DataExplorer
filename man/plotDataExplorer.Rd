@@ -23,7 +23,8 @@ plotDataExplorer(plot_obj, title, ggtheme, theme_config, plotly = FALSE, ...)
 invisibly return the named list of ggplot objects
 }
 \description{
-S3 method for plotting various DataExplorer objects
+S3 method for plotting various DataExplorer objects.
+Deprecated: the \code{plot_*} functions draw their plots themselves; this function will be removed in a future release.
 }
 \details{
 To change default font family and size, you may pass \code{base_size} and \code{base_family} to \code{ggtheme} options, e.g., \code{ggtheme = theme_gray(base_size = 15, base_family = "serif")}

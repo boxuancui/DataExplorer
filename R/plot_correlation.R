@@ -74,9 +74,8 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
       do.call("geom_text", c(geom_text_args_list, geom_text_args))
   }
   ## Plot object
-  class(output) <- c("single", class(output))
-  plotDataExplorer(
-    plot_obj = output,
+  .present_single(
+    plot = output,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

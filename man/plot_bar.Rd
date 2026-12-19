@@ -46,7 +46,7 @@ plot_bar(
 
 \item{ncol}{number of columns per page. Default is 3.}
 
-\item{parallel}{enable parallel? Default is \code{FALSE}.}
+\item{parallel}{deprecated and ignored; plots are built serially. Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
 }
