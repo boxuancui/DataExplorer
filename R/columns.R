@@ -25,6 +25,8 @@
 #' Describe each column in one pass: its kind, missing values and distinct values.
 #' @param dt input data.table.
 #' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
+#' @param unique count distinct values? Skipping that pass is much faster on large character columns;
+#' \code{n_unique}, \code{binary} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
 #' @return a data.table with one row per column, in input order:
 #' \itemize{
 #'   \item{name: original column name}
@@ -38,12 +40,18 @@
 #' }
 #' @noRd
 #' @import data.table
-.col_meta <- function(dt, binary_as_factor = FALSE) {
+.col_meta <- function(dt, binary_as_factor = FALSE, unique = TRUE) {
+	if (binary_as_factor && !unique) stop("`binary_as_factor` needs `unique = TRUE`.")
+	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
-		u <- unique(x)
 		n_missing <- sum(is.na(x))
-		n_unique <- length(u) - (NA %in% u)
+		n_unique <- if (count_unique) {
+			u <- base::unique(x)
+			length(u) - (NA %in% u)
+		} else {
+			NA_integer_
+		}
 		kind <- if (n_missing == n_rows) {
 			"all_missing"
 		} else if (inherits(x, "Date")) {

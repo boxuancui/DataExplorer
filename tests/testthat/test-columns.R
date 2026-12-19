@@ -206,3 +206,16 @@ test_that(".binary_as_discrete gives the kinds .col_meta gives with binary_as_fa
   expect_identical(meta, .col_meta(dt))
   expect_identical(.binary_as_discrete(.binary_as_discrete(meta)), .binary_as_discrete(meta))
 })
+
+test_that(".col_meta(unique = FALSE) skips distinct values and keeps kinds and missing counts", {
+  dt <- data.table::as.data.table(columns_fixture())
+  full <- .col_meta(dt)
+  fast <- .col_meta(dt, unique = FALSE)
+  expect_identical(names(fast), names(full))
+  expect_identical(fast[, c("name", "kind", "n_missing")], full[, c("name", "kind", "n_missing")])
+  expect_identical(fast$n_unique, rep(NA_integer_, ncol(dt)))
+  expect_identical(fast$binary, rep(NA, ncol(dt)))
+  expect_identical(fast$constant, rep(NA, ncol(dt)))
+  ## binary_as_factor needs distinct values
+  expect_error(.col_meta(dt, binary_as_factor = TRUE, unique = FALSE), "binary_as_factor")
+})

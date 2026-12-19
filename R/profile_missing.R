@@ -12,7 +12,8 @@
 
 profile_missing <- function(data) {
 	input <- .as_dt(data)
-	stats <- .stats_missing(input$dt, .col_meta(input$dt))
+	## Only missing counts are needed: skip the distinct-value pass
+	stats <- .stats_missing(input$dt, .col_meta(input$dt, unique = FALSE))
 	## Set data class back to original
 	input$restore(stats$tables$profile)
 }

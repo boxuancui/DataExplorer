@@ -2,7 +2,7 @@
 #'
 #' Count missing values in each column.
 #' @param dt input data.table.
-#' @param meta output of \code{.col_meta(dt)}.
+#' @param meta output of \code{.col_meta(dt)}; only \code{n_missing} is used, so \code{unique = FALSE} is enough.
 #' @return a \code{de_stats} object with table \code{profile}: one row per column with \code{feature} (a factor whose
 #' levels run from most to least missing), \code{num_missing} and \code{pct_missing}.
 #' @noRd
