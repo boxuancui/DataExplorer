@@ -33,25 +33,29 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
                              plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   Var1 <- Var2 <- value <- NULL
-  ## Set data to data.table and leave dates out
-  data <- .dropDates(data)
+  ## Set data to data.table (a vector becomes column "dt", as it always has) and leave dates out
+  dt <- data
+  if (!is.data.table(dt)) dt <- data.table(dt)
+  data <- dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
   if (ncol(data) == 0) stop("No continuous or discrete features found!")
   ## Split data
-  split_data <- split_columns(data)
+  meta <- .col_meta(data)
+  continuous <- .select_cols(data, meta, "continuous")
+  discrete <- .select_cols(data, meta, "discrete")
   ## Match column type and raise appropriate alerts if necessary
   col_type <- match.arg(type)
   if (col_type == "continuous") {
-    if (split_data$num_continuous == 0) stop("Not enough continuous features!")
-    final_data <- split_data$continuous
+    if (ncol(continuous) == 0) stop("Not enough continuous features!")
+    final_data <- continuous
   }
   
   if (col_type == "discrete") {
-    if (split_data$num_discrete == 0) stop("No discrete features found!")
-    final_data <- split_columns(dummify(split_data$discrete, maxcat = maxcat))$continuous
+    if (ncol(discrete) == 0) stop("No discrete features found!")
+    final_data <- split_columns(dummify(discrete, maxcat = maxcat))$continuous
   }
   
   if (col_type == "all") {
-    if (split_data$num_discrete == 0) {
+    if (ncol(discrete) == 0) {
       final_data <- data
     } else {
       final_data <- split_columns(dummify(data, maxcat = maxcat))$continuous

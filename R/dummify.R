@@ -23,15 +23,12 @@
 dummify <- function(data, maxcat = 50L, select = NULL) {
   ## Declare variable first to pass R CMD check
   discrete_id <- NULL
-  ## Check if input is data.table
-  is_data_table <- is.data.table(data)
-  ## Detect input data class
-  data_class <- class(data)
-  ## Set data to data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  input <- .as_dt(data)
+  data <- input$dt
   ## Split data
-  split_data <- split_columns(data)
-  continuous <- split_data$continuous
+  meta <- .col_meta(data)
+  continuous <- .select_cols(data, meta, "continuous")
+  discrete <- .select_cols(data, meta, c("discrete", "date", "datetime"))
   ## Check select in continuous features
   if (any(select %in% names(continuous))) {
     cont_ind <- which(names(continuous) %in% select)
@@ -44,10 +41,10 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
     }
   }
   
-  if (split_data$num_discrete > 0) {
-    discrete <- split_data$discrete
-    ## Count valid features
-    ind <- .ignoreCat(discrete, maxcat)
+  if (ncol(discrete) > 0) {
+    ## Count valid features (NA and NaN each count as a category, so this is not .col_meta's n_unique)
+    n_cat <- vapply(discrete, function(x) length(unique(x)), 0)
+    ind <- n_cat[which(n_cat > maxcat)]
     if (!is.null(select)) {
       ## Remove maxcat names from select
       true_discrete_names <- setdiff(select, names(ind))
@@ -58,7 +55,7 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
     n_true_discrete <- length(true_discrete_names)
     ignored_discrete_names <- setdiff(names(discrete), true_discrete_names)
     
-    if (all(split_data$num_discrete, length(ind), !n_true_discrete)) {
+    if (all(ncol(discrete), length(ind), !n_true_discrete)) {
       warning("Ignored all discrete features since `maxcat` set to ", maxcat, " categories!")
       final_data <- data
     } else {
@@ -81,7 +78,7 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
           )
         )
         drop_columns(discrete_pivot, "discrete_id")
-        if (split_data$num_continuous == 0) {
+        if (ncol(continuous) == 0) {
           final_data <- discrete_pivot
         } else {
           final_data <- cbind(continuous, discrete_pivot)
@@ -94,6 +91,5 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
   }
   
   ## Set data class back to original
-  if (!is_data_table) class(final_data) <- data_class
-  final_data
+  input$restore(final_data)
 }

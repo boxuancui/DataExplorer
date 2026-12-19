@@ -53,15 +53,16 @@ plot_bar <- function(data, with = NULL,
   frequency <- measure <- variable <- value <- facet_value <- NULL
   ## Check if input is data.table
   if (!is.data.table(data)) data <- data.table(data)
-  ## Stop if no discrete features
-  split_data <- split_columns(data, binary_as_factor = binary_as_factor)
   ## Get discrete features (dates are plotted by plot_histogram instead)
-  discrete <- .dropDates(split_data$discrete)
+  meta <- .col_meta(data, binary_as_factor = binary_as_factor)
+  discrete <- .select_cols(data, meta, "discrete")
   ## Split a date `by` feature into time periods
   if (!is.null(by) && .isDate(data[[by]])) set(discrete, j = by, value = .groupBy(data[[by]]))
   if (ncol(discrete) == 0) stop("No discrete features found!")
   ## Drop features with categories greater than `maxcat`
-  ind <- .ignoreCat(discrete, maxcat = maxcat)
+  ## (NA and NaN each count as a category, so this is not .col_meta's n_unique)
+  n_cat <- vapply(discrete, function(x) length(unique(x)), 0)
+  ind <- n_cat[which(n_cat > maxcat)]
   if (length(ind)) {
     message(length(ind), " columns ignored with more than ", maxcat, " categories.\n", paste0(names(ind), ": ", ind, " categories\n"))
     drop_columns(discrete, names(ind))
