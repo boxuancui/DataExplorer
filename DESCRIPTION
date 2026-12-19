@@ -1,17 +1,17 @@
 Package: DataExplorer
 Title: Automate Data Exploration and Treatment
-Version: 0.10.0
+Version: 0.10.0.9000
 Authors@R: person("Boxuan", "Cui", email = "boxuancui@gmail.com", role = c("aut", "cre"))
 Description: Automated data exploration process for analytic tasks and predictive modeling, so
     that users could focus on understanding data and extracting insights. The package scans and
     analyzes each variable, and visualizes them with typical graphical techniques. Common
     data processing methods are also available to treat and format data.
 Depends:
-    R (>= 3.6)
+    R (>= 4.1)
 Imports:
     data.table (>= 1.13.4),
     scales (>= 1.1.0),
-    ggplot2,
+    ggplot2 (>= 3.5.0),
     gridExtra,
     rmarkdown (>= 2.5),
     networkD3 (>= 0.4),
@@ -21,17 +21,20 @@ Imports:
     parallel,
     htmltools
 Suggests:
-    testthat,
-    covr,
+    testthat (>= 3.0.0),
     knitr,
     jsonlite,
     nycflights13,
-    plotly
+    plotly,
+    vdiffr,
+    bit64,
+    withr
 SystemRequirements: pandoc (>= 1.12.3) - http://pandoc.org
 License: MIT + file LICENSE
 Language: en-US
-URL: http://boxuancui.github.io/DataExplorer/
+URL: https://boxuancui.github.io/DataExplorer/, https://github.com/boxuancui/DataExplorer
 BugReports: https://github.com/boxuancui/DataExplorer/issues
 RoxygenNote: 7.3.3
 Encoding: UTF-8
+Config/testthat/edition: 3
 VignetteBuilder: knitr

@@ -1,3 +1,6 @@
+# DataExplorer (development version)
+* Now requires R 4.1 or later, as ggplot2 already does.
+
 # DataExplorer 0.10.0
 ## Enhancements
 * [#80](https://github.com/boxuancui/DataExplorer/issues/80): The vignette shows how to put each page of a multi-page plot on its own presentation slide.

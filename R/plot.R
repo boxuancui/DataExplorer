@@ -72,10 +72,7 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
       pl_list <- list(plotly::subplot(plist, nrows = nrow, ncols = ncol, margin = 0.05, titleY = TRUE, titleX = TRUE))
     }
     if (isTRUE(getOption("knitr.in.progress"))) {
-      if (requireNamespace("htmltools", quietly = TRUE)) {
-        return(do.call(htmltools::tagList, pl_list))
-      }
-      return(pl_list)
+      return(do.call(htmltools::tagList, pl_list))
     }
     invisible(lapply(pl_list, print))
   } else {
@@ -161,11 +158,7 @@ plotDataExplorer.multiple <- function(plot_obj, title, ggtheme, theme_config, pl
     }
     pl_list <- lapply(plot_list, function(p) suppressWarnings(plotly::ggplotly(p)))
     if (isTRUE(getOption("knitr.in.progress"))) {
-      if (requireNamespace("htmltools", quietly = TRUE)) {
-        return(do.call(htmltools::tagList, pl_list))
-      }
-      lapply(pl_list, print)
-      return(invisible(plot_list))
+      return(do.call(htmltools::tagList, pl_list))
     }
     invisible(lapply(pl_list, print))
   } else {
