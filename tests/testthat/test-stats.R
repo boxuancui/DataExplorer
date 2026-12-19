@@ -247,3 +247,58 @@ test_that(".stats_correlation skips data it cannot correlate, with today's messa
   cnd <- tryCatch(plot_correlation(data.frame(x = c(1, 2, 4)), type = "d"), error = identity)
   expect_identical(conditionCall(cnd), quote(plot_correlation(data.frame(x = c(1, 2, 4)), type = "d")))
 })
+
+test_that(".stats_prcomp computes explained variance and rotation", {
+  dt <- data.table(iris[, 1:4])
+  s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
+  expect_s3_class(s, "de_stats")
+  expect_identical(s$section, "prcomp")
+  expect_named(s$tables, c("variance", "rotation"))
+  v <- s$tables$variance
+  expect_named(v, c("pc", "var", "pct", "cum_pct"))
+  expect_identical(v$pc, paste0("PC", 1:4))
+  expect_equal(v$pct[1], 0.7296, tolerance = 1e-4)
+  expect_equal(v$cum_pct[4], 1)
+  ## Rotation keeps the components up to variance_cap (at least the first)
+  r <- s$tables$rotation
+  expect_identical(names(r), c("Feature", "PC1"))
+  expect_identical(r$Feature, names(iris)[1:4])
+  expect_identical(names(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 1)$tables$rotation), c("Feature", paste0("PC", 1:4)))
+  ## Discrete features are dummified and dates left out
+  iris_d <- data.table(iris, d = as.Date("2020-01-01") + seq_len(150))
+  s_all <- .stats_prcomp(iris_d, .col_meta(iris_d), 50L, list(scale. = TRUE), 0.8)
+  expect_equal(s_all$tables$variance$pct[1], 0.6220646, tolerance = 1e-6)
+  expect_identical(s_all$tables$rotation$Feature, c(names(iris)[1:4], paste0("Species_", levels(iris$Species))))
+  expect_identical(s_all$notes, character())
+})
+
+test_that(".stats_prcomp drops zero-variance features, with today's warning as a note", {
+  dt <- data.table(k = rep(1, 10), r = c(5, 3, 8, 1, 9, 2, 7, 4, 6, 10), s = c(2, 4, 1, 3, 5, 7, 6, 9, 8, 10))
+  text <- "The following features are dropped due to zero variance:\n\t* k\n"
+  s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
+  expect_identical(s$notes, text)
+  expect_identical(s$tables$rotation$Feature, c("r", "s"))
+  w <- tryCatch(.with_notes(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))), warning = identity)
+  expect_s3_class(w, "simpleWarning")
+  expect_identical(conditionMessage(w), text)
+  expect_identical(conditionCall(w), quote(plot_prcomp(dt)))
+})
+
+test_that(".stats_prcomp skips data it cannot analyse, with today's messages in order", {
+  dt <- data.table(d = as.Date("2020-01-01") + 0:2)
+  cnd <- tryCatch(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), error = identity)
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionMessage(cnd), "No continuous or discrete features found!")
+  ## Missing values: prcomp's message, then the skip
+  dt <- data.table(k = rep(1, 10), m = c(NA, 1:9), r = c(5, 3, 8, 1, 9, 2, 7, 4, 6, 10))
+  conds <- list()
+  cnd <- tryCatch(withCallingHandlers(
+    .with_notes(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))),
+    warning = function(w) {conds[[length(conds) + 1L]] <<- w; invokeRestart("muffleWarning")},
+    message = function(m) {conds[[length(conds) + 1L]] <<- m; invokeRestart("muffleMessage")}
+  ), error = identity)
+  expect_identical(vapply(conds, function(c) class(c)[1], ""), c("simpleWarning", "simpleMessage"))
+  expect_identical(conditionMessage(conds[[2]]), "infinite or missing values in 'x'\n")
+  expect_s3_class(cnd, "dataexplorer_skip")
+  expect_identical(conditionMessage(cnd), "\nConsider passing `na.omit(data)` as input.")
+})

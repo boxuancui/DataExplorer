@@ -179,3 +179,21 @@ test_that("group_category with update = FALSE does not modify a data.table argum
   group_category(dt, "fct", 0.2)
   expect_identical(dt, before)
 })
+
+test_that(".drop_dates_meta drops dates by name and keeps metadata in step", {
+  dt <- data.table::data.table(a = c(1, 2), d = as.Date("2020-01-01") + 0:1, g = c("x", "y"))
+  meta <- .col_meta(dt)
+  out <- .drop_dates_meta(dt, meta)
+  expect_identical(names(out$dt), c("a", "g"))
+  expect_identical(out$meta, .col_meta(out$dt))
+  ## Nothing to drop: the same data and metadata
+  no_dates <- dt[, c("a", "g")]
+  out <- .drop_dates_meta(no_dates, .col_meta(no_dates))
+  expect_identical(out$dt, no_dates)
+  expect_identical(out$meta, .col_meta(no_dates))
+  ## A duplicated name keeps its first column, as .drop_dates does (#227)
+  dup <- data.table::data.table(a = c(1, 2), a = c("x", "y"), check.names = FALSE)
+  out <- .drop_dates_meta(dup, .col_meta(dup))
+  expect_identical(names(out$dt), "a")
+  expect_identical(out$meta$kind, "continuous")
+})
