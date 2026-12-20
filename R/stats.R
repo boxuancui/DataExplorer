@@ -7,9 +7,12 @@
 #' @param notes character vector of notes, each the exact text of the message or warning the plot function emits.
 #' @param skipped \code{NULL}, or the reason the section was skipped.
 #' @return an object of class \code{de_stats}: a list with \code{section}, \code{tables}, \code{notes} and \code{skipped}.
+#' Stops, with \code{validate_de_stats}'s error, when the object would be malformed.
 #' @noRd
 new_de_stats <- function(section, tables = list(), notes = character(), skipped = NULL) {
-	structure(list(section = section, tables = tables, notes = notes, skipped = skipped), class = "de_stats")
+	x <- structure(list(section = section, tables = tables, notes = notes, skipped = skipped), class = "de_stats")
+	validate_de_stats(x)
+	x
 }
 
 #' Validate a statistics object

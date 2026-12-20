@@ -14,16 +14,30 @@ test_that("new_de_stats builds a valid de_stats object", {
 })
 
 test_that("validate_de_stats rejects malformed objects", {
+  ## Built by hand: new_de_stats validates what it builds
+  stats <- function(section = "a", tables = list(), notes = character(), skipped = NULL) {
+    structure(list(section = section, tables = tables, notes = notes, skipped = skipped), class = "de_stats")
+  }
   expect_error(validate_de_stats(list()), "de_stats")
-  expect_error(validate_de_stats(new_de_stats(c("a", "b"))), "section")
-  expect_error(validate_de_stats(new_de_stats(NA_character_)), "section")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(data.table(a = 1)))), "named")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(x = 1:3))), "tables")
-  expect_error(validate_de_stats(new_de_stats("a", notes = 1)), "notes")
-  expect_error(validate_de_stats(new_de_stats("a", skipped = c("x", "y"))), "skipped")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(x = list(data.table(a = 1), 1:3)))), "tables")
-  expect_silent(validate_de_stats(new_de_stats("a", tables = list(m = diag(2)), skipped = "why")))
-  expect_silent(validate_de_stats(new_de_stats("a", tables = list(groups = list(a = data.table(a = 1), b = data.table(b = 2))))))
+  expect_error(validate_de_stats(stats(section = c("a", "b"))), "section")
+  expect_error(validate_de_stats(stats(section = NA_character_)), "section")
+  expect_error(validate_de_stats(stats(tables = list(data.table(a = 1)))), "named")
+  expect_error(validate_de_stats(stats(tables = list(x = 1:3))), "tables")
+  expect_error(validate_de_stats(stats(notes = 1)), "notes")
+  expect_error(validate_de_stats(stats(skipped = c("x", "y"))), "skipped")
+  expect_error(validate_de_stats(stats(tables = list(x = list(data.table(a = 1), 1:3)))), "tables")
+  expect_silent(validate_de_stats(stats(tables = list(m = diag(2)), skipped = "why")))
+  expect_silent(validate_de_stats(stats(tables = list(groups = list(a = data.table(a = 1), b = data.table(b = 2))))))
+})
+
+test_that("new_de_stats refuses to build malformed objects", {
+  expect_error(new_de_stats(c("a", "b")), "`section` must be a single string.", fixed = TRUE)
+  expect_error(new_de_stats(NA_character_), "`section` must be a single string.", fixed = TRUE)
+  expect_error(new_de_stats("a", tables = list(data.table(a = 1))), "`tables` must be named.", fixed = TRUE)
+  expect_error(new_de_stats("a", tables = list(x = 1:3)), "`tables` must contain", fixed = TRUE)
+  expect_error(new_de_stats("a", notes = 1), "`notes` must be a character vector.", fixed = TRUE)
+  expect_error(new_de_stats("a", skipped = c("x", "y")), "`skipped` must be NULL or a single string.", fixed = TRUE)
+  expect_visible(new_de_stats("a", tables = list(m = diag(2)), skipped = "why"))
 })
 
 test_that("format and print show section, table dimensions and notes", {
