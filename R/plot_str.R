@@ -61,16 +61,19 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   } else {
     max_level <- max_level
   }
-  ## Split to retrieve level components
-  comp_split <- tstrsplit(base_split[[2]], ":")
-  ## Make sure the root of each component has a unique name
-  comp_root <- gsub(" ", "", comp_split[[1]])
+  ## Split to retrieve level components: the name runs to the first colon (names have theirs hidden), and the
+  ## type from there to str's next separator; a value may hold "$" and ":" too (#230)
+  component <- sub("^[^$]*\\$", "", str_output[2:n])
+  name_end <- regexpr(":", component, fixed = TRUE)
+  comp_name <- substr(component, 1L, name_end - 1L)
+  comp_type <- .str_type(substring(component, name_end + 1L))
+  ## Make sure the root of each component has a unique name, with the hidden characters back in it
+  comp_root <- gsub(" ", "", comp_name)
   comp_root[which(comp_root == "")] <- make.names(comp_root[which(comp_root == "")], unique = TRUE)
-  # if (anyDuplicated(comp_root)) comp_root[which(duplicated(comp_root))] <- paste0(comp_root[which(duplicated(comp_root))], ".2")
-  if (anyDuplicated(comp_root)) comp_root[which(duplicated(comp_root))] <- make.names(comp_root[which(duplicated(comp_root))], unique = TRUE)
   for (ch in names(.name_placeholders)) comp_root <- gsub(.name_placeholders[[ch]], ch, comp_root, fixed = TRUE)
+  comp_root <- make.unique(comp_root)
   ## Combine component name with type
-  comp_output <- paste0(comp_root, " (", trimws(gsub("NULL|\\.{3}|\\.{2}", "", comp_split[[2]])), ")")
+  comp_output <- paste0(comp_root, " (", trimws(gsub("NULL|\\.{3}|\\.{2}", "", comp_type)), ")")
   ## Transform data to table format
   ## Reference: http://stackoverflow.com/q/41157332/2158269
   str_dt <- data.table(idx = seq_along(nest_level), nest_level, parent = comp_output)[nest_level <= max_level]
@@ -96,6 +99,21 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   }
   ## Set return object in invisible mode
   invisible(str_list)
+}
+
+#' Type text of a str line
+#'
+#' The text after a component's name up to str's next separator, a colon (as in \code{Factor w/ 2 levels "a","b":}
+#' or \code{'data.frame':}). Colons inside quoted values or square brackets are not separators (#230).
+#' @param x text after the name's colon.
+#' @return the type text.
+#' @noRd
+.str_type <- function(x) {
+	masked <- x
+	inside <- gregexpr('"[^"]*"|\\[[^]]*\\]', masked)
+	regmatches(masked, inside) <- lapply(regmatches(masked, inside), function(s) strrep("_", nchar(s)))
+	end <- regexpr(":", masked, fixed = TRUE)
+	ifelse(end > 0L, substr(x, 1L, end - 1L), x)
 }
 
 ## Stand-ins for the characters the plot_str parser splits on, while names pass through str: control characters,
