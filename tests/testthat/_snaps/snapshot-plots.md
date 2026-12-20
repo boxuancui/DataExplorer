@@ -4193,7 +4193,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1", "1", "1", "a.b", "1", "1", "1"]
+                  "value": ["1", "1", "1", "a b", "1", "1", "1"]
                 },
                 {
                   "type": "character",
@@ -4204,7 +4204,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["a.b", "1"]
+                  "value": ["a b", "1"]
                 },
                 {
                   "type": "character",
@@ -6104,7 +6104,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1", "1", "1", "a.b", "1", "1", "1"]
+                  "value": ["1", "1", "1", "a b", "1", "1", "1"]
                 },
                 {
                   "type": "character",
@@ -6115,7 +6115,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["a.b", "1"]
+                  "value": ["a b", "1"]
                 },
                 {
                   "type": "character",
@@ -7258,7 +7258,7 @@
         "names": {
           "type": "character",
           "attributes": {},
-          "value": ["iris-by-continuous", "airquality-by-continuous", "diamonds-by-continuous", "mtcars-by-continuous", "spaces-by-continuous", "dates-by-date", "iris-by-discrete", "diamonds-by-discrete", "iris-log10", "iris-paging", "iris-styled"]
+          "value": ["iris-by-continuous", "airquality-by-continuous", "diamonds-by-continuous", "mtcars-by-continuous", "dates-by-date", "iris-by-discrete", "diamonds-by-discrete", "iris-log10", "iris-paging", "iris-styled"]
         }
       },
       "value": [
@@ -7617,96 +7617,6 @@
                     }
                   },
                   "value": ["mpg", "", "", "value", "", "", ""]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "list",
-          "attributes": {
-            "names": {
-              "type": "character",
-              "attributes": {},
-              "value": ["page_1"]
-            }
-          },
-          "value": [
-            {
-              "type": "list",
-              "attributes": {
-                "names": {
-                  "type": "character",
-                  "attributes": {},
-                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
-                }
-              },
-              "value": [
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
-                    }
-                  },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
-                },
-                {
-                  "type": "list",
-                  "attributes": {},
-                  "value": [
-                    {
-                      "type": "character",
-                      "attributes": {
-                        "names": {
-                          "type": "character",
-                          "attributes": {},
-                          "value": ["geom", "x", "xmin", "xmax", "ymin", "ymax", "PANEL", "group", "fill", "colour"]
-                        }
-                      },
-                      "value": ["GeomBoxplot", "1 2 3 4 5", "0.625 1.625 2.625 3.625 4.625", "1.375 2.375 3.375 4.375 5.375", "-0.835629 -0.305388 0.183643 0.738325 1.59528", "-0.626454 -0.305388 0.575781 0.738325 1.59528", "1 1 1 1 1", "1 2 3 4 5", "white white white white white", "#333333FF #333333FF #333333FF #333333FF #333333FF"]
-                    }
-                  ]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
-                    }
-                  },
-                  "value": ["1", "1", "1", "a.b", "1", "1", "1"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["variable", "COORD"]
-                    }
-                  },
-                  "value": ["a.b", "1"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {},
-                  "value": ["ScaleDiscretePosition"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["x", "x.sec", "y.sec", "y", "title", "caption", "alt"]
-                    }
-                  },
-                  "value": ["a b", "", "", "value", "", "", ""]
                 }
               ]
             }
@@ -10370,7 +10280,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1", "1", "1", "a.b", "1", "1", "1"]
+                  "value": ["1", "1", "1", "a b", "1", "1", "1"]
                 },
                 {
                   "type": "character",
@@ -10381,7 +10291,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["a.b", "1"]
+                  "value": ["a b", "1"]
                 },
                 {
                   "type": "character",

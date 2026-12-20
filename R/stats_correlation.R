@@ -31,14 +31,14 @@
 
 	if (col_type == "discrete") {
 		if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "correlation")
-		final_data <- split_columns(dummify(discrete, maxcat = maxcat))$continuous
+		final_data <- .dummified_numbers(discrete, maxcat)
 	}
 
 	if (col_type == "all") {
 		if (ncol(discrete) == 0) {
 			final_data <- data
 		} else {
-			final_data <- split_columns(dummify(data, maxcat = maxcat))$continuous
+			final_data <- .dummified_numbers(data, maxcat)
 		}
 	}
 

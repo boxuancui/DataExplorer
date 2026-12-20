@@ -6,6 +6,7 @@
 #' @keywords split_columns
 #' @details Features with all missing values will be dropped from the output data, but will be counted towards the column count.
 #' @details The elements in the output list will have the same class as the input data.
+#' @details Column names are passed through \link{make.names}, e.g., \code{"a b"} becomes \code{"a.b"}.
 #' @return \code{discrete} all discrete features
 #' @return \code{continous} all continuous features
 #' @return \code{num_discrete} number of discrete features
@@ -24,9 +25,12 @@
 split_columns <- function(data, binary_as_factor = FALSE) {
   input <- .as_dt(data)
   meta <- .col_meta(input$dt, binary_as_factor = binary_as_factor)
-  ## Dates are discrete here; names are passed through make.names
+  ## Dates are discrete here
   continuous <- .select_cols(input$dt, meta, "continuous")
   discrete <- .select_cols(input$dt, meta, c("discrete", "date", "datetime"))
+  ## Names are passed through make.names, as split_columns has always returned them (other functions keep them, #222)
+  setnames(continuous, make.names(names(continuous)))
+  setnames(discrete, make.names(names(discrete)))
   ## Set return object
   list(
     "discrete" = input$restore(discrete),

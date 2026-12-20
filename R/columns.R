@@ -1,23 +1,104 @@
 #' Normalise input data
 #'
 #' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's class.
+#' Every exported function that takes a data frame starts here (except plot_str, which also takes nested lists and
+#' dedupes their names itself), so they all accept and refuse the same inputs.
 #' @param data input data.
+#' @param plottable convert columns that plots and statistics cannot use as they are? See \code{.plottable}.
+#' Functions returning the data leave it \code{FALSE}, so the user's columns keep their type.
+#' @param vector_name name of the column a vector becomes.
 #' @return a list with \code{dt}, the input as a data.table (a copy, unless the input already is a data.table),
-#' and \code{restore}, a function setting the input's class on a result (the identity for data.table input).
+#' and \code{restore}, a function setting the input's class on a result (the identity for data.table and matrix
+#' input: results of a matrix are data.tables, #227).
 #' @details A vector becomes one column named \code{data}, as \code{data.table()} names it after this argument;
-#' that is the name every exported function has always shown for vector input.
+#' that is the name every exported function has always shown for vector input (plot_correlation and plot_prcomp
+#' have always called it \code{dt}).
+#'
+#' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
+#' silently stand for its first column only.
 #' @noRd
 #' @import data.table
-.as_dt <- function(data) {
-	if (is.data.table(data)) return(list(dt = data, restore = identity))
-	data_class <- class(data)
-	list(
-		dt = data.table(data),
-		restore = function(x) {
-			class(x) <- data_class
-			x
+.as_dt <- function(data, plottable = FALSE, vector_name = "data") {
+	if (is.data.table(data)) {
+		out <- list(dt = data, restore = identity)
+	} else {
+		dt <- data.table(data)
+		if (is.null(dim(data)) && !is.list(data) && !identical(vector_name, "data")) setnames(dt, vector_name)
+		data_class <- class(data)
+		out <- list(
+			dt = dt,
+			restore = if (is.matrix(data)) identity else function(x) {
+				class(x) <- data_class
+				x
+			}
+		)
+	}
+	dup <- unique(names(out$dt)[duplicated(names(out$dt))])
+	if (length(dup)) stop("Column names must be unique: ", paste(dup, collapse = ", "), call. = FALSE)
+	if (plottable) out$dt <- .plottable(out$dt)
+	out
+}
+
+#' Make columns plottable
+#'
+#' Convert the columns plots and statistics cannot use as they are:
+#' \itemize{
+#'   \item{integer64 (as \code{data.table::fread} reads large integers) becomes double: data.table reshaping
+#'   reinterprets the bits of other numeric columns molten with it (#219). Values beyond 2^53 lose precision, which
+#'   plots and statistics do not need; bit64's warning about it is muffled. Without bit64 (needed to read the
+#'   values) the column is left as it is.}
+#'   \item{list columns (such as nested tibbles) become character, one deparsed value per row, as dummify labels
+#'   them, so they can be counted as discrete features (#227). Missing values stay missing.}
+#' }
+#' @param dt input data.table.
+#' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
+#' input is not modified.
+#' @noRd
+#' @import data.table
+.plottable <- function(dt) {
+	convert <- function(x) {
+		if (is.list(x)) {
+			chr <- as.character(x)
+			chr[is.na(x)] <- NA_character_
+			return(chr)
 		}
-	)
+		if (inherits(x, "integer64") && requireNamespace("bit64", quietly = TRUE)) return(suppressWarnings(as.double(x)))
+		x
+	}
+	if (!any(vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE))) return(dt)
+	cols <- lapply(dt, convert)
+	setDT(cols)
+	cols
+}
+
+#' Find missing values
+#'
+#' \code{is.na}, also for integer64 columns: their missing value is a bit pattern only bit64's \code{is.na} method
+#' knows, and that method is only registered once bit64 is loaded (data read back with \code{readRDS} does not load
+#' it), so bit64 is loaded first when it is installed (#219).
+#' @param x a vector or list.
+#' @return a logical vector.
+#' @noRd
+.is_na <- function(x) {
+	if (inherits(x, "integer64")) requireNamespace("bit64", quietly = TRUE)
+	is.na(x)
+}
+
+#' Find complete rows
+#'
+#' \link[stats]{complete.cases}, which refuses list columns and does not see missing integer64 values: an element
+#' of those columns is missing when \code{.is_na} says so (#227, #219). An element of a list column is missing when
+#' it is a single \code{NA}.
+#' @param dt input data.table.
+#' @return a logical vector, one element per row.
+#' @noRd
+#' @importFrom stats complete.cases
+.complete_cases <- function(dt) {
+	special <- vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE)
+	if (!any(special)) return(complete.cases(dt))
+	complete <- if (all(special)) rep(TRUE, nrow(dt)) else complete.cases(dt[, !special, with = FALSE])
+	for (x in dt[, special, with = FALSE]) complete <- complete & !.is_na(x)
+	complete
 }
 
 #' Classify columns
@@ -34,7 +115,7 @@
 #'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
 #'   when \code{binary_as_factor} is \code{TRUE})}
 #'   \item{binary: exactly two distinct values?}
-#'   \item{n_missing: number of missing values (\code{is.na})}
+#'   \item{n_missing: number of missing values (\code{is.na}; see \code{.is_na} for integer64)}
 #'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
 #'   \item{constant: exactly one distinct value?}
 #' }
@@ -45,10 +126,11 @@
 	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
-		n_missing <- sum(is.na(x))
+		## .is_na loads bit64 for integer64 columns, so unique() below also uses its method (#219)
+		n_missing <- sum(.is_na(x))
 		n_unique <- if (count_unique) {
 			u <- base::unique(x)
-			length(u) - (NA %in% u)
+			length(u) - (if (inherits(u, "integer64")) any(.is_na(u)) else NA %in% u)
 		} else {
 			NA_integer_
 		}
@@ -84,10 +166,11 @@
 #' @noRd
 .cols <- function(meta, kinds) meta$name[meta$kind %in% kinds]
 
-#' Select columns by kind, as split_columns returns them
+#' Select columns by kind
 #'
-#' Columns of the given kinds, with numeric columns after the others and names passed through
-#' \code{make.names}: the order and names split_columns has always used, which the plots show.
+#' Columns of the given kinds, with numeric columns after the others: the order split_columns has always used,
+#' which the plots show. Names are kept as they are, so they match \code{by}, \code{with} and \code{select}
+#' (#222); only split_columns passes them through \code{make.names}.
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param kinds kinds of columns to keep.
@@ -97,10 +180,21 @@
 .select_cols <- function(dt, meta, kinds) {
 	ind <- which(meta$kind %in% kinds)
 	is_num <- vapply(ind, function(j) is.numeric(dt[[j]]), TRUE)
-	out <- dt[, c(ind[!is_num], ind[is_num]), with = FALSE]
-	## Non-syntactic names are renamed (#222)
-	setnames(out, make.names(names(out)))
-	out
+	dt[, c(ind[!is_num], ind[is_num]), with = FALSE]
+}
+
+#' Dummify, keeping the numbers
+#'
+#' The numeric columns of \code{dummify(data)}, which correlation and principal component analyses use. A dummy
+#' column can take the name of another column (a number \code{g_a} and a category \code{a} of \code{g}), so the
+#' result is not checked for unique names as input data is.
+#' @param data input data.table.
+#' @param maxcat maximum categories allowed for each discrete feature.
+#' @return a data.table.
+#' @noRd
+.dummified_numbers <- function(data, maxcat) {
+	dummies <- dummify(data, maxcat = maxcat)
+	.select_cols(dummies, .col_meta(dummies), "continuous")
 }
 
 #' Count categories
@@ -115,36 +209,24 @@
 #' Drop date columns
 #'
 #' Columns that are not dates or date-times, including dates with every value missing.
-#' Columns are selected by name, as they always have been, so a duplicated name keeps only its first column (#227).
-#' @param dt input data; anything else than a data.table is converted (a vector becomes column \code{dt}).
+#' @param dt input data.table.
 #' @return a data.table.
 #' @noRd
 #' @import data.table
-.drop_dates <- function(dt) {
-	if (!is.data.table(dt)) dt <- data.table(dt)
-	dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
-}
-
-#' Does dropping dates change the data?
-#'
-#' \code{TRUE} when \code{.drop_dates} would change \code{dt}: it has date or date-time columns (including
-#' all-missing ones, which \code{.col_meta} calls "all_missing"), or duplicated names.
-#' @param dt input data.table.
-#' @noRd
-.has_dates <- function(dt) anyDuplicated(names(dt)) > 0 || any(vapply(dt, .isDate, TRUE))
+.drop_dates <- function(dt) dt[, !vapply(dt, .isDate, TRUE), with = FALSE]
 
 #' Drop date columns, keeping column metadata in step
 #'
-#' \code{.drop_dates}, with the metadata of what is left. When there are no dates and no duplicated names,
-#' the data and metadata are returned as they are, so metadata is not computed twice.
+#' \code{.drop_dates}, with the metadata of what is left. When there are no dates, the data and metadata are
+#' returned as they are.
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @return a list with \code{dt} and \code{meta}.
 #' @noRd
 .drop_dates_meta <- function(dt, meta) {
-	if (!.has_dates(dt)) return(list(dt = dt, meta = meta))
-	dt <- .drop_dates(dt)
-	list(dt = dt, meta = .col_meta(dt))
+	keep <- !vapply(dt, .isDate, TRUE)
+	if (all(keep)) return(list(dt = dt, meta = meta))
+	list(dt = dt[, keep, with = FALSE], meta = meta[keep])
 }
 
 #' Treat binary numbers as discrete

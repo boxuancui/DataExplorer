@@ -18,9 +18,7 @@
 	call <- sys.call(sys.parent())
 	if (binary_as_factor) meta <- .binary_as_discrete(meta)
 	continuous <- .select_cols(dt, meta, "continuous")
-	## Dates are selected by name, as they always have been (a duplicated name gives its first column, #227)
-	discrete <- .select_cols(dt, meta, c("discrete", "date", "datetime"))
-	dates <- discrete[, names(discrete)[vapply(discrete, .isDate, TRUE)], with = FALSE]
+	dates <- .select_cols(dt, meta, c("date", "datetime"))
 	if (ncol(continuous) == 0 && ncol(dates) == 0) .stats_skip("No continuous or date features found!", call, "distribution")
 	## Group features by type: numbers, dates, date-times
 	date_type <- vapply(dates, function(x) if (inherits(x, "Date")) "date" else "datetime", "")

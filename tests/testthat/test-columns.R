@@ -179,22 +179,18 @@ test_that("group_category with update = FALSE does not modify a data.table argum
   expect_identical(dt, before)
 })
 
-test_that(".drop_dates_meta drops dates by name and keeps metadata in step", {
-  dt <- data.table::data.table(a = c(1, 2), d = as.Date("2020-01-01") + 0:1, g = c("x", "y"))
+test_that(".drop_dates_meta drops dates and keeps metadata in step", {
+  dt <- data.table::data.table(a = c(1, 2), d = as.Date("2020-01-01") + 0:1, g = c("x", "y"), n = as.Date(NA))
   meta <- .col_meta(dt)
   out <- .drop_dates_meta(dt, meta)
   expect_identical(names(out$dt), c("a", "g"))
   expect_identical(out$meta, .col_meta(out$dt))
+  expect_identical(out$dt, .drop_dates(dt))
   ## Nothing to drop: the same data and metadata
   no_dates <- dt[, c("a", "g")]
   out <- .drop_dates_meta(no_dates, .col_meta(no_dates))
   expect_identical(out$dt, no_dates)
   expect_identical(out$meta, .col_meta(no_dates))
-  ## A duplicated name keeps its first column, as .drop_dates does (#227)
-  dup <- data.table::data.table(a = c(1, 2), a = c("x", "y"), check.names = FALSE)
-  out <- .drop_dates_meta(dup, .col_meta(dup))
-  expect_identical(names(out$dt), "a")
-  expect_identical(out$meta$kind, "continuous")
 })
 
 test_that(".binary_as_discrete gives the kinds .col_meta gives with binary_as_factor", {
@@ -219,9 +215,3 @@ test_that(".col_meta(unique = FALSE) skips distinct values and keeps kinds and m
   expect_error(.col_meta(dt, binary_as_factor = TRUE, unique = FALSE), "binary_as_factor")
 })
 
-test_that(".has_dates sees dates, all-missing dates and duplicated names", {
-  expect_false(.has_dates(data.table::data.table(a = 1, b = "x")))
-  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date("2020-01-01"))))
-  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date(NA))))
-  expect_true(.has_dates(data.table::data.table(a = 1, a = 2, check.names = FALSE)))
-})

@@ -46,8 +46,8 @@ plot_boxplot <- function(data, by,
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   variable <- by_f <- value <- NULL
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
   if (ncol(continuous) == 0) stop("No Continuous Features!")

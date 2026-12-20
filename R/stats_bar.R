@@ -25,7 +25,7 @@
 	call <- sys.call(sys.parent())
 	notes <- character()
 	## Get discrete features (dates are plotted by plot_histogram instead)
-	discrete <- .drop_dates(.select_cols(dt, meta, c("discrete", "date", "datetime")))
+	discrete <- .select_cols(dt, meta, "discrete")
 	## Split a date `by` feature into time periods
 	if (!is.null(by) && .isDate(dt[[by]])) set(discrete, j = by, value = .groupBy(dt[[by]]))
 	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "bar", notes)
