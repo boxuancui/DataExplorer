@@ -14,7 +14,8 @@
 .stats_correlation <- function(dt, meta, type = c("all", "discrete", "continuous"), maxcat, cor_args) {
 	## Errors carry the plot function's call, as they always have
 	call <- sys.call(sys.parent())
-	## Leave dates out
+	## Leave dates out. The report planner has a twin of the rules below (which features are left to correlate),
+	## .nothing_to_analyse() in plan_sections.R: change them together.
 	input <- .drop_dates_meta(dt, meta)
 	data <- input$dt
 	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "correlation")

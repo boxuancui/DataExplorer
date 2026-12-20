@@ -57,7 +57,7 @@ invisibly return the named list of ggplot objects
 Plot bar chart for each discrete feature, based on either frequency or another continuous feature.
 }
 \details{
-If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function.
+If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function. The \code{by} feature is kept whatever its number of categories.
 
 Date and date-time features are not plotted as bars. See \link{plot_histogram}.
 }

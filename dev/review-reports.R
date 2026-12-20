@@ -4,7 +4,7 @@ if (requireNamespace("devtools", quietly = TRUE)) devtools::load_all(".", quiet 
 
 out <- file.path(tempdir(), "dataexplorer-review")
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-## Do not let create_report() open each report itself (#225); they are opened together below
+## Do not let create_report() open each report itself, as it does in interactive sessions; they are opened together below
 old <- options(browser = function(url) invisible(url))
 on.exit(options(old), add = TRUE)
 

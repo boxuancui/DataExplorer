@@ -23,7 +23,8 @@
 	## Errors carry the plot function's call, as they always have
 	call <- sys.call(sys.parent())
 	notes <- character()
-	## Leave dates out (prcomp needs no column metadata: dummify classifies the columns it gets)
+	## Leave dates out (prcomp needs no column metadata: dummify classifies the columns it gets). The report planner
+	## has a twin of these rules, .nothing_to_analyse() in plan_sections.R: change them together.
 	data <- if (.has_dates(dt)) .drop_dates(dt) else dt
 	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
 	## Dummify data

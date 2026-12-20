@@ -7,7 +7,7 @@
 #' @param meta output of \code{.col_meta(dt, binary_as_factor)}.
 #' @param with name of continuous feature to be summed, or \code{NULL} for frequency.
 #' @param by discrete or date feature name to be broken down by, or \code{NULL}.
-#' @param maxcat maximum categories allowed for each feature.
+#' @param maxcat maximum categories allowed for each feature other than \code{by}.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
 #'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency}}
@@ -29,9 +29,10 @@
 	## Split a date `by` feature into time periods
 	if (!is.null(by) && .isDate(dt[[by]])) set(discrete, j = by, value = .groupBy(dt[[by]]))
 	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "bar", notes)
-	## Drop features with categories greater than `maxcat`
+	## Drop features with categories greater than `maxcat`, except `by` (#223).
+	## The report planner has a twin of this rule, .bar_draws() in plan_sections.R: change them together.
 	n_cat <- .n_categories(discrete)
-	ind <- n_cat[which(n_cat > maxcat)]
+	ind <- n_cat[which(n_cat > maxcat & !(names(n_cat) %in% by))]
 	if (length(ind)) {
 		notes <- c(notes, .stats_note(paste0(c(
 			length(ind), " columns ignored with more than ", maxcat, " categories.\n",

@@ -28,6 +28,10 @@
 #' @param global_ggtheme global setting for \link[ggplot2]{theme}. Default is \code{quote(theme_gray())}.
 #' @param global_theme_config global setting for \link[ggplot2]{theme}. Default is \code{list()}.
 #' @keywords configure_report
+#' @details Arguments given in \code{*_args} are added to that function's defaults, replacing defaults of the same name:
+#' \code{plot_str_args = list(fontSize = 20)} keeps \code{type = "diagonal"}. Nested lists, such as \code{cor_args} in
+#' \code{plot_correlation_args} and \code{margin} in \code{plot_str_args}, are merged the same way:
+#' \code{plot_str_args = list(margin = list(left = 100))} keeps \code{right = 250}. To drop a default, set it to \code{NULL}.
 #' @note Individual settings will overwrite global settings. For example: if \code{plot_intro_args} has \code{ggtheme} set to \code{theme_light()} while \code{global_ggtheme} is set to \code{theme_gray()}, \code{theme_light()} will be used.
 #' @note When setting global themes using \code{global_ggtheme}, please pass an unevaluated call to the theme function, e.g., \code{quote(theme_light())}.
 #' @export
@@ -67,41 +71,25 @@ configure_report <- function(
   global_ggtheme = quote(theme_gray()),
   global_theme_config = list()
 ) {
-  ## Parse formal arguments
-  input_args <- as.list(match.call())
-  self_name <- input_args[[1]]
-  formal_args <- formals(match.fun(self_name))
-  switches <- grep("add_", names(formal_args), value = TRUE, fixed = TRUE)
-  global_settings <- grep("global_", names(formal_args), value = TRUE, fixed = TRUE)
-  global_exceptions <- c("add_introduce", "add_plot_str")
-  ## Set config data based on arguments
-  config <- lapply(setNames(switches, switches), function(s) {
-    if ((!is.null(input_args[[s]]) && eval(input_args[[s]])) || (is.null(input_args[[s]]) && formal_args[[s]])) {
-      key_args <- paste0(gsub("add_", "", s, fixed = TRUE), "_args")
-      input_values <- eval(input_args[[key_args]])
-      formal_values <- eval(formal_args[[key_args]])
-      value <- NULL
-      if (!(s %in% global_exceptions)) {
-        if ("ggtheme" %in% names(input_values)) {
-          value <- list(ggtheme = input_values[["ggtheme"]])
-          input_values[["ggtheme"]] <- NULL
-        } else {
-          value <- list(ggtheme = global_ggtheme)
-        }
-        if ("theme_config" %in% names(input_values)) {
-          value <- c(value, list(theme_config = input_values[["theme_config"]]))
-          input_values[["theme_config"]] <- NULL
-        } else {
-          value <- c(value, list(theme_config = global_theme_config))
-        }
-      }
-      if (!is.null(input_values)) {
-        value <- c(value, input_values)
-      } else {
-        value <- c(value, formal_values)
-      }
-    }
+  ## Arguments as evaluated where the function was called, and their defaults
+  defaults <- formals(sys.function())
+  args <- mget(names(defaults), envir = environment())
+  sections <- sub("add_", "", grep("^add_", names(defaults), value = TRUE), fixed = TRUE)
+  ## Sections without a ggplot2 theme
+  no_theme <- c("introduce", "plot_str")
+  config <- lapply(setNames(nm = sections), function(section) {
+    if (!isTRUE(as.logical(args[[paste0("add_", section)]]))) return(NULL)
+    key <- paste0(section, "_args")
+    values <- args[[key]]
+    ## Given arguments are added to the defaults (#224)
+    values <- utils::modifyList(eval(defaults[[key]]), if (is.null(values)) list() else values)
+    if (section %in% no_theme) return(values)
+    ## Each section's own theme settings win over the global ones
+    theme <- list(
+      ggtheme = if ("ggtheme" %in% names(values)) values[["ggtheme"]] else global_ggtheme,
+      theme_config = if ("theme_config" %in% names(values)) values[["theme_config"]] else global_theme_config
+    )
+    c(theme, values[setdiff(names(values), names(theme))])
   })
-  names(config) <- gsub("add_", "", names(config), fixed = TRUE)
   Filter(Negate(is.null), config)
 }

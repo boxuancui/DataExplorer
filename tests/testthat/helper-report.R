@@ -1,5 +1,5 @@
 ## Render a report into a temporary directory and summarise it, so reports can be checked without a person.
-## create_report() always opens the result in a browser (#225), so the browser option is replaced by a no-op.
+## create_report() opens the result in a browser in interactive sessions, so the browser option is replaced by a no-op.
 render_manifest <- function(data, ..., env = parent.frame()) {
   withr::local_options(browser = function(url) invisible(url), .local_envir = env)
   dir <- withr::local_tempdir(.local_envir = env)
