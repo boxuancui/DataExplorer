@@ -33,9 +33,9 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
                              plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   Var1 <- Var2 <- value <- NULL
-  ## Set data to data.table and leave dates out
-  data <- .drop_dates(.as_dt(data, plottable = TRUE, vector_name = "dt")$dt)
-  ## Calculate correlation and melt into tidy data format
+  ## Set data to data.table
+  data <- .as_dt(data, plottable = TRUE, vector_name = "dt")$dt
+  ## Calculate correlation (dates are left out there) and melt into tidy data format
   cor_matrix <- .stats_correlation(data, .col_meta(data), type, maxcat, cor_args, call = sys.call())$tables$matrix
   plot_data <- as.data.frame(as.table(cor_matrix), responseName = "value")
   ## Create ggplot object

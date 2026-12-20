@@ -2,8 +2,7 @@
 #'
 #' Run \link[stats]{prcomp} on the features, with discrete features dummified, dates left out and
 #' zero-variance features dropped.
-#' @param dt input data.table.
-#' @param meta output of \code{.col_meta(dt)}.
+#' @param dt input data.table. Column metadata is not needed: dummify classifies the columns it gets.
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
@@ -21,13 +20,13 @@
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
-.stats_prcomp <- function(dt, meta, maxcat, prcomp_args, variance_cap, call = NULL) {
+.stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL) {
 	## Errors carry the plot function's call, as they always have; without one, look up the caller's
 	if (is.null(call)) call <- sys.call(sys.parent())
 	notes <- character()
 	## Leave dates out (dummify classifies the columns it gets). The report planner has a twin of these rules,
 	## .nothing_to_analyse() in plan_sections.R: change them together.
-	data <- .drop_dates_meta(dt, meta)$dt
+	data <- .drop_dates(dt)
 	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
 	## Dummify data
 	pc_data <- suppressWarnings(.dummified_numbers(data, maxcat))
