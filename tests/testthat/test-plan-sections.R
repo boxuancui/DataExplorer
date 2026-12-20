@@ -103,6 +103,7 @@ test_that("binary numbers do not count as continuous where the plot treats them 
 })
 
 test_that("nothing is broken down by, or plotted against, a number or date without values", {
+  set.seed(1)
   data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA),
                      t = as.POSIXct(NA))
   for (y in c("y", "d", "t")) {
@@ -145,6 +146,7 @@ test_that("bar charts draw binary and constant numbers, as plot_bar does (#246)"
 })
 
 test_that("bar charts and principal components need a feature within `maxcat` (#223)", {
+  set.seed(1)
   ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
   id <- as.character(1:200)
   x <- rnorm(200)
@@ -176,6 +178,7 @@ test_that("bar charts and principal components need a feature within `maxcat` (#
 })
 
 test_that("correlation needs features within `maxcat` of the configured type (#223)", {
+  set.seed(1)
   section <- function(data, config) Filter(function(s) s$id == "correlation_analysis", .plan_sections(data, NULL, config))[[1]]
   id <- as.character(1:200)
   expect_identical(

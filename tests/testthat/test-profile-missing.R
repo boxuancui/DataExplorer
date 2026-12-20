@@ -1,4 +1,5 @@
 test_that("test data.table return object", {
+	set.seed(1)
 	dt <- data.table(iris)
 	for (j in 1:4) set(dt, i = sample(150, j * 30), j, value = NA_integer_)
 	dt_missing <- profile_missing(dt)
@@ -7,6 +8,7 @@ test_that("test data.table return object", {
 })
 
 test_that("test data.frame return object", {
+	set.seed(1)
 	dt <- data.table(iris)
 	for (j in 1:4) set(dt, i = sample(150, j * 30), j, value = NA_integer_)
 	df <- as.data.frame(dt)

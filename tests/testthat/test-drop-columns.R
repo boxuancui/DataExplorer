@@ -1,4 +1,5 @@
 test_that("test basic functionality", {
+  set.seed(1)
   dt <- data.table(sapply(setNames(letters, letters), function(x) {
     assign(x, rnorm(100))
   }))
@@ -13,6 +14,7 @@ test_that("test basic functionality", {
 })
 
 test_that("test non-data.table objects", {
+  set.seed(1)
   df <- data.frame(sapply(setNames(letters, letters), function(x) {
     assign(x, rnorm(10))
   }))

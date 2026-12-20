@@ -31,6 +31,7 @@ test_that("test data.frame return object", {
 })
 
 test_that("test data.frame with all missing columns", {
+  set.seed(1)
   df <- data.frame(
     "a" = letters,
     "b" = rnorm(26L),

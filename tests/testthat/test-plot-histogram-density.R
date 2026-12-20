@@ -1,4 +1,5 @@
 test_that("test column names containing spaces", {
+  set.seed(1)
   df <- data.frame("a b" = rnorm(10), " b" = rnorm(10), "c " = rnorm(10), "d" = rnorm(10))
   expect_silent(plot_histogram(df))
   expect_silent(plot_density(df))
