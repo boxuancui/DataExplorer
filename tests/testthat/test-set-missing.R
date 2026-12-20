@@ -121,3 +121,13 @@ test_that("columns with duplicated names are filled (#227)", {
   expect_identical(dt[[1]], c(1L, NA))
   expect_identical(dt[[2]], c(9L, 4L))
 })
+
+test_that("the message says when a character value added a factor level (#251)", {
+  dt <- data.table(f = factor(c("a", NA)), g = factor(c("z", NA)), s = c("a", NA))
+  msgs <- capture_messages(set_missing(dt, "z"))
+  expect_identical(msgs, c("Column [f]: Set 1 missing values to z (added as a new level)\n",
+                           "Column [g]: Set 1 missing values to z\n",
+                           "Column [s]: Set 1 missing values to z\n"))
+  expect_identical(levels(dt$f), c("a", "z"))
+  expect_identical(levels(dt$g), "z")
+})

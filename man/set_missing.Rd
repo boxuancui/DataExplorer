@@ -18,7 +18,7 @@ Quickly set all missing values to indicated value.
 }
 \details{
 The class of \code{value} will determine what type of columns to be set, e.g., if \code{value} is 0, then missing values for continuous features will be set.
-Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
+Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
 Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 When supplying a list of two values, only one numeric and one non-numeric is allowed.
 

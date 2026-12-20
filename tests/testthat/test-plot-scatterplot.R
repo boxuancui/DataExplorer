@@ -37,3 +37,11 @@ test_that("nothing left to plot besides `by` gives a clear error (#226)", {
   expect_error(suppressMessages(plot_scatterplot(sp, by = "a b")),
                "No features left to plot after removing `a b`", fixed = TRUE, class = "dataexplorer_skip")
 })
+
+test_that("a `by` that is not a column stops before any note (#251)", {
+  d <- data.frame(a = c(1, 2, 3), g = c("x", "y", "x"))
+  expect_no_message(err <- tryCatch(plot_scatterplot(d, by = "misspelt"), error = identity))
+  expect_identical(conditionMessage(err), "`by` is not a column: misspelt")
+  expect_null(conditionCall(err))
+  expect_false(inherits(err, "dataexplorer_skip"))
+})

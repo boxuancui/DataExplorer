@@ -102,3 +102,14 @@ test_that("`by` never fills a page by itself, and nothing left besides it gives 
   expect_error(plot_bar(iris, by = "Species"),
                "No features left to plot after removing `Species`", fixed = TRUE, class = "dataexplorer_skip")
 })
+
+test_that("a `by` or `with` that is not a column stops first, with a clear message (#251)", {
+  d <- data.frame(g = c("a", "b", "a"), h = c("x", "x", "y"), n = c(1, 2, 3))
+  expect_error(plot_bar(d, by = "misspelt"), "`by` is not a column: misspelt", fixed = TRUE)
+  expect_error(plot_bar(d, with = "misspelt"), "`with` is not a column: misspelt", fixed = TRUE)
+  err <- tryCatch(plot_bar(d, by = "misspelt"), error = identity)
+  expect_false(inherits(err, "dataexplorer_skip"))
+  expect_null(conditionCall(err))
+  ## Before any note
+  expect_no_message(try(plot_bar(data.frame(d, long = as.character(1:3)), by = "misspelt", maxcat = 2), silent = TRUE))
+})

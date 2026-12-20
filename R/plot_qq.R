@@ -44,6 +44,8 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   if (plotly && is.null(geom_qq_line_args[["geom"]])) geom_qq_line_args[["geom"]] <- "path"
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
+  ## A misspelt name stops before any note (#251)
+  .check_column(data, by, "by")
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Stop if no continuous features

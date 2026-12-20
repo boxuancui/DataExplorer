@@ -48,6 +48,8 @@ plot_boxplot <- function(data, by,
   variable <- by_f <- value <- NULL
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
+  ## A misspelt name stops before any note (#251)
+  .check_column(data, by, "by")
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
   if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")

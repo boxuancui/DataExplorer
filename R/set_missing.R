@@ -6,7 +6,7 @@
 #' @param exclude column index or name to be excluded.
 #' @keywords set_missing
 #' @details The class of \code{value} will determine what type of columns to be set, e.g., if \code{value} is 0, then missing values for continuous features will be set.
-#' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
+#' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
 #' Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 #' When supplying a list of two values, only one numeric and one non-numeric is allowed.
 #' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
@@ -98,7 +98,10 @@ set_missing <- function(data, value, exclude = NULL) {
   }
   na_ind <- which(is.na(col))
   if (!fits || length(na_ind) == 0L) return(invisible(0L))
+  ## A character value fills a factor by adding it as a level, which the message says (#251)
+  new_level <- is.factor(col) && !(value %in% levels(col))
   set(data, i = na_ind, j = j, value = value)
-  message(paste0("Column [", names(data)[j], "]: Set ", length(na_ind), " missing values to ", value))
+  message(paste0("Column [", names(data)[j], "]: Set ", length(na_ind), " missing values to ", value,
+                 if (new_level) " (added as a new level)" else ""))
   invisible(length(na_ind))
 }

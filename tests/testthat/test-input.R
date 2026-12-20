@@ -383,3 +383,35 @@ test_that("a list is a vector too: one list column, given back as a list (#244)"
   expect_identical(profile_missing(l), as.data.frame(profile_missing(data.table::data.table(data = unname(l)))))
   expect_identical(profile_missing(l)$num_missing, 1L)
 })
+
+test_that("NULL data stops with a clear message in every function that takes data (#251)", {
+  msg <- "`data` is NULL: there is nothing to explore."
+  funs <- list(
+    introduce = introduce, profile_missing = profile_missing, split_columns = split_columns,
+    drop_columns = function(d) drop_columns(d, 1L), dummify = dummify, set_missing = function(d) set_missing(d, 0L),
+    update_columns = function(d) update_columns(d, 1L, as.character),
+    group_category = function(d) group_category(d, "a", 0.2),
+    plot_intro = plot_intro, plot_missing = plot_missing, plot_bar = plot_bar, plot_histogram = plot_histogram,
+    plot_density = plot_density, plot_qq = plot_qq, plot_correlation = plot_correlation, plot_prcomp = plot_prcomp,
+    plot_boxplot = function(d) plot_boxplot(d, by = "a"), plot_scatterplot = function(d) plot_scatterplot(d, by = "a")
+  )
+  for (fun in names(funs)) {
+    err <- tryCatch(funs[[fun]](NULL), error = identity)
+    expect_identical(conditionMessage(err), msg, label = fun)
+    expect_null(conditionCall(err), label = fun)
+  }
+})
+
+test_that("a one-dimensional table is read like a matrix, giving data.tables (#251)", {
+  x <- table(c("a", "b", "a", "c"))
+  intro <- introduce(x)
+  expect_s3_class(intro, "data.table")
+  expect_false(inherits(intro, "table"))
+  expect_identical(intro$rows, 3L)
+  expect_identical(intro$columns, 2L)
+  expect_s3_class(profile_missing(x), "data.table")
+  expect_s3_class(split_columns(x)$continuous, "data.table")
+  expect_identical(names(split_columns(x)$continuous), "N")
+  ## As a two-dimensional table has always been
+  expect_s3_class(introduce(table(mtcars$cyl, mtcars$am)), "data.table")
+})

@@ -49,3 +49,20 @@ test_that("a constant `by` is one group (#226)", {
   p2 <- plot_density(data.frame(t = rep(as.POSIXct("2020-01-01 10:00", tz = "UTC"), 5), y = 1:5), by = "t")
   expect_length(levels(p2[[1]]$data$by_f), 1L)
 })
+
+test_that("a `by` that is not a column stops with a clear message (#251)", {
+  for (fun in list(plot_histogram, plot_density)) {
+    err <- tryCatch(fun(iris, by = "misspelt"), error = identity)
+    expect_identical(conditionMessage(err), "`by` is not a column: misspelt")
+    expect_null(conditionCall(err))
+    expect_false(inherits(err, "dataexplorer_skip"))
+  }
+})
+
+test_that("a constant numeric `by` is labelled like the other groups (#251)", {
+  d <- data.frame(x = c(1, 2, 3), k = 2.123456789)
+  expect_identical(levels(DataExplorer:::.groupBy(d$k)), "[2.12,2.12]")
+  expect_identical(levels(DataExplorer:::.groupBy(c(1234567.891, NA))), "[1.23e+06,1.23e+06]")
+  expect_identical(levels(DataExplorer:::.groupBy(c(2.5, 2.5))), "[2.5,2.5]")
+  expect_identical(levels(DataExplorer:::.groupBy(as.Date(c("2025-01-01", "2025-01-01")))), "[2025-01-01,2025-01-01]")
+})
