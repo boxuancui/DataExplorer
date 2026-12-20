@@ -61,8 +61,8 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   variable <- NULL
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  ## Set data to data.table, with integer64 columns as double (#219)
+  data <- .as_dt(data, integer64_as_double = TRUE)$dt
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Create plot function

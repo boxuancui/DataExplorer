@@ -43,7 +43,7 @@ plot_prcomp <- function(data,
   ## Declare variable first to pass R CMD check
   pc <- pct <- cum_pct <- Feature <- value <- NULL
   ## Set data to data.table and leave dates out
-  data <- .drop_dates(data)
+  data <- .as_dt(.drop_dates(data), integer64_as_double = TRUE)$dt
   ## Analyze principal components
   stats <- .with_notes(.stats_prcomp(data, .col_meta(data), maxcat, prcomp_args, variance_cap), sys.call())
   pc_var <- stats$tables$variance

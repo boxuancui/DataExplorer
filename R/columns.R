@@ -2,22 +2,46 @@
 #'
 #' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's class.
 #' @param data input data.
+#' @param integer64_as_double convert \code{integer64} columns (as \code{data.table::fread} reads large integers)
+#' to double? Plots and statistics need this: data.table reshaping reinterprets the bits of other numeric columns
+#' molten with them (#219). Functions returning the data leave it \code{FALSE}, so the user's columns keep their type.
 #' @return a list with \code{dt}, the input as a data.table (a copy, unless the input already is a data.table),
 #' and \code{restore}, a function setting the input's class on a result (the identity for data.table input).
 #' @details A vector becomes one column named \code{data}, as \code{data.table()} names it after this argument;
 #' that is the name every exported function has always shown for vector input.
 #' @noRd
 #' @import data.table
-.as_dt <- function(data) {
-	if (is.data.table(data)) return(list(dt = data, restore = identity))
-	data_class <- class(data)
-	list(
-		dt = data.table(data),
-		restore = function(x) {
-			class(x) <- data_class
-			x
-		}
-	)
+.as_dt <- function(data, integer64_as_double = FALSE) {
+	if (is.data.table(data)) {
+		out <- list(dt = data, restore = identity)
+	} else {
+		data_class <- class(data)
+		out <- list(
+			dt = data.table(data),
+			restore = function(x) {
+				class(x) <- data_class
+				x
+			}
+		)
+	}
+	if (integer64_as_double) out$dt <- .integer64_as_double(out$dt)
+	out
+}
+
+#' Convert integer64 columns to double
+#'
+#' Values beyond 2^53 lose precision, which plots and statistics do not need; bit64's warning about it is muffled.
+#' Without bit64 (needed to read the values) the data is returned as it is.
+#' @param dt input data.table.
+#' @return \code{dt} when it has no integer64 columns; otherwise a new data.table sharing the other columns, so the
+#' input is not modified.
+#' @noRd
+#' @import data.table
+.integer64_as_double <- function(dt) {
+	if (!any(vapply(dt, inherits, TRUE, what = "integer64")) || !requireNamespace("bit64", quietly = TRUE)) return(dt)
+	cols <- lapply(dt, function(x) if (inherits(x, "integer64")) suppressWarnings(as.double(x)) else x)
+	setDT(cols)
+	cols
 }
 
 #' Classify columns

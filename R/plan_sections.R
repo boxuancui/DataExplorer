@@ -25,7 +25,9 @@
 #' @import data.table
 #' @importFrom stats complete.cases na.omit
 .plan_sections <- function(data, response, config) {
-	dt <- .as_dt(data)$dt
+	## Sections draw the data as it is; the rules see integer64 columns as double, as the plots do (#219)
+	input <- .as_dt(data)$dt
+	dt <- .integer64_as_double(input)
 	meta <- .col_meta(dt)
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`
@@ -81,16 +83,16 @@
 	## Basic statistics
 	if (has("introduce")) {
 		add("basic_statistics_header", "Basic Statistics", 3L)
-		add("introduce", "Raw Counts", 4L, "introduce", c(list(data = dt), opts("introduce")))
+		add("introduce", "Raw Counts", 4L, "introduce", c(list(data = input), opts("introduce")))
 	}
-	if (has("plot_intro")) add("plot_intro", "Percentages", 4L, "plot_intro", c(list(data = dt), opts("plot_intro")))
+	if (has("plot_intro")) add("plot_intro", "Percentages", 4L, "plot_intro", c(list(data = input), opts("plot_intro")))
 	## Data structure (the network diagram only renders in HTML)
 	if (has("plot_str")) {
-		add("data_structure", "Data Structure", 3L, "plot_str", c(list(data = dt), opts("plot_str")), html_only = TRUE)
+		add("data_structure", "Data Structure", 3L, "plot_str", c(list(data = input), opts("plot_str")), html_only = TRUE)
 	}
 	## Missing values
 	if (has("plot_missing")) {
-		add("missing_profile", "Missing Data Profile", 3L, "plot_missing", c(list(data = dt), opts("plot_missing")))
+		add("missing_profile", "Missing Data Profile", 3L, "plot_missing", c(list(data = input), opts("plot_missing")))
 	}
 
 	## Univariate distribution
@@ -103,37 +105,37 @@
 		## Numbers and dates are plotted as distributions
 		features <- c(continuous(fun), dates)
 		if (length(features) > 0) {
-			add(fun, label, 4L, fun, c(list(data = dt), opts(fun, "by")))
+			add(fun, label, 4L, fun, c(list(data = input), opts(fun, "by")))
 		}
 		if (has_y && besides(features, response)) {
 			add(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
-			    c(list(data = dt, by = response), opts(fun, "by")))
+			    c(list(data = input, by = response), opts(fun, "by")))
 		}
 	}
 	if (has("plot_bar") && length(discrete) > 0) {
 		if (bar_draws()) {
-			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = dt), opts("plot_bar", "with")))
+			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
 		}
 		## Bars broken down by a discrete or date y, when there are other discrete features
 		if (has_y && (response %in% discrete || is_date(response)) && besides(discrete, response) && bar_draws(response)) {
 			add("plot_response_bar", paste0("Bar Chart (by ", response, ")"), 4L, "plot_bar",
-			    c(list(data = dt, by = response), opts("plot_bar", "with")))
+			    c(list(data = input, by = response), opts("plot_bar", "with")))
 		}
 		with <- config[["plot_bar"]][["with"]]
 		if (!is.null(with) && !identical(response, with) && bar_draws(with)) {
-			add("plot_with_bar", paste0("Bar Chart (with ", with, ")"), 4L, "plot_bar", c(list(data = dt), opts("plot_bar")))
+			add("plot_with_bar", paste0("Bar Chart (with ", with, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar")))
 		}
 	}
 	if (has("plot_qq") && length(continuous("plot_qq")) > 0) {
 		features <- continuous("plot_qq")
-		add("plot_normal_qq", "QQ Plot", 4L, "plot_qq", c(list(data = dt), opts("plot_qq", "by")))
+		add("plot_normal_qq", "QQ Plot", 4L, "plot_qq", c(list(data = input), opts("plot_qq", "by")))
 		if (has_y && besides(features, response)) {
 			add("plot_response_qq", paste0("QQ Plot (by ", response, ")"), 4L, "plot_qq",
-			    c(list(data = dt, by = response), opts("plot_qq", "by")))
+			    c(list(data = input, by = response), opts("plot_qq", "by")))
 		}
 		by <- config[["plot_qq"]][["by"]]
 		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add("plot_by_qq", paste0("QQ Plot (by ", by, ")"), 4L, "plot_qq", c(list(data = dt), opts("plot_qq")))
+			add("plot_by_qq", paste0("QQ Plot (by ", by, ")"), 4L, "plot_qq", c(list(data = input), opts("plot_qq")))
 		}
 	}
 
@@ -157,23 +159,23 @@
 		features <- continuous("plot_boxplot")
 		if (has_y && besides(features, response)) {
 			add_bivariate("plot_response_boxplot", paste0("Boxplot (by ", response, ")"), 4L, "plot_boxplot",
-			              c(list(data = dt, by = response), opts("plot_boxplot", "by")))
+			              c(list(data = input, by = response), opts("plot_boxplot", "by")))
 		}
 		by <- config[["plot_boxplot"]][["by"]]
 		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
 			add_bivariate("plot_by_boxplot", paste0("Boxplot (by ", by, ")"), 4L, "plot_boxplot",
-			              c(list(data = dt), opts("plot_boxplot")))
+			              c(list(data = input), opts("plot_boxplot")))
 		}
 	}
 	if (has("plot_scatterplot")) {
 		if (has_y) {
 			add_bivariate("plot_response_scatterplot", paste0("Scatterplot (by ", response, ")"), 4L, "plot_scatterplot",
-			              c(list(data = dt, by = response), opts("plot_scatterplot", "by")))
+			              c(list(data = input, by = response), opts("plot_scatterplot", "by")))
 		}
 		by <- config[["plot_scatterplot"]][["by"]]
 		if (!is.null(by) && !identical(response, by)) {
 			add_bivariate("plot_by_scatterplot", paste0("Scatterplot (by ", by, ")"), 4L, "plot_scatterplot",
-			              c(list(data = dt), opts("plot_scatterplot")))
+			              c(list(data = input), opts("plot_scatterplot")))
 		}
 	}
 	if (any(has(c("plot_boxplot", "plot_scatterplot"))) && (has_y || length(bivariate) > 0)) {
