@@ -1,7 +1,8 @@
 #' Normalise input data
 #'
 #' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's class.
-#' Every exported function that takes data starts here, so they all accept and refuse the same inputs.
+#' Every exported function that takes a data frame starts here (except plot_str, which also takes nested lists and
+#' dedupes their names itself), so they all accept and refuse the same inputs.
 #' @param data input data.
 #' @param plottable convert columns that plots and statistics cannot use as they are? See \code{.plottable}.
 #' Functions returning the data leave it \code{FALSE}, so the user's columns keep their type.

@@ -51,6 +51,48 @@ test_that("missing integer64 values are counted (#219)", {
   expect_identical(plot_intro(d)$data$value[4], 0.5)
 })
 
+test_that("missing integer64 values are counted when bit64 is installed but not loaded (#219)", {
+  skip_on_cran()
+  skip_if_not_installed("bit64")
+  ## bit64's is.na method is only registered once bit64 is loaded, which reading data with readRDS() does not do.
+  ## A fresh R process loads the package under test from where this session loaded it: the source tree under
+  ## devtools::test() (with pkgload), the installed copy under R CMD check.
+  pkg_path <- getNamespaceInfo(asNamespace("DataExplorer"), "path")
+  from_source <- dir.exists(file.path(pkg_path, "R")) && file.exists(file.path(pkg_path, "DESCRIPTION"))
+  if (from_source) skip_if_not_installed("pkgload")
+  dir <- withr::local_tempdir()
+  data_file <- file.path(dir, "data.rds")
+  out_file <- file.path(dir, "out.rds")
+  script <- file.path(dir, "child.R")
+  saveRDS(data.frame(a = bit64::as.integer64(c(1, NA, 3, 4)), b = c(1, 2, NA, 4)), data_file)
+  writeLines(c(
+    "args <- commandArgs(TRUE)",
+    "if (args[4] == 'source') {",
+    "  pkgload::load_all(args[3], quiet = TRUE, helpers = FALSE, export_all = FALSE)",
+    "} else {",
+    "  library(DataExplorer, lib.loc = dirname(args[3]))",
+    "}",
+    "d <- readRDS(args[1])",
+    "bit64_loaded <- 'bit64' %in% loadedNamespaces()",
+    "intro <- introduce(d)",
+    "saveRDS(list(bit64_loaded = bit64_loaded, total = intro$total_missing_values, complete = intro$complete_rows,",
+    "             num_missing = profile_missing(d)$num_missing), args[2])"
+  ), script)
+  ## The child sees this session's libraries; R CMD check's R_TESTS startup file must not be sourced again
+  withr::local_envvar(c(R_TESTS = NA, R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
+  output <- suppressWarnings(system2(
+    file.path(R.home("bin"), "Rscript"),
+    shQuote(c(script, data_file, out_file, pkg_path, if (from_source) "source" else "installed")),
+    stdout = TRUE, stderr = TRUE
+  ))
+  expect(file.exists(out_file), paste(c("The R subprocess failed:", output), collapse = "\n"))
+  out <- readRDS(out_file)
+  expect_false(out$bit64_loaded)
+  expect_identical(out$total, 2L)
+  expect_identical(out$complete, 2L)
+  expect_identical(out$num_missing, c(1L, 1L))
+})
+
 test_that("reports on data with integer64 columns render without warnings (#219)", {
   skip_if_not_installed("bit64")
   skip_on_cran()
