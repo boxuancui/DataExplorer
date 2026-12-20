@@ -114,12 +114,14 @@
 			    c(list(data = input, by = response), opts(fun, "by")))
 		}
 	}
-	if (has("plot_bar") && length(discrete) > 0) {
+	## Features plot_bar draws as bars: with its `binary_as_factor`, also numbers with at most two values (#246)
+	bars <- .cols(kinds("plot_bar"), "discrete")
+	if (has("plot_bar") && length(bars) > 0) {
 		if (bar_draws()) {
 			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
 		}
 		## Bars broken down by a discrete or date y, when there are other discrete features
-		if (has_y && (response %in% discrete || is_date(response)) && besides(discrete, response) && bar_draws(response)) {
+		if (has_y && (response %in% bars || is_date(response)) && besides(bars, response) && bar_draws(response)) {
 			add("plot_response_bar", paste0("Bar Chart (by ", response, ")"), 4L, "plot_bar",
 			    c(list(data = input, by = response), opts("plot_bar", "with")))
 		}
