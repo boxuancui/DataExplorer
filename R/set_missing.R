@@ -6,6 +6,8 @@
 #' @param exclude column index or name to be excluded.
 #' @keywords set_missing
 #' @details The class of \code{value} will determine what type of columns to be set, e.g., if \code{value} is 0, then missing values for continuous features will be set.
+#' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
+#' Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 #' When supplying a list of two values, only one numeric and one non-numeric is allowed.
 #' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class.
 #' @import data.table
@@ -58,11 +60,7 @@ set_missing <- function(data, value, exclude = NULL) {
     } else {
       col_ind <- which(!sapply(data, is.numeric))
     }
-    for (j in setdiff(col_ind, exclude_ind)) {
-      num_missing <- sum(is.na(data[[j]]))
-      set(data, i = which(is.na(data[[j]])), j = j, value = value)
-      if (num_missing > 0) message(paste0("Column [", names(data)[j], "]: Set ", num_missing, " missing values to ", value))
-    }
+    for (j in setdiff(col_ind, exclude_ind)) .fill_missing(data, j, value)
   } else {
     if (!is.list(value)) stop("Value must be a list of two!")
     val_ind <- sapply(value, is.numeric)
@@ -71,17 +69,36 @@ set_missing <- function(data, value, exclude = NULL) {
     val_d <- value[[which(!val_ind)]]
     col_c <- which(sapply(data, is.numeric))
     col_d <- which(!sapply(data, is.numeric))
-    for (j in setdiff(col_c, exclude_ind)) {
-      num_missing <- sum(is.na(data[[j]]))
-      set(data, i = which(is.na(data[[j]])), j = j, value = val_c)
-      if (num_missing > 0) message(paste0("Column [", names(data)[j], "]: Set ", num_missing, " missing values to ", val_c))
-    }
-    for (j in setdiff(col_d, exclude_ind)) {
-      num_missing <- sum(is.na(data[[j]]))
-      set(data, i = which(is.na(data[[j]])), j = j, value = val_d)
-      if (num_missing > 0) message(paste0("Column [", names(data)[j], "]: Set ", num_missing, " missing values to ", val_d))
-    }
+    for (j in setdiff(col_c, exclude_ind)) .fill_missing(data, j, val_c)
+    for (j in setdiff(col_d, exclude_ind)) .fill_missing(data, j, val_d)
   }
   ## Set data class back to original
   if (!is_data_table) return(input$restore(data))
+}
+
+#' Fill the missing values of one column, if the value fits its type
+#'
+#' Integer columns accept only integer-valued numbers; character and factor columns accept a character value;
+#' logical and Date columns accept a value of their own type. Other columns are left alone.
+#' @param data data.table, changed in place.
+#' @param j column index.
+#' @param value single value.
+#' @return number of values set, invisibly.
+#' @noRd
+.fill_missing <- function(data, j, value) {
+  col <- data[[j]]
+  fits <- if (is.numeric(value)) {
+    is.numeric(col) && (is.double(col) || (is.finite(value) && value == round(value) && abs(value) <= .Machine$integer.max))
+  } else if (is.character(value)) {
+    is.character(col) || is.factor(col)
+  } else if (is.logical(value)) {
+    is.logical(col)
+  } else {
+    inherits(value, "Date") && inherits(col, "Date")
+  }
+  na_ind <- which(is.na(col))
+  if (!fits || length(na_ind) == 0L) return(invisible(0L))
+  set(data, i = na_ind, j = j, value = value)
+  message(paste0("Column [", names(data)[j], "]: Set ", length(na_ind), " missing values to ", value))
+  invisible(length(na_ind))
 }

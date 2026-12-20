@@ -68,3 +68,40 @@ test_that("test non-data.table objects", {
   expect_equal(dim(set_missing(airquality, 0L)), dim(airquality))
   expect_equal(introduce((set_missing(airquality, 0L)))[["total_missing_values"]], 0L)
 })
+
+test_that("a character value does not claim to fill Date or logical columns (#228)", {
+  dt <- data.table(d = as.Date(c("2020-01-01", NA)), l = c(NA, NA), s = c("a", NA))
+  msgs <- capture_messages(expect_no_warning(set_missing(dt, "unknown")))
+  expect_identical(msgs, "Column [s]: Set 1 missing values to unknown\n")
+  expect_identical(dt$s, c("a", "unknown"))
+  expect_identical(dt$d, as.Date(c("2020-01-01", NA)))
+  expect_identical(dt$l, c(NA, NA))
+})
+
+test_that("a fractional value is not truncated into an integer column (#228)", {
+  dt <- data.table(i = c(1L, NA), n = c(1, NA))
+  msgs <- capture_messages(expect_no_warning(set_missing(dt, 0.5)))
+  expect_identical(msgs, "Column [n]: Set 1 missing values to 0.5\n")
+  expect_identical(dt$i, c(1L, NA))
+  expect_identical(dt$n, c(1, 0.5))
+  ## An integer-valued double fills an integer column and keeps its type
+  set_missing(dt, 2)
+  expect_identical(dt$i, c(1L, 2L))
+})
+
+test_that("a list of two values reports only what it set (#228)", {
+  dt <- data.table(i = c(1L, NA), l = c(NA, NA), s = c("a", NA))
+  msgs <- capture_messages(set_missing(dt, list(0.5, "unknown")))
+  expect_identical(msgs, "Column [s]: Set 1 missing values to unknown\n")
+  expect_identical(dt$i, c(1L, NA))
+  expect_identical(dt$l, c(NA, NA))
+})
+
+test_that("date-time and difftime columns are left unchanged (#228)", {
+  t <- as.POSIXct(c("2020-01-01 10:00:00", NA), tz = "UTC")
+  dt <- data.table(t = t, df = as.difftime(c(1, NA), units = "secs"), n = c(1, NA))
+  msgs <- capture_messages(set_missing(dt, 0L))
+  expect_identical(msgs, "Column [n]: Set 1 missing values to 0\n")
+  expect_identical(dt$t, t)
+  expect_identical(dt$df, as.difftime(c(1, NA), units = "secs"))
+})
