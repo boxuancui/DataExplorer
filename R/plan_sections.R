@@ -25,9 +25,9 @@
 #' @import data.table
 #' @importFrom stats complete.cases na.omit
 .plan_sections <- function(data, response, config) {
-	## Sections draw the data as it is; the rules see integer64 columns as double, as the plots do (#219)
+	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
-	dt <- .integer64_as_double(input)
+	dt <- .plottable(input)
 	meta <- .col_meta(dt)
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`

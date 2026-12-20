@@ -3,7 +3,7 @@
 #' Run \link[stats]{prcomp} on the features, with discrete features dummified, dates left out and
 #' zero-variance features dropped.
 #' @param dt input data.table.
-#' @param meta output of \code{.col_meta(dt)} (unused: dummify classifies the columns; kept for a common signature).
+#' @param meta output of \code{.col_meta(dt)}.
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
@@ -23,19 +23,19 @@
 	## Errors carry the plot function's call, as they always have
 	call <- sys.call(sys.parent())
 	notes <- character()
-	## Leave dates out (prcomp needs no column metadata: dummify classifies the columns it gets). The report planner
-	## has a twin of these rules, .nothing_to_analyse() in plan_sections.R: change them together.
-	data <- if (.has_dates(dt)) .drop_dates(dt) else dt
+	## Leave dates out (dummify classifies the columns it gets). The report planner has a twin of these rules,
+	## .nothing_to_analyse() in plan_sections.R: change them together.
+	data <- .drop_dates_meta(dt, meta)$dt
 	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
 	## Dummify data
-	pc_data <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
+	pc_data <- suppressWarnings(.dummified_numbers(data, maxcat))
 	zv_search <- sapply(pc_data, function(x) length(unique(x)) == 1)
 	if (any(zv_search)) {
 		notes <- c(notes, .stats_note(paste0(c(
 			"The following features are dropped due to zero variance:\n",
 			paste0("\t* ", names(zv_search)[which(zv_search)], "\n")
 		), collapse = ""), "warning"))
-		drop_columns(pc_data, which(zv_search))
+		set(pc_data, j = which(zv_search), value = NULL)
 	}
 	dropped <- if (any(zv_search)) names(zv_search)[which(zv_search)] else character(0)
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)

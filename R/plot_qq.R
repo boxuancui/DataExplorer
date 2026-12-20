@@ -37,8 +37,8 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   variable <- value <- group <- NULL
-  ## Set data to data.table, with integer64 columns as double (#219)
-  data <- .as_dt(data, integer64_as_double = TRUE)$dt
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Stop if no continuous features
@@ -54,8 +54,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
     dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))
   }
   feature_names <- unique(dt2[["variable"]])
-  ## Count features to plot (when by is continuous it is removed from plot, so nplots is one less).
-  ## Repeated names count once in feature_names but each time in nplots (#227).
+  ## Count features to plot (when by is continuous it is removed from plot, so nplots is one less)
   nplots <- ncol(continuous)
   if (!is.null(by) && by %in% names(continuous)) nplots <- nplots - 1L
   ## Create list of ggplot objects

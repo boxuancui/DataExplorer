@@ -44,8 +44,8 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
                          nrow = 4L, ncol = 4L,
                          parallel = FALSE, plotly = FALSE) {
   .check_parallel(parallel)
-  ## Set data to data.table, with integer64 columns as double (#219)
-  data <- .as_dt(data, integer64_as_double = TRUE)$dt
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Create ggplot objects for each page
   stats <- .stats_distribution(data, .col_meta(data), by, binary_as_factor)
   pages <- .distributionPages(

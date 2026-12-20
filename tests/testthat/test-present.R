@@ -107,12 +107,11 @@ test_that("pages keep their features when a column shares a name used in the pag
   expect_identical(.page_rows(dt, c("p", "r"))$variable, c("p", "r"))
 })
 
-test_that("distribution and QQ pages keep their features when a repeated name leaves an `x` column (#235)", {
-  pdf(NULL)
-  on.exit(dev.off())
-  ## Melting keeps the second `x` as an id column, which the old page code read as the page indices
+test_that("distribution and QQ plots refuse a repeated name instead of paging it (#235, #227)", {
+  ## A repeated `x` used to be melted into an id column that the old page code read as the page indices (#235);
+  ## repeated names now stop at the input (#227)
   d <- data.table::data.table(x = c(1, 4, 2, 8), g = c("u", "v", "u", "v"), x = c(9, 3, 5, 1), y = c(2, 2, 3, 1), check.names = FALSE)
-  expect_identical(facet_names(plot_histogram(d)), list(page_1 = c("x", "y")))
-  expect_identical(facet_names(plot_density(d, nrow = 1L, ncol = 1L)), list(page_1 = "x", page_2 = "y"))
-  expect_identical(facet_names(plot_qq(d)), list(page_1 = c("x", "y")))
+  expect_error(plot_histogram(d), "^Column names must be unique: x$")
+  expect_error(plot_density(d), "^Column names must be unique: x$")
+  expect_error(plot_qq(d), "^Column names must be unique: x$")
 })

@@ -69,23 +69,10 @@ test_that("features above `maxcat` categories are reported and left out", {
   expect_error(suppressMessages(plot_bar(dt, maxcat = 0L)), "All discrete features ignored")
 })
 
-test_that("duplicated and colliding names keep only the first column (current behaviour, pending #227 and #222)", {
-  bar_data <- function(p) {
-    d <- as.data.frame(p[[1]]$data)
-    d[, c("variable", "value", "frequency")]
-  }
-  ## Duplicate names: the second `a` is dropped, and each row is counted once
+test_that("duplicated names stop with an error (#227)", {
   dup <- data.table(a = c("x", "y", "x"), b = 1:3, a = c("p", "p", "q"), check.names = FALSE)
-  expect_identical(
-    bar_data(plot_bar(dup)),
-    data.frame(variable = factor(c("a", "a")), value = c("x", "y"), frequency = c(2L, 1L))
-  )
-  ## Names that make.names turns into the same name behave the same way
-  collide <- data.frame("a b" = c("x", "y", "x"), "a.b" = c("p", "p", "q"), check.names = FALSE)
-  expect_identical(
-    bar_data(plot_bar(collide)),
-    data.frame(variable = factor(c("a.b", "a.b")), value = c("x", "y"), frequency = c(2L, 1L))
-  )
+  expect_error(plot_bar(dup), "^Column names must be unique: a$")
+  expect_error(plot_bar(as.data.frame(dup), by = "b"), "^Column names must be unique: a$")
 })
 
 test_that("`by` is kept even when it has more than `maxcat` categories (#223)", {
