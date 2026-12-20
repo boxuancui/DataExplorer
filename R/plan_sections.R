@@ -29,12 +29,42 @@
 	section <- function(id, heading, level, fun = NULL, args = list()) {
 		list(id = id, heading = heading, level = level, fun = fun, args = args)
 	}
-	## Continuous features as a plot function sees them: numbers with at most two values are discrete
-	## when its `binary_as_factor` is TRUE
-	continuous <- function(fun) {
-		binary_as_factor <- config[[fun]][["binary_as_factor"]]
-		if (is.null(binary_as_factor)) binary_as_factor <- eval(formals(get(fun, mode = "function"))[["binary_as_factor"]])
-		.cols(if (isTRUE(binary_as_factor)) .binary_as_discrete(meta) else meta, "continuous")
+	## The configured value of an argument of `fun`, or its default
+	arg <- function(fun, name) {
+		value <- config[[fun]][[name]]
+		if (is.null(value)) eval(formals(get(fun, mode = "function"))[[name]]) else value
+	}
+	## Features as a plot function sees them: numbers with at most two values are discrete when its
+	## `binary_as_factor` is TRUE
+	kinds <- function(fun) if (isTRUE(arg(fun, "binary_as_factor"))) .binary_as_discrete(meta) else meta
+	continuous <- function(fun) .cols(kinds(fun), "continuous")
+	## Would plot_bar draw a feature other than `exclude`? It leaves out features with more than `maxcat`
+	## categories, a missing value counting as one.
+	bar_draws <- function(exclude = NULL) {
+		maxcat <- arg("plot_bar", "maxcat")
+		for (name in setdiff(.cols(kinds("plot_bar"), "discrete"), exclude)) {
+			i <- match(name, meta$name)
+			n_cat <- if (is.numeric(dt[[i]])) length(unique(dt[[i]])) else meta$n_unique[i] + (meta$n_missing[i] > 0)
+			if (n_cat <= maxcat) return(TRUE)
+		}
+		FALSE
+	}
+	## Why plot_correlation or plot_prcomp would have nothing to analyse in `data`, or NULL. They leave dates out,
+	## and dummify leaves out discrete features with more than `maxcat` categories.
+	nothing_to_analyse <- function(fun, data, type = "all") {
+		maxcat <- arg(fun, "maxcat")
+		data <- Filter(function(x) !.isDate(x), as.list(data))
+		numeric <- vapply(data, is.numeric, TRUE)
+		dummies <- function() any(vapply(data[!numeric], function(x) length(unique(x)) <= maxcat, TRUE))
+		if (type == "continuous") {
+			if (!any(numeric)) return("Not enough continuous features!")
+		} else if (type == "discrete") {
+			if (all(numeric)) return("No discrete features found!")
+			if (!dummies()) return(paste0("Every discrete feature has more than ", maxcat, " categories!"))
+		} else if (!any(numeric) && !dummies()) {
+			return(paste0("No continuous features, and every discrete feature has more than ", maxcat, " categories!"))
+		}
+		NULL
 	}
 	## Is there another feature than `by` among `features`, and can `by` be cut into groups? (Numbers and dates
 	## without any value cannot.)
@@ -85,14 +115,16 @@
 		}
 	}
 	if (has("plot_bar") && length(discrete) > 0) {
-		add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = dt), opts("plot_bar", "with")))
+		if (bar_draws()) {
+			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = dt), opts("plot_bar", "with")))
+		}
 		## Bars broken down by a discrete or date y, when there are other discrete features
-		if (has_y && (response %in% discrete || is_date(response)) && besides(discrete, response)) {
+		if (has_y && (response %in% discrete || is_date(response)) && besides(discrete, response) && bar_draws(response)) {
 			add("plot_response_bar", paste0("Bar Chart (by ", response, ")"), 4L, "plot_bar",
 			    c(list(data = dt, by = response), opts("plot_bar", "with")))
 		}
 		with <- config[["plot_bar"]][["with"]]
-		if (!is.null(with) && !identical(response, with)) {
+		if (!is.null(with) && !identical(response, with) && bar_draws(with)) {
 			add("plot_with_bar", paste0("Bar Chart (with ", with, ")"), 4L, "plot_bar", c(list(data = dt), opts("plot_bar")))
 		}
 	}
@@ -116,8 +148,14 @@
 		plan[[length(plan) + 1L]] <- if (n_features == 0) {
 			skip("No continuous or discrete features!")
 		} else if (complete_rows > 0) {
-			section("correlation_analysis", "Correlation Analysis", 3L, "plot_correlation",
-			        c(list(data = na.omit(dt)), opts("plot_correlation")))
+			cor_data <- na.omit(dt)
+			reason <- nothing_to_analyse("plot_correlation", cor_data, arg("plot_correlation", "type")[1])
+			if (is.null(reason)) {
+				section("correlation_analysis", "Correlation Analysis", 3L, "plot_correlation",
+				        c(list(data = cor_data), opts("plot_correlation")))
+			} else {
+				skip(reason)
+			}
 		} else {
 			skip("Insufficient complete rows!")
 		}
@@ -130,8 +168,13 @@
 			skip("No continuous or discrete features!")
 		} else if (complete_rows > 0) {
 			pca_data <- if (has_y) na.omit(dt[, -response, with = FALSE]) else na.omit(dt)
-			section("principal_component_analysis", "Principal Component Analysis", 3L, "plot_prcomp",
-			        c(list(data = pca_data), opts("plot_prcomp")))
+			reason <- nothing_to_analyse("plot_prcomp", pca_data)
+			if (is.null(reason)) {
+				section("principal_component_analysis", "Principal Component Analysis", 3L, "plot_prcomp",
+				        c(list(data = pca_data), opts("plot_prcomp")))
+			} else {
+				skip(reason)
+			}
 		} else {
 			skip("Insufficient complete rows!")
 		}

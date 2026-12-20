@@ -108,3 +108,54 @@ test_that("nothing is broken down by a number or date without values", {
     expect_true("plot_response_scatterplot" %in% ids)
   }
 })
+
+test_that("bar charts and principal components need a feature within `maxcat` (#223)", {
+  ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
+  id <- as.character(1:200)
+  x <- rnorm(200)
+  ## Only discrete feature above `maxcat`: no bar chart, as plot_bar would have nothing to draw
+  expect_false("plot_frequency_bar" %in% ids(data.frame(id = id, x = x), NULL, configure_report()))
+  ## Unless `maxcat` allows it
+  config <- configure_report(plot_bar_args = list(maxcat = 200L))
+  expect_true("plot_frequency_bar" %in% ids(data.frame(id = id, x = x), NULL, config))
+  ## Binary numbers are bars too, as plot_bar draws them
+  expect_true("plot_frequency_bar" %in% ids(data.frame(id = id, b = rep(0:1, 100), x = x), NULL, configure_report()))
+  ## Nothing besides y, or besides `with`, within `maxcat`
+  data <- data.frame(id = id, g = rep(c("u", "v"), 100), x = x)
+  expect_false("plot_response_bar" %in% ids(data, "g", configure_report()))
+  expect_true("plot_response_bar" %in% ids(data, "id", configure_report()))
+  expect_false("plot_with_bar" %in% ids(data.frame(id = id, x = x, w = x), NULL,
+                                        configure_report(plot_bar_args = list(with = "w"))))
+  ## No continuous feature and every discrete one above `maxcat`: principal components are skipped
+  plan <- .plan_sections(data.frame(id = id), NULL, configure_report())
+  pca <- plan[[which(ids(data.frame(id = id), NULL, configure_report()) == "principal_component_analysis")]]
+  expect_identical(pca$fun, "message")
+  expect_identical(pca$args, list(
+    "No continuous features, and every discrete feature has more than 50 categories! Skipping principal component analysis."
+  ))
+  ## With y left out too
+  pca <- Filter(function(s) s$id == "principal_component_analysis", .plan_sections(data, "x", configure_report()))[[1]]
+  expect_identical(pca$fun, "plot_prcomp")
+  pca <- Filter(function(s) s$id == "principal_component_analysis", .plan_sections(data[c("id", "x")], "x", configure_report()))[[1]]
+  expect_identical(pca$fun, "message")
+})
+
+test_that("correlation needs features within `maxcat` of the configured type (#223)", {
+  section <- function(data, config) Filter(function(s) s$id == "correlation_analysis", .plan_sections(data, NULL, config))[[1]]
+  id <- as.character(1:200)
+  expect_identical(section(data.frame(id = id), configure_report())$args, list(
+    "No continuous features, and every discrete feature has more than 20 categories! Skipping correlation analysis."
+  ))
+  expect_identical(section(data.frame(id = id, x = rnorm(200)), configure_report())$fun, "plot_correlation")
+  config <- function(type) configure_report(plot_correlation_args = list(type = type))
+  expect_identical(section(data.frame(id = id, x = rnorm(200)), config("discrete"))$args, list(
+    "Every discrete feature has more than 20 categories! Skipping correlation analysis."
+  ))
+  expect_identical(section(data.frame(x = rnorm(200)), config("discrete"))$args, list(
+    "No discrete features found! Skipping correlation analysis."
+  ))
+  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("continuous"))$args, list(
+    "Not enough continuous features! Skipping correlation analysis."
+  ))
+  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("discrete"))$fun, "plot_correlation")
+})

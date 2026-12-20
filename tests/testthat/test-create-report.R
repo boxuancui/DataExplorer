@@ -202,6 +202,27 @@ test_that("report with a categorical y above `maxcat` renders (#223)", {
   expect_snapshot_value(m$sections, style = "json2")
 })
 
+test_that("reports with discrete features above `maxcat` render (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  id <- as.character(1:200)
+  ## The only discrete feature is above `maxcat`
+  m <- render_manifest(data.frame(id = id, x = rnorm(200)))
+  ## plot_correlation warns that it ignored id, as it always has
+  expect_match(m$errors, "^## Warning in dummify\\(data, maxcat = maxcat\\): Ignored all discrete features")
+  expect_snapshot_value(m$sections, style = "json2")
+  ## Nothing else either, so principal components are skipped
+  m <- render_manifest(data.frame(id = id))
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "every discrete feature has more than 50 categories", all = FALSE)
+  expect_snapshot_value(m$sections, style = "json2")
+  ## Nothing besides y within `maxcat`
+  m <- render_manifest(data.frame(id = id, g = rep(c("u", "v"), 100), x = rnorm(200)), y = "g")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
 test_that("the report template attaches no packages (#223)", {
   template <- readLines(system.file("rmd_template/report.rmd", package = "DataExplorer"), warn = FALSE)
   expect_false(any(grepl("\\b(library|require)\\(", template)))
