@@ -13,10 +13,14 @@
 #'   \item{id: the chunk label, which also names the section's figures}
 #'   \item{heading: the heading text}
 #'   \item{level: the heading level, 3L or 4L}
-#'   \item{fun: name of the function drawing the section, or \code{NULL} for a heading alone.
-#'   "message" means the section is skipped, and \code{args} says why.}
-#'   \item{args: list of arguments to \code{fun}. The report adds \code{plotly} to those of plot functions.}
+#'   \item{fun: name of the (exported) function drawing the section, or \code{NULL} for a heading alone}
+#'   \item{args: list of arguments to \code{fun}. The report adds \code{plotly} to functions that have it.}
+#'   \item{reason: \code{NULL}, or why the section is skipped: the report shows it instead of calling \code{fun}}
+#'   \item{html_only: does the section only render in HTML output?}
 #' }
+#' @details The rules on which sections have something to plot have twins in the statistics they mirror:
+#' \code{.bar_draws} mirrors \code{.stats_bar}, and \code{.nothing_to_analyse} mirrors \code{.stats_correlation},
+#' \code{.stats_prcomp} and \code{dummify}. Change them together.
 #' @noRd
 #' @import data.table
 #' @importFrom stats complete.cases na.omit
@@ -26,8 +30,8 @@
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`
 	opts <- function(fun, drop = NULL) config[[fun]][setdiff(names(config[[fun]]), drop)]
-	section <- function(id, heading, level, fun = NULL, args = list()) {
-		list(id = id, heading = heading, level = level, fun = fun, args = args)
+	section <- function(id, heading, level, fun = NULL, args = list(), reason = NULL, html_only = FALSE) {
+		list(id = id, heading = heading, level = level, fun = fun, args = args, reason = reason, html_only = html_only)
 	}
 	## The configured value of an argument of `fun`, or its default
 	arg <- function(fun, name) {
@@ -38,33 +42,22 @@
 	## `binary_as_factor` is TRUE
 	kinds <- function(fun) if (isTRUE(arg(fun, "binary_as_factor"))) .binary_as_discrete(meta) else meta
 	continuous <- function(fun) .cols(kinds(fun), "continuous")
-	## Would plot_bar draw a feature other than `exclude`? It leaves out features with more than `maxcat`
-	## categories, a missing value counting as one.
+	## Would plot_bar draw a feature other than `exclude`?
 	bar_draws <- function(exclude = NULL) {
-		maxcat <- arg("plot_bar", "maxcat")
-		for (name in setdiff(.cols(kinds("plot_bar"), "discrete"), exclude)) {
-			i <- match(name, meta$name)
-			n_cat <- if (is.numeric(dt[[i]])) length(unique(dt[[i]])) else meta$n_unique[i] + (meta$n_missing[i] > 0)
-			if (n_cat <= maxcat) return(TRUE)
-		}
-		FALSE
+		.bar_draws(dt, meta, exclude, arg("plot_bar", "maxcat"), isTRUE(arg("plot_bar", "binary_as_factor")))
 	}
-	## Why plot_correlation or plot_prcomp would have nothing to analyse in `data`, or NULL. They leave dates out,
-	## and dummify leaves out discrete features with more than `maxcat` categories.
-	nothing_to_analyse <- function(fun, data, type = "all") {
-		maxcat <- arg(fun, "maxcat")
-		data <- Filter(function(x) !.isDate(x), as.list(data))
-		numeric <- vapply(data, is.numeric, TRUE)
-		dummies <- function() any(vapply(data[!numeric], function(x) length(unique(x)) <= maxcat, TRUE))
-		if (type == "continuous") {
-			if (!any(numeric)) return("Not enough continuous features!")
-		} else if (type == "discrete") {
-			if (all(numeric)) return("No discrete features found!")
-			if (!dummies()) return(paste0("Every discrete feature has more than ", maxcat, " categories!"))
-		} else if (!any(numeric) && !dummies()) {
-			return(paste0("No continuous features, and every discrete feature has more than ", maxcat, " categories!"))
+	## An analysis of the data `data()` returns by `fun` (correlation or principal components), or why it is skipped
+	analysis <- function(id, heading, fun, skipping, no_features, data, type = "all") {
+		reason <- if (no_features) {
+			"No continuous or discrete features!"
+		} else if (complete_rows == 0) {
+			"Insufficient complete rows!"
+		} else {
+			data <- data()
+			.nothing_to_analyse(data, arg(fun, "maxcat"), type)
 		}
-		NULL
+		if (is.null(reason)) return(section(id, heading, 3L, fun, c(list(data = data), opts(fun))))
+		section(id, heading, 3L, fun, reason = paste0(reason, " Skipping ", skipping, "."))
 	}
 	## Is there another feature than `by` among `features`, and can `by` be cut into groups? (Numbers and dates
 	## without any value cannot.)
@@ -82,7 +75,8 @@
 	has_y <- !is.null(response)
 
 	plan <- list()
-	add <- function(...) plan[[length(plan) + 1L]] <<- section(...)
+	add_section <- function(x) plan[[length(plan) + 1L]] <<- x
+	add <- function(...) add_section(section(...))
 
 	## Basic statistics
 	if (has("introduce")) {
@@ -90,8 +84,10 @@
 		add("introduce", "Raw Counts", 4L, "introduce", c(list(data = dt), opts("introduce")))
 	}
 	if (has("plot_intro")) add("plot_intro", "Percentages", 4L, "plot_intro", c(list(data = dt), opts("plot_intro")))
-	## Data structure (the report leaves it out of output other than HTML)
-	if (has("plot_str")) add("data_structure", "Data Structure", 3L, "plot_str", c(list(data = dt), opts("plot_str")))
+	## Data structure (the network diagram only renders in HTML)
+	if (has("plot_str")) {
+		add("data_structure", "Data Structure", 3L, "plot_str", c(list(data = dt), opts("plot_str")), html_only = TRUE)
+	}
 	## Missing values
 	if (has("plot_missing")) {
 		add("missing_profile", "Missing Data Profile", 3L, "plot_missing", c(list(data = dt), opts("plot_missing")))
@@ -143,41 +139,15 @@
 
 	## Correlation analysis
 	if (has("plot_correlation")) {
-		skip <- function(reason) section("correlation_analysis", "Correlation Analysis", 3L, "message",
-		                                 list(paste0(reason, " Skipping correlation analysis.")))
-		plan[[length(plan) + 1L]] <- if (n_features == 0) {
-			skip("No continuous or discrete features!")
-		} else if (complete_rows > 0) {
-			cor_data <- na.omit(dt)
-			reason <- nothing_to_analyse("plot_correlation", cor_data, arg("plot_correlation", "type")[1])
-			if (is.null(reason)) {
-				section("correlation_analysis", "Correlation Analysis", 3L, "plot_correlation",
-				        c(list(data = cor_data), opts("plot_correlation")))
-			} else {
-				skip(reason)
-			}
-		} else {
-			skip("Insufficient complete rows!")
-		}
+		type <- match.arg(arg("plot_correlation", "type"), c("all", "discrete", "continuous"))
+		add_section(analysis("correlation_analysis", "Correlation Analysis", "plot_correlation", "correlation analysis",
+		                     n_features == 0, function() na.omit(dt), type))
 	}
 	## Principal component analysis, without y
 	if (has("plot_prcomp")) {
-		skip <- function(reason) section("principal_component_analysis", "Principal Component Analysis", 3L, "message",
-		                                 list(paste0(reason, " Skipping principal component analysis.")))
-		plan[[length(plan) + 1L]] <- if (n_features - (has_y && !is_date(response)) <= 0) {
-			skip("No continuous or discrete features!")
-		} else if (complete_rows > 0) {
-			pca_data <- if (has_y) na.omit(dt[, -response, with = FALSE]) else na.omit(dt)
-			reason <- nothing_to_analyse("plot_prcomp", pca_data)
-			if (is.null(reason)) {
-				section("principal_component_analysis", "Principal Component Analysis", 3L, "plot_prcomp",
-				        c(list(data = pca_data), opts("plot_prcomp")))
-			} else {
-				skip(reason)
-			}
-		} else {
-			skip("Insufficient complete rows!")
-		}
+		add_section(analysis("principal_component_analysis", "Principal Component Analysis", "plot_prcomp",
+		                     "principal component analysis", n_features - (has_y && !is_date(response)) <= 0,
+		                     function() if (has_y) na.omit(dt[, -response, with = FALSE]) else na.omit(dt)))
 	}
 
 	## Bivariate distribution, broken down by y or by a configured feature
@@ -210,4 +180,51 @@
 		add("bivariate_distribution_header", "Bivariate Distribution", 3L)
 	}
 	c(plan, bivariate)
+}
+
+#' Would plot_bar draw a feature?
+#'
+#' The planner's twin of \code{.stats_bar}'s rule: plot_bar draws discrete features (and numbers with at most two
+#' values, when \code{binary_as_factor}), leaving out dates and features with more than \code{maxcat} categories,
+#' a missing value counting as one. Change them together.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @param exclude names of features not to count (\code{by} or \code{with}).
+#' @param maxcat maximum categories.
+#' @param binary_as_factor treat numbers with at most two values as discrete?
+#' @return \code{TRUE} when a feature other than \code{exclude} would be drawn.
+#' @noRd
+.bar_draws <- function(dt, meta, exclude = NULL, maxcat = 50, binary_as_factor = TRUE) {
+	if (binary_as_factor) meta <- .binary_as_discrete(meta)
+	for (name in setdiff(.cols(meta, "discrete"), exclude)) {
+		i <- match(name, meta$name)
+		n_cat <- if (is.numeric(dt[[i]])) length(unique(dt[[i]])) else meta$n_unique[i] + (meta$n_missing[i] > 0)
+		if (n_cat <= maxcat) return(TRUE)
+	}
+	FALSE
+}
+
+#' Why there is nothing to analyse
+#'
+#' The planner's twin of the rules of \code{.stats_correlation} and \code{.stats_prcomp}: they leave dates out, and
+#' \code{dummify} leaves out discrete features with more than \code{maxcat} categories. Change them together.
+#' @param data data to analyse (complete rows).
+#' @param maxcat maximum categories.
+#' @param type features to analyse: "all", "discrete" or "continuous" (plot_correlation's \code{type}).
+#' @return \code{NULL} when there is something to analyse, otherwise why not.
+#' @noRd
+.nothing_to_analyse <- function(data, maxcat, type = c("all", "discrete", "continuous")) {
+	type <- match.arg(type)
+	data <- Filter(function(x) !.isDate(x), as.list(data))
+	numeric <- vapply(data, is.numeric, TRUE)
+	dummies <- function() any(vapply(data[!numeric], function(x) length(unique(x)) <= maxcat, TRUE))
+	if (type == "continuous") {
+		if (!any(numeric)) return("Not enough continuous features!")
+	} else if (type == "discrete") {
+		if (all(numeric)) return("No discrete features found!")
+		if (!dummies()) return(paste0("Every discrete feature has more than ", maxcat, " categories!"))
+	} else if (!any(numeric) && !dummies()) {
+		return(paste0("No continuous features, and every discrete feature has more than ", maxcat, " categories!"))
+	}
+	NULL
 }

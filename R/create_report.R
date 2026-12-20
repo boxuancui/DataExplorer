@@ -111,6 +111,8 @@ create_report <- function(data,
   if (!is.null(y)) {
     if (!(y %in% names(data))) stop("`", y, "` not found in data!")
   }
+  ## Plan the report's sections, with the call drawing each one
+  sections <- .plan_sections(data, y, config)
   ## Get directory of report markdown template
   report_dir <- system.file("rmd_template/report.rmd", package = "DataExplorer")
   ## When output format is PDF, ensure output_file has .pdf extension
@@ -148,7 +150,8 @@ create_report <- function(data,
     output_file = output_file,
     output_dir = output_dir,
     intermediates_dir = output_dir,
-    params = list(data = data, report_config = config, response = y, set_title = report_title, plotly = plotly),
+    params = list(data = data, report_config = config, response = y, set_title = report_title, plotly = plotly,
+                  sections = sections),
     ...
   ))
   ## Open report in interactive sessions (use path returned by render in case extension was normalized)

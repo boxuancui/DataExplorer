@@ -146,8 +146,8 @@ test_that("PDF reports keep headings above their charts and charts on the page",
     output_file = "report.tex",
     output_dir = output,
     intermediates_dir = output,
-    params = list(data = data.table::data.table(data), report_config = configure_report(), response = NULL,
-                  set_title = "Data Profiling Report", plotly = FALSE),
+    params = list(set_title = "Data Profiling Report", plotly = FALSE,
+                  sections = .plan_sections(data.table::data.table(data), NULL, configure_report())),
     envir = new.env(parent = asNamespace("DataExplorer")),
     quiet = TRUE
   )
@@ -221,6 +221,22 @@ test_that("reports with discrete features above `maxcat` render (#223)", {
   m <- render_manifest(data.frame(id = id, g = rep(c("u", "v"), 100), x = rnorm(200)), y = "g")
   expect_length(m$errors, 0)
   expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("reports render in an environment that does not see DataExplorer's internals", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  for (envir in list(new.env(), new.env(parent = baseenv()))) {
+    m <- render_manifest(iris, y = "Species", envir = envir)
+    expect_length(m$errors, 0)
+    headings <- sub("^#+ ", "", grep("^#", m$sections, value = TRUE))
+    expect_identical(headings, vapply(.plan_sections(iris, "Species", configure_report()), "[[", "", "heading"))
+  }
+})
+
+test_that("the report template calls no internal function", {
+  template <- readLines(system.file("rmd_template/report.rmd", package = "DataExplorer"), warn = FALSE)
+  expect_false(any(grepl("(^|[^[:alnum:]_.])\\.[[:alpha:]_][[:alnum:]_.]*\\(", template)))
 })
 
 test_that("the report template attaches no packages (#223)", {

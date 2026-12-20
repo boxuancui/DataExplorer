@@ -5,6 +5,7 @@ params:
   response: response
   set_title: report_title
   plotly: false
+  sections: null
 title: "`r params$set_title`"
 always_allow_html: true
 ---
@@ -32,25 +33,19 @@ if (knitr::is_latex_output()) {
   knitr::knit_hooks$set(plot = function(x, options) paste0(plot_hook(x, options), "\n\n"))
 }
 
-## Get user data
-data <- params$data
-report_config <- params$report_config
-response <- params$response
+## Get the sections create_report planned, each with the call drawing it
 use_plotly <- if (!is.null(params$plotly)) params$plotly else FALSE
+sections <- params$sections
+if (!knitr::is_html_output()) sections <- Filter(function(section) !isTRUE(section$html_only), sections)
 
-## Plan the sections that apply to this data, with the call drawing each one
-sections <- .plan_sections(data, response, report_config)
-## The network diagram only renders in HTML
-if (!knitr::is_html_output()) sections <- Filter(function(section) !identical(section$fun, "plot_str"), sections)
-
-## Draw a section (inject plotly for plot functions)
-plot_funs_with_plotly <- c("plot_intro", "plot_missing", "plot_correlation", "plot_bar", "plot_histogram", "plot_density", "plot_qq", "plot_boxplot", "plot_scatterplot", "plot_prcomp")
+## Draw a section, calling DataExplorer's function by name (inject plotly for functions that have it)
+ns <- asNamespace("DataExplorer")
 draw_section <- function(section) {
   args <- section$args
-  if (section$fun %in% plot_funs_with_plotly) args <- c(args, list("plotly" = use_plotly))
-  if (section$fun == "introduce") return(knitr::kable(intro_table(do.call("introduce", args))))
+  if ("plotly" %in% names(formals(get(section$fun, envir = ns)))) args <- c(args, list("plotly" = use_plotly))
+  if (section$fun == "introduce") return(knitr::kable(intro_table(do.call("introduce", args, envir = ns))))
   if (section$fun == "plot_str") return(draw_structure(args))
-  do.call(section$fun, args)
+  do.call(section$fun, args, envir = ns)
 }
 ## Basic statistics, formatted
 intro_table <- function(intro) {
@@ -76,7 +71,7 @@ intro_table <- function(intro) {
 }
 ## Data structure as a network diagram
 draw_structure <- function(args) {
-  str_object <- plot_str(args[["data"]], max_level = args[["max_level"]], print_network = FALSE)
+  str_object <- do.call("plot_str", list(args[["data"]], max_level = args[["max_level"]], print_network = FALSE), envir = ns)
   plot_option <- args[setdiff(names(args), c("data", "type", "max_level", "print_network"))]
   if (identical(args[["type"]], "radial")) {
     do.call(networkD3::radialNetwork, c(list("List" = str_object), plot_option))
@@ -106,11 +101,13 @@ if (knitr::is_latex_output()) {
 ```
 
 ```{r sections}
-## Each section: its heading, then a chunk drawing it, labelled with the section's id (which names its figures)
+## Each section: its heading, then a chunk drawing it (or saying why it is skipped), labelled with the section's id
+## (which names its figures)
 for (section in sections) {
   cat("\n\n", strrep("#", section$level), " ", section$heading, "\n\n", sep = "")
-  if (!is.null(section$fun)) {
-    chunk <- c(paste0("```{r ", section$id, "}"), "draw_section(section)", "```")
+  code <- if (!is.null(section$reason)) "message(section$reason)" else if (!is.null(section$fun)) "draw_section(section)"
+  if (!is.null(code)) {
+    chunk <- c(paste0("```{r ", section$id, "}"), code, "```")
     cat(knitr::knit_child(text = chunk, envir = environment(), quiet = TRUE), sep = "\n")
   }
 }

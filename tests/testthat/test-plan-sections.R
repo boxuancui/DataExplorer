@@ -35,7 +35,8 @@ test_that("plan: `with` and `by` with y = Species", {
 test_that("sections carry a heading level and the call drawing them", {
   plan <- .plan_sections(iris, "Species", configure_report())
   for (section in plan) {
-    expect_named(section, c("id", "heading", "level", "fun", "args"))
+    expect_named(section, c("id", "heading", "level", "fun", "args", "reason", "html_only"))
+    expect_null(section$reason)
     expect_true(section$level %in% c(3L, 4L))
     expect_true(is.null(section$fun) || exists(section$fun, mode = "function"))
     expect_true(is.list(section$args))
@@ -67,9 +68,10 @@ test_that("sections broken down by a feature drop that feature's own `by` or `wi
 test_that("skipped analyses say why", {
   plan <- .plan_sections(data.frame(a = seq.int(5L), b = rep(NA, 5L)), NULL,
                          list(plot_correlation = list(), plot_prcomp = list()))
-  expect_identical(vapply(plan, "[[", "", "fun"), c("message", "message"))
-  expect_identical(plan[[1]]$args, list("Insufficient complete rows! Skipping correlation analysis."))
-  expect_identical(plan[[2]]$args, list("Insufficient complete rows! Skipping principal component analysis."))
+  expect_identical(vapply(plan, "[[", "", "fun"), c("plot_correlation", "plot_prcomp"))
+  expect_identical(plan[[1]]$args, list())
+  expect_identical(plan[[1]]$reason, "Insufficient complete rows! Skipping correlation analysis.")
+  expect_identical(plan[[2]]$reason, "Insufficient complete rows! Skipping principal component analysis.")
 })
 
 test_that("a configuration missing sections or with unknown names plans only the known sections it has", {
@@ -129,33 +131,87 @@ test_that("bar charts and principal components need a feature within `maxcat` (#
   ## No continuous feature and every discrete one above `maxcat`: principal components are skipped
   plan <- .plan_sections(data.frame(id = id), NULL, configure_report())
   pca <- plan[[which(ids(data.frame(id = id), NULL, configure_report()) == "principal_component_analysis")]]
-  expect_identical(pca$fun, "message")
-  expect_identical(pca$args, list(
+  expect_identical(
+    pca$reason,
     "No continuous features, and every discrete feature has more than 50 categories! Skipping principal component analysis."
-  ))
+  )
   ## With y left out too
   pca <- Filter(function(s) s$id == "principal_component_analysis", .plan_sections(data, "x", configure_report()))[[1]]
-  expect_identical(pca$fun, "plot_prcomp")
+  expect_null(pca$reason)
   pca <- Filter(function(s) s$id == "principal_component_analysis", .plan_sections(data[c("id", "x")], "x", configure_report()))[[1]]
-  expect_identical(pca$fun, "message")
+  expect_false(is.null(pca$reason))
 })
 
 test_that("correlation needs features within `maxcat` of the configured type (#223)", {
   section <- function(data, config) Filter(function(s) s$id == "correlation_analysis", .plan_sections(data, NULL, config))[[1]]
   id <- as.character(1:200)
-  expect_identical(section(data.frame(id = id), configure_report())$args, list(
+  expect_identical(
+    section(data.frame(id = id), configure_report())$reason,
     "No continuous features, and every discrete feature has more than 20 categories! Skipping correlation analysis."
-  ))
-  expect_identical(section(data.frame(id = id, x = rnorm(200)), configure_report())$fun, "plot_correlation")
+  )
+  expect_null(section(data.frame(id = id, x = rnorm(200)), configure_report())$reason)
   config <- function(type) configure_report(plot_correlation_args = list(type = type))
-  expect_identical(section(data.frame(id = id, x = rnorm(200)), config("discrete"))$args, list(
-    "Every discrete feature has more than 20 categories! Skipping correlation analysis."
-  ))
-  expect_identical(section(data.frame(x = rnorm(200)), config("discrete"))$args, list(
-    "No discrete features found! Skipping correlation analysis."
-  ))
-  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("continuous"))$args, list(
-    "Not enough continuous features! Skipping correlation analysis."
-  ))
-  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("discrete"))$fun, "plot_correlation")
+  expect_identical(section(data.frame(id = id, x = rnorm(200)), config("discrete"))$reason,
+                   "Every discrete feature has more than 20 categories! Skipping correlation analysis.")
+  expect_identical(section(data.frame(x = rnorm(200)), config("discrete"))$reason,
+                   "No discrete features found! Skipping correlation analysis.")
+  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("continuous"))$reason,
+                   "Not enough continuous features! Skipping correlation analysis.")
+  expect_null(section(data.frame(g = rep(c("u", "v"), 100)), config("discrete"))$reason)
+  ## `type` is matched as plot_correlation matches it, so abbreviations work
+  expect_identical(section(data.frame(g = rep(c("u", "v"), 100)), config("c"))$reason,
+                   "Not enough continuous features! Skipping correlation analysis.")
+  expect_null(section(data.frame(g = rep(c("u", "v"), 100)), config("d"))$reason)
+  expect_error(.plan_sections(data.frame(x = 1:3), NULL, config("nope")), "should be one of")
 })
+
+test_that("only the data structure is HTML only", {
+  plan <- .plan_sections(iris, "Species", configure_report())
+  html_only <- vapply(plan, "[[", TRUE, "html_only")
+  expect_identical(vapply(plan, "[[", "", "id")[html_only], "data_structure")
+})
+
+test_that(".bar_draws follows plot_bar's rule", {
+  check <- function(data, ...) .bar_draws(data.table::as.data.table(data), .col_meta(data.table::as.data.table(data)), ...)
+  ## Discrete features within maxcat; a missing value counts as a category
+  expect_true(check(data.frame(g = c("a", "b", "c")), maxcat = 3))
+  expect_false(check(data.frame(g = c("a", "b", NA)), maxcat = 2))
+  expect_true(check(data.frame(g = c("a", "b", NA)), maxcat = 3))
+  ## Excluded features do not count
+  expect_false(check(data.frame(g = c("a", "b"), h = letters[1:2]), exclude = c("g", "h"), maxcat = 5))
+  expect_true(check(data.frame(g = c("a", "b"), h = letters[1:2]), exclude = "g", maxcat = 5))
+  ## Binary numbers count only as factors
+  expect_true(check(data.frame(b = c(0, 1, 0)), binary_as_factor = TRUE))
+  expect_false(check(data.frame(b = c(0, 1, 0)), binary_as_factor = FALSE))
+  ## Dates, continuous and all-missing features never count
+  expect_false(check(data.frame(d = as.Date("2025-01-01") + 0:2, x = c(1.5, 2, 3), m = NA)))
+  ## Agrees with plot_bar
+  data <- data.frame(id = as.character(1:60), b = rep(0:1, 30))
+  expect_true(check(data))
+  expect_message(plot_bar(data), "1 columns ignored")
+  expect_false(check(data["id"]))
+  expect_error(suppressMessages(plot_bar(data["id"])), "All discrete features ignored")
+})
+
+test_that(".nothing_to_analyse follows the rules of plot_correlation and plot_prcomp", {
+  id <- as.character(1:30)
+  expect_null(.nothing_to_analyse(data.frame(x = 1:3), 20))
+  expect_null(.nothing_to_analyse(data.frame(g = c("a", "b", "a")), 20))
+  expect_identical(.nothing_to_analyse(data.frame(id = id), 20),
+                   "No continuous features, and every discrete feature has more than 20 categories!")
+  expect_null(.nothing_to_analyse(data.frame(id = id), 30))
+  ## Dates are left out
+  expect_identical(.nothing_to_analyse(data.frame(id = id, d = as.Date("2025-01-01") + 1:30), 20),
+                   "No continuous features, and every discrete feature has more than 20 categories!")
+  ## By type
+  expect_identical(.nothing_to_analyse(data.frame(g = c("a", "b")), 20, "continuous"), "Not enough continuous features!")
+  expect_identical(.nothing_to_analyse(data.frame(x = 1:2), 20, "discrete"), "No discrete features found!")
+  expect_identical(.nothing_to_analyse(data.frame(id = id, x = 1:30), 20, "discrete"),
+                   "Every discrete feature has more than 20 categories!")
+  expect_null(.nothing_to_analyse(data.frame(id = id, x = 1:30), 20, "all"))
+  ## Agrees with the plot functions
+  expect_false(is.null(.nothing_to_analyse(data.frame(id = as.character(1:60)), 50)))
+  expect_error(suppressWarnings(plot_prcomp(data.frame(id = as.character(1:60)))))
+  expect_error(suppressWarnings(plot_correlation(data.frame(id = id), cor_args = list(use = "pairwise.complete.obs"))))
+})
+
