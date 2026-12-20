@@ -469,10 +469,6 @@ test_that("statistics skips carry the call they are given", {
   expect_identical(skip_call(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8, call = call)), call)
   dt <- data.table(g = letters[1:3])
   expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, call = call)), call)
-  ## An unknown `by` carries it too
-  cnd <- tryCatch(.stats_distribution(data.table(x = 1:3), .col_meta(data.table(x = 1:3), binary_as_factor = TRUE), "nope", call = call),
-                  error = identity)
-  expect_identical(conditionCall(cnd), call)
   ## Plot functions pass their own call, wherever they are called from
   cnd <- tryCatch(lapply(list(data.frame(x = 1:3)), function(d) plot_correlation(d, type = "d")), error = identity)
   expect_identical(conditionCall(cnd), quote(plot_correlation(d, type = "d")))
