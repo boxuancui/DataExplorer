@@ -70,19 +70,33 @@
 	cols
 }
 
+#' Find missing values
+#'
+#' \code{is.na}, also for integer64 columns: their missing value is a bit pattern only bit64's \code{is.na} method
+#' knows, and that method is only registered once bit64 is loaded (data read back with \code{readRDS} does not load
+#' it), so bit64 is loaded first when it is installed (#219).
+#' @param x a vector or list.
+#' @return a logical vector.
+#' @noRd
+.is_na <- function(x) {
+	if (inherits(x, "integer64")) requireNamespace("bit64", quietly = TRUE)
+	is.na(x)
+}
+
 #' Find complete rows
 #'
-#' \link[stats]{complete.cases}, which refuses list columns: an element of a list column is missing when it is a
-#' single \code{NA}, as \code{is.na} says (#227).
+#' \link[stats]{complete.cases}, which refuses list columns and does not see missing integer64 values: an element
+#' of those columns is missing when \code{.is_na} says so (#227, #219). An element of a list column is missing when
+#' it is a single \code{NA}.
 #' @param dt input data.table.
 #' @return a logical vector, one element per row.
 #' @noRd
 #' @importFrom stats complete.cases
 .complete_cases <- function(dt) {
-	is_list <- vapply(dt, is.list, TRUE)
-	if (!any(is_list)) return(complete.cases(dt))
-	complete <- if (all(is_list)) rep(TRUE, nrow(dt)) else complete.cases(dt[, !is_list, with = FALSE])
-	for (x in dt[, is_list, with = FALSE]) complete <- complete & !is.na(x)
+	special <- vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE)
+	if (!any(special)) return(complete.cases(dt))
+	complete <- if (all(special)) rep(TRUE, nrow(dt)) else complete.cases(dt[, !special, with = FALSE])
+	for (x in dt[, special, with = FALSE]) complete <- complete & !.is_na(x)
 	complete
 }
 
@@ -100,7 +114,7 @@
 #'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
 #'   when \code{binary_as_factor} is \code{TRUE})}
 #'   \item{binary: exactly two distinct values?}
-#'   \item{n_missing: number of missing values (\code{is.na})}
+#'   \item{n_missing: number of missing values (\code{is.na}; see \code{.is_na} for integer64)}
 #'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
 #'   \item{constant: exactly one distinct value?}
 #' }
@@ -111,10 +125,11 @@
 	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
-		n_missing <- sum(is.na(x))
+		## .is_na loads bit64 for integer64 columns, so unique() below also uses its method (#219)
+		n_missing <- sum(.is_na(x))
 		n_unique <- if (count_unique) {
 			u <- base::unique(x)
-			length(u) - (NA %in% u)
+			length(u) - (if (inherits(u, "integer64")) any(.is_na(u)) else NA %in% u)
 		} else {
 			NA_integer_
 		}

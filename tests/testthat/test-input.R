@@ -37,6 +37,20 @@ test_that("integer64 columns are returned unchanged by functions returning data 
   expect_identical(introduce(d)$continuous_columns, 2L)
 })
 
+test_that("missing integer64 values are counted (#219)", {
+  skip_if_not_installed("bit64")
+  pdf(NULL)
+  on.exit(dev.off())
+  d <- data.frame(a = bit64::as.integer64(c(1, NA, 3, 4)), b = c(1, 2, NA, 4))
+  intro <- introduce(d)
+  expect_identical(intro$total_missing_values, 2L)
+  expect_identical(intro$complete_rows, 2L)
+  expect_identical(profile_missing(d)$num_missing, c(1L, 1L))
+  expect_identical(plot_missing(d)$data$num_missing, c(1L, 1L))
+  ## Share of complete rows
+  expect_identical(plot_intro(d)$data$value[4], 0.5)
+})
+
 test_that("reports on data with integer64 columns render without warnings (#219)", {
   skip_if_not_installed("bit64")
   skip_on_cran()

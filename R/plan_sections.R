@@ -23,7 +23,7 @@
 #' \code{.stats_prcomp} and \code{dummify}. Change them together.
 #' @noRd
 #' @import data.table
-#' @importFrom stats complete.cases na.omit
+#' @importFrom stats na.omit
 .plan_sections <- function(data, response, config) {
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
@@ -73,7 +73,7 @@
 	dates <- .cols(meta, c("date", "datetime"))
 	discrete <- .cols(meta, "discrete")
 	n_features <- length(.cols(meta, "continuous")) + length(discrete)
-	complete_rows <- sum(complete.cases(dt))
+	complete_rows <- sum(.complete_cases(dt))
 	has_y <- !is.null(response)
 
 	plan <- list()
