@@ -82,20 +82,27 @@
 	stop("Column(s) not found: ", paste(unknown, collapse = ", "), call. = FALSE)
 }
 
-#' Check that \code{by} or \code{with} is one column name
+#' Check that \code{by} or \code{with} is one column
 #'
 #' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
-#' (#251). It is a user error, not a \code{dataexplorer_skip}. Positions are not accepted: they are not what the
-#' plots select by.
+#' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
+#' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
+#' taken it, becomes that column's name.
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
-#' @return \code{x}, as a string when it is a factor; \code{NULL} for \code{NULL}.
+#' @return the column's name; \code{NULL} for \code{NULL}.
 #' @noRd
 .check_column <- function(dt, x, arg) {
 	if (is.null(x)) return(NULL)
 	if (is.factor(x)) x <- as.character(x)
-	if (!is.character(x) || length(x) != 1L || is.na(x)) stop("`", arg, "` must be one column name.", call. = FALSE)
+	if (!(is.character(x) || is.numeric(x)) || length(x) != 1L || is.na(x)) {
+		stop("`", arg, "` must be one column name.", call. = FALSE)
+	}
+	if (is.numeric(x)) {
+		if (!(x >= 1 && x <= ncol(dt) && x == round(x))) stop("`", arg, "` is not a column: ", format(x), call. = FALSE)
+		return(names(dt)[x])
+	}
 	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
 	x
 }

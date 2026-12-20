@@ -133,7 +133,10 @@ test_that("`by` and `with` must be one column name, in every function taking the
     }
     check("misspelt", paste0("`", arg, "` is not a column: misspelt"))
     check(factor("misspelt"), paste0("`", arg, "` is not a column: misspelt"))
-    check(2, one)
+    check(9, paste0("`", arg, "` is not a column: 9"))
+    check(2.5, paste0("`", arg, "` is not a column: 2.5"))
+    check(0, paste0("`", arg, "` is not a column: 0"))
+    check(list("n"), one)
     check(character(0), one)
     check(NA_character_, one)
     check(c("n", "m"), one)
@@ -141,4 +144,19 @@ test_that("`by` and `with` must be one column name, in every function taking the
     ok <- if (fun %in% c("bar_by", "bar_with")) factor(if (fun == "bar_by") "g" else "n") else factor("n")
     expect_no_error(suppressWarnings(suppressMessages(funs[[fun]](ok))))
   }
+})
+
+test_that("a column position works as the column's name in every function taking `by` or `with` (#251)", {
+  d <- data.frame(g = c("a", "b", "a", "b"), n = c(1, 2, 3, 5), m = c(2, 3, 5, 9), h = c("x", "x", "y", "y"))
+  data_of <- function(p) lapply(p, function(page) page$data)
+  quiet <- function(x) suppressWarnings(suppressMessages(x))
+  for (pos in list(2, 2L)) {
+    expect_identical(data_of(quiet(plot_histogram(d, by = pos))), data_of(quiet(plot_histogram(d, by = "n"))))
+    expect_identical(data_of(quiet(plot_density(d, by = pos))), data_of(quiet(plot_density(d, by = "n"))))
+    expect_identical(data_of(quiet(plot_qq(d, by = pos))), data_of(quiet(plot_qq(d, by = "n"))))
+    expect_identical(data_of(quiet(plot_boxplot(d, by = pos))), data_of(quiet(plot_boxplot(d, by = "n"))))
+    expect_identical(data_of(quiet(plot_scatterplot(d, by = pos))), data_of(quiet(plot_scatterplot(d, by = "n"))))
+    expect_identical(data_of(quiet(plot_bar(d, with = pos))), data_of(quiet(plot_bar(d, with = "n"))))
+  }
+  expect_identical(data_of(quiet(plot_bar(d, by = 1))), data_of(quiet(plot_bar(d, by = "g"))))
 })
