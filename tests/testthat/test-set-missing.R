@@ -97,11 +97,14 @@ test_that("a list of two values reports only what it set (#228)", {
   expect_identical(dt$l, c(NA, NA))
 })
 
-test_that("date-time and difftime columns are left unchanged (#228)", {
+test_that("a character value does not try to fill date-time or difftime columns (#228)", {
   t <- as.POSIXct(c("2020-01-01 10:00:00", NA), tz = "UTC")
-  dt <- data.table(t = t, df = as.difftime(c(1, NA), units = "secs"), n = c(1, NA))
-  msgs <- capture_messages(set_missing(dt, 0L))
-  expect_identical(msgs, "Column [n]: Set 1 missing values to 0\n")
-  expect_identical(dt$t, t)
-  expect_identical(dt$df, as.difftime(c(1, NA), units = "secs"))
+  d <- as.difftime(c(1, NA), units = "secs")
+  for (value in list("x", list(0L, "x"))) {
+    dt <- data.table(t = t, d = d, s = c("a", NA))
+    expect_no_warning(suppressMessages(set_missing(dt, value)))
+    expect_identical(dt$t, t)
+    expect_identical(dt$d, d)
+    expect_identical(dt$s, c("a", "x"))
+  }
 })

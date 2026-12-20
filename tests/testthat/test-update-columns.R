@@ -25,5 +25,6 @@ test_that("out-of-range positions are reported (#231)", {
   dt <- data.table(a = 1:2, b = 3:4)
   expect_error(update_columns(dt, 5L, as.character), "Column(s) not found: 5", fixed = TRUE)
   expect_error(update_columns(dt, c(1, 3, 0), as.character), "Column(s) not found: 3, 0", fixed = TRUE)
+  expect_error(update_columns(dt, c(-1L, NA), as.character), "Column(s) not found: -1, NA", fixed = TRUE)
   expect_identical(dt$a, 1:2)
 })
