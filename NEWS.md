@@ -20,6 +20,7 @@
 * [#222](https://github.com/boxuancui/DataExplorer/issues/222): Column names that `make.names()` would change, such as `"a b"`, `"c-d"` or `"1x"`, now work as `by`, `with`, `select` and `y` in the plot functions, `dummify()` and `create_report()`, and plots label features with their original names. Before, `plot_bar(by = "c-d")` failed with "c-d is not found as a discrete feature!", `plot_boxplot(by = "a b")` plotted `a.b` against itself, and `dummify(select = "my g")` failed. `dummify()` now keeps the original names of the columns it does not dummify; `split_columns()` still passes names through `make.names()`.
 * [#237](https://github.com/boxuancui/DataExplorer/issues/237): `plot_missing()` accepts a vector, as `profile_missing()` and `plot_intro()` do, and plots it as one feature named `data`, instead of failing with "Column `feature` not found in `.data`".
 * [#229](https://github.com/boxuancui/DataExplorer/issues/229): In `plot_missing()`, features whose missing share is above the largest `group` bound now get the last band, instead of an `NA` band, e.g., 75% missing is "Bad" with `group = list(Good = 0.05, Bad = 0.5)`.
+* [#230](https://github.com/boxuancui/DataExplorer/issues/230): `plot_str()` keeps names containing a colon, at any level: a column named `a:b` is shown as `a:b (int)` instead of `a (b)`.
 
 # DataExplorer 0.10.0
 ## Enhancements

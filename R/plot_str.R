@@ -35,8 +35,8 @@
 plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, print_network = TRUE, ...) {
   ## Declare variable first to pass R CMD check
   i <- idx <- parent <- NULL
-  ## Capture str output
-  str_output_raw <- capture.output(str(data, vec.len = 0, give.attr = FALSE, give.length = FALSE, list.len = 2e9L))
+  ## Capture str output, with colons in names hidden: str separates a name from its type with one (#230)
+  str_output_raw <- capture.output(str(.hide_colons(data), vec.len = 0, give.attr = FALSE, give.length = FALSE, list.len = 2e9L))
   str_output <- unlist(lapply(str_output_raw, function(x) {gsub("\ \\.{2}\\@", "\\$\\@", x)}))
   n <- length(str_output)
   ## Split to calculate nested levels
@@ -68,6 +68,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   comp_root[which(comp_root == "")] <- make.names(comp_root[which(comp_root == "")], unique = TRUE)
   # if (anyDuplicated(comp_root)) comp_root[which(duplicated(comp_root))] <- paste0(comp_root[which(duplicated(comp_root))], ".2")
   if (anyDuplicated(comp_root)) comp_root[which(duplicated(comp_root))] <- make.names(comp_root[which(duplicated(comp_root))], unique = TRUE)
+  comp_root <- gsub(.colon_placeholder, ":", comp_root, fixed = TRUE)
   ## Combine component name with type
   comp_output <- paste0(comp_root, " (", trimws(gsub("NULL|\\.{3}|\\.{2}", "", comp_split[[2]])), ")")
   ## Transform data to table format
@@ -95,4 +96,40 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   }
   ## Set return object in invisible mode
   invisible(str_list)
+}
+
+## Stands in for ":" in names while str output is parsed: a control character, which str prints as it is in every
+## locale and which column names do not contain
+.colon_placeholder <- "\001"
+
+#' Hide colons in names
+#'
+#' Replace ":" in the names of a list, and of the lists nested in it, with \code{.colon_placeholder}, so the
+#' parser in plot_str splits a str line at the colon str puts after the name only (#230). Lists are read without
+#' their class, so no method (such as POSIXlt's \code{[[}) runs; a list is returned as it is unless a name changed.
+#' @param x any object.
+#' @return \code{x}, with colons in its names replaced.
+#' @noRd
+.hide_colons <- function(x) {
+	if (!is.list(x) || isS4(x)) return(x)
+	y <- unclass(x)
+	changed <- FALSE
+	for (i in seq_along(y)) {
+		el <- y[[i]]
+		if (is.list(el) && !isS4(el)) {
+			hidden <- .hide_colons(el)
+			if (!identical(hidden, el)) {
+				y[i] <- list(hidden)
+				changed <- TRUE
+			}
+		}
+	}
+	nm <- names(y)
+	if (any(grepl(":", nm, fixed = TRUE))) {
+		names(y) <- gsub(":", .colon_placeholder, nm, fixed = TRUE)
+		changed <- TRUE
+	}
+	if (!changed) return(x)
+	oldClass(y) <- oldClass(x)
+	y
 }

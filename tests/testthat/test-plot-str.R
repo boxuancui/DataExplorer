@@ -32,3 +32,12 @@ test_that("test object with 1000 columns", {
 	expect_equal(length(str_df1), 2L)
 	expect_equal(length(str_df1[[2]]), 1000L)
 })
+
+test_that("names containing a colon are kept (#230)", {
+  df <- data.frame(`a:b` = 1:3, c = letters[1:3], check.names = FALSE)
+  out <- plot_str(df, print_network = FALSE)
+  expect_equal(vapply(out$children, `[[`, "", "name"), c("a:b (int)", "c (chr)"))
+  nested <- plot_str(list(`x:y` = list(`p:q` = 1L, r = "s")), print_network = FALSE)
+  expect_equal(nested$children[[1]]$name, "x:y (List of 2)")
+  expect_equal(vapply(nested$children[[1]]$children, `[[`, "", "name"), c("p:q (int)", "r (chr)"))
+})
