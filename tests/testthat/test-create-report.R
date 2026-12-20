@@ -167,3 +167,42 @@ test_that("PDF reports keep headings above their charts and charts on the page",
                 output_dir = output, quiet = TRUE)
   expect_true(file.exists(file.path(output, "report.pdf")))
 })
+
+test_that("report with `with` and `by` but no y renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  config <- configure_report(
+    plot_bar_args = list(with = "Sepal.Length"),
+    plot_qq_args = list(by = "Species"),
+    plot_boxplot_args = list(by = "Species"),
+    plot_scatterplot_args = list(by = "Species")
+  )
+  m <- render_manifest(iris, config = config)
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report with a numeric y whose other numbers are binary renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  data <- data.frame(y = rnorm(40), a = rep(0:1, 20), b = rep(c(1, 0), 20), g = rep(c("u", "v"), 20))
+  m <- render_manifest(data, y = "y")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report with a categorical y above `maxcat` renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  data <- data.frame(id = sprintf("id%02d", seq_len(60)), g = rep(c("u", "v"), 30), x = rnorm(60))
+  m <- render_manifest(data, y = "id")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("the report template attaches no packages (#223)", {
+  template <- readLines(system.file("rmd_template/report.rmd", package = "DataExplorer"), warn = FALSE)
+  expect_false(any(grepl("\\b(library|require)\\(", template)))
+})

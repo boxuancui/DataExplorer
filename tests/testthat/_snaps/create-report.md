@@ -54,3 +54,27 @@
       "value": ["### Basic Statistics", "#### Raw Counts", "#### Percentages", "figure: plot_intro-1.png", "### Data Structure", "### Missing Data Profile", "figure: missing_profile-1.png", "### Univariate Distribution", "#### Histogram", "figure: plot_histogram-1.png", "#### Bar Chart (with frequency)", "figure: plot_frequency_bar-1.png", "#### QQ Plot", "figure: plot_normal_qq-1.png", "### Correlation Analysis", "figure: correlation_analysis-1.png", "### Principal Component Analysis", "figure: principal_component_analysis-2.png"]
     }
 
+# report with `with` and `by` but no y renders (#223)
+
+    {
+      "type": "character",
+      "attributes": {},
+      "value": ["### Basic Statistics", "#### Raw Counts", "#### Percentages", "figure: plot_intro-1.png", "### Data Structure", "### Missing Data Profile", "figure: missing_profile-1.png", "### Univariate Distribution", "#### Histogram", "figure: plot_histogram-1.png", "#### Bar Chart (with frequency)", "figure: plot_frequency_bar-1.png", "#### Bar Chart (with Sepal.Length)", "figure: plot_with_bar-1.png", "#### QQ Plot", "figure: plot_normal_qq-1.png", "#### QQ Plot (by Species)", "figure: plot_by_qq-1.png", "### Correlation Analysis", "figure: correlation_analysis-1.png", "### Principal Component Analysis", "figure: principal_component_analysis-2.png", "### Bivariate Distribution", "#### Boxplot (by Species)", "figure: plot_by_boxplot-1.png", "#### Scatterplot (by Species)", "figure: plot_by_scatterplot-1.png"]
+    }
+
+# report with a numeric y whose other numbers are binary renders (#223)
+
+    {
+      "type": "character",
+      "attributes": {},
+      "value": ["### Basic Statistics", "#### Raw Counts", "#### Percentages", "figure: plot_intro-1.png", "### Data Structure", "### Missing Data Profile", "figure: missing_profile-1.png", "### Univariate Distribution", "#### Histogram", "figure: plot_histogram-1.png", "#### Bar Chart (with frequency)", "figure: plot_frequency_bar-1.png", "#### QQ Plot", "figure: plot_normal_qq-1.png", "#### QQ Plot (by y)", "figure: plot_response_qq-1.png", "### Correlation Analysis", "figure: correlation_analysis-1.png", "### Principal Component Analysis", "figure: principal_component_analysis-2.png", "### Bivariate Distribution", "#### Scatterplot (by y)", "figure: plot_response_scatterplot-1.png"]
+    }
+
+# report with a categorical y above `maxcat` renders (#223)
+
+    {
+      "type": "character",
+      "attributes": {},
+      "value": ["### Basic Statistics", "#### Raw Counts", "#### Percentages", "figure: plot_intro-1.png", "### Data Structure", "### Missing Data Profile", "figure: missing_profile-1.png", "### Univariate Distribution", "#### Histogram", "figure: plot_histogram-1.png", "#### Histogram (by id)", "figure: plot_response_histogram-1.png", "#### Bar Chart (with frequency)", "figure: plot_frequency_bar-1.png", "#### Bar Chart (by id)", "figure: plot_response_bar-1.png", "#### QQ Plot", "figure: plot_normal_qq-1.png", "#### QQ Plot (by id)", "figure: plot_response_qq-1.png", "### Correlation Analysis", "figure: correlation_analysis-1.png", "### Principal Component Analysis", "figure: principal_component_analysis-2.png", "### Bivariate Distribution", "#### Boxplot (by id)", "figure: plot_response_boxplot-1.png", "#### Scatterplot (by id)", "figure: plot_response_scatterplot-1.png"]
+    }
+
