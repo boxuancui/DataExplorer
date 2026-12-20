@@ -24,10 +24,10 @@
 #' @param ncol number of columns per page.
 #' @param build_page function taking the features of one page and returning a ggplot object.
 #' @return a list containing \code{plots} (one ggplot per page) and \code{layout} (the feature indices of each page).
-#' @details Callers stop with a clear message when no feature is left to plot (#226), so having none here is a bug.
+#' @details Callers stop with a clear message when no feature is left to plot (#226), so having none here means one forgot (#251): it is a skip, not an internal error.
 #' @noRd
 .paginate <- function(features, nrow, ncol, build_page) {
-	if (length(features) == 0) stop("Internal error: no features to lay out in pages.")
+	if (length(features) == 0) .stats_skip("No features left to plot.")
 	layout <- .page_layout(nrow, ncol, length(features))
 	list(plots = lapply(layout, function(i) build_page(features[i])), layout = layout)
 }

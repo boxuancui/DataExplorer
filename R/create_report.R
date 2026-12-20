@@ -105,6 +105,7 @@ create_report <- function(data,
                           config = configure_report(),
                           report_title = "Data Profiling Report",
                           ...) {
+  .check_not_null(data)
   ## Check if input is data.table
   if (!is.data.table(data)) data <- data.table(data)
   ## Check response variable

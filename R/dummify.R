@@ -8,7 +8,7 @@
 #' @details Continuous features will be ignored if added in \code{select}.
 #' @details \code{select} features will be ignored if categories exceed \code{maxcat}.
 #' @note This is different from \link[stats]{model.matrix}, where the latter aims to create a full rank matrix for regression-like use cases. If your intention is to create a design matrix, use \link[stats]{model.matrix} instead.
-#' @return dummified dataset (discrete features only) preserving original features. However, column order might be different.
+#' @return dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}.
 #' @import data.table
 #' @export
 #' @examples

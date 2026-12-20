@@ -1,6 +1,7 @@
 data(diamonds, package = "ggplot2")
 
 test_that("test normal functions", {
+  set.seed(1)
   expect_silent(plot_correlation(data.frame("a" = rnorm(10))))
   expect_silent(plot_correlation(data.frame("a" = rnorm(10), "b" = rnorm(10))))
   expect_silent(plot_correlation(data.frame("a" = rnorm(10), "b" = rnorm(10)), type = "c"))
@@ -28,7 +29,8 @@ test_that("heatmap keeps every pair of features in column order", {
   expect_equal(axis_labels(p, "y"), c("b", "a", "c"))
   ## One tile and one printed coefficient per pair
   tiles <- ggplot2::layer_data(p, 1L)
-  labels <- ggplot2::layer_data(p, 2L)
+  ## The printed coefficients are the text layer, found by geom rather than position (#253)
+  labels <- ggplot2::layer_data(p, which(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), TRUE))[1L])
   expect_equal(nrow(tiles), 9L)
   expect_equal(nrow(labels), 9L)
   ## Coefficient of a (x = 2) against b (y = 1)

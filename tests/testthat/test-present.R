@@ -22,7 +22,7 @@ test_that(".paginate builds one page per group of features", {
 })
 
 test_that(".paginate refuses no features: callers say why nothing is left (#226)", {
-  expect_error(.paginate(character(0), 3L, 3L, function(f) ggplot()), "no features to lay out", fixed = TRUE)
+  expect_error(.paginate(character(0), 3L, 3L, function(f) ggplot()), "No features left to plot.", fixed = TRUE, class = "dataexplorer_skip")
 })
 
 test_that(".present_single adds the title and theme and returns the plot invisibly", {
@@ -107,4 +107,10 @@ test_that("distribution and QQ plots refuse a repeated name instead of paging it
   expect_error(plot_histogram(d), "^Column names must be unique: x$")
   expect_error(plot_density(d), "^Column names must be unique: x$")
   expect_error(plot_qq(d), "^Column names must be unique: x$")
+})
+
+test_that("laying out no features is a skip, not an internal error (#251)", {
+  err <- tryCatch(DataExplorer:::.paginate(character(), 3L, 3L, identity), error = identity)
+  expect_s3_class(err, "dataexplorer_skip")
+  expect_identical(conditionMessage(err), "No features left to plot.")
 })

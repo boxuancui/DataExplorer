@@ -64,6 +64,8 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   variable <- kind <- name <- NULL
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
+  ## A misspelt name stops before any note (#251)
+  by <- .check_column(data, by, "by")
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Plot continuous features only: melting any other column with them turned every value into text (#220)

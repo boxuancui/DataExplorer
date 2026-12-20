@@ -8,7 +8,6 @@ quiet_plot <- function(expr) {
   on.exit(grDevices::dev.off())
   suppressMessages(suppressWarnings(withr::with_seed(1, expr)))
 }
-diamonds2000 <- ggplot2::diamonds[1:2000, ]
 
 test_that("plot_intro image is unchanged", {
   skip_unless_snapshot_platform()
@@ -22,7 +21,7 @@ test_that("plot_missing image is unchanged", {
 })
 test_that("plot_bar image is unchanged", {
   skip_unless_snapshot_platform()
-  p <- quiet_plot(plot_bar(diamonds2000, by = "cut"))$page_1
+  p <- quiet_plot(plot_bar(diamonds2000(), by = "cut"))$page_1
   vdiffr::expect_doppelganger("plot_bar diamonds by cut", p)
 })
 test_that("plot_histogram image is unchanged", {

@@ -1,4 +1,5 @@
 test_that("test return object", {
+	set.seed(1)
 	df <- data.frame(replicate(8, rnorm(10)))
 	plot_list <- plot_qq(df, nrow = 2L, ncol = 2L)
 	expect_type(plot_list, "list")
@@ -21,4 +22,11 @@ test_that("no continuous features is a skip, naming plot_qq (#217)", {
                       class = "dataexplorer_skip")
   expect_identical(err$section, "qq")
   expect_identical(conditionCall(err)[[1]], quote(plot_qq))
+})
+
+test_that("a `by` that is not a column stops with a clear message (#251)", {
+  err <- tryCatch(plot_qq(iris, by = "misspelt"), error = identity)
+  expect_identical(conditionMessage(err), "`by` is not a column: misspelt")
+  expect_null(conditionCall(err))
+  expect_false(inherits(err, "dataexplorer_skip"))
 })

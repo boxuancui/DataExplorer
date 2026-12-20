@@ -101,23 +101,20 @@ test_that(".as_dt leaves a data.table as it is", {
   expect_identical(input$restore(out), out)
 })
 
-test_that(".as_dt turns a vector into one column, as the exported functions always have", {
+test_that(".as_dt turns a vector into one column, as the exported functions always have, and gives it back as a vector", {
   ## The column is named "data", which is what plot_histogram(x) etc. have always shown
   ## (data.table() names it after the argument); see the Task 6 report.
   input <- .as_dt(c(1, NA, 3))
   expect_true(data.table::is.data.table(input$dt))
   expect_identical(names(input$dt), "data")
   expect_identical(input$dt[[1]], c(1, NA, 3))
-  ## restore sets the input's class, exactly as the exported functions always did (for a numeric vector, an error)
-  x <- data.table::data.table(a = 1)
-  legacy <- function(x) {
-    class(x) <- "numeric"
-    x
-  }
-  expect_identical(
-    tryCatch(input$restore(x), error = conditionMessage),
-    tryCatch(legacy(x), error = conditionMessage)
-  )
+  ## restore gives the data back as a vector (#244), table gives a summary as a data.frame
+  expect_identical(input$restore(input$dt), c(1, NA, 3))
+  expect_identical(input$restore(input$dt[, 0L]), numeric(0))
+  expect_identical(input$restore(data.table::data.table(data_a = 1L, data_b = 0L)),
+                   matrix(c(1L, 0L), nrow = 1L, dimnames = list(NULL, c("data_a", "data_b"))))
+  expect_identical(input$table(data.table::data.table(a = 1)), data.frame(a = 1))
+  expect_identical(names(.as_dt(1:2, vector_name = "dt")$dt), "dt")
 })
 
 ## Inputs and calls for the no-mutation test: every exported function that takes `data`

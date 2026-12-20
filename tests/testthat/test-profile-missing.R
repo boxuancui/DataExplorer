@@ -1,4 +1,5 @@
 test_that("test data.table return object", {
+	set.seed(1)
 	dt <- data.table(iris)
 	for (j in 1:4) set(dt, i = sample(150, j * 30), j, value = NA_integer_)
 	dt_missing <- profile_missing(dt)
@@ -7,6 +8,7 @@ test_that("test data.table return object", {
 })
 
 test_that("test data.frame return object", {
+	set.seed(1)
 	dt <- data.table(iris)
 	for (j in 1:4) set(dt, i = sample(150, j * 30), j, value = NA_integer_)
 	df <- as.data.frame(dt)
@@ -22,7 +24,7 @@ test_that("test return object name", {
 test_that("profile_missing gives a vector the profile of one column named data (#237)", {
   out <- profile_missing(c(1, NA, 3))
   expect_s3_class(out, "data.frame")
-  expect_identical(out, profile_missing(data.frame(data = c(1, NA, 3))))
+  expect_equal(out, profile_missing(data.frame(data = c(1, NA, 3))), ignore_attr = ".internal.selfref")
   expect_identical(as.character(out$feature), "data")
   expect_identical(out$num_missing, 1L)
 })

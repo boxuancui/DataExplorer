@@ -48,12 +48,13 @@ plot_boxplot <- function(data, by,
   variable <- by_f <- value <- NULL
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
+  ## A misspelt name stops before any note (#251)
+  by <- .check_column(data, by, "by")
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
   if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")
-  ## Check feature to be broken down
+  ## Feature to be broken down (a column, checked above)
   by_feature <- data[[by]]
-  if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
   ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
   if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "boxplot")
   dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = .groupBy(by_feature)), id.vars = "by_f"))

@@ -103,6 +103,7 @@ test_that("binary numbers do not count as continuous where the plot treats them 
 })
 
 test_that("nothing is broken down by, or plotted against, a number or date without values", {
+  set.seed(1)
   data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA),
                      t = as.POSIXct(NA))
   for (y in c("y", "d", "t")) {
@@ -121,7 +122,31 @@ test_that("nothing is broken down by, or plotted against, a number or date witho
   expect_true(all(c("plot_response_boxplot", "plot_response_scatterplot") %in% ids))
 })
 
+test_that("bar charts draw binary and constant numbers, as plot_bar does (#246)", {
+  ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
+  set.seed(1)
+  x <- rnorm(30)
+  ## No discrete feature but a binary number: plot_bar draws it
+  data <- data.frame(b = rep(0:1, 15), x = x)
+  expect_true("plot_frequency_bar" %in% ids(data, NULL, configure_report()))
+  expect_true("plot_frequency_bar" %in% ids(data.frame(k = rep(1, 30), x = x), NULL, configure_report()))
+  ## Unless plot_bar is told not to treat them as discrete
+  expect_false("plot_frequency_bar" %in% ids(data, NULL, configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
+  ## A binary or constant number as y breaks the bars down, when there is another discrete feature
+  data <- data.frame(b = rep(0:1, 15), g = rep(c("u", "v", "w"), 10), x = x)
+  expect_true("plot_response_bar" %in% ids(data, "b", configure_report()))
+  expect_true("plot_response_bar" %in% ids(transform(data, b = 1), "b", configure_report()))
+  expect_false("plot_response_bar" %in% ids(data, "b", configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
+  ## Every planned bar chart draws
+  for (y in list(NULL, "b")) {
+    for (s in Filter(function(s) identical(s$fun, "plot_bar"), .plan_sections(data, y, configure_report()))) {
+      expect_s3_class(do.call(plot_bar, s$args)[[1]], "ggplot")
+    }
+  }
+})
+
 test_that("bar charts and principal components need a feature within `maxcat` (#223)", {
+  set.seed(1)
   ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
   id <- as.character(1:200)
   x <- rnorm(200)
@@ -153,6 +178,7 @@ test_that("bar charts and principal components need a feature within `maxcat` (#
 })
 
 test_that("correlation needs features within `maxcat` of the configured type (#223)", {
+  set.seed(1)
   section <- function(data, config) Filter(function(s) s$id == "correlation_analysis", .plan_sections(data, NULL, config))[[1]]
   id <- as.character(1:200)
   expect_identical(

@@ -39,3 +39,10 @@ test_that("no continuous features is a skip, naming plot_boxplot (#217)", {
   expect_identical(err$section, "boxplot")
   expect_identical(conditionCall(err)[[1]], quote(plot_boxplot))
 })
+
+test_that("a `by` that is not a column stops with a clear message (#251)", {
+  err <- tryCatch(plot_boxplot(iris, by = "misspelt"), error = identity)
+  expect_identical(conditionMessage(err), "`by` is not a column: misspelt")
+  expect_null(conditionCall(err))
+  expect_false(inherits(err, "dataexplorer_skip"))
+})

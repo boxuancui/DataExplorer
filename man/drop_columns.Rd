@@ -15,7 +15,7 @@ drop_columns(data, ind)
 Quickly drop variables by either column names or positions.
 }
 \details{
-\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class.
+\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
 }
 \examples{
 # Load packages

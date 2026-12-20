@@ -5,7 +5,7 @@
 #' @param ind a vector of either names or column positions of the variables to be updated. Names or positions that are not columns of \code{data} give an error.
 #' @param what either a function or a non-empty character string naming the function to be called. See \link[base]{do.call}.
 #' @keywords drop_columns
-#' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class.
+#' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
 #' @import data.table
 #' @export
 #' @examples
@@ -33,7 +33,7 @@ update_columns <- function(data, ind, what) {
   } else {
     unknown <- setdiff(ind, names(data))
   }
-  if (length(unknown) > 0L) stop("Column(s) not found: ", paste(unknown, collapse = ", "), call. = FALSE)
+  if (length(unknown) > 0L) .stop_unknown_columns(unknown)
   for (j in ind) set(x = data, j = j, value = do.call(what, list(data[[j]])))
   ## Set data class back to original
   if (!is_data_table) return(input$restore(data))

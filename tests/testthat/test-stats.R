@@ -119,6 +119,12 @@ test_that(".stats_missing keeps today's error for data without columns", {
   cnd <- tryCatch(profile_missing(data.frame()), error = identity)
   expect_identical(conditionMessage(cnd), "non-numeric argument to binary operator")
   expect_identical(conditionCall(cnd), quote(num_missing / nrow(data)))
+  ## plot_missing stops the same way; introduce and plot_intro report an empty data set (#252)
+  cnd <- tryCatch(plot_missing(data.frame()), error = identity)
+  expect_identical(conditionMessage(cnd), "non-numeric argument to binary operator")
+  expect_identical(conditionCall(cnd), quote(num_missing / nrow(data)))
+  expect_identical(introduce(data.frame())$columns, 0L)
+  expect_s3_class(suppressWarnings(plot_intro(data.frame())), "ggplot")
 })
 
 test_that("profile_missing is the missing statistics in the input's class", {
@@ -239,10 +245,11 @@ test_that("plot_bar errors keep their call", {
   cnd <- tryCatch(plot_bar(data.frame(x = 1:3 + 0.5)), error = identity)
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionCall(cnd), quote(plot_bar(data.frame(x = 1:3 + 0.5))))
-  cnd <- tryCatch(plot_bar(iris, by = "nope"), error = identity)
+  ## A `by` that is a column but not a discrete feature keeps the call; one that is no column has none (#251)
+  cnd <- tryCatch(plot_bar(data.frame(g = c("a", "b", "a"), n = c(1.5, 2.5, 3)), by = "n"), error = identity)
   expect_false(inherits(cnd, "dataexplorer_skip"))
-  expect_identical(conditionMessage(cnd), "nope is not found as a discrete feature!")
-  expect_identical(conditionCall(cnd), quote(plot_bar(iris, by = "nope")))
+  expect_identical(conditionMessage(cnd), "n is not found as a discrete feature!")
+  expect_identical(conditionCall(cnd), quote(plot_bar(data.frame(g = c("a", "b", "a"), n = c(1.5, 2.5, 3)), by = "n")))
 })
 
 test_that("plot_bar coercion warnings for `with` keep their call", {
@@ -357,7 +364,7 @@ test_that(".stats_distribution melts numbers, dates and date-times into separate
     x = c(1.5, 2.5, 3.5), b = c(0, 1, 0), g = c("u", "v", "u"),
     d = as.Date("2020-01-01") + 0:2, t = as.POSIXct("2020-01-01", tz = "UTC") + 3600 * 0:2, e = as.Date("2021-01-01") + 0:2
   )
-  s <- .stats_distribution(dt, .col_meta(dt), by = NULL, binary_as_factor = TRUE)
+  s <- .stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), by = NULL)
   expect_s3_class(s, "de_stats")
   expect_identical(s$section, "distribution")
   expect_named(s$tables, "groups")
@@ -369,18 +376,18 @@ test_that(".stats_distribution melts numbers, dates and date-times into separate
   expect_s3_class(groups$date$value, "Date")
   expect_s3_class(groups$datetime$value, "POSIXct")
   ## A binary number is continuous unless binary_as_factor
-  groups2 <- .stats_distribution(dt, .col_meta(dt), by = NULL, binary_as_factor = FALSE)$tables$groups
+  groups2 <- .stats_distribution(dt, .col_meta(dt), by = NULL)$tables$groups
   expect_identical(levels(groups2$continuous$variable), c("x", "b"))
   expect_identical(format(s), c("<de_stats: distribution>", "  groups: 3 x 2, 6 x 2, 3 x 2"))
 })
 
 test_that(".stats_distribution breaks groups down by a grouped `by` feature", {
   dt <- data.table(x = c(1, 2, 3, 4, 5), y = c(5, 3, 1, 2, 4), g = c("u", "v", "u", "v", "u"))
-  groups <- .stats_distribution(dt, .col_meta(dt), by = "g", binary_as_factor = TRUE)$tables$groups
+  groups <- .stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), by = "g")$tables$groups
   expect_named(groups$continuous, c("by_f", "variable", "value"))
   expect_identical(groups$continuous$by_f, rep(dt$g, 2))
   ## A numeric `by` is cut into 5 ranges and left out of the features
-  groups <- .stats_distribution(dt, .col_meta(dt), by = "x", binary_as_factor = TRUE)$tables$groups
+  groups <- .stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), by = "x")$tables$groups
   expect_identical(as.character(unique(groups$continuous$variable)), "y")
   expect_s3_class(groups$continuous$by_f, "factor")
   expect_length(levels(groups$continuous$by_f), 5L)
@@ -388,7 +395,7 @@ test_that(".stats_distribution breaks groups down by a grouped `by` feature", {
 
 test_that(".stats_distribution breaks groups down by a date `by` grouped into 5 time periods", {
   dt <- data.table(x = c(5, 3, 1, 2, 4, 6), d = as.Date("2020-01-01") + c(0, 10, 20, 30, 40, 50))
-  groups <- .stats_distribution(dt, .col_meta(dt), by = "d", binary_as_factor = TRUE)$tables$groups
+  groups <- .stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), by = "d")$tables$groups
   ## The `by` date is left out of the date group, which is then empty
   expect_named(groups, "continuous")
   expect_named(groups$continuous, c("by_f", "variable", "value"))
@@ -398,17 +405,16 @@ test_that(".stats_distribution breaks groups down by a date `by` grouped into 5 
 
 test_that(".stats_distribution skips data without continuous or date features, with today's messages", {
   skip_msg <- function(dt, by = NULL) {
-    cnd <- tryCatch(.stats_distribution(dt, .col_meta(dt), by, TRUE), error = identity)
+    cnd <- tryCatch(.stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), by), error = identity)
     expect_s3_class(cnd, "dataexplorer_skip")
     conditionMessage(cnd)
   }
   expect_identical(skip_msg(data.table(g = c("a", "b"), b = c(0, 1))), "No continuous or date features found!")
   expect_identical(skip_msg(data.table(x = c(1, 2, 3)), by = "x"), "No continuous or date features found!")
-  ## An unknown `by` is an error, not a skip, and carries plot_histogram's call (it used to carry the internal .distributionPages call)
+  ## An unknown `by` is an error, not a skip; plot_histogram stops on it before the statistics (#251)
   cnd <- tryCatch(plot_histogram(iris, by = "nope"), error = identity)
   expect_false(inherits(cnd, "dataexplorer_skip"))
-  expect_identical(conditionMessage(cnd), "Feature \"nope\" not found!")
-  expect_identical(conditionCall(cnd), quote(plot_histogram(iris, by = "nope")))
+  expect_identical(conditionMessage(cnd), "`by` is not a column: nope")
 })
 
 test_that("every section's statistics are valid de_stats objects", {
@@ -420,7 +426,7 @@ test_that("every section's statistics are valid de_stats objects", {
     .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, NULL, 50),
     .stats_correlation(dt, meta, "all", 20L, list()),
     .stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8),
-    .stats_distribution(dt, meta, NULL, TRUE)
+    .stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), NULL)
   )) expect_identical(validate_de_stats(s), s)
 })
 
@@ -462,11 +468,7 @@ test_that("statistics skips carry the call they are given", {
   dt <- data.table(d = as.Date("2020-01-01") + 0:2)
   expect_identical(skip_call(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8, call = call)), call)
   dt <- data.table(g = letters[1:3])
-  expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt), NULL, TRUE, call = call)), call)
-  ## An unknown `by` carries it too
-  cnd <- tryCatch(.stats_distribution(data.table(x = 1:3), .col_meta(data.table(x = 1:3)), "nope", TRUE, call = call),
-                  error = identity)
-  expect_identical(conditionCall(cnd), call)
+  expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, call = call)), call)
   ## Plot functions pass their own call, wherever they are called from
   cnd <- tryCatch(lapply(list(data.frame(x = 1:3)), function(d) plot_correlation(d, type = "d")), error = identity)
   expect_identical(conditionCall(cnd), quote(plot_correlation(d, type = "d")))

@@ -1,4 +1,5 @@
 test_that("test introduce output", {
+  set.seed(1)
   df <- data.frame(
     "A" = letters,
     "B" = rep(NA_character_, 26L),
