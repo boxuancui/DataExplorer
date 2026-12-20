@@ -17,7 +17,7 @@ profile_missing(data)
 ## Value
 
 missing value profile, such as frequency, percentage and suggested
-action.
+action, in input data class (a data.frame for a vector).
 
 ## See also
 

@@ -67,10 +67,10 @@
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The class of <code>value</code> will determine what type of columns to be set, e.g., if <code>value</code> is 0, then missing values for continuous features will be set.
-Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level); a logical value fills logical columns; a <a href="https://rdrr.io/r/base/Dates.html" class="external-link">Date</a> value fills Date columns.
+Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a <a href="https://rdrr.io/r/base/Dates.html" class="external-link">Date</a> value fills Date columns.
 Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 When supplying a list of two values, only one numeric and one non-numeric is allowed.</p>
-<p><b>This function updates <a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a> object directly.</b> Otherwise, output data will be returned matching input object class.</p>
+<p><b>This function updates <a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a> object directly.</b> Otherwise, output data will be returned matching input object class. A vector is treated as one column named <code>data</code>, and returned as a vector.</p>
     </div>
 
     <div class="section level2">
@@ -90,7 +90,7 @@ When supplying a list of two values, only one numeric and one non-numeric is all
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Sepal.Width]: Set 60 missing values to 0</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Petal.Length]: Set 90 missing values to 0</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Petal.Width]: Set 120 missing values to 0</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Species]: Set 25 missing values to unknown</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Species]: Set 25 missing values to unknown (added as a new level)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Set missing numerical values to 0L</span></span></span>
 <span class="r-in"><span><span class="va">dt3</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/data.table/man/copy.html" class="external-link">copy</a></span><span class="op">(</span><span class="va">dt</span><span class="op">)</span></span></span>
@@ -103,7 +103,7 @@ When supplying a list of two values, only one numeric and one non-numeric is all
 <span class="r-in"><span><span class="co"># Set missing discrete values to unknown</span></span></span>
 <span class="r-in"><span><span class="va">dt4</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/data.table/man/copy.html" class="external-link">copy</a></span><span class="op">(</span><span class="va">dt</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">set_missing</span><span class="op">(</span><span class="va">dt4</span>, <span class="st">"unknown"</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Species]: Set 25 missing values to unknown</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Column [Species]: Set 25 missing values to unknown (added as a new level)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Set missing values excluding some columns</span></span></span>
 <span class="r-in"><span><span class="va">dt5</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/data.table/man/copy.html" class="external-link">copy</a></span><span class="op">(</span><span class="va">dt</span><span class="op">)</span></span></span>

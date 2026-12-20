@@ -27,7 +27,9 @@ dummify(data, maxcat = 50L, select = NULL)
 ## Value
 
 dummified dataset (discrete features only) preserving original features.
-However, column order might be different.
+However, column order might be different. The output class will match
+the class of input data, except that a dummified vector (one column
+named `data`) is a matrix with a column per category, e.g., `data_a`.
 
 ## Details
 
@@ -56,7 +58,7 @@ str(dummify(iris))
 #>  $ Species_setosa    : int  1 1 1 1 1 1 1 1 1 1 ...
 #>  $ Species_versicolor: int  0 0 0 0 0 0 0 0 0 0 ...
 #>  $ Species_virginica : int  0 0 0 0 0 0 0 0 0 0 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55580b558570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x561b018c2570> 
 
 ## Dummify diamonds dataset ignoring features with more than 5 categories
 data("diamonds", package = "ggplot2")
@@ -79,7 +81,7 @@ str(dummify(diamonds, maxcat = 5))
 #>  $ cut_Ideal    : int [1:53940] 1 0 0 0 0 0 0 0 0 0 ...
 #>  $ cut_Premium  : int [1:53940] 0 1 0 1 0 0 0 0 0 0 ...
 #>  $ cut_Very.Good: int [1:53940] 0 0 0 0 0 1 1 1 0 1 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55580b558570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x561b018c2570> 
 str(dummify(diamonds, select = c("cut", "color")))
 #> tibble [53,940 × 20] (S3: tbl_df/tbl/data.frame)
 #>  $ carat        : num [1:53940] 0.23 0.21 0.23 0.29 0.31 0.24 0.24 0.26 0.22 0.23 ...
@@ -102,5 +104,5 @@ str(dummify(diamonds, select = c("cut", "color")))
 #>  $ color_H      : int [1:53940] 0 0 0 0 0 0 0 1 0 1 ...
 #>  $ color_I      : int [1:53940] 0 0 0 1 0 0 1 0 0 0 ...
 #>  $ color_J      : int [1:53940] 0 0 0 0 1 1 0 0 0 0 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x55580b558570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x561b018c2570> 
 ```

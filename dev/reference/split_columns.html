@@ -71,6 +71,7 @@
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Features with all missing values will be dropped from the output data, but will be counted towards the column count.</p>
+<p>A vector is treated as one column named <code>data</code>: it is returned as <code>discrete</code> or <code>continuous</code>, and the other is an empty vector of its type.</p>
 <p>The elements in the output list will have the same class as the input data.</p>
 <p>Column names are passed through <a href="https://rdrr.io/r/base/make.names.html" class="external-link">make.names</a>, e.g., <code>"a b"</code> becomes <code>"a.b"</code>.</p>
     </div>

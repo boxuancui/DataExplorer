@@ -31,7 +31,8 @@ e.g., if `value` is 0, then missing values for continuous features will
 be set. Each type of value fills only these column types: a number fills
 double columns, and integer columns only if it is a whole number; a
 character value fills character and factor columns (a factor gains the
-value as a new level); a logical value fills logical columns; a
+value as a new level when it is not one already, and the message says
+so); a logical value fills logical columns; a
 [Date](https://rdrr.io/r/base/Dates.html) value fills Date columns.
 Other columns, e.g., date-time (POSIXct) and difftime columns, and
 columns a value does not fit, are left unchanged and not reported. When
@@ -41,7 +42,8 @@ allowed.
 **This function updates
 [data.table](https://rdrr.io/pkg/data.table/man/data.table.html) object
 directly.** Otherwise, output data will be returned matching input
-object class.
+object class. A vector is treated as one column named `data`, and
+returned as a vector.
 
 ## Examples
 
@@ -61,7 +63,7 @@ set_missing(dt2, list(0L, "unknown"))
 #> Column [Sepal.Width]: Set 60 missing values to 0
 #> Column [Petal.Length]: Set 90 missing values to 0
 #> Column [Petal.Width]: Set 120 missing values to 0
-#> Column [Species]: Set 25 missing values to unknown
+#> Column [Species]: Set 25 missing values to unknown (added as a new level)
 
 # Set missing numerical values to 0L
 dt3 <- copy(dt)
@@ -74,7 +76,7 @@ set_missing(dt3, 0L)
 # Set missing discrete values to unknown
 dt4 <- copy(dt)
 set_missing(dt4, "unknown")
-#> Column [Species]: Set 25 missing values to unknown
+#> Column [Species]: Set 25 missing values to unknown (added as a new level)
 
 # Set missing values excluding some columns
 dt5 <- copy(dt)

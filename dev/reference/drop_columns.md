@@ -24,7 +24,8 @@ drop_columns(data, ind)
 **This function updates
 [data.table](https://rdrr.io/pkg/data.table/man/data.table.html) object
 directly.** Otherwise, output data will be returned matching input
-object class.
+object class. A vector is treated as one column named `data`, and
+returned as a vector.
 
 ## Examples
 

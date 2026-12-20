@@ -63,7 +63,9 @@ category that crosses the `1 - threshold` boundary is kept too, e.g.,
 with counts of 85, 10 and 5 and `threshold = 0.2`, the first is
 returned. The output class will match the class of input data. If
 `update` is set to `TRUE`, updated data will be returned, and the output
-class will match the class of input data.
+class will match the class of input data. A vector is treated as one
+column named `data`: the categories are returned as a data.frame, and
+updated data as a vector.
 
 ## Details
 

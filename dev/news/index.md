@@ -47,6 +47,14 @@
   keeps the `by` feature whatever its number of categories, instead of
   failing with “is not found as a discrete feature!” when it has more
   than `maxcat`.
+- [\#246](https://github.com/boxuancui/DataExplorer/issues/246): Reports
+  now draw numeric features with at most two distinct values, such as
+  0/1 flags, in the bar chart, as
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md)
+  does. Histograms and densities already treated them as discrete, so
+  they appeared in no chart. A binary or constant numeric `y` now also
+  gets the “Bar Chart (by y)” section. Set `binary_as_factor = FALSE` in
+  `plot_bar_args` to keep them out.
 - [\#217](https://github.com/boxuancui/DataExplorer/issues/217): Reports
   no longer attach data.table, rmarkdown and knitr to the search path.
 - [\#217](https://github.com/boxuancui/DataExplorer/issues/217):
@@ -132,6 +140,80 @@
   [`set_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/set_missing.md),
   which work by position or in place and so can repair such data, e.g.,
   `drop_columns(data, 2L)`.
+- [\#244](https://github.com/boxuancui/DataExplorer/issues/244):
+  Functions that return data now give a vector back for a vector,
+  treating it as one column named `data`. Before,
+  [`set_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/set_missing.md),
+  [`update_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/update_columns.md),
+  [`drop_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/drop_columns.md),
+  `group_category(update = TRUE)`,
+  [`split_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/split_columns.md)
+  and
+  [`dummify()`](https://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)
+  failed with errors like “‘list’ object cannot be coerced to type
+  ‘double’” or returned deparsed text; now `set_missing(c(1, NA), 0)`
+  gives `c(1, 0)`. A vector keeps its names, and a POSIXlt vector comes
+  back as POSIXlt. Dropping its column gives an empty vector of its
+  type, and
+  [`dummify()`](https://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)
+  gives a matrix with a column per category, e.g., `data_a`, and the
+  names as row names. A one-dimensional array is treated as a vector.
+  Summaries are tables: for a vector,
+  [`introduce()`](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md)
+  gives a data.frame instead of a named numeric vector, as
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+  and
+  [`group_category()`](https://boxuancui.github.io/DataExplorer/dev/reference/group_category.md)’s
+  categories do. A list is still one list column, and comes back as a
+  list.
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md),
+  [`introduce()`](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md)
+  and the plot functions no longer warn about a POSIXlt vector, or
+  return a broken POSIXlt for it.
+- [\#251](https://github.com/boxuancui/DataExplorer/issues/251): Clearer
+  results for unusual input.
+  [`group_category()`](https://boxuancui.github.io/DataExplorer/dev/reference/group_category.md)
+  stops with “Column(s) not found” when `feature` or `measure` is not a
+  column, as
+  [`update_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/update_columns.md)
+  does; before, `update = TRUE` silently added a column of that name.
+  `NULL` data stops with “`data` is NULL: there is nothing to explore.”
+  in every function taking `data`, instead of “Can’t assign 1 names to a
+  0-column data.table” (and, for
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md),
+  rendering first and failing with “non-numeric argument to binary
+  operator”; for
+  [`plot_str()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_str.md),
+  returning an empty list). A one-dimensional `table` is read as a
+  two-dimensional one already was, one row per cell with a count column
+  `N`, and results are data.tables; before, `introduce(table(x))`
+  returned a `table`. A `by` (or `with`, in `plot_bar`) must be one
+  column name, else every plot function taking one stops first: “`by` is
+  not a column: misspelt” for a name that is no column, “`by` must be
+  one column name.” for anything else (`NA`, `TRUE`, several names, a
+  list); a factor naming a column is accepted, and so is a column
+  position (a whole number from 1 to the number of columns), which now
+  works in every function taking `by` or `with`; before, only
+  `plot_histogram`, `plot_density`, `plot_qq` and `plot_boxplot` took
+  one, and `plot_bar` and `plot_scatterplot` failed obscurely. A
+  position is now the same as the column’s name; before, those four
+  functions also plotted the `by` column as a feature of its own. A
+  position outside that range gives “`by` is not a column: 9”. This
+  replaces `plot_bar`’s “x is not found as a discrete feature!” for a
+  missing column, `plot_histogram`’s and `plot_density`’s “Feature not
+  found” and the `plot_boxplot` and `plot_qq` messages, and the check
+  now comes before any “No Continuous Features!”-style skip; before,
+  `plot_scatterplot` printed its “columns ignored” note first and failed
+  in `melt`. (`plot_bar` still says “x is not found as a discrete
+  feature!” for a column that is not discrete.) A constant numeric `by`
+  is labelled with three significant digits like other groups, e.g.,
+  `[2.12,2.12]` instead of `[2.123457,2.123457]`. A plot function with
+  no features left to lay out in pages gives a `dataexplorer_skip`
+  error, “No features left to plot.”, instead of “Internal error”.
+  [`set_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/set_missing.md)
+  still adds a level to a factor filled with a character value, now
+  documented and reported: “Set 1 missing values to z (added as a new
+  level)”.
 - [\#222](https://github.com/boxuancui/DataExplorer/issues/222): Column
   names that [`make.names()`](https://rdrr.io/r/base/make.names.html)
   would change, such as `"a b"`, `"c-d"` or `"1x"`, now work as `by`,

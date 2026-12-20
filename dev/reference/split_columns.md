@@ -39,6 +39,10 @@ are missing)
 Features with all missing values will be dropped from the output data,
 but will be counted towards the column count.
 
+A vector is treated as one column named `data`: it is returned as
+`discrete` or `continuous`, and the other is an empty vector of its
+type.
+
 The elements in the output list will have the same class as the input
 data.
 
