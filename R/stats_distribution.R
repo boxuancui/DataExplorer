@@ -32,7 +32,6 @@
 		melted <- lapply(groups, function(features) suppressWarnings(melt.data.table(features, measure.vars = names(features))))
 	} else {
 		by_feature <- dt[[by]]
-		if (is.null(by_feature)) stop(simpleError(paste0("Feature \"", by, "\" not found!"), call))
 		by_f <- .groupBy(by_feature)
 		melted <- lapply(groups, function(features) {
 			suppressWarnings(melt.data.table(data.table(features, "by_f" = by_f), id.vars = "by_f"))[variable != by]

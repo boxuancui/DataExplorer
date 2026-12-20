@@ -77,3 +77,17 @@ test_that("a missing value in measure does not empty the result (#221)", {
   expect_identical(out[["a"]], "A")
   expect_equal(out[["cnt"]], 8)
 })
+
+test_that("a feature or measure that is not a column stops (#251)", {
+  dt <- data.table::data.table(a = c("x", "y", "x"), b = c(1, 2, 3))
+  for (update in c(TRUE, FALSE)) {
+    expect_error(group_category(data.table::copy(dt), "nope", 0.2, update = update), "Column(s) not found: nope", fixed = TRUE)
+    expect_error(group_category(data.table::copy(dt), "a", 0.2, measure = "zzz", update = update),
+                 "Column(s) not found: zzz", fixed = TRUE)
+    expect_error(group_category(data.table::copy(dt), c("nope", "a", "q"), 0.2, update = update),
+                 "Column(s) not found: nope, q", fixed = TRUE)
+  }
+  expect_error(group_category(c("x", "y", "x"), "nope", 0.2, update = TRUE), "Column(s) not found: nope", fixed = TRUE)
+  ## The data is untouched
+  expect_identical(names(dt), c("a", "b"))
+})

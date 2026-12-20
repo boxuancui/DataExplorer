@@ -50,6 +50,9 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
   input <- .as_dt(data)
   is_data_table <- is.data.table(data)
   data <- input$dt
+  ## A feature or measure that is not a column would be added as one, or fail obscurely (#251)
+  unknown <- setdiff(c(feature, if (!missing(measure)) measure), names(data))
+  if (length(unknown) > 0L) .stop_unknown_columns(unknown)
   ## Set feature to discrete
   if (update) {
     set(data, j = feature, value = as.character(data[[feature]]))

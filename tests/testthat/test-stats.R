@@ -245,10 +245,11 @@ test_that("plot_bar errors keep their call", {
   cnd <- tryCatch(plot_bar(data.frame(x = 1:3 + 0.5)), error = identity)
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionCall(cnd), quote(plot_bar(data.frame(x = 1:3 + 0.5))))
-  cnd <- tryCatch(plot_bar(iris, by = "nope"), error = identity)
+  ## A `by` that is a column but not a discrete feature keeps the call; one that is no column has none (#251)
+  cnd <- tryCatch(plot_bar(data.frame(g = c("a", "b", "a"), n = c(1.5, 2.5, 3)), by = "n"), error = identity)
   expect_false(inherits(cnd, "dataexplorer_skip"))
-  expect_identical(conditionMessage(cnd), "nope is not found as a discrete feature!")
-  expect_identical(conditionCall(cnd), quote(plot_bar(iris, by = "nope")))
+  expect_identical(conditionMessage(cnd), "n is not found as a discrete feature!")
+  expect_identical(conditionCall(cnd), quote(plot_bar(data.frame(g = c("a", "b", "a"), n = c(1.5, 2.5, 3)), by = "n")))
 })
 
 test_that("plot_bar coercion warnings for `with` keep their call", {
@@ -410,11 +411,10 @@ test_that(".stats_distribution skips data without continuous or date features, w
   }
   expect_identical(skip_msg(data.table(g = c("a", "b"), b = c(0, 1))), "No continuous or date features found!")
   expect_identical(skip_msg(data.table(x = c(1, 2, 3)), by = "x"), "No continuous or date features found!")
-  ## An unknown `by` is an error, not a skip, and carries plot_histogram's call (it used to carry the internal .distributionPages call)
+  ## An unknown `by` is an error, not a skip; plot_histogram stops on it before the statistics (#251)
   cnd <- tryCatch(plot_histogram(iris, by = "nope"), error = identity)
   expect_false(inherits(cnd, "dataexplorer_skip"))
-  expect_identical(conditionMessage(cnd), "Feature \"nope\" not found!")
-  expect_identical(conditionCall(cnd), quote(plot_histogram(iris, by = "nope")))
+  expect_identical(conditionMessage(cnd), "`by` is not a column: nope")
 })
 
 test_that("every section's statistics are valid de_stats objects", {
@@ -469,10 +469,6 @@ test_that("statistics skips carry the call they are given", {
   expect_identical(skip_call(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8, call = call)), call)
   dt <- data.table(g = letters[1:3])
   expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, call = call)), call)
-  ## An unknown `by` carries it too
-  cnd <- tryCatch(.stats_distribution(data.table(x = 1:3), .col_meta(data.table(x = 1:3), binary_as_factor = TRUE), "nope", call = call),
-                  error = identity)
-  expect_identical(conditionCall(cnd), call)
   ## Plot functions pass their own call, wherever they are called from
   cnd <- tryCatch(lapply(list(data.frame(x = 1:3)), function(d) plot_correlation(d, type = "d")), error = identity)
   expect_identical(conditionCall(cnd), quote(plot_correlation(d, type = "d")))

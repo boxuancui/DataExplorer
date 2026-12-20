@@ -11,10 +11,10 @@
 #' @return a list with
 #' \itemize{
 #'   \item{dt: the input as a data.table (a copy, unless the input already is a data.table).}
-#'   \item{restore: a function giving the data back in the input's type: a data.table for a data.table or a matrix
-#'   (#227), the input's class for a data frame, and a vector for a vector (see details).}
+#'   \item{restore: a function giving the data back in the input's type: a data.table for a data.table, a matrix or
+#'   a table (#227, #251), the input's class for a data frame, and a vector for a vector (see details).}
 #'   \item{table: a function giving a summary (such as \code{introduce}'s) as a table: a data.table for a
-#'   data.table or a matrix, the input's class for a data frame, and a data.frame for anything else.}
+#'   data.table, a matrix or a table, the input's class for a data frame, and a data.frame for anything else.}
 #' }
 #' @details A vector becomes one column named \code{data}, as \code{data.table()} names it after this argument;
 #' that is the name every exported function has always shown for vector input (plot_correlation and plot_prcomp
@@ -26,17 +26,21 @@
 #' several columns made from it (\code{dummify}), a matrix, as \code{model.matrix} gives, with the names as row
 #' names. A one-dimensional array (other than a table) is a vector, given back without its dim attribute.
 #'
+#' A table of any dimension is read as a matrix is (#251): by data.table, as one row per cell with a count column
+#' \code{N}, and results are data.tables. \code{NULL} stops: there is nothing to explore (#251).
+#'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
 #' \code{unique_names = FALSE}: they work by position or in place, so they can repair such data.
 #' @noRd
 #' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
+	.check_not_null(data)
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
 	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
-	if (is.data.table(data) || is.matrix(data)) {
-		## A matrix gives data.tables back (#227)
-		out <- list(dt = if (is.matrix(data)) data.table(data) else data, restore = identity, table = identity)
+	if (is.data.table(data) || is.matrix(data) || is.table(data)) {
+		## A matrix gives data.tables back (#227), and so does a table of any dimension (#251)
+		out <- list(dt = if (is.data.table(data)) data else data.table(data), restore = identity, table = identity)
 	} else if (is.null(dim(data)) && !is.data.frame(data)) {
 		## A vector, including a list (one list column) and POSIXlt (a list, but one date-time per element)
 		dt <- data.table(if (inherits(data, "POSIXlt")) as.POSIXct(data) else data)
@@ -56,6 +60,51 @@
 	}
 	if (plottable) out$dt <- .plottable(out$dt)
 	out
+}
+
+#' Stop for NULL data
+#'
+#' The message every exported function that takes \code{data} gives for \code{NULL} (#251).
+#' @param data input data.
+#' @noRd
+.check_not_null <- function(data) {
+	if (is.null(data)) stop("`data` is NULL: there is nothing to explore.", call. = FALSE)
+	invisible(data)
+}
+
+#' Stop for columns that are not there
+#'
+#' The error \code{update_columns} has always given, shared with group_category and the \code{by} and \code{with}
+#' checks (#251).
+#' @param unknown names or positions that are not columns.
+#' @noRd
+.stop_unknown_columns <- function(unknown) {
+	stop("Column(s) not found: ", paste(unknown, collapse = ", "), call. = FALSE)
+}
+
+#' Check that \code{by} or \code{with} is one column
+#'
+#' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
+#' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
+#' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
+#' taken it, becomes that column's name.
+#' @param dt input data.table.
+#' @param x value of the argument.
+#' @param arg name of the argument, for the message.
+#' @return the column's name; \code{NULL} for \code{NULL}.
+#' @noRd
+.check_column <- function(dt, x, arg) {
+	if (is.null(x)) return(NULL)
+	if (is.factor(x)) x <- as.character(x)
+	if (!(is.character(x) || is.numeric(x)) || length(x) != 1L || is.na(x)) {
+		stop("`", arg, "` must be one column name.", call. = FALSE)
+	}
+	if (is.numeric(x)) {
+		if (!(x >= 1 && x <= ncol(dt) && x == round(x))) stop("`", arg, "` is not a column: ", format(x), call. = FALSE)
+		return(names(dt)[x])
+	}
+	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
+	x
 }
 
 #' Give data back as a vector

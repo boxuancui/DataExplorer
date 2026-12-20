@@ -33,7 +33,7 @@ update_columns <- function(data, ind, what) {
   } else {
     unknown <- setdiff(ind, names(data))
   }
-  if (length(unknown) > 0L) stop("Column(s) not found: ", paste(unknown, collapse = ", "), call. = FALSE)
+  if (length(unknown) > 0L) .stop_unknown_columns(unknown)
   for (j in ind) set(x = data, j = j, value = do.call(what, list(data[[j]])))
   ## Set data class back to original
   if (!is_data_table) return(input$restore(data))

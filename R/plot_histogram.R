@@ -50,6 +50,8 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
   .check_parallel(parallel)
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
+  ## A misspelt name stops before any note (#251)
+  by <- .check_column(data, by, "by")
   ## Create ggplot objects for each page
   stats <- .stats_distribution(data, .col_meta(data, binary_as_factor = binary_as_factor), by, call = sys.call())
   pages <- .distributionPages(
