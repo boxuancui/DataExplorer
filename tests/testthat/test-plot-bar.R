@@ -87,3 +87,19 @@ test_that("duplicated and colliding names keep only the first column (current be
     data.frame(variable = factor(c("a.b", "a.b")), value = c("x", "y"), frequency = c(2L, 1L))
   )
 })
+
+test_that("`by` is kept even when it has more than `maxcat` categories (#223)", {
+  dt <- data.frame(id = sprintf("id%02d", 1:12), g = rep(c("u", "v"), 6), h = sprintf("h%02d", 1:12))
+  msg <- NULL
+  p <- withCallingHandlers(
+    plot_bar(dt, by = "id", maxcat = 5L),
+    message = function(m) {
+      msg <<- conditionMessage(m)
+      invokeRestart("muffleMessage")
+    }
+  )
+  ## Only the other features above `maxcat` are left out
+  expect_identical(msg, "1 columns ignored with more than 5 categories.\nh: 12 categories\n\n")
+  expect_identical(facet_names(p), list(page_1 = "g"))
+  expect_setequal(as.character(p[[1]]$data$id), dt$id)
+})

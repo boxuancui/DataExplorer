@@ -17,7 +17,7 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_bar
-#' @details If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function.
+#' @details If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function. The \code{by} feature is kept whatever its number of categories.
 #' @details Date and date-time features are not plotted as bars. See \link{plot_histogram}.
 #' @import data.table
 #' @import ggplot2
