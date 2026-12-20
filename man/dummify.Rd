@@ -14,7 +14,7 @@ dummify(data, maxcat = 50L, select = NULL)
 \item{select}{names of selected features to be dummified. Default is \code{NULL}.}
 }
 \value{
-dummified dataset (discrete features only) preserving original features. However, column order might be different.
+dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}.
 }
 \description{
 Data dummification is also known as one hot encoding or feature binarization. It turns each category to a distinct column with binary (numeric) values.

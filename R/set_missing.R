@@ -9,7 +9,7 @@
 #' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
 #' Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 #' When supplying a list of two values, only one numeric and one non-numeric is allowed.
-#' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class.
+#' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
 #' @import data.table
 #' @export
 #' @examples

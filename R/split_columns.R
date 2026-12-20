@@ -5,6 +5,7 @@
 #' @param binary_as_factor treat binary as categorical? Default is \code{FALSE}.
 #' @keywords split_columns
 #' @details Features with all missing values will be dropped from the output data, but will be counted towards the column count.
+#' @details A vector is treated as one column named \code{data}: it is returned as \code{discrete} or \code{continuous}, and the other is an empty vector of its type.
 #' @details The elements in the output list will have the same class as the input data.
 #' @details Column names are passed through \link{make.names}, e.g., \code{"a b"} becomes \code{"a.b"}.
 #' @return \code{discrete} all discrete features
