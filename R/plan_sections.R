@@ -36,8 +36,13 @@
 		if (is.null(binary_as_factor)) binary_as_factor <- eval(formals(get(fun, mode = "function"))[["binary_as_factor"]])
 		.cols(if (isTRUE(binary_as_factor)) .binary_as_discrete(meta) else meta, "continuous")
 	}
-	## Is there another feature than `by` among `features`?
-	besides <- function(features, by) any(features != by)
+	## Is there another feature than `by` among `features`, and can `by` be cut into groups? (Numbers and dates
+	## without any value cannot.)
+	besides <- function(features, by) {
+		x <- dt[[by]]
+		groupable <- is.null(x) || !((is.numeric(x) || .isDate(x)) && all(is.na(x)))
+		groupable && any(features != by)
+	}
 	is_date <- function(name) .isDate(dt[[name]]) && !all(is.na(dt[[name]]))
 	## Kinds of features, as the report has always counted them
 	dates <- .cols(meta, c("date", "datetime"))

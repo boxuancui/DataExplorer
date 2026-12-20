@@ -99,3 +99,12 @@ test_that("binary numbers do not count as continuous where the plot treats them 
   expect_false("plot_histogram" %in% ids)
   expect_true("plot_normal_qq" %in% ids)
 })
+
+test_that("nothing is broken down by a number or date without values", {
+  data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA))
+  for (y in c("y", "d")) {
+    ids <- vapply(.plan_sections(data, y, configure_report()), "[[", "", "id")
+    expect_false(any(c("plot_response_histogram", "plot_response_qq", "plot_response_boxplot", "plot_response_bar") %in% ids))
+    expect_true("plot_response_scatterplot" %in% ids)
+  }
+})
