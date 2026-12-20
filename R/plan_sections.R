@@ -63,8 +63,8 @@
 		if (!grepl("[.!?]$", reason)) reason <- paste0(reason, ".")
 		section(id, heading, 3L, fun, reason = paste0(reason, " Skipping ", skipping, "."))
 	}
-	## Is there another feature than `by` among `features`, and can `by` be cut into groups? (Numbers and dates
-	## without any value cannot.)
+	## Is there another feature than `by` among `features`, and can `by` be cut into groups or set an axis? (Numbers
+	## and dates without any value cannot: a scatterplot against a date without values cannot place its breaks.)
 	besides <- function(features, by) {
 		x <- dt[[by]]
 		groupable <- is.null(x) || !((is.numeric(x) || .isDate(x)) && all(is.na(x)))
@@ -170,14 +170,14 @@
 		}
 	}
 	if (has("plot_scatterplot")) {
-		## plot_scatterplot draws the continuous features other than `by` only (#220)
+		## plot_scatterplot draws the continuous features other than `by` only (#220), against a `by` with values
 		features <- continuous("plot_scatterplot")
-		if (has_y && any(features != response)) {
+		if (has_y && besides(features, response)) {
 			add_bivariate("plot_response_scatterplot", paste0("Scatterplot (by ", response, ")"), 4L, "plot_scatterplot",
 			              c(list(data = input, by = response), opts("plot_scatterplot", "by")))
 		}
 		by <- config[["plot_scatterplot"]][["by"]]
-		if (!is.null(by) && any(features != by) && !identical(response, by)) {
+		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
 			add_bivariate("plot_by_scatterplot", paste0("Scatterplot (by ", by, ")"), 4L, "plot_scatterplot",
 			              c(list(data = input), opts("plot_scatterplot")))
 		}

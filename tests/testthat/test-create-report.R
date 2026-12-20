@@ -266,3 +266,12 @@ test_that("create_report returns the report's path and needs no browser (#225)",
   )
   expect_identical(normalizePath(path), normalizePath(file.path(dir, "report.html")))
 })
+
+test_that("a date y without values does not stop the report", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = as.Date(NA))
+  m <- render_manifest(data, y = "y", config = list(plot_histogram = list(), plot_scatterplot = list()))
+  expect_length(m$errors, 0)
+  expect_false(any(grepl("plot_response_scatterplot", m$sections)))
+})
