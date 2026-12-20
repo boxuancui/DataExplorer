@@ -11,6 +11,7 @@
 #' @keywords group_category
 #' @return If \code{update} is set to \code{FALSE}, returns the categories that would be kept, in descending order of frequency (or of \code{measure}), with their count \code{cnt}, share \code{pct} and cumulative share \code{cum_pct}. A category is kept unless it lies wholly in the bottom \code{threshold} share, so the category that crosses the \code{1 - threshold} boundary is kept too, e.g., with counts of 85, 10 and 5 and \code{threshold = 0.2}, the first is returned. The output class will match the class of input data.
 #' If \code{update} is set to \code{TRUE}, updated data will be returned, and the output class will match the class of input data.
+#' A vector is treated as one column named \code{data}: the categories are returned as a data.frame, and updated data as a vector.
 #' @details If a continuous feature is passed to the argument \code{feature}, it will be force set to \link[base]{character}.
 #' @import data.table
 #' @export group_category
@@ -77,6 +78,6 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
     if (!is_data_table) return(input$restore(data))
   } else {
     output <- var[keep]
-    return(input$restore(output))
+    return(input$table(output))
   }
 }

@@ -306,3 +306,80 @@ test_that("reports render with column names that make.names would change (#222)"
   expect_identical(numeric_y$errors, character(0))
   expect_true("#### Boxplot (by a b)" %in% numeric_y$sections)
 })
+
+test_that("functions returning data give a vector back for a vector (#244)", {
+  v <- c(1, NA, 3)
+  expect_identical(suppressMessages(set_missing(v, 0)), c(1, 0, 3))
+  expect_identical(suppressMessages(set_missing(c(x = 1, y = NA), 0)), c(x = 1, y = 0))
+  expect_identical(update_columns(v, "data", as.character), c("1", NA, "3"))
+  expect_identical(update_columns(v, 1L, as.character), c("1", NA, "3"))
+  expect_identical(drop_columns(v, "data"), numeric(0))
+  expect_identical(suppressWarnings(drop_columns(v, "other")), v)
+  ch <- c("a", "a", "b", NA)
+  expect_identical(group_category(ch, "data", 0.5, update = TRUE), c("a", "a", "OTHER", "OTHER"))
+  ## A factor is collapsed into text, as a factor column is
+  expect_identical(group_category(factor(ch), "data", 0.5, update = TRUE), c("a", "a", "OTHER", "OTHER"))
+  expect_identical(
+    split_columns(v),
+    list(discrete = numeric(0), continuous = v, num_discrete = 0L, num_continuous = 1L, num_all_missing = 0L)
+  )
+  f <- factor(c("a", "b", "a"))
+  expect_identical(split_columns(f)[c("discrete", "continuous")], list(discrete = f, continuous = f[0L]))
+  ## One vector dummified gives several columns: a matrix, as model.matrix() gives
+  expect_identical(dummify(f), matrix(c(1L, 0L, 1L, 0L, 1L, 0L), ncol = 2L, dimnames = list(NULL, c("data_a", "data_b"))))
+  expect_identical(dummify(factor("a")), matrix(1L, dimnames = list(NULL, "data_a")))
+  ## Names are row names
+  expect_identical(rownames(dummify(c(x = "a", y = "b"))), c("x", "y"))
+  expect_warning(out <- dummify(v), "No discrete features found")
+  expect_identical(out, v)
+  ## Dates and date-times keep their class
+  d <- as.Date(c("2020-01-01", NA))
+  expect_identical(update_columns(d, "data", identity), d)
+  lt <- as.POSIXlt(c("2020-01-01 10:00:00", NA), tz = "UTC")
+  out <- expect_no_warning(update_columns(lt, "data", identity))
+  expect_s3_class(out, "POSIXlt")
+  expect_equal(as.POSIXct(out), as.POSIXct(lt))
+  ct <- as.POSIXct(c("2020-01-01 10:00:00", NA), tz = "America/Chicago")
+  expect_identical(update_columns(ct, "data", identity), ct)
+  ## Empty vectors and one-dimensional arrays
+  expect_identical(update_columns(numeric(0), "data", as.character), character(0))
+  expect_identical(split_columns(character(0))$discrete, character(0))
+  a <- array(c(1, NA, 3), 3L, dimnames = list(c("x", "y", "z")))
+  expect_identical(suppressMessages(set_missing(a, 0)), c(x = 1, y = 0, z = 3))
+  expect_identical(class(introduce(a)), "data.frame")
+})
+
+test_that("summaries keep the class of data frames, tibbles, data.tables and matrices (#244)", {
+  df <- data.frame(a = c(1, NA), b = c("u", "v"))
+  expect_identical(class(introduce(df)), "data.frame")
+  expect_identical(class(profile_missing(df)), "data.frame")
+  expect_s3_class(introduce(data.table::as.data.table(df)), "data.table")
+  expect_s3_class(introduce(as.matrix(df)), "data.table")
+  skip_if_not_installed("tibble")
+  expect_s3_class(introduce(tibble::as_tibble(df)), "tbl_df")
+  expect_s3_class(group_category(tibble::as_tibble(df), "b", 0.5), "tbl_df")
+})
+
+test_that("summaries of a vector are data frames (#244)", {
+  v <- c(1, NA, 3)
+  ## As for a data.frame of one column (which keeps data.table's internal pointer)
+  same <- function(x, y) expect_equal(x, y, ignore_attr = ".internal.selfref")
+  expect_identical(class(introduce(v)), "data.frame")
+  same(introduce(v), introduce(data.frame(data = v)))
+  same(profile_missing(v), profile_missing(data.frame(data = v)))
+  ch <- c("a", "a", "b", NA)
+  same(group_category(ch, "data", 0.5), group_category(data.frame(data = ch), "data", 0.5))
+  ## A POSIXlt vector is a list, but still one column (it used to give a broken POSIXlt)
+  lt <- as.POSIXlt(c("2020-01-01 10:00:00", NA), tz = "UTC")
+  same(expect_no_warning(profile_missing(lt)), profile_missing(data.frame(data = as.POSIXct(lt))))
+  same(expect_no_warning(introduce(lt)), introduce(data.frame(data = as.POSIXct(lt))))
+  expect_s3_class(expect_no_warning(plot_missing(lt)), "ggplot")
+})
+
+test_that("a list is a vector too: one list column, given back as a list (#244)", {
+  l <- list(a = 1, b = "x", c = NA)
+  expect_identical(update_columns(l, "data", identity), l)
+  expect_identical(drop_columns(l, "data"), l[0L])
+  expect_identical(profile_missing(l), as.data.frame(profile_missing(data.table::data.table(data = unname(l)))))
+  expect_identical(profile_missing(l)$num_missing, 1L)
+})

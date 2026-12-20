@@ -1,6 +1,6 @@
 #' Normalise input data
 #'
-#' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's class.
+#' Turn the input into a \link[data.table]{data.table} and remember how to give results back in the input's type.
 #' Every exported function that takes a data frame starts here (except plot_str, which also takes nested lists and
 #' dedupes their names itself), so they all accept and refuse the same inputs.
 #' @param data input data.
@@ -8,12 +8,23 @@
 #' Functions returning the data leave it \code{FALSE}, so the user's columns keep their type.
 #' @param vector_name name of the column a vector becomes.
 #' @param unique_names stop when column names are duplicated? See details.
-#' @return a list with \code{dt}, the input as a data.table (a copy, unless the input already is a data.table),
-#' and \code{restore}, a function setting the input's class on a result (the identity for data.table and matrix
-#' input: results of a matrix are data.tables, #227).
+#' @return a list with
+#' \itemize{
+#'   \item{dt: the input as a data.table (a copy, unless the input already is a data.table).}
+#'   \item{restore: a function giving the data back in the input's type: a data.table for a data.table or a matrix
+#'   (#227), the input's class for a data frame, and a vector for a vector (see details).}
+#'   \item{table: a function giving a summary (such as \code{introduce}'s) as a table: a data.table for a
+#'   data.table or a matrix, the input's class for a data frame, and a data.frame for anything else.}
+#' }
 #' @details A vector becomes one column named \code{data}, as \code{data.table()} names it after this argument;
 #' that is the name every exported function has always shown for vector input (plot_correlation and plot_prcomp
-#' have always called it \code{dt}).
+#' have always called it \code{dt}). A list is a vector too: one list column, whose elements are its values. A
+#' POSIXlt vector, which is a list of date-time components, is one column of POSIXct.
+#'
+#' Data from a vector comes back as a vector (#244): its one column, with the input's names, and as POSIXlt again
+#' for POSIXlt input. With no column left (\code{drop_columns}), it is an empty vector of the input's type; with
+#' several columns made from it (\code{dummify}), a matrix, as \code{model.matrix} gives, with the names as row
+#' names. A one-dimensional array (other than a table) is a vector, given back without its dim attribute.
 #'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
@@ -21,25 +32,51 @@
 #' @noRd
 #' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
-	if (is.data.table(data)) {
-		out <- list(dt = data, restore = identity)
+	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
+	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
+	if (is.data.table(data) || is.matrix(data)) {
+		## A matrix gives data.tables back (#227)
+		out <- list(dt = if (is.matrix(data)) data.table(data) else data, restore = identity, table = identity)
+	} else if (is.null(dim(data)) && !is.data.frame(data)) {
+		## A vector, including a list (one list column) and POSIXlt (a list, but one date-time per element)
+		dt <- data.table(if (inherits(data, "POSIXlt")) as.POSIXct(data) else data)
+		setnames(dt, vector_name)
+		out <- list(dt = dt, restore = function(x) .as_vector(x, data, vector_name), table = as.data.frame)
 	} else {
-		dt <- data.table(data)
-		if (is.null(dim(data)) && !is.list(data) && !identical(vector_name, "data")) setnames(dt, vector_name)
 		data_class <- class(data)
-		out <- list(
-			dt = dt,
-			restore = if (is.matrix(data)) identity else function(x) {
-				class(x) <- data_class
-				x
-			}
-		)
+		restore <- function(x) {
+			class(x) <- data_class
+			x
+		}
+		out <- list(dt = data.table(data), restore = restore, table = restore)
 	}
 	if (unique_names) {
 		dup <- unique(names(out$dt)[duplicated(names(out$dt))])
 		if (length(dup)) stop("Column names must be unique: ", paste(dup, collapse = ", "), call. = FALSE)
 	}
 	if (plottable) out$dt <- .plottable(out$dt)
+	out
+}
+
+#' Give data back as a vector
+#'
+#' See \code{.as_dt} (#244).
+#' @param x data.table made from \code{data}.
+#' @param data the input vector.
+#' @param name name of the column \code{data} became.
+#' @return the column \code{name} as a vector of the input's type, an empty vector of that type when \code{x} has no
+#' columns, or a matrix when \code{x} has other columns (with the input's names as row names).
+#' @noRd
+.as_vector <- function(x, data, name) {
+	if (ncol(x) == 0L) return(data[0L])
+	if (!identical(names(x), name)) {
+		out <- as.matrix(x)
+		if (!is.null(names(data)) && nrow(out) == length(data)) rownames(out) <- names(data)
+		return(out)
+	}
+	out <- x[[1L]]
+	if (inherits(data, "POSIXlt")) out <- as.POSIXlt(out)
+	if (!is.null(names(data)) && length(out) == length(data)) names(out) <- names(data)
 	out
 }
 
