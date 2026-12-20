@@ -21,6 +21,8 @@ snap_cases <- function(fun, cases) {
 ##   plot_bar: airquality, allna, single (no discrete features); iris with by = "Species" and dates/spaces with a discrete `by`
 ##     (data.table "type 'NULL'" error); `by` a continuous column; maxcat = 3 on diamonds (nothing left to plot)
 ##   plot_boxplot / plot_scatterplot: dates and binary as the continuous `by` ("Faceting variables must have at least one value")
+##   plot_boxplot: spaces with by = "a b", its only continuous column (the same error, #226; it plotted "a.b" against
+##     itself until #222)
 ##   plot_prcomp: airquality (missing values), and the datasets with no usable columns
 test_that("plot_intro is unchanged", {
   skip_unless_snapshot_platform()
@@ -91,7 +93,8 @@ xy_cases <- function(scale_arg) {
 
 test_that("plot_boxplot is unchanged", {
   skip_unless_snapshot_platform()
-  expect_snapshot_value(snap_cases("plot_boxplot", xy_cases("scale_y")), style = "json2")
+  cases <- xy_cases("scale_y")
+  expect_snapshot_value(snap_cases("plot_boxplot", cases[names(cases) != "spaces-by-continuous"]), style = "json2")
 })
 
 test_that("plot_scatterplot is unchanged", {

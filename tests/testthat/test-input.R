@@ -148,3 +148,103 @@ test_that("converting list and integer64 columns leaves a data.table argument as
   plain <- data.table::data.table(b = c(2, 1), g = c("x", "y"))
   expect_identical(.as_dt(plain, plottable = TRUE)$dt, plain)
 })
+
+## Column names that make.names would change
+odd_names <- function() {
+  data.frame(
+    "a b" = c(1.5, 2.5, 3, 4.5, 5, 6.5, 2, 3.5),
+    "c-d" = c("p", "q", "p", "q", "p", "q", "p", "p"),
+    "1x" = c(3, 1, 4, 1, 5, 9, 2, 6),
+    "e f" = c("u", "v", "w", "u", "v", "w", "u", "v"),
+    check.names = FALSE
+  )
+}
+
+test_that("plot_bar uses original column names in `by`, `with` and labels (#222)", {
+  pdf(NULL)
+  on.exit(dev.off())
+  d <- odd_names()
+  expect_identical(facet_names(plot_bar(d)), list(page_1 = c("c-d", "e f")))
+  by <- plot_bar(d, by = "c-d")
+  expect_identical(facet_names(by), list(page_1 = "e f"))
+  expect_identical(legend_levels(by[[1]]), c("p", "q"))
+  with <- plot_bar(d, with = "a b")
+  expect_identical(with[[1]]$labels$y, tools::toTitleCase("a b"))
+  expect_equal(sum(with[[1]]$data$frequency[with[[1]]$data$variable == "c-d"]), sum(d[["a b"]]))
+  ## Names make.names turns into the same name are different features
+  collide <- data.frame("a b" = c("x", "y", "x"), "a.b" = c("p", "p", "q"), check.names = FALSE)
+  bar_data <- as.data.frame(plot_bar(collide)[[1]]$data)[, c("variable", "value", "frequency")]
+  expect_identical(
+    bar_data,
+    data.frame(variable = factor(c("a b", "a b", "a.b", "a.b"), levels = c("a b", "a.b")), value = c("x", "y", "p", "q"), frequency = c(2L, 1L, 2L, 1L))
+  )
+})
+
+test_that("distribution plots use original column names (#222)", {
+  pdf(NULL)
+  on.exit(dev.off())
+  d <- odd_names()
+  expect_identical(facet_names(plot_histogram(d)), list(page_1 = c("a b", "1x")))
+  expect_identical(facet_names(plot_histogram(d, by = "a b")), list(page_1 = "1x"))
+  hist_by <- plot_histogram(d, by = "c-d")
+  expect_identical(facet_names(hist_by), list(page_1 = c("a b", "1x")))
+  expect_identical(legend_levels(hist_by[[1]]), c("p", "q"))
+  expect_identical(facet_names(plot_density(d, by = "c-d")), list(page_1 = c("a b", "1x")))
+  expect_identical(facet_names(plot_qq(d, by = "a b")), list(page_1 = "1x"))
+})
+
+test_that("plot_boxplot and plot_scatterplot use original column names in `by` (#222)", {
+  pdf(NULL)
+  on.exit(dev.off())
+  d <- odd_names()
+  ## `by` is not plotted against itself
+  expect_identical(facet_names(plot_boxplot(d, by = "a b")), list(page_1 = "1x"))
+  box <- plot_boxplot(d, by = "c-d")
+  expect_identical(facet_names(box), list(page_1 = c("a b", "1x")))
+  expect_identical(box[[1]]$labels$x, "c-d")
+  numbers <- d[, c("a b", "1x")]
+  scatter <- plot_scatterplot(numbers, by = "1x")
+  expect_identical(facet_names(scatter), list(page_1 = "a b"))
+  expect_identical(scatter[[1]]$labels$x, "1x")
+})
+
+test_that("dummify selects and keeps original column names (#222)", {
+  d <- odd_names()
+  dummies <- dummify(d, select = "c-d")
+  expect_identical(names(dummies), c("a b", "1x", "e f", "c.d_p", "c.d_q"))
+  expect_identical(dummies[["c.d_p"]], as.integer(d[["c-d"]] == "p"))
+  expect_warning(dummify(d, select = c("c-d", "1x")), "\t\\* 1x")
+  expect_identical(names(dummify(d, maxcat = 2L)), c("a b", "1x", "e f", "c.d_p", "c.d_q"))
+  ## split_columns keeps renaming its columns with make.names
+  split <- split_columns(d)
+  expect_identical(names(split$continuous), c("a.b", "X1x"))
+  expect_identical(names(split$discrete), c("c.d", "e.f"))
+})
+
+test_that("correlation and principal components label features with original names (#222)", {
+  pdf(NULL)
+  on.exit(dev.off())
+  d <- odd_names()
+  expect_identical(axis_labels(plot_correlation(d, type = "continuous"), "x"), c("a b", "1x"))
+  expect_true(all(c("a b", "1x", "c.d_p") %in% plot_prcomp(d)[[2]]$data$Feature))
+})
+
+test_that("reports render with column names that make.names would change (#222)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  d <- odd_names()
+  manifest <- render_manifest(d, y = "c-d", config = configure_report(
+    add_plot_prcomp = TRUE,
+    plot_bar_args = list(with = "a b"),
+    plot_boxplot_args = list(by = "1x"),
+    plot_scatterplot_args = list(by = "a b")
+  ))
+  expect_identical(manifest$errors, character(0))
+  expect_true(all(c(
+    "#### Histogram (by c-d)", "#### Bar Chart (by c-d)", "#### Bar Chart (with a b)", "#### Boxplot (by c-d)",
+    "#### Boxplot (by 1x)", "#### Scatterplot (by c-d)", "#### Scatterplot (by a b)"
+  ) %in% manifest$sections))
+  numeric_y <- render_manifest(d, y = "a b")
+  expect_identical(numeric_y$errors, character(0))
+  expect_true("#### Boxplot (by a b)" %in% numeric_y$sections)
+})

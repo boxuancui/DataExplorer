@@ -150,10 +150,11 @@
 #' @noRd
 .cols <- function(meta, kinds) meta$name[meta$kind %in% kinds]
 
-#' Select columns by kind, as split_columns returns them
+#' Select columns by kind
 #'
-#' Columns of the given kinds, with numeric columns after the others and names passed through
-#' \code{make.names}: the order and names split_columns has always used, which the plots show.
+#' Columns of the given kinds, with numeric columns after the others: the order split_columns has always used,
+#' which the plots show. Names are kept as they are, so they match \code{by}, \code{with} and \code{select}
+#' (#222); only split_columns passes them through \code{make.names}.
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param kinds kinds of columns to keep.
@@ -163,10 +164,7 @@
 .select_cols <- function(dt, meta, kinds) {
 	ind <- which(meta$kind %in% kinds)
 	is_num <- vapply(ind, function(j) is.numeric(dt[[j]]), TRUE)
-	out <- dt[, c(ind[!is_num], ind[is_num]), with = FALSE]
-	## Non-syntactic names are renamed (#222)
-	setnames(out, make.names(names(out)))
-	out
+	dt[, c(ind[!is_num], ind[is_num]), with = FALSE]
 }
 
 #' Dummify, keeping the numbers
