@@ -51,48 +51,15 @@ plot_bar <- function(data, with = NULL,
                      parallel = FALSE, plotly = FALSE) {
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
-  frequency <- measure <- variable <- value <- facet_value <- NULL
+  frequency <- variable <- value <- facet_value <- NULL
   ## Check if input is data.table
   if (!is.data.table(data)) data <- data.table(data)
-  ## Get discrete features (dates are plotted by plot_histogram instead)
+  ## Count categories of discrete features
   meta <- .col_meta(data, binary_as_factor = binary_as_factor)
-  discrete <- .drop_dates(.select_cols(data, meta, c("discrete", "date", "datetime")))
-  ## Split a date `by` feature into time periods
-  if (!is.null(by) && .isDate(data[[by]])) set(discrete, j = by, value = .groupBy(data[[by]]))
-  if (ncol(discrete) == 0) stop("No discrete features found!")
-  ## Drop features with categories greater than `maxcat`
-  n_cat <- .n_categories(discrete)
-  ind <- n_cat[which(n_cat > maxcat)]
-  if (length(ind)) {
-    message(length(ind), " columns ignored with more than ", maxcat, " categories.\n", paste0(names(ind), ": ", ind, " categories\n"))
-    drop_columns(discrete, names(ind))
-    if (length(discrete) == 0) stop("Note: All discrete features ignored! Nothing to plot!")
-  }
-  ## Aggregate feature categories
-  feature_names <- names(discrete)
-  if (is.null(with)) {
-    dt <- discrete[, list(frequency = .N), by = feature_names]
-  } else {
-    if (is.factor(data[[with]])) {
-      measure_var <- suppressWarnings(as.numeric(levels(data[[with]]))[data[[with]]])
-    } else if (is.character(data[[with]])) {
-      measure_var <- as.numeric(data[[with]])
-    } else {
-      measure_var <- data[[with]]
-    }
-    if (all(is.na(measure_var))) stop("Failed to convert `", with, "` to continuous!")
-    if (with %in% names(discrete)) drop_columns(discrete, with)
-    tmp_dt <- data.table(discrete, "measure" = measure_var)
-    dt <- tmp_dt[, list(frequency = sum(measure, na.rm = TRUE)), by = feature_names]
-  }
-  if (is.null(by)) {
-    dt_tmp <- suppressWarnings(melt.data.table(dt, measure.vars = feature_names))
-    dt2 <- dt_tmp[, list(frequency = sum(frequency)), by = list(variable, value)]
-  } else {
-    if (!(by %in% feature_names)) stop(paste0(by, " is not found as a discrete feature!"))
-    dt_tmp <- suppressWarnings(melt.data.table(dt, measure.vars = setdiff(feature_names, by)))
-    dt2 <- dt_tmp[, list(frequency = sum(frequency)), by = c("variable", "value", by)]
-  }
+  stats <- .with_notes(.stats_bar(data, meta, with, by, maxcat), sys.call())
+  feature_names <- stats$tables$features$feature
+  ## Label bars on a copy, leaving the statistics as they are
+  dt2 <- copy(stats$tables$counts)
   dt2[, facet_value := paste0(value, "___", variable)]
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {

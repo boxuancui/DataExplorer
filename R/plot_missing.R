@@ -41,7 +41,8 @@ plot_missing <- function(data,
   
   ## Declare variable first to pass R CMD check
   num_missing <- pct_missing <- Band <- NULL
-  ## Profile missing values
+  ## Profile missing values (through profile_missing, which keeps the input's class: vector input has always
+  ## failed here)
   missing_value <- data.table(profile_missing(data))
   if (missing_only) missing_value <- missing_value[num_missing > 0]
   ## Sort group based on value

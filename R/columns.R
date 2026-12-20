@@ -25,6 +25,8 @@
 #' Describe each column in one pass: its kind, missing values and distinct values.
 #' @param dt input data.table.
 #' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
+#' @param unique count distinct values? Skipping that pass is much faster on large character columns;
+#' \code{n_unique}, \code{binary} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
 #' @return a data.table with one row per column, in input order:
 #' \itemize{
 #'   \item{name: original column name}
@@ -38,12 +40,18 @@
 #' }
 #' @noRd
 #' @import data.table
-.col_meta <- function(dt, binary_as_factor = FALSE) {
+.col_meta <- function(dt, binary_as_factor = FALSE, unique = TRUE) {
+	if (binary_as_factor && !unique) stop("`binary_as_factor` needs `unique = TRUE`.")
+	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
-		u <- unique(x)
 		n_missing <- sum(is.na(x))
-		n_unique <- length(u) - (NA %in% u)
+		n_unique <- if (count_unique) {
+			u <- base::unique(x)
+			length(u) - (NA %in% u)
+		} else {
+			NA_integer_
+		}
 		kind <- if (n_missing == n_rows) {
 			"all_missing"
 		} else if (inherits(x, "Date")) {
@@ -115,4 +123,40 @@
 .drop_dates <- function(dt) {
 	if (!is.data.table(dt)) dt <- data.table(dt)
 	dt[, setdiff(names(dt), names(dt)[vapply(dt, .isDate, TRUE)]), with = FALSE]
+}
+
+#' Does dropping dates change the data?
+#'
+#' \code{TRUE} when \code{.drop_dates} would change \code{dt}: it has date or date-time columns (including
+#' all-missing ones, which \code{.col_meta} calls "all_missing"), or duplicated names.
+#' @param dt input data.table.
+#' @noRd
+.has_dates <- function(dt) anyDuplicated(names(dt)) > 0 || any(vapply(dt, .isDate, TRUE))
+
+#' Drop date columns, keeping column metadata in step
+#'
+#' \code{.drop_dates}, with the metadata of what is left. When there are no dates and no duplicated names,
+#' the data and metadata are returned as they are, so metadata is not computed twice.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @return a list with \code{dt} and \code{meta}.
+#' @noRd
+.drop_dates_meta <- function(dt, meta) {
+	if (!.has_dates(dt)) return(list(dt = dt, meta = meta))
+	dt <- .drop_dates(dt)
+	list(dt = dt, meta = .col_meta(dt))
+}
+
+#' Treat binary numbers as discrete
+#'
+#' Relabel numeric columns with at most two distinct values as discrete, giving the kinds
+#' \code{.col_meta(dt, binary_as_factor = TRUE)} gives, from metadata computed without it.
+#' @param meta output of \code{.col_meta}.
+#' @return a modified copy of \code{meta}.
+#' @noRd
+#' @import data.table
+.binary_as_discrete <- function(meta) {
+	meta <- copy(meta)
+	set(meta, i = which(meta$kind == "continuous" & meta$n_unique <= 2L), j = "kind", value = "discrete")
+	meta
 }

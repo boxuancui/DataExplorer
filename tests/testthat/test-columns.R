@@ -179,3 +179,50 @@ test_that("group_category with update = FALSE does not modify a data.table argum
   group_category(dt, "fct", 0.2)
   expect_identical(dt, before)
 })
+
+test_that(".drop_dates_meta drops dates by name and keeps metadata in step", {
+  dt <- data.table::data.table(a = c(1, 2), d = as.Date("2020-01-01") + 0:1, g = c("x", "y"))
+  meta <- .col_meta(dt)
+  out <- .drop_dates_meta(dt, meta)
+  expect_identical(names(out$dt), c("a", "g"))
+  expect_identical(out$meta, .col_meta(out$dt))
+  ## Nothing to drop: the same data and metadata
+  no_dates <- dt[, c("a", "g")]
+  out <- .drop_dates_meta(no_dates, .col_meta(no_dates))
+  expect_identical(out$dt, no_dates)
+  expect_identical(out$meta, .col_meta(no_dates))
+  ## A duplicated name keeps its first column, as .drop_dates does (#227)
+  dup <- data.table::data.table(a = c(1, 2), a = c("x", "y"), check.names = FALSE)
+  out <- .drop_dates_meta(dup, .col_meta(dup))
+  expect_identical(names(out$dt), "a")
+  expect_identical(out$meta$kind, "continuous")
+})
+
+test_that(".binary_as_discrete gives the kinds .col_meta gives with binary_as_factor", {
+  dt <- data.table::as.data.table(columns_fixture())
+  meta <- .col_meta(dt)
+  expect_identical(.binary_as_discrete(meta), .col_meta(dt, binary_as_factor = TRUE))
+  ## The input is not modified, and applying it twice changes nothing
+  expect_identical(meta, .col_meta(dt))
+  expect_identical(.binary_as_discrete(.binary_as_discrete(meta)), .binary_as_discrete(meta))
+})
+
+test_that(".col_meta(unique = FALSE) skips distinct values and keeps kinds and missing counts", {
+  dt <- data.table::as.data.table(columns_fixture())
+  full <- .col_meta(dt)
+  fast <- .col_meta(dt, unique = FALSE)
+  expect_identical(names(fast), names(full))
+  expect_identical(fast[, c("name", "kind", "n_missing")], full[, c("name", "kind", "n_missing")])
+  expect_identical(fast$n_unique, rep(NA_integer_, ncol(dt)))
+  expect_identical(fast$binary, rep(NA, ncol(dt)))
+  expect_identical(fast$constant, rep(NA, ncol(dt)))
+  ## binary_as_factor needs distinct values
+  expect_error(.col_meta(dt, binary_as_factor = TRUE, unique = FALSE), "binary_as_factor")
+})
+
+test_that(".has_dates sees dates, all-missing dates and duplicated names", {
+  expect_false(.has_dates(data.table::data.table(a = 1, b = "x")))
+  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date("2020-01-01"))))
+  expect_true(.has_dates(data.table::data.table(a = 1, d = as.Date(NA))))
+  expect_true(.has_dates(data.table::data.table(a = 1, a = 2, check.names = FALSE)))
+})

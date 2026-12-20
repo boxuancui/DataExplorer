@@ -41,38 +41,15 @@ plot_prcomp <- function(data,
                         parallel = FALSE, plotly = FALSE) {
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
-  pc <- pct <- cum_pct <- Feature <- variable <- value <- NULL
+  pc <- pct <- cum_pct <- Feature <- value <- NULL
   ## Set data to data.table and leave dates out
   data <- .drop_dates(data)
-  if (ncol(data) == 0) stop("No continuous or discrete features found!")
-  ## Dummify data
-  dt <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
-  zv_search <- sapply(dt, function(x) length(unique(x)) == 1)
-  if (any(zv_search)) {
-    warning("The following features are dropped due to zero variance:\n",
-            paste0("\t* ", names(zv_search)[which(zv_search)], "\n"))
-    drop_columns(dt, which(zv_search))
-  }
-  prcomp_args_list <- list("x" = dt, "retx" = FALSE)
   ## Analyze principal components
-  pca <- tryCatch(
-    do.call("prcomp", c(prcomp_args_list, prcomp_args)),
-    error = function(e) {
-      message(e$message)
-      if (grepl("missing", e$message)) stop("\nConsider passing `na.omit(data)` as input.")
-    }
-  )
-  
-  ## Calcualte principal components standard deviation
-  var_exp <- pca$sdev ^ 2
-  pc_var <- data.table(
-    "pc" = paste0("PC", seq_along(pca$sdev)),
-    "var" = var_exp,
-    "pct" = var_exp / sum(var_exp),
-    "cum_pct" = cumsum(var_exp) / sum(var_exp)
-  )
-  min_cum_pct <- min(pc_var$cum_pct)
-  pc_var2 <- pc_var[cum_pct <= max(variance_cap, min_cum_pct)]
+  stats <- .with_notes(.stats_prcomp(data, .col_meta(data), maxcat, prcomp_args, variance_cap), sys.call())
+  pc_var <- stats$tables$variance
+  rotation_dt <- stats$tables$rotation
+  ## Components kept under variance_cap (the ones in rotation_dt)
+  pc_var2 <- pc_var[pc_var$kept, !"kept"]
   ## Create explained variance plot
   varexp_plot <- ggplot(pc_var2, aes(x = reorder(pc, pct), y = pct)) +
     geom_bar(stat = "identity") +
@@ -83,10 +60,6 @@ plot_prcomp <- function(data,
   varexp_plot <- varexp_plot +
     do.call("geom_label", c(geom_label_args_list, geom_label_args))
   ## Format rotation data
-  rotation_dt <- data.table(
-    "Feature" = rownames(pca$rotation),
-    data.table(pca$rotation)[, seq.int(nrow(pc_var2)), with = FALSE]
-  )
   melt_rotation_dt <- melt.data.table(rotation_dt, id.vars = "Feature")
   ## Create list of ggplot objects
   pages <- .paginate(paste0("PC", seq_len(ncol(rotation_dt) - 1L)), nrow, ncol, function(features) {

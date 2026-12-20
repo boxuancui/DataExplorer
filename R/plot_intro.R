@@ -21,7 +21,8 @@
 plot_intro <- function(data, geom_label_args = list(), title = NULL, ggtheme = theme_gray(), theme_config = list(), plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   id <- dimension <- variable <- value <- NULL
-  ## Get intro data
+  ## Get intro data (through introduce, which keeps the input's class: vector input other than numbers has always
+  ## failed here)
   intro <- introduce(data)
   memory_usage <- intro[["memory_usage"]]
   class(memory_usage) <- "object_size"

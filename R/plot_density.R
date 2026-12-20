@@ -47,8 +47,9 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
   ## Check if input is data.table
   if (!is.data.table(data)) data <- data.table(data)
   ## Create ggplot objects for each page
+  stats <- .stats_distribution(data, .col_meta(data), by, binary_as_factor)
   pages <- .distributionPages(
-    data = data, by = by, binary_as_factor = binary_as_factor, scale_x = scale_x,
+    groups = stats$tables$groups, scale_x = scale_x,
     nrow = nrow, ncol = ncol,
     FUN = function(page) {
       if (is.null(by)) {

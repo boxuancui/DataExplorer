@@ -25,49 +25,18 @@
 
 #' Create distribution pages
 #'
-#' Melt continuous and date features and lay them out in pages for distribution plots.
-#' Numbers, dates and date-times are kept on separate pages so each page has one type of x axis.
-#' @param data input data.table.
-#' @param by feature name to be broken down by, or \code{NULL}.
-#' @param binary_as_factor treat binary as categorical?
+#' Lay the melted groups of \code{.stats_distribution} out in pages for distribution plots.
+#' Each group (numbers, dates, date-times) has its own pages, so each page has one type of x axis.
+#' @param groups the \code{groups} table of \code{.stats_distribution}.
 #' @param scale_x scale of x axis for continuous features.
 #' @param nrow number of rows per page.
 #' @param ncol number of columns per page.
 #' @param FUN function to create a ggplot object from the melted data of one page.
 #' @return a list containing \code{plots} and \code{layout} for \code{.present_pages}.
 #' @noRd
-#' @import data.table
 #' @import ggplot2
-.distributionPages <- function(data, by, binary_as_factor, scale_x, nrow, ncol, FUN) {
-	variable <- NULL
-	meta <- .col_meta(data, binary_as_factor = binary_as_factor)
-	continuous <- .select_cols(data, meta, "continuous")
-	## Dates are selected by name, as they always have been (a duplicated name gives its first column, #227)
-	discrete <- .select_cols(data, meta, c("discrete", "date", "datetime"))
-	dates <- discrete[, names(discrete)[vapply(discrete, .isDate, TRUE)], with = FALSE]
-	if (ncol(continuous) == 0 && ncol(dates) == 0) stop("No continuous or date features found!")
-	## Group features by type: numbers, dates, date-times
-	date_type <- vapply(dates, function(x) if (inherits(x, "Date")) "date" else "datetime", "")
-	groups <- c(
-		list(continuous),
-		lapply(unique(date_type), function(type) dates[, names(date_type)[date_type == type], with = FALSE])
-	)
-	groups <- Filter(function(features) ncol(features) > 0, groups)
-	## Melt each group
-	if (is.null(by)) {
-		melted <- lapply(groups, function(features) suppressWarnings(melt.data.table(features, measure.vars = names(features))))
-	} else {
-		by_feature <- data[[by]]
-		if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
-		by_f <- .groupBy(by_feature)
-		melted <- lapply(groups, function(features) {
-			suppressWarnings(melt.data.table(data.table(features, "by_f" = by_f), id.vars = "by_f"))[variable != by]
-		})
-		melted <- Filter(function(dt) nrow(dt) > 0, melted)
-		if (length(melted) == 0) stop("No continuous or date features found!")
-	}
-	## Create pages
-	pages <- lapply(melted, function(dt) {
+.distributionPages <- function(groups, scale_x, nrow, ncol, FUN) {
+	pages <- lapply(unname(groups), function(dt) {
 		value <- dt[["value"]]
 		x_scale <- if (inherits(value, "Date")) {
 			scale_x_date()
