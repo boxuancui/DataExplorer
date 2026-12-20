@@ -29,7 +29,8 @@
 	## Split a date `by` feature into time periods
 	if (!is.null(by) && .isDate(dt[[by]])) set(discrete, j = by, value = .groupBy(dt[[by]]))
 	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "bar", notes)
-	## Drop features with categories greater than `maxcat`, except `by` (#223)
+	## Drop features with categories greater than `maxcat`, except `by` (#223).
+	## The report planner has a twin of this rule, .bar_draws() in plan_sections.R: change them together.
 	n_cat <- .n_categories(discrete)
 	ind <- n_cat[which(n_cat > maxcat & !(names(n_cat) %in% by))]
 	if (length(ind)) {

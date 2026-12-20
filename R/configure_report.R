@@ -29,7 +29,9 @@
 #' @param global_theme_config global setting for \link[ggplot2]{theme}. Default is \code{list()}.
 #' @keywords configure_report
 #' @details Arguments given in \code{*_args} are added to that function's defaults, replacing defaults of the same name:
-#' \code{plot_str_args = list(fontSize = 20)} keeps \code{type = "diagonal"}. To drop a default, set it to \code{NULL}.
+#' \code{plot_str_args = list(fontSize = 20)} keeps \code{type = "diagonal"}. Nested lists, such as \code{cor_args} in
+#' \code{plot_correlation_args} and \code{margin} in \code{plot_str_args}, are merged the same way:
+#' \code{plot_str_args = list(margin = list(left = 100))} keeps \code{right = 250}. To drop a default, set it to \code{NULL}.
 #' @note Individual settings will overwrite global settings. For example: if \code{plot_intro_args} has \code{ggtheme} set to \code{theme_light()} while \code{global_ggtheme} is set to \code{theme_gray()}, \code{theme_light()} will be used.
 #' @note When setting global themes using \code{global_ggtheme}, please pass an unevaluated call to the theme function, e.g., \code{quote(theme_light())}.
 #' @export

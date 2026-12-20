@@ -103,3 +103,10 @@ test_that("`*_args` are added to the defaults instead of replacing them (#224)",
   ## A default can still be changed
   expect_identical(configure_report(plot_qq_args = list(sampled_rows = 50L))$plot_qq$sampled_rows, 50L)
 })
+
+test_that("nested `*_args` lists are merged too (#224)", {
+  config <- configure_report(plot_str_args = list(margin = list(left = 100)),
+                             plot_correlation_args = list(cor_args = list(method = "spearman")))
+  expect_identical(config$plot_str$margin, list(left = 100, right = 250))
+  expect_identical(config$plot_correlation$cor_args, list(use = "pairwise.complete.obs", method = "spearman"))
+})
