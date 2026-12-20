@@ -16,3 +16,18 @@ test_that("test return object", {
   expect_equal(names(scatterplot_list2), c("page_1", "page_2", "page_3", "page_4"))
   expect_true(all(vapply(scatterplot_list2, is_ggplot, TRUE)))
 })
+
+test_that("only continuous features are plotted, on continuous axes (#220)", {
+  expect_message(p <- plot_scatterplot(iris, by = "Sepal.Length"),
+                 "1 columns ignored as not continuous.\nSpecies: discrete\n", fixed = TRUE)
+  expect_type(p[[1]]$data$value, "double")
+  expect_equal(as.character(unique(p[[1]]$data$variable)), c("Sepal.Width", "Petal.Length", "Petal.Width"))
+  b <- ggplot2::ggplot_build(p[[1]])
+  expect_true(all(vapply(b$layout$panel_scales_y, function(s) inherits(s, "ScaleContinuous"), TRUE)))
+  ## Dates and all-missing columns are not continuous either; a discrete `by` is kept
+  d <- data.frame(x = 1:4, y = c(2, 4, 1, 3), g = c("a", "b", "a", "b"), when = as.Date("2025-01-01") + 0:3, na = NA)
+  expect_message(p2 <- plot_scatterplot(d, by = "g"),
+                 "2 columns ignored as not continuous.\nwhen: date\nna: all missing\n", fixed = TRUE)
+  expect_equal(as.character(unique(p2[[1]]$data$variable)), c("x", "y"))
+  expect_type(p2[[1]]$data$value, "double")
+})

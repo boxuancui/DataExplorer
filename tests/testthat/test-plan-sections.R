@@ -215,3 +215,10 @@ test_that(".nothing_to_analyse follows the rules of plot_correlation and plot_pr
   expect_error(suppressWarnings(plot_correlation(data.frame(id = id), cor_args = list(use = "pairwise.complete.obs"))))
 })
 
+
+test_that("scatterplots need a continuous feature other than `by` (#220)", {
+  plan <- .plan_sections(data.frame(y = 1:5, g = letters[1:5]), "y", configure_report())
+  expect_false("plot_response_scatterplot" %in% vapply(plan, `[[`, "", "id"))
+  plan2 <- .plan_sections(iris, "Species", configure_report())
+  expect_true("plot_response_scatterplot" %in% vapply(plan2, `[[`, "", "id"))
+})

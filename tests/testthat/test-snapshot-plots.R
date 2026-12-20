@@ -23,6 +23,8 @@ snap_cases <- function(fun, cases) {
 ##   plot_boxplot / plot_scatterplot: dates and binary as the continuous `by` ("Faceting variables must have at least one value")
 ##   plot_boxplot: spaces with by = "a b", its only continuous column (the same error, #226; it plotted "a.b" against
 ##     itself until #222)
+##   plot_scatterplot: spaces with by = "a b", its only continuous column (nothing left to plot since #220, which no
+##     longer plots the discrete g as text)
 ##   plot_prcomp: airquality (missing values), and the datasets with no usable columns
 test_that("plot_intro is unchanged", {
   skip_unless_snapshot_platform()
@@ -99,7 +101,8 @@ test_that("plot_boxplot is unchanged", {
 
 test_that("plot_scatterplot is unchanged", {
   skip_unless_snapshot_platform()
-  expect_snapshot_value(snap_cases("plot_scatterplot", xy_cases("scale_x")), style = "json2")
+  cases <- xy_cases("scale_x")
+  expect_snapshot_value(snap_cases("plot_scatterplot", cases[names(cases) != "spaces-by-continuous"]), style = "json2")
 })
 
 test_that("plot_qq is unchanged", {

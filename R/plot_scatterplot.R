@@ -1,6 +1,7 @@
 #' Create scatterplot for all features
 #'
 #' This function creates scatterplot for all features fixing on a selected feature.
+#' Only continuous features are plotted against it; other features (discrete, dates and all missing) are ignored with a message.
 #' @param data input data
 #' @param by feature name to be fixed at
 #' @param sampled_rows number of rows to sample if data has too many rows. Default is all rows, which means do not sample.
@@ -60,13 +61,24 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
                              parallel = FALSE, plotly = FALSE) {
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
-  variable <- NULL
+  variable <- kind <- name <- NULL
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
-  ## Create plot function
-  dt <- suppressWarnings(melt.data.table(data, id.vars = by))
+  ## Plot continuous features only: melting any other column with them turned every value into text (#220)
+  meta <- .col_meta(data)
+  ignored <- meta[kind != "continuous" & name != by]
+  if (nrow(ignored)) {
+    kind_label <- c(discrete = "discrete", date = "date", datetime = "date-time", all_missing = "all missing")
+    .with_notes(.stats_note(paste0(c(
+      nrow(ignored), " columns ignored as not continuous.\n",
+      paste0(ignored$name, ": ", kind_label[ignored$kind], "\n")
+    ), collapse = "")), sys.call())
+  }
+  ## A `by` that is not a column is left to melt, which stops as it always has
+  keep <- intersect(c(by, setdiff(.cols(meta, "continuous"), by)), names(data))
+  dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by))
   feature_names <- unique(dt[["variable"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {

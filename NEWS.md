@@ -21,6 +21,7 @@
 * [#237](https://github.com/boxuancui/DataExplorer/issues/237): `plot_missing()` accepts a vector, as `profile_missing()` and `plot_intro()` do, and plots it as one feature named `data`, instead of failing with "Column `feature` not found in `.data`".
 * [#229](https://github.com/boxuancui/DataExplorer/issues/229): In `plot_missing()`, features whose missing share is above the largest `group` bound now get the last band, instead of an `NA` band, e.g., 75% missing is "Bad" with `group = list(Good = 0.05, Bad = 0.5)`.
 * [#230](https://github.com/boxuancui/DataExplorer/issues/230): `plot_str()` keeps names containing a colon, at any level: a column named `a:b` is shown as `a:b (int)` instead of `a (b)`.
+* [#220](https://github.com/boxuancui/DataExplorer/issues/220): `plot_scatterplot()` plots only continuous features against `by`. Before, a single non-numeric column turned every value into text, so every panel had a discrete axis with one tick per value, sorted alphabetically (as in `create_report()` with `y` on mixed data). Other features are ignored with a message in the style of `plot_bar()`, e.g., "1 columns ignored as not continuous." followed by "Species: discrete". Reports leave out a scatterplot with no continuous feature other than `by`.
 
 # DataExplorer 0.10.0
 ## Enhancements

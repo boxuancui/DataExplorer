@@ -168,12 +168,14 @@
 		}
 	}
 	if (has("plot_scatterplot")) {
-		if (has_y) {
+		## plot_scatterplot draws the continuous features other than `by` only (#220)
+		features <- continuous("plot_scatterplot")
+		if (has_y && any(features != response)) {
 			add_bivariate("plot_response_scatterplot", paste0("Scatterplot (by ", response, ")"), 4L, "plot_scatterplot",
 			              c(list(data = input, by = response), opts("plot_scatterplot", "by")))
 		}
 		by <- config[["plot_scatterplot"]][["by"]]
-		if (!is.null(by) && !identical(response, by)) {
+		if (!is.null(by) && any(features != by) && !identical(response, by)) {
 			add_bivariate("plot_by_scatterplot", paste0("Scatterplot (by ", by, ")"), 4L, "plot_scatterplot",
 			              c(list(data = input), opts("plot_scatterplot")))
 		}
