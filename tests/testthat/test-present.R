@@ -21,15 +21,8 @@ test_that(".paginate builds one page per group of features", {
   expect_true(all(vapply(out$plots, is_ggplot, TRUE)))
 })
 
-test_that(".paginate builds one empty page for no features", {
-  seen <- list()
-  out <- .paginate(character(0), 3L, 3L, function(f) {
-    seen[[length(seen) + 1L]] <<- f
-    ggplot()
-  })
-  expect_identical(seen, list(character(0)))
-  expect_identical(out$layout, list("Page 1" = integer(0)))
-  expect_length(out$plots, 1L)
+test_that(".paginate refuses no features: callers say why nothing is left (#226)", {
+  expect_error(.paginate(character(0), 3L, 3L, function(f) ggplot()), "no features to lay out", fixed = TRUE)
 })
 
 test_that(".present_single adds the title and theme and returns the plot invisibly", {

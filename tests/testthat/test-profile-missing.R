@@ -18,3 +18,11 @@ test_that("test data.frame return object", {
 test_that("test return object name", {
 	expect_equal(names(profile_missing(airquality)), c("feature", "num_missing", "pct_missing"))
 })
+
+test_that("profile_missing gives a vector the profile of one column named data (#237)", {
+  out <- profile_missing(c(1, NA, 3))
+  expect_s3_class(out, "data.frame")
+  expect_identical(out, profile_missing(data.frame(data = c(1, NA, 3))))
+  expect_identical(as.character(out$feature), "data")
+  expect_identical(out$num_missing, 1L)
+})

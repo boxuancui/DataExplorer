@@ -90,3 +90,15 @@ test_that("`by` is kept even when it has more than `maxcat` categories (#223)", 
   expect_identical(facet_names(p), list(page_1 = "g"))
   expect_setequal(as.character(p[[1]]$data$id), dt$id)
 })
+
+test_that("`by` never fills a page by itself, and nothing left besides it gives a clear error (#226)", {
+  p <- plot_bar(diamonds[1:200, ], by = "cut", nrow = 1L, ncol = 1L)
+  expect_named(p, c("page_1", "page_2"))
+  expect_identical(lapply(p, function(pg) unique(as.character(pg$data$variable))), list(page_1 = "color", page_2 = "clarity"))
+  ## `by` used to take a facet slot with nothing drawn in it: two features by cut on 1 x 2 pages were 2 pages
+  p2 <- plot_bar(diamonds[1:200, ], by = "cut", nrow = 1L, ncol = 2L)
+  expect_named(p2, "page_1")
+  expect_identical(unique(as.character(p2[[1]]$data$variable)), c("color", "clarity"))
+  expect_error(plot_bar(iris, by = "Species"),
+               "No features left to plot after removing `Species`", fixed = TRUE, class = "dataexplorer_skip")
+})

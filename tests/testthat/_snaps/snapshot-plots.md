@@ -8251,7 +8251,7 @@
         "names": {
           "type": "character",
           "attributes": {},
-          "value": ["iris-by-continuous", "airquality-by-continuous", "diamonds-by-continuous", "mtcars-by-continuous", "spaces-by-continuous", "dates-by-date", "iris-by-discrete", "diamonds-by-discrete", "iris-log10", "iris-paging", "iris-styled"]
+          "value": ["iris-by-continuous", "airquality-by-continuous", "diamonds-by-continuous", "mtcars-by-continuous", "dates-by-date", "iris-by-discrete", "diamonds-by-discrete", "iris-log10", "iris-paging", "iris-styled"]
         }
       },
       "value": [
@@ -8299,7 +8299,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "567536466f6c1cd8c165d34f98190564"]
+                      "value": ["GeomPoint", "450", "4.3 5.1 5.8 6.4 7.9 5.84333", "0.1 1.5 2.7 3.6 6.9 2.67156", "3", "-1 -1 -1 -1 -1 -1", "1", "1", "a1f3aaef878bb3bb0223c7f95ab75d52"]
                     }
                   ]
                 },
@@ -8312,7 +8312,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4", "1 1 1 2", "1 2 3 1", "Sepal.Width Petal.Length Petal.Width Species", "1 1 1 1", "1 2 3 4", "1 2 3 4"]
+                  "value": ["1 2 3", "1 1 1", "1 2 3", "Sepal.Width Petal.Length Petal.Width", "1 1 1", "1 2 3", "1 2 3"]
                 },
                 {
                   "type": "character",
@@ -8323,7 +8323,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["Sepal.Width Petal.Length Petal.Width Species", "1 2 3 4"]
+                  "value": ["Sepal.Width Petal.Length Petal.Width", "1 2 3"]
                 },
                 {
                   "type": "character",
@@ -8479,7 +8479,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "18000", "326 2804 2878 2982 3099 2626.34", "1 5 39 96 237 54.9181", "9", "1 316.75 452 629 644 432.304", "1", "1", "028c248d03688e4699ef1bf2e1ae0295"]
+                      "value": ["GeomPoint", "12000", "326 2804 2878 2982 3099 2626.34", "0.2 3.56 5.78 57 70 22.4882", "6", "-1 -1 -1 -1 -1 -1", "1", "1", "62bbea5aa5d3d8890aef5a3eb05d21a4"]
                     }
                   ]
                 },
@@ -8492,7 +8492,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4 5 6 7 8 9", "1 1 1 2 2 2 3 3 3", "1 2 3 1 2 3 1 2 3", "carat cut color clarity depth table x y z", "1 1 1 1 1 1 1 1 1", "1 2 3 4 5 6 7 8 9", "1 2 3 4 5 6 7 8 9"]
+                  "value": ["1 2 3 4 5 6", "1 1 1 2 2 2", "1 2 3 1 2 3", "carat depth table x y z", "1 1 1 1 1 1", "1 2 3 4 5 6", "1 2 3 4 5 6"]
                 },
                 {
                   "type": "character",
@@ -8503,7 +8503,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["carat cut color clarity depth table x y z", "1 2 3 4 5 6 7 8 9"]
+                  "value": ["carat depth table x y z", "1 2 3 4 5 6"]
                 },
                 {
                   "type": "character",
@@ -8734,100 +8734,10 @@
                         "names": {
                           "type": "character",
                           "attributes": {},
-                          "value": ["geom", "x", "y", "PANEL", "group", "fill", "colour"]
-                        }
-                      },
-                      "value": ["GeomPoint", "-0.626454 0.183643 -0.835629 1.59528 0.329508 -0.820468 0.487429 0.738325 0.575781 -0.305388", "1 2 1 2 1 2 1 2 1 2", "1 1 1 1 1 1 1 1 1 1", "1 2 1 2 1 2 1 2 1 2", "NA NA NA NA NA NA NA NA NA NA", "black black black black black black black black black black"]
-                    }
-                  ]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
-                    }
-                  },
-                  "value": ["1", "1", "1", "g", "1", "1", "1"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["variable", "COORD"]
-                    }
-                  },
-                  "value": ["g", "1"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {},
-                  "value": ["ScaleContinuousPosition"]
-                },
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["x", "x.sec", "y.sec", "y", "title", "caption", "alt"]
-                    }
-                  },
-                  "value": ["a b", "", "", "value", "", "", ""]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "list",
-          "attributes": {
-            "names": {
-              "type": "character",
-              "attributes": {},
-              "value": ["page_1"]
-            }
-          },
-          "value": [
-            {
-              "type": "list",
-              "attributes": {
-                "names": {
-                  "type": "character",
-                  "attributes": {},
-                  "value": ["style", "layers", "panels", "strips", "x_scale", "labels"]
-                }
-              },
-              "value": [
-                {
-                  "type": "character",
-                  "attributes": {
-                    "names": {
-                      "type": "character",
-                      "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
-                    }
-                  },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
-                },
-                {
-                  "type": "list",
-                  "attributes": {},
-                  "value": [
-                    {
-                      "type": "character",
-                      "attributes": {
-                        "names": {
-                          "type": "character",
-                          "attributes": {},
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "1800", "20089 20163.8 20238.5 20313.2 20388 20238.5", "1 2 7 75.25 300 53.26", "6", "1 159 321 336 338 246.667", "1", "1", "3363f0313fcdbefaa5c81969d6c733ee"]
+                      "value": ["GeomPoint", "300", "20089 20163.8 20238.5 20313.2 20388 20238.5", "0 4 8 12 16 7.92667", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "2e74a519d4f1e5897e7e74870202c5dc"]
                     }
                   ]
                 },
@@ -8840,7 +8750,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4 5 6", "1 1 1 2 2 2", "1 2 3 1 2 3", "amount plan month ts ts_ny empty_date", "1 1 1 1 1 1", "1 2 3 4 5 6", "1 2 3 4 5 6"]
+                  "value": ["1", "1", "1", "amount", "1", "1", "1"]
                 },
                 {
                   "type": "character",
@@ -8851,7 +8761,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["amount plan month ts ts_ny empty_date", "1 2 3 4 5 6"]
+                  "value": ["amount", "1"]
                 },
                 {
                   "type": "character",
@@ -9007,7 +8917,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "18000", "1 3 4 5 5 3.7665", "1 13 51 125 365 74.4156", "9", "1 1312 1904 2488 2777 1770.53", "1", "1", "009b0d7dcd261eff986df07e11bd572c"]
+                      "value": ["GeomPoint", "14000", "1 3 4 5 5 3.7665", "0.2 3.6775 5.95 61.3 3099 394.467", "7", "1 3 4 5 5 3.7665", "1", "1", "789c027b7cec501c44428f2d744fcc32"]
                     }
                   ]
                 },
@@ -9020,7 +8930,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4 5 6 7 8 9", "1 1 1 2 2 2 3 3 3", "1 2 3 1 2 3 1 2 3", "carat color clarity depth table price x y z", "1 1 1 1 1 1 1 1 1", "1 2 3 4 5 6 7 8 9", "1 2 3 4 5 6 7 8 9"]
+                  "value": ["1 2 3 4 5 6 7", "1 1 1 2 2 2 3", "1 2 3 1 2 3 1", "carat depth table price x y z", "1 1 1 1 1 1 1", "1 2 3 4 5 6 7", "1 2 3 4 5 6 7"]
                 },
                 {
                   "type": "character",
@@ -9031,7 +8941,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["carat color clarity depth table price x y z", "1 2 3 4 5 6 7 8 9"]
+                  "value": ["carat depth table price x y z", "1 2 3 4 5 6 7"]
                 },
                 {
                   "type": "character",
@@ -9097,7 +9007,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "0.633468 0.70757 0.763428 0.80618 0.897627 0.762357", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "96a0addb62dd88f9f93e11ddb3746443"]
+                      "value": ["GeomPoint", "450", "0.633468 0.70757 0.763428 0.80618 0.897627 0.762357", "0.1 1.5 2.7 3.6 6.9 2.67156", "3", "-1 -1 -1 -1 -1 -1", "1", "1", "e0fdaaf55b49282961aefba022b4fe39"]
                     }
                   ]
                 },
@@ -9110,7 +9020,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4", "1 1 1 2", "1 2 3 1", "Sepal.Width Petal.Length Petal.Width Species", "1 1 1 1", "1 2 3 4", "1 2 3 4"]
+                  "value": ["1 2 3", "1 1 1", "1 2 3", "Sepal.Width Petal.Length Petal.Width", "1 1 1", "1 2 3", "1 2 3"]
                 },
                 {
                   "type": "character",
@@ -9121,7 +9031,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["Sepal.Width Petal.Length Petal.Width Species", "1 2 3 4"]
+                  "value": ["Sepal.Width Petal.Length Petal.Width", "1 2 3"]
                 },
                 {
                   "type": "character",
@@ -9187,7 +9097,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 7 12 21 43 14.8833", "2", "1 16 21 33 55 23.37", "1", "1", "a57c9bfa35392a16f20975d96226f305"]
+                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 2.7 3.2 4.4 6.9 3.40767", "2", "-1 -1 -1 -1 -1 -1", "1", "1", "1748192aeb4f914511716cf60836295f"]
                     }
                   ]
                 },
@@ -9265,7 +9175,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "300", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 2 3 10 22 5.99667", "2", "1 10 22.5 24 25 16.9967", "1", "1", "07f63cb31929613324d1b3fd7e7ec71d"]
+                      "value": ["GeomPoint", "150", "4.3 5.1 5.8 6.4 7.9 5.84333", "0.1 0.3 1.3 1.8 2.5 1.19933", "1", "-1 -1 -1 -1 -1 -1", "1", "1", "824ad6e2cff5cc790328e66395c64a4d"]
                     }
                   ]
                 },
@@ -9278,7 +9188,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2", "1 1", "1 2", "Petal.Width Species", "1 1", "1 2", "1 2"]
+                  "value": ["1", "1", "1", "Petal.Width", "1", "1", "1"]
                 },
                 {
                   "type": "character",
@@ -9289,7 +9199,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["Petal.Width Species", "1 2"]
+                  "value": ["Petal.Width", "1"]
                 },
                 {
                   "type": "character",
@@ -9355,7 +9265,7 @@
                           "value": ["geom", "nrow", "x", "y", "PANEL", "group", "fill", "colour", "md5"]
                         }
                       },
-                      "value": ["GeomPoint", "600", "4.3 5.1 5.8 6.4 7.9 5.84333", "1 3 8 15 43 10.44", "4", "1 14 29 63.25 66 34.2683", "1", "1", "567536466f6c1cd8c165d34f98190564"]
+                      "value": ["GeomPoint", "450", "4.3 5.1 5.8 6.4 7.9 5.84333", "0.1 1.5 2.7 3.6 6.9 2.67156", "3", "-1 -1 -1 -1 -1 -1", "1", "1", "a1f3aaef878bb3bb0223c7f95ab75d52"]
                     }
                   ]
                 },
@@ -9368,7 +9278,7 @@
                       "value": ["PANEL", "ROW", "COL", "variable", "SCALE_X", "SCALE_Y", "COORD"]
                     }
                   },
-                  "value": ["1 2 3 4", "1 1 1 2", "1 2 3 1", "Sepal.Width Petal.Length Petal.Width Species", "1 1 1 1", "1 2 3 4", "1 2 3 4"]
+                  "value": ["1 2 3", "1 1 1", "1 2 3", "Sepal.Width Petal.Length Petal.Width", "1 1 1", "1 2 3", "1 2 3"]
                 },
                 {
                   "type": "character",
@@ -9379,7 +9289,7 @@
                       "value": ["variable", "COORD"]
                     }
                   },
-                  "value": ["Sepal.Width Petal.Length Petal.Width Species", "1 2 3 4"]
+                  "value": ["Sepal.Width Petal.Length Petal.Width", "1 2 3"]
                 },
                 {
                   "type": "character",

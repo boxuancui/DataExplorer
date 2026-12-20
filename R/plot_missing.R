@@ -2,7 +2,7 @@
 #'
 #' This function returns and plots frequency of missing values for each feature.
 #' @param data input data
-#' @param group missing profile band taking a list of group name and group upper bounds. Default is \code{list("Good" = 0.05, "OK" = 0.4, "Bad" = 0.8, "Remove" = 1)}.
+#' @param group missing profile band taking a list of group name and group upper bounds; features above the largest bound get the last band. Default is \code{list("Good" = 0.05, "OK" = 0.4, "Bad" = 0.8, "Remove" = 1)}.
 #' @param group_color bar color list for each of the group. Default is \code{list("Good" = "#1B9E77", "OK" = "#E6AB02", "Bad" = "#D95F02", "Remove" = "#E41A1C")}.
 #' @param missing_only plot features with missing values only? Default is \code{FALSE}.
 #' @param geom_label_args a list of other arguments to \link[ggplot2]{geom_label}
@@ -41,18 +41,20 @@ plot_missing <- function(data,
   
   ## Declare variable first to pass R CMD check
   num_missing <- pct_missing <- Band <- NULL
-  ## Profile missing values (through profile_missing, which keeps the input's class: vector input has always
-  ## failed here)
-  missing_value <- data.table(profile_missing(data))
+  ## Profile missing values as profile_missing does, but keep the data.table: restoring the input's class turned
+  ## the profile of a vector into a vector (#237)
+  input <- .as_dt(data)
+  missing_value <- .stats_missing(input$dt, .col_meta(input$dt, unique = FALSE))$tables$profile
   if (missing_only) missing_value <- missing_value[num_missing > 0]
   ## Sort group based on value
   group <- group[sort.list(unlist(group))]
+  ## Each band runs from the previous upper bound to its own; the last band also takes everything above its bound,
+  ## so no feature is left without a band (#229)
+  n_group <- length(group)
   invisible(lapply(seq_along(group), function(i) {
-    if (i == 1) {
-      missing_value[pct_missing <= group[[i]], Band := names(group)[i]]
-    } else {
-      missing_value[pct_missing > group[[i-1]] & pct_missing <= group[[i]], Band := names(group)[i]]
-    }
+    lower <- if (i == 1) -Inf else group[[i - 1]]
+    upper <- if (i == n_group) Inf else group[[i]]
+    missing_value[pct_missing > lower & pct_missing <= upper, Band := names(group)[i]]
   }))
   
   ## Determine ordinal levels from group supplied

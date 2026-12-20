@@ -55,6 +55,7 @@ invisibly return the named list of ggplot objects
 }
 \description{
 This function creates scatterplot for all features fixing on a selected feature.
+Only continuous features are plotted against it; other features (discrete, dates and all missing) are ignored with a message.
 }
 \examples{
 plot_scatterplot(iris, by = "Species")

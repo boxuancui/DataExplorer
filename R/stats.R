@@ -88,6 +88,17 @@ print.de_stats <- function(x, ...) {
 	stop(errorCondition(message, class = "dataexplorer_skip", call = call, section = section, notes = notes))
 }
 
+#' Skip a section with nothing left besides \code{by}
+#'
+#' \code{.stats_skip} with the message plot functions give when \code{by} was the only feature they could plot
+#' (#226).
+#' @param by name of the \code{by} feature.
+#' @inheritParams .stats_skip
+#' @noRd
+.stats_skip_by <- function(by, call = NULL, section = NA_character_, notes = character()) {
+	.stats_skip(paste0("No features left to plot after removing `", by, "`"), call, section, notes)
+}
+
 #' Statistics, or why they were skipped
 #'
 #' Evaluate statistics; when the section is skipped, return statistics that say why, with the notes recorded

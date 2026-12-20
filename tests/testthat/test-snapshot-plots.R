@@ -19,11 +19,14 @@ snap_cases <- function(fun, cases) {
 
 ## Combinations left out because they error on today's code:
 ##   plot_bar: airquality, allna, single (no discrete features); iris with by = "Species" and dates/spaces with a discrete `by`
-##     (data.table "type 'NULL'" error); `by` a continuous column; maxcat = 3 on diamonds (nothing left to plot)
-##   plot_boxplot / plot_scatterplot: dates and binary as the continuous `by` ("Faceting variables must have at least one value")
-##   plot_boxplot: spaces with by = "a b", its only continuous column (the same error, #226; it plotted "a.b" against
-##     itself until #222)
+##     (their only discrete feature: "No features left to plot after removing `Species`", #226); `by` a continuous column;
+##     maxcat = 3 on diamonds (nothing left to plot)
+##   plot_boxplot / plot_scatterplot: dates as the continuous `by`, and binary for plot_boxplot ("No features left to
+##     plot after removing `amount`", #226)
+##   plot_boxplot / plot_scatterplot: spaces with by = "a b", its only continuous column (the same error, #226; boxplot
+##     plotted "a.b" against itself until #222, and scatterplot the discrete g as text until #220)
 ##   plot_prcomp: airquality (missing values), and the datasets with no usable columns
+## The #226 errors are pinned by tests of plot_bar, plot_boxplot and plot_scatterplot.
 test_that("plot_intro is unchanged", {
   skip_unless_snapshot_platform()
   expect_snapshot_value(snap_cases("plot_intro", c(each(), list(styled = with_style("iris")))), style = "json2")
@@ -99,7 +102,8 @@ test_that("plot_boxplot is unchanged", {
 
 test_that("plot_scatterplot is unchanged", {
   skip_unless_snapshot_platform()
-  expect_snapshot_value(snap_cases("plot_scatterplot", xy_cases("scale_x")), style = "json2")
+  cases <- xy_cases("scale_x")
+  expect_snapshot_value(snap_cases("plot_scatterplot", cases[names(cases) != "spaces-by-continuous"]), style = "json2")
 })
 
 test_that("plot_qq is unchanged", {
