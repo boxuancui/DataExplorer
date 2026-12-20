@@ -12,6 +12,7 @@
 * [#224](https://github.com/boxuancui/DataExplorer/issues/224): `configure_report()` works when called as `DataExplorer::configure_report()` and with variables as arguments, e.g., from inside a function.
 * [#224](https://github.com/boxuancui/DataExplorer/issues/224): Arguments given in `configure_report()`'s `*_args` are now added to the defaults instead of replacing them, e.g., `plot_str_args = list(fontSize = 20)` keeps `type = "diagonal"`.
 * [#225](https://github.com/boxuancui/DataExplorer/issues/225): `create_report()` returns the report's path (invisibly) and opens it in a browser only in interactive sessions, so it no longer fails where there is no browser.
+* [#221](https://github.com/boxuancui/DataExplorer/issues/221): `group_category()` no longer groups the dominant category: a category is grouped only when it lies wholly in the bottom `threshold` share, e.g., with counts of 85, 10 and 5 and `threshold = 0.2`, only the last two are grouped. With `update = FALSE` it no longer converts the feature of a data.table argument to character, and a missing value in `measure` no longer returns zero rows.
 
 # DataExplorer 0.10.0
 ## Enhancements
