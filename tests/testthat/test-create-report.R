@@ -268,9 +268,9 @@ test_that("create_report returns the report's path and needs no browser (#225)",
 })
 
 test_that("a date y without values does not stop the report", {
-  set.seed(1)
   skip_on_cran()
   skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
   data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = as.Date(NA))
   m <- render_manifest(data, y = "y", config = list(plot_histogram = list(), plot_scatterplot = list()))
   expect_length(m$errors, 0)

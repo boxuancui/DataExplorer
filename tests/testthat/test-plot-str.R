@@ -10,9 +10,9 @@ test_that("test nested levels", {
 })
 
 test_that("test returned object is valid json", {
-  set.seed(1)
   skip_on_cran()
   skip_if_not_installed("jsonlite")
+  set.seed(1)
   obj <- list(lm(rnorm(5) ~ letters[1:5]), list(iris), list(list(list("a" = 1L))))
   obj_output <- plot_str(obj, print_network = FALSE)
   expect_true(jsonlite::validate(jsonlite::toJSON(obj_output)))
