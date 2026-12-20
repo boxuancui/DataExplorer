@@ -328,6 +328,8 @@ test_that("functions returning data give a vector back for a vector (#244)", {
   ## One vector dummified gives several columns: a matrix, as model.matrix() gives
   expect_identical(dummify(f), matrix(c(1L, 0L, 1L, 0L, 1L, 0L), ncol = 2L, dimnames = list(NULL, c("data_a", "data_b"))))
   expect_identical(dummify(factor("a")), matrix(1L, dimnames = list(NULL, "data_a")))
+  ## Names are row names
+  expect_identical(rownames(dummify(c(x = "a", y = "b"))), c("x", "y"))
   expect_warning(out <- dummify(v), "No discrete features found")
   expect_identical(out, v)
   ## Dates and date-times keep their class
@@ -337,6 +339,25 @@ test_that("functions returning data give a vector back for a vector (#244)", {
   out <- expect_no_warning(update_columns(lt, "data", identity))
   expect_s3_class(out, "POSIXlt")
   expect_equal(as.POSIXct(out), as.POSIXct(lt))
+  ct <- as.POSIXct(c("2020-01-01 10:00:00", NA), tz = "America/Chicago")
+  expect_identical(update_columns(ct, "data", identity), ct)
+  ## Empty vectors and one-dimensional arrays
+  expect_identical(update_columns(numeric(0), "data", as.character), character(0))
+  expect_identical(split_columns(character(0))$discrete, character(0))
+  a <- array(c(1, NA, 3), 3L, dimnames = list(c("x", "y", "z")))
+  expect_identical(suppressMessages(set_missing(a, 0)), c(x = 1, y = 0, z = 3))
+  expect_identical(class(introduce(a)), "data.frame")
+})
+
+test_that("summaries keep the class of data frames, tibbles, data.tables and matrices (#244)", {
+  df <- data.frame(a = c(1, NA), b = c("u", "v"))
+  expect_identical(class(introduce(df)), "data.frame")
+  expect_identical(class(profile_missing(df)), "data.frame")
+  expect_s3_class(introduce(data.table::as.data.table(df)), "data.table")
+  expect_s3_class(introduce(as.matrix(df)), "data.table")
+  skip_if_not_installed("tibble")
+  expect_s3_class(introduce(tibble::as_tibble(df)), "tbl_df")
+  expect_s3_class(group_category(tibble::as_tibble(df), "b", 0.5), "tbl_df")
 })
 
 test_that("summaries of a vector are data frames (#244)", {

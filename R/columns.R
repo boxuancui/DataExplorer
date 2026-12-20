@@ -23,7 +23,8 @@
 #'
 #' Data from a vector comes back as a vector (#244): its one column, with the input's names, and as POSIXlt again
 #' for POSIXlt input. With no column left (\code{drop_columns}), it is an empty vector of the input's type; with
-#' several columns made from it (\code{dummify}), a matrix, as \code{model.matrix} gives.
+#' several columns made from it (\code{dummify}), a matrix, as \code{model.matrix} gives, with the names as row
+#' names. A one-dimensional array (other than a table) is a vector, given back without its dim attribute.
 #'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
@@ -31,6 +32,8 @@
 #' @noRd
 #' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
+	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
+	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
 	if (is.data.table(data) || is.matrix(data)) {
 		## A matrix gives data.tables back (#227)
 		out <- list(dt = if (is.matrix(data)) data.table(data) else data, restore = identity, table = identity)
@@ -62,11 +65,15 @@
 #' @param data the input vector.
 #' @param name name of the column \code{data} became.
 #' @return the column \code{name} as a vector of the input's type, an empty vector of that type when \code{x} has no
-#' columns, or a matrix when \code{x} has other columns.
+#' columns, or a matrix when \code{x} has other columns (with the input's names as row names).
 #' @noRd
 .as_vector <- function(x, data, name) {
 	if (ncol(x) == 0L) return(data[0L])
-	if (!identical(names(x), name)) return(as.matrix(x))
+	if (!identical(names(x), name)) {
+		out <- as.matrix(x)
+		if (!is.null(names(data)) && nrow(out) == length(data)) rownames(out) <- names(data)
+		return(out)
+	}
 	out <- x[[1L]]
 	if (inherits(data, "POSIXlt")) out <- as.POSIXlt(out)
 	if (!is.null(names(data)) && length(out) == length(data)) names(out) <- names(data)
