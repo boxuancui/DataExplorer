@@ -14,7 +14,7 @@ render_manifest <- function(data, ..., env = parent.frame()) {
   list(
     sections = sections,
     notes = grep("^## ", md, value = TRUE),
-    errors = grep("^## (Warning|Error)|Error in", md, value = TRUE),
+    errors = grep("^## (Warning|Error)( in |:)", md, value = TRUE),
     plotly = sum(lengths(regmatches(html, gregexpr('class="plotly html-widget', html, fixed = TRUE))))
   )
 }

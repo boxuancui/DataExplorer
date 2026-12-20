@@ -26,10 +26,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -115,10 +115,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -204,10 +204,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -293,10 +293,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -382,10 +382,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -471,10 +471,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -560,10 +560,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -649,10 +649,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -738,10 +738,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -827,10 +827,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+              "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
             },
             {
               "type": "list",
@@ -931,10 +931,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1020,10 +1020,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1109,10 +1109,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1198,10 +1198,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1287,10 +1287,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1376,10 +1376,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1465,10 +1465,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1554,10 +1554,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1643,10 +1643,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1732,10 +1732,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1821,10 +1821,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1910,10 +1910,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordFlip", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -1999,10 +1999,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+              "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
             },
             {
               "type": "list",
@@ -2113,10 +2113,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2203,10 +2203,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2293,10 +2293,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2383,10 +2383,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2473,10 +2473,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2563,10 +2563,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2653,10 +2653,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2743,10 +2743,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2833,10 +2833,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -2923,10 +2923,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3013,10 +3013,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3103,10 +3103,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3181,10 +3181,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3271,10 +3271,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -3376,10 +3376,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3466,10 +3466,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3556,10 +3556,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3646,10 +3646,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3736,10 +3736,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3814,10 +3814,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3892,10 +3892,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -3982,10 +3982,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4072,10 +4072,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4162,10 +4162,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4252,10 +4252,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4342,10 +4342,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4432,10 +4432,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4510,10 +4510,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4588,10 +4588,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4678,10 +4678,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4756,10 +4756,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4834,10 +4834,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -4924,10 +4924,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5014,10 +5014,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5104,10 +5104,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5182,10 +5182,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5272,10 +5272,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordCartesian", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -5377,10 +5377,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5467,10 +5467,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5557,10 +5557,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5647,10 +5647,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5725,10 +5725,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5803,10 +5803,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5893,10 +5893,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -5983,10 +5983,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6073,10 +6073,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6163,10 +6163,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6253,10 +6253,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6343,10 +6343,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6421,10 +6421,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6499,10 +6499,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6589,10 +6589,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6667,10 +6667,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6745,10 +6745,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6835,10 +6835,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -6925,10 +6925,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7015,10 +7015,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7093,10 +7093,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7183,10 +7183,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordCartesian", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -7288,10 +7288,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7378,10 +7378,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7468,10 +7468,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7558,10 +7558,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7648,10 +7648,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7738,10 +7738,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7828,10 +7828,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -7918,10 +7918,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8008,10 +8008,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8086,10 +8086,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8176,10 +8176,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -8281,10 +8281,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8371,10 +8371,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8461,10 +8461,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8551,10 +8551,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8629,10 +8629,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8719,10 +8719,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8809,10 +8809,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8899,10 +8899,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -8989,10 +8989,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9079,10 +9079,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9157,10 +9157,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9247,10 +9247,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -9352,10 +9352,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9453,10 +9453,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9554,10 +9554,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9655,10 +9655,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9744,10 +9744,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9845,10 +9845,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -9946,10 +9946,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10047,10 +10047,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10148,10 +10148,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10249,10 +10249,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10350,10 +10350,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10451,10 +10451,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10552,10 +10552,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10653,10 +10653,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10742,10 +10742,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordCartesian", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -10843,10 +10843,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordCartesian", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -10949,10 +10949,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11038,10 +11038,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11127,10 +11127,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11205,10 +11205,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11294,10 +11294,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11383,10 +11383,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11472,10 +11472,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11561,10 +11561,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11650,10 +11650,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11739,10 +11739,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11828,10 +11828,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -11917,10 +11917,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
+              "value": ["CoordCartesian", "bottom", "#EBEBEBFF", "ggplot2::element_blank"]
             },
             {
               "type": "list",
@@ -12006,10 +12006,10 @@
                 "names": {
                   "type": "character",
                   "attributes": {},
-                  "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                  "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                 }
               },
-              "value": ["CoordCartesian", "TRUE", "none", "white", "ggplot2::element_rect"]
+              "value": ["CoordCartesian", "none", "white", "ggplot2::element_rect"]
             },
             {
               "type": "list",
@@ -12120,10 +12120,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12209,10 +12209,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12299,10 +12299,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12388,10 +12388,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12466,10 +12466,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12556,10 +12556,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12645,10 +12645,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12735,10 +12735,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12824,10 +12824,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -12914,10 +12914,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13003,10 +13003,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13093,10 +13093,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13182,10 +13182,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13272,10 +13272,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13361,10 +13361,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "right", "#EBEBEBFF", "ggplot2::element_blank"]
+                  "value": ["CoordFlip", "right", "#EBEBEBFF", "ggplot2::element_blank"]
                 },
                 {
                   "type": "list",
@@ -13451,10 +13451,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",
@@ -13540,10 +13540,10 @@
                     "names": {
                       "type": "character",
                       "attributes": {},
-                      "value": ["coord", "theme_complete", "legend_position", "panel_background_fill", "panel_border_class"]
+                      "value": ["coord", "legend_position", "panel_background_fill", "panel_border_class"]
                     }
                   },
-                  "value": ["CoordFlip", "TRUE", "none", "white", "ggplot2::element_rect"]
+                  "value": ["CoordFlip", "none", "white", "ggplot2::element_rect"]
                 },
                 {
                   "type": "list",

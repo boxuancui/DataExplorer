@@ -56,7 +56,7 @@ test_that("report 6: airquality with plotly", {
   m <- render_manifest(airquality, y = "Ozone", plotly = TRUE, config = airquality_config,
                        report_title = "6/7: Test plotly")
   expect_length(m$errors, 0)
-  expect_gt(m$plotly, 0)
+  expect_identical(m$plotly, 8L)
   expect_snapshot_value(m$sections, style = "json2")
 })
 
@@ -68,7 +68,7 @@ test_that("a plotly report with QQ plots renders (#239)", {
                        report_title = "Test plotly QQ plots")
   expect_length(m$errors, 0)
   expect_true(all(c("#### QQ Plot", "#### QQ Plot (by Ozone)") %in% m$sections))
-  expect_gt(m$plotly, 0)
+  expect_identical(m$plotly, 2L)
 })
 
 test_that("report 7: default iris", {
@@ -268,6 +268,7 @@ test_that("create_report returns the report's path and needs no browser (#225)",
 })
 
 test_that("a date y without values does not stop the report", {
+  set.seed(1)
   skip_on_cran()
   skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
   data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = as.Date(NA))

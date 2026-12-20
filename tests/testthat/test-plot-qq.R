@@ -1,4 +1,5 @@
 test_that("test return object", {
+	set.seed(1)
 	df <- data.frame(replicate(8, rnorm(10)))
 	plot_list <- plot_qq(df, nrow = 2L, ncol = 2L)
 	expect_type(plot_list, "list")

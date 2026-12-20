@@ -64,7 +64,6 @@ fingerprint <- function(p) {
     ## One named vector for coord, theme and legend (keeps the snapshot compact)
     style = c(
       coord = class(b$layout$coord)[1L],
-      theme_complete = as.character(isTRUE(attr(p$theme, "complete"))),
       legend_position = snap_value(legend_pos),
       panel_background_fill = snap_value(bg$fill),
       panel_border_class = class(border)[1L]
