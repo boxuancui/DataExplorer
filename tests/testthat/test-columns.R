@@ -173,7 +173,6 @@ test_that("no exported function modifies a data.table argument unless documented
 })
 
 test_that("group_category with update = FALSE does not modify a data.table argument", {
-  skip("bug #221")
   dt <- mutation_fixture()
   before <- data.table::copy(dt)
   group_category(dt, "fct", 0.2)

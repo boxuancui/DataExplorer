@@ -9,7 +9,7 @@ update_columns(data, ind, what)
 \arguments{
 \item{data}{input data}
 
-\item{ind}{a vector of either names or column positions of the variables to be dropped.}
+\item{ind}{a vector of either names or column positions of the variables to be updated. Names or positions that are not columns of \code{data} give an error.}
 
 \item{what}{either a function or a non-empty character string naming the function to be called. See \link[base]{do.call}.}
 }
