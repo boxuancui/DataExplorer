@@ -60,6 +60,17 @@ test_that("report 6: airquality with plotly", {
   expect_snapshot_value(m$sections, style = "json2")
 })
 
+test_that("a plotly report with QQ plots renders (#239)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  skip_if_not_installed("plotly")
+  m <- render_manifest(airquality, y = "Ozone", plotly = TRUE, config = list(plot_qq = list()),
+                       report_title = "Test plotly QQ plots")
+  expect_length(m$errors, 0)
+  expect_true(all(c("#### QQ Plot", "#### QQ Plot (by Ozone)") %in% m$sections))
+  expect_gt(m$plotly, 0)
+})
+
 test_that("report 7: default iris", {
   skip_on_cran()
   skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
