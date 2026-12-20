@@ -23,7 +23,7 @@
 
 update_columns <- function(data, ind, what) {
   ## Set data to data.table (data.table input is changed in place)
-  input <- .as_dt(data)
+  input <- .as_dt(data, unique_names = FALSE)
   is_data_table <- is.data.table(data)
   data <- input$dt
   ## Transform columns
