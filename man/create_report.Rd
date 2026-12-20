@@ -35,6 +35,9 @@ create_report(
 
 \item{\dots}{other arguments to be passed to \link[rmarkdown]{render}.}
 }
+\value{
+The path of the report, invisibly. In interactive sessions, the report is also opened in a browser.
+}
 \description{
 This function creates a data profiling report.
 }
