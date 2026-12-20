@@ -139,6 +139,6 @@ test_that("`by` and `with` must be one column name, in every function taking the
     check(c("n", "m"), one)
     ## A factor naming a column works
     ok <- if (fun %in% c("bar_by", "bar_with")) factor(if (fun == "bar_by") "g" else "n") else factor("n")
-    expect_no_error(suppressMessages(funs[[fun]](ok)))
+    expect_no_error(suppressWarnings(suppressMessages(funs[[fun]](ok))))
   }
 })
