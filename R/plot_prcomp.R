@@ -42,10 +42,10 @@ plot_prcomp <- function(data,
   .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   pc <- pct <- cum_pct <- Feature <- value <- NULL
-  ## Set data to data.table and leave dates out
-  data <- .drop_dates(.as_dt(data, plottable = TRUE, vector_name = "dt")$dt)
-  ## Analyze principal components
-  stats <- .with_notes(.stats_prcomp(data, .col_meta(data), maxcat, prcomp_args, variance_cap), sys.call())
+  ## Set data to data.table
+  data <- .as_dt(data, plottable = TRUE, vector_name = "dt")$dt
+  ## Analyze principal components (dates are left out there)
+  stats <- .with_notes(.stats_prcomp(data, maxcat, prcomp_args, variance_cap, call = sys.call()), sys.call())
   pc_var <- stats$tables$variance
   rotation_dt <- stats$tables$rotation
   ## Components kept under variance_cap (the ones in rotation_dt)

@@ -102,13 +102,23 @@ test_that("binary numbers do not count as continuous where the plot treats them 
   expect_true("plot_normal_qq" %in% ids)
 })
 
-test_that("nothing is broken down by a number or date without values", {
-  data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA))
-  for (y in c("y", "d")) {
+test_that("nothing is broken down by, or plotted against, a number or date without values", {
+  data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA),
+                     t = as.POSIXct(NA))
+  for (y in c("y", "d", "t")) {
     ids <- vapply(.plan_sections(data, y, configure_report()), "[[", "", "id")
-    expect_false(any(c("plot_response_histogram", "plot_response_qq", "plot_response_boxplot", "plot_response_bar") %in% ids))
-    expect_true("plot_response_scatterplot" %in% ids)
+    expect_false(any(c("plot_response_histogram", "plot_response_qq", "plot_response_boxplot", "plot_response_bar",
+                       "plot_response_scatterplot") %in% ids))
+    ## The same goes for a configured `by`: a scatterplot against a date without values cannot set its axis
+    config <- configure_report(plot_scatterplot_args = list(by = y), plot_boxplot_args = list(by = y),
+                               plot_qq_args = list(by = y))
+    ids <- vapply(.plan_sections(data, NULL, config), "[[", "", "id")
+    expect_false(any(c("plot_by_scatterplot", "plot_by_boxplot", "plot_by_qq") %in% ids))
   }
+  ## A discrete y without values is one group, and still plotted against
+  data$s <- NA_character_
+  ids <- vapply(.plan_sections(data, "s", configure_report()), "[[", "", "id")
+  expect_true(all(c("plot_response_boxplot", "plot_response_scatterplot") %in% ids))
 })
 
 test_that("bar charts and principal components need a feature within `maxcat` (#223)", {

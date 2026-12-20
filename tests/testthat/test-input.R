@@ -157,16 +157,13 @@ test_that("matrices are treated as data.tables (#227)", {
   expect_identical(names(dummify(chr)), c("p_x", "p_y", "q_x", "q_y"))
 })
 
-test_that("duplicated column names stop every function that takes data (#227)", {
+test_that("duplicated column names stop every function that selects columns by name (#227)", {
   dup <- data.frame(a = 1:4, b = c("x", "y", "x", "y"), a = c(2, 3, 5, 4), check.names = FALSE)
   calls <- list(
     introduce = function(d) introduce(d),
     profile_missing = function(d) profile_missing(d),
     split_columns = function(d) split_columns(d),
     dummify = function(d) dummify(d),
-    drop_columns = function(d) drop_columns(d, "b"),
-    set_missing = function(d) set_missing(d, 0L),
-    update_columns = function(d) update_columns(d, "b", as.factor),
     group_category = function(d) group_category(d, "b", 0.2),
     plot_intro = function(d) plot_intro(d),
     plot_missing = function(d) plot_missing(d),
@@ -185,6 +182,10 @@ test_that("duplicated column names stop every function that takes data (#227)", 
     expect_identical(message_of(calls[[fun]](dup)), "Column names must be unique: a", label = fun)
     expect_identical(message_of(calls[[fun]](data.table::as.data.table(dup))), "Column names must be unique: a", label = fun)
   }
+  ## drop_columns, update_columns and set_missing work by position or in place, so they repair such data
+  expect_identical(names(drop_columns(dup, 3L)), c("a", "b"))
+  expect_identical(names(update_columns(dup, 2L, as.factor)), c("a", "b", "a"))
+  expect_identical(names(suppressMessages(set_missing(dup, 0L))), c("a", "b", "a"))
   ## Every duplicated name is listed once
   dup2 <- data.frame(a = 1, b = 2, a = 3, b = 4, c = 5, b = 6, check.names = FALSE)
   expect_identical(message_of(introduce(dup2)), "Column names must be unique: a, b")

@@ -14,16 +14,30 @@ test_that("new_de_stats builds a valid de_stats object", {
 })
 
 test_that("validate_de_stats rejects malformed objects", {
+  ## Built by hand: new_de_stats validates what it builds
+  stats <- function(section = "a", tables = list(), notes = character(), skipped = NULL) {
+    structure(list(section = section, tables = tables, notes = notes, skipped = skipped), class = "de_stats")
+  }
   expect_error(validate_de_stats(list()), "de_stats")
-  expect_error(validate_de_stats(new_de_stats(c("a", "b"))), "section")
-  expect_error(validate_de_stats(new_de_stats(NA_character_)), "section")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(data.table(a = 1)))), "named")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(x = 1:3))), "tables")
-  expect_error(validate_de_stats(new_de_stats("a", notes = 1)), "notes")
-  expect_error(validate_de_stats(new_de_stats("a", skipped = c("x", "y"))), "skipped")
-  expect_error(validate_de_stats(new_de_stats("a", tables = list(x = list(data.table(a = 1), 1:3)))), "tables")
-  expect_silent(validate_de_stats(new_de_stats("a", tables = list(m = diag(2)), skipped = "why")))
-  expect_silent(validate_de_stats(new_de_stats("a", tables = list(groups = list(a = data.table(a = 1), b = data.table(b = 2))))))
+  expect_error(validate_de_stats(stats(section = c("a", "b"))), "section")
+  expect_error(validate_de_stats(stats(section = NA_character_)), "section")
+  expect_error(validate_de_stats(stats(tables = list(data.table(a = 1)))), "named")
+  expect_error(validate_de_stats(stats(tables = list(x = 1:3))), "tables")
+  expect_error(validate_de_stats(stats(notes = 1)), "notes")
+  expect_error(validate_de_stats(stats(skipped = c("x", "y"))), "skipped")
+  expect_error(validate_de_stats(stats(tables = list(x = list(data.table(a = 1), 1:3)))), "tables")
+  expect_silent(validate_de_stats(stats(tables = list(m = diag(2)), skipped = "why")))
+  expect_silent(validate_de_stats(stats(tables = list(groups = list(a = data.table(a = 1), b = data.table(b = 2))))))
+})
+
+test_that("new_de_stats refuses to build malformed objects", {
+  expect_error(new_de_stats(c("a", "b")), "`section` must be a single string.", fixed = TRUE)
+  expect_error(new_de_stats(NA_character_), "`section` must be a single string.", fixed = TRUE)
+  expect_error(new_de_stats("a", tables = list(data.table(a = 1))), "`tables` must be named.", fixed = TRUE)
+  expect_error(new_de_stats("a", tables = list(x = 1:3)), "`tables` must contain", fixed = TRUE)
+  expect_error(new_de_stats("a", notes = 1), "`notes` must be a character vector.", fixed = TRUE)
+  expect_error(new_de_stats("a", skipped = c("x", "y")), "`skipped` must be NULL or a single string.", fixed = TRUE)
+  expect_visible(new_de_stats("a", tables = list(m = diag(2)), skipped = "why"))
 })
 
 test_that("format and print show section, table dimensions and notes", {
@@ -280,7 +294,7 @@ test_that(".stats_correlation skips data it cannot correlate, with today's messa
 
 test_that(".stats_prcomp computes explained variance and rotation", {
   dt <- data.table(iris[, 1:4])
-  s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
+  s <- .stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8)
   expect_s3_class(s, "de_stats")
   expect_identical(s$section, "prcomp")
   expect_named(s$tables, c("variance", "rotation", "dropped"))
@@ -295,10 +309,10 @@ test_that(".stats_prcomp computes explained variance and rotation", {
   r <- s$tables$rotation
   expect_identical(names(r), c("Feature", "PC1"))
   expect_identical(r$Feature, names(iris)[1:4])
-  expect_identical(names(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 1)$tables$rotation), c("Feature", paste0("PC", 1:4)))
+  expect_identical(names(.stats_prcomp(dt, 50L, list(scale. = TRUE), 1)$tables$rotation), c("Feature", paste0("PC", 1:4)))
   ## Discrete features are dummified and dates left out
   iris_d <- data.table(iris, d = as.Date("2020-01-01") + seq_len(150))
-  s_all <- .stats_prcomp(iris_d, .col_meta(iris_d), 50L, list(scale. = TRUE), 0.8)
+  s_all <- .stats_prcomp(iris_d, 50L, list(scale. = TRUE), 0.8)
   expect_equal(s_all$tables$variance$pct[1], 0.6220646, tolerance = 1e-6)
   expect_identical(s_all$tables$rotation$Feature, c(names(iris)[1:4], paste0("Species_", levels(iris$Species))))
   expect_identical(s_all$notes, character())
@@ -307,11 +321,11 @@ test_that(".stats_prcomp computes explained variance and rotation", {
 test_that(".stats_prcomp drops zero-variance features, with today's warning as a note", {
   dt <- data.table(k = rep(1, 10), r = c(5, 3, 8, 1, 9, 2, 7, 4, 6, 10), s = c(2, 4, 1, 3, 5, 7, 6, 9, 8, 10))
   text <- "The following features are dropped due to zero variance:\n\t* k\n"
-  s <- .stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8)
+  s <- .stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8)
   expect_identical(s$notes, text)
   expect_identical(s$tables$dropped, data.table(name = "k"))
   expect_identical(s$tables$rotation$Feature, c("r", "s"))
-  w <- tryCatch(.with_notes(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))), warning = identity)
+  w <- tryCatch(.with_notes(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))), warning = identity)
   expect_s3_class(w, "simpleWarning")
   expect_identical(conditionMessage(w), text)
   expect_identical(conditionCall(w), quote(plot_prcomp(dt)))
@@ -319,14 +333,14 @@ test_that(".stats_prcomp drops zero-variance features, with today's warning as a
 
 test_that(".stats_prcomp skips data it cannot analyse, with today's messages in order", {
   dt <- data.table(d = as.Date("2020-01-01") + 0:2)
-  cnd <- tryCatch(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), error = identity)
+  cnd <- tryCatch(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8), error = identity)
   expect_s3_class(cnd, "dataexplorer_skip")
   expect_identical(conditionMessage(cnd), "No continuous or discrete features found!")
   ## Missing values: prcomp's message, then the skip
   dt <- data.table(k = rep(1, 10), m = c(NA, 1:9), r = c(5, 3, 8, 1, 9, 2, 7, 4, 6, 10))
   conds <- list()
   cnd <- tryCatch(withCallingHandlers(
-    .with_notes(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))),
+    .with_notes(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8), quote(plot_prcomp(dt))),
     warning = function(w) {conds[[length(conds) + 1L]] <<- w; invokeRestart("muffleWarning")},
     message = function(m) {conds[[length(conds) + 1L]] <<- m; invokeRestart("muffleMessage")}
   ), error = identity)
@@ -405,7 +419,7 @@ test_that("every section's statistics are valid de_stats objects", {
     .stats_intro(dt, meta),
     .stats_bar(dt, .col_meta(dt, binary_as_factor = TRUE), NULL, NULL, 50),
     .stats_correlation(dt, meta, "all", 20L, list()),
-    .stats_prcomp(dt, meta, 50L, list(scale. = TRUE), 0.8),
+    .stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8),
     .stats_distribution(dt, meta, NULL, TRUE)
   )) expect_identical(validate_de_stats(s), s)
 })
@@ -433,4 +447,27 @@ test_that(".stats_or_skip turns a skip into skipped statistics, keeping earlier 
   expect_identical(.stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, NULL, 50), "bar"), ok)
   ## Other errors are not caught
   expect_error(.stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, "nope", 50), "bar"), "nope is not found")
+})
+
+test_that("statistics skips carry the call they are given", {
+  call <- quote(plot_it(dt))
+  skip_call <- function(expr) {
+    cnd <- tryCatch(expr, error = identity)
+    expect_s3_class(cnd, "dataexplorer_skip")
+    conditionCall(cnd)
+  }
+  dt <- data.table(x = c(1, 2, 4))
+  expect_identical(skip_call(.stats_bar(dt, .col_meta(dt), NULL, NULL, 50, call = call)), call)
+  expect_identical(skip_call(.stats_correlation(dt, .col_meta(dt), "discrete", 20L, list(), call = call)), call)
+  dt <- data.table(d = as.Date("2020-01-01") + 0:2)
+  expect_identical(skip_call(.stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8, call = call)), call)
+  dt <- data.table(g = letters[1:3])
+  expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt), NULL, TRUE, call = call)), call)
+  ## An unknown `by` carries it too
+  cnd <- tryCatch(.stats_distribution(data.table(x = 1:3), .col_meta(data.table(x = 1:3)), "nope", TRUE, call = call),
+                  error = identity)
+  expect_identical(conditionCall(cnd), call)
+  ## Plot functions pass their own call, wherever they are called from
+  cnd <- tryCatch(lapply(list(data.frame(x = 1:3)), function(d) plot_correlation(d, type = "d")), error = identity)
+  expect_identical(conditionCall(cnd), quote(plot_correlation(d, type = "d")))
 })

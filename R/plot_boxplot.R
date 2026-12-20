@@ -50,7 +50,7 @@ plot_boxplot <- function(data, by,
   data <- .as_dt(data, plottable = TRUE)$dt
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
-  if (ncol(continuous) == 0) stop("No Continuous Features!")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")
   ## Check feature to be broken down
   by_feature <- data[[by]]
   if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))

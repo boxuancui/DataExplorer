@@ -44,7 +44,7 @@
 set_missing <- function(data, value, exclude = NULL) {
   if (!(length(value) %in% seq(2))) stop("Please specify one single value or a list of two values!")
   ## Set data to data.table (data.table input is changed in place)
-  input <- .as_dt(data)
+  input <- .as_dt(data, unique_names = FALSE)
   is_data_table <- is.data.table(data)
   data <- input$dt
 

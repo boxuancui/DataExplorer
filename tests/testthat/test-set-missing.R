@@ -108,3 +108,16 @@ test_that("a character value does not try to fill date-time or difftime columns 
     expect_identical(dt$s, c("a", "x"))
   }
 })
+
+test_that("columns with duplicated names are filled (#227)", {
+  df <- setNames(data.frame(c(1L, NA), c(NA, 4L), c("x", NA)), c("a", "a", "b"))
+  out <- set_missing(df, list(0L, "unknown"))
+  expect_identical(names(out), c("a", "a", "b"))
+  expect_identical(out[[1]], c(1L, 0L))
+  expect_identical(out[[2]], c(0L, 4L))
+  expect_identical(out[[3]], c("x", "unknown"))
+  dt <- data.table::as.data.table(df)
+  expect_message(set_missing(dt, 9L, exclude = 1L), "Column [a]: Set 1 missing values to 9", fixed = TRUE)
+  expect_identical(dt[[1]], c(1L, NA))
+  expect_identical(dt[[2]], c(9L, 4L))
+})

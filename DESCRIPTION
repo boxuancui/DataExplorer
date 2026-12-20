@@ -29,7 +29,7 @@ Suggests:
     bit64,
     withr,
     tibble
-SystemRequirements: pandoc (>= 1.12.3) - http://pandoc.org
+SystemRequirements: pandoc (>= 1.12.3) - https://pandoc.org
 License: MIT + file LICENSE
 Language: en-US
 URL: https://boxuancui.github.io/DataExplorer/, https://github.com/boxuancui/DataExplorer

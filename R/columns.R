@@ -7,6 +7,7 @@
 #' @param plottable convert columns that plots and statistics cannot use as they are? See \code{.plottable}.
 #' Functions returning the data leave it \code{FALSE}, so the user's columns keep their type.
 #' @param vector_name name of the column a vector becomes.
+#' @param unique_names stop when column names are duplicated? See details.
 #' @return a list with \code{dt}, the input as a data.table (a copy, unless the input already is a data.table),
 #' and \code{restore}, a function setting the input's class on a result (the identity for data.table and matrix
 #' input: results of a matrix are data.tables, #227).
@@ -15,10 +16,11 @@
 #' have always called it \code{dt}).
 #'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
-#' silently stand for its first column only.
+#' silently stand for its first column only. drop_columns, update_columns and set_missing pass
+#' \code{unique_names = FALSE}: they work by position or in place, so they can repair such data.
 #' @noRd
 #' @import data.table
-.as_dt <- function(data, plottable = FALSE, vector_name = "data") {
+.as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
 	if (is.data.table(data)) {
 		out <- list(dt = data, restore = identity)
 	} else {
@@ -33,8 +35,10 @@
 			}
 		)
 	}
-	dup <- unique(names(out$dt)[duplicated(names(out$dt))])
-	if (length(dup)) stop("Column names must be unique: ", paste(dup, collapse = ", "), call. = FALSE)
+	if (unique_names) {
+		dup <- unique(names(out$dt)[duplicated(names(out$dt))])
+		if (length(dup)) stop("Column names must be unique: ", paste(dup, collapse = ", "), call. = FALSE)
+	}
 	if (plottable) out$dt <- .plottable(out$dt)
 	out
 }

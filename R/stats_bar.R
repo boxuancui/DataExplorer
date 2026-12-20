@@ -8,6 +8,8 @@
 #' @param with name of continuous feature to be summed, or \code{NULL} for frequency.
 #' @param by discrete or date feature name to be broken down by, or \code{NULL}.
 #' @param maxcat maximum categories allowed for each feature other than \code{by}.
+#' @param call the call errors (and coercion warnings) carry, usually the plot function's; \code{NULL} looks up the
+#' caller's call.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
 #'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency}}
@@ -19,11 +21,11 @@
 #' Stops with a \code{dataexplorer_skip} error when no discrete feature is left, or none besides \code{by}.
 #' @noRd
 #' @import data.table
-.stats_bar <- function(dt, meta, with, by, maxcat) {
+.stats_bar <- function(dt, meta, with, by, maxcat, call = NULL) {
 	## Declare variable first to pass R CMD check
 	frequency <- measure <- variable <- value <- NULL
-	## Errors carry the plot function's call, as they always have
-	call <- sys.call(sys.parent())
+	## Errors carry the plot function's call, as they always have; without one, look up the caller's
+	if (is.null(call)) call <- sys.call(sys.parent())
 	notes <- character()
 	## Get discrete features (dates are plotted by plot_histogram instead)
 	discrete <- .select_cols(dt, meta, "discrete")

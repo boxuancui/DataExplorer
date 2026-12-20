@@ -28,3 +28,16 @@ test_that("out-of-range positions are reported (#231)", {
   expect_error(update_columns(dt, c(-1L, NA), as.character), "Column(s) not found: -1, NA", fixed = TRUE)
   expect_identical(dt$a, 1:2)
 })
+
+test_that("columns with duplicated names can be updated by position (#227)", {
+  df <- setNames(data.frame(1:2, 3:4), c("a", "a"))
+  out <- update_columns(df, 2L, as.character)
+  expect_s3_class(out, "data.frame")
+  expect_identical(names(out), c("a", "a"))
+  expect_identical(out[[1]], 1:2)
+  expect_identical(out[[2]], c("3", "4"))
+  dt <- data.table::as.data.table(df)
+  update_columns(dt, 1L, as.factor)
+  expect_identical(dt[[1]], factor(1:2))
+  expect_identical(dt[[2]], 3:4)
+})

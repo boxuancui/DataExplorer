@@ -6,14 +6,15 @@
 #' @param type column type to be included: "all", "discrete" or "continuous".
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param cor_args a list of other arguments to \link[stats]{cor}.
+#' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
 #' @return a \code{de_stats} object with table \code{matrix}, the correlation matrix.
 #' Stops with a \code{dataexplorer_skip} error when there is nothing of \code{type} to correlate.
 #' @noRd
 #' @import data.table
 #' @importFrom stats cor
-.stats_correlation <- function(dt, meta, type = c("all", "discrete", "continuous"), maxcat, cor_args) {
-	## Errors carry the plot function's call, as they always have
-	call <- sys.call(sys.parent())
+.stats_correlation <- function(dt, meta, type = c("all", "discrete", "continuous"), maxcat, cor_args, call = NULL) {
+	## Errors carry the plot function's call, as they always have; without one, look up the caller's
+	if (is.null(call)) call <- sys.call(sys.parent())
 	## Leave dates out. The report planner has a twin of the rules below (which features are left to correlate),
 	## .nothing_to_analyse() in plan_sections.R: change them together.
 	input <- .drop_dates_meta(dt, meta)
