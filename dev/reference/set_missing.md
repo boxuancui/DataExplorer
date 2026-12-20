@@ -28,8 +28,15 @@ set_missing(data, value, exclude = NULL)
 
 The class of `value` will determine what type of columns to be set,
 e.g., if `value` is 0, then missing values for continuous features will
-be set. When supplying a list of two values, only one numeric and one
-non-numeric is allowed.
+be set. Each type of value fills only these column types: a number fills
+double columns, and integer columns only if it is a whole number; a
+character value fills character and factor columns (a factor gains the
+value as a new level); a logical value fills logical columns; a
+[Date](https://rdrr.io/r/base/Dates.html) value fills Date columns.
+Other columns, e.g., date-time (POSIXct) and difftime columns, and
+columns a value does not fit, are left unchanged and not reported. When
+supplying a list of two values, only one numeric and one non-numeric is
+allowed.
 
 **This function updates
 [data.table](https://rdrr.io/pkg/data.table/man/data.table.html) object

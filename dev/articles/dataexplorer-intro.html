@@ -35,7 +35,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">DataExplorer</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.9.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.10.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,7 +67,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Introduction to DataExplorer</h1>
                         <h4 data-toc-skip class="author">Boxuan Cui</h4>
             
-            <h4 data-toc-skip class="date">2026-12-13</h4>
+            <h4 data-toc-skip class="date">2026-12-20</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/boxuancui/DataExplorer/blob/master/vignettes/dataexplorer-intro.Rmd" class="external-link"><code>vignettes/dataexplorer-intro.Rmd</code></a></small>
       <div class="d-none name"><code>dataexplorer-intro.Rmd</code></div>
@@ -75,7 +75,7 @@
 
     
     
-<p>This document introduces the package <a href="http://boxuancui.github.io/DataExplorer/">DataExplorer</a>, and
+<p>This document introduces the package <a href="https://boxuancui.github.io/DataExplorer/">DataExplorer</a>, and
 shows how it can help you with different tasks throughout your data
 exploration process.</p>
 <p>There are 3 main goals for <strong>DataExplorer</strong>:</p>
@@ -86,8 +86,7 @@ Data Analysis (EDA)</a></li>
 Engineering</a></li>
 <li>Data Reporting</li>
 </ol>
-<p>The remaining of this guide will be organized in accordance with the
-goals. As the package evolves, more content will be added.</p>
+<p>The rest of this guide follows these goals in order.</p>
 <div class="section level2">
 <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
@@ -108,15 +107,15 @@ please do the following:</p>
 <p>If you want to quickly visualize the structure of all, you may do the
 following:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://boxuancui.github.io/DataExplorer/">DataExplorer</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://boxuancui.github.io/DataExplorer/">DataExplorer</a></span><span class="op">)</span></span>
 <span><span class="va">data_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">airlines</span>, <span class="va">airports</span>, <span class="va">flights</span>, <span class="va">planes</span>, <span class="va">weather</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_str.html">plot_str</a></span><span class="op">(</span><span class="va">data_list</span><span class="op">)</span></span></code></pre></div>
 <div id="htmlwidget-ac96cb3ee4656e2e9ec3" style="width:800px;height:800px;" class="diagonalNetwork html-widget"></div>
-<script type="application/json" data-for="htmlwidget-ac96cb3ee4656e2e9ec3">{"x":{"root":{"name":"root (List of 5)","children":[{"name":"X (tibble [16 × 2] (S3)","children":[{"name":"carrier (chr)"},{"name":"name (chr)"}]},{"name":"X.1 (tibble [1,458 × 8] (S3)","children":[{"name":"faa (chr)"},{"name":"name (chr)"},{"name":"lat (num)"},{"name":"lon (num)"},{"name":"alt (num)"},{"name":"tz (num)"},{"name":"dst (chr)"},{"name":"tzone (chr)"}]},{"name":"X.2 (tibble [336,776 × 19] (S3)","children":[{"name":"year (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"carrier (chr)"},{"name":"flight (int)"},{"name":"tailnum (chr)"},{"name":"origin (chr)"},{"name":"dest (chr)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"}]},{"name":"X.3 (tibble [3,322 × 9] (S3)","children":[{"name":"tailnum (chr)"},{"name":"year (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"speed (int)"},{"name":"engine (chr)"}]},{"name":"X.4 (tibble [26,115 × 15] (S3)","children":[{"name":"origin (chr)"},{"name":"year.1 (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"hour (int)"},{"name":"temp (num)"},{"name":"dewp (num)"},{"name":"humid (num)"},{"name":"wind_dir (num)"},{"name":"wind_speed (num)"},{"name":"wind_gust (num)"},{"name":"precip (num)"},{"name":"pressure (num)"},{"name":"visib (num)"},{"name":"time_hour (POSIXct, format)"}]}]},"options":{"height":800,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>You may also try <code>plot_str(data_list, type = "r")</code> for a
+<script type="application/json" data-for="htmlwidget-ac96cb3ee4656e2e9ec3">{"x":{"root":{"name":"root (List of 5)","children":[{"name":"X (tibble [16 × 2] (S3)","children":[{"name":"carrier (chr)"},{"name":"name (chr)"}]},{"name":"X.1 (tibble [1,458 × 8] (S3)","children":[{"name":"faa (chr)"},{"name":"name.1 (chr)"},{"name":"lat (num)"},{"name":"lon (num)"},{"name":"alt (num)"},{"name":"tz (num)"},{"name":"dst (chr)"},{"name":"tzone (chr)"}]},{"name":"X.2 (tibble [336,776 × 19] (S3)","children":[{"name":"year (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"carrier.1 (chr)"},{"name":"flight (int)"},{"name":"tailnum (chr)"},{"name":"origin (chr)"},{"name":"dest (chr)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"}]},{"name":"X.3 (tibble [3,322 × 9] (S3)","children":[{"name":"tailnum.1 (chr)"},{"name":"year.1 (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"speed (int)"},{"name":"engine (chr)"}]},{"name":"X.4 (tibble [26,115 × 15] (S3)","children":[{"name":"origin.1 (chr)"},{"name":"year.2 (int)"},{"name":"month.1 (int)"},{"name":"day.1 (int)"},{"name":"hour.1 (int)"},{"name":"temp (num)"},{"name":"dewp (num)"},{"name":"humid (num)"},{"name":"wind_dir (num)"},{"name":"wind_speed (num)"},{"name":"wind_gust (num)"},{"name":"precip (num)"},{"name":"pressure (num)"},{"name":"visib (num)"},{"name":"time_hour.1 (POSIXct, format)"}]}]},"options":{"height":800,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>You may also try <code>plot_str(data_list, type = "r")</code> for a
 radial network.</p>
 <hr>
-<p>Now let’s merge all tables together for a more robust dataset for
-later sections.</p>
+<p>Now let’s merge all tables together into one richer dataset for later
+sections.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">merge_airlines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">flights</span>, <span class="va">airlines</span>, by <span class="op">=</span> <span class="st">"carrier"</span>, all.x <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">merge_planes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">merge_airlines</span>, <span class="va">planes</span>, by <span class="op">=</span> <span class="st">"tailnum"</span>, all.x <span class="op">=</span> <span class="cn">TRUE</span>, suffixes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"_flights"</span>, <span class="st">"_planes"</span><span class="op">)</span><span class="op">)</span></span>
@@ -174,15 +173,15 @@ are usually applied.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_intro.html">plot_intro</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-intro-1.png" class="r-plt" alt="" width="960" style="display: block; margin: auto;"></p>
-<p>You should immediately notice some surprises:</p>
+<p>You should immediately notice a surprise:</p>
 <ol style="list-style-type: decimal">
-<li>0.3% complete rows: This means only 0.3% of all rows are not
-completely missing!</li>
-<li>5.7% missing observations: Given the 0.3% complete rows, there are
-only 5.7% total missing observations.</li>
+<li>0.3% complete rows: only 0.3% of rows have no missing values at
+all.</li>
+<li>5.7% missing observations: yet only 5.7% of all values are
+missing.</li>
 </ol>
-<p>Missing values are definitely creating problems. Let’s take a look at
-the missing profiles.</p>
+<p>Few complete rows but few missing values means the missing values are
+concentrated in a few features. Let’s find them.</p>
 <div class="section level3">
 <h3 id="missing-values">Missing values<a class="anchor" aria-label="anchor" href="#missing-values"></a>
 </h3>
@@ -192,9 +191,9 @@ feature.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_missing.html">plot_missing</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-missing-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
-<p>From the chart, <strong>speed</strong> variable is mostly missing,
-and probably not informative. Looks like we have found the culprit for
-the 0.3% complete rows. Let’s drop it:</p>
+<p>From the chart, <strong>speed</strong> is almost entirely missing
+(99.7%), so it carries little information, and it is the culprit:
+without it, 79.5% of rows are complete. Let’s drop it:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/drop_columns.html">drop_columns</a></span><span class="op">(</span><span class="va">final_data</span>, <span class="st">"speed"</span><span class="op">)</span></span></code></pre></div>
 <p>Note: You may store the missing data profile with
@@ -238,14 +237,17 @@ distribution again:</p>
 <span></span>
 <span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">$</span><span class="va">manufacturer</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-update-manufacturer-1.png" class="r-plt" alt="" width="576" style="display: block; margin: auto;"></p>
-<p>Feature <strong>dst_origin</strong>, <strong>tzone_origin</strong>,
-<strong>year_flights</strong> and <strong>tz_origin</strong> contains
-only 1 value, so we should drop them:</p>
+<p>Features <strong>dst_origin</strong> and
+<strong>tzone_origin</strong> take only 1 value, as the bar charts show.
+So do the numeric <strong>year_flights</strong> and
+<strong>tz_origin</strong>, since every flight in the data left New York
+in 2013. None of them can tell flights apart, so let’s drop them:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/drop_columns.html">drop_columns</a></span><span class="op">(</span><span class="va">final_data</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dst_origin"</span>, <span class="st">"tzone_origin"</span>, <span class="st">"year_flights"</span>, <span class="st">"tz_origin"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Frequently, it is very beneficial to look at bi-variate frequency
-distribution. For example, to look at discrete features by
-<strong>arr_delay</strong>:</p>
+<p>Instead of counting rows, the bars can add up a continuous feature
+with <code>with</code>. For example, to see the total
+<strong>arr_delay</strong> in each category of every discrete
+feature:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_data</span>, with <span class="op">=</span> <span class="st">"arr_delay"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## 4 columns ignored with more than 50 categories.</span></span>
@@ -254,8 +256,9 @@ distribution. For example, to look at discrete features by
 <span><span class="co">## model: 128 categories</span></span>
 <span><span class="co">## name: 102 categories</span></span></code></pre>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-bar-with-run-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
-<p>The resulting distribution looks quite different from the regular
-frequency distribution.</p>
+<p>Each bar is now the total arrival delay in minutes, not the number of
+flights, so a category can rank very differently than it does by
+count.</p>
 <p>You may choose to break out all frequencies by a discrete
 variable:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
@@ -279,9 +282,8 @@ shown on their own page with a calendar axis. You could also observe
 that there are other datetime features to be further treated, e.g.,
 concatenating year, month and day to form date, and/or adding hour and
 minute to form datetime.</p>
-<p>For the purpose of this vignette, I will not go deep into the
-analytical tasks. However, we should treat the following feature based
-on the output of the histograms.</p>
+<p>This vignette won’t go deep into those analytical tasks, but the
+histograms do show one feature we should treat right away:</p>
 <ul>
 <li>Set <strong>flight</strong> to categorical, since that is the flight
 number with no mathematical meaning:</li>
@@ -296,30 +298,6 @@ continuous or date).</p>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-density-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"><img src="dataexplorer-intro_files/figure-html/eda-plot-density-2.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"><img src="dataexplorer-intro_files/figure-html/eda-plot-density-3.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"><img src="dataexplorer-intro_files/figure-html/eda-plot-density-4.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level4">
-<h4 id="dates-and-date-times">Dates and Date-Times<a class="anchor" aria-label="anchor" href="#dates-and-date-times"></a>
-</h4>
-<p><strong>DataExplorer</strong> treats Date and date-time
-(<code>POSIXct</code>) features as time, not as categories:</p>
-<ul>
-<li>
-<code>plot_histogram</code> and <code>plot_density</code> show them
-on their own page with a calendar axis, like <strong>time_hour</strong>
-above.</li>
-<li>A date <code>by</code> is split into 5 equal time periods, the same
-way a continuous <code>by</code> is split into 5 ranges.</li>
-<li>
-<code>plot_bar</code> leaves them out, and so do
-<code>plot_correlation</code> and <code>plot_prcomp</code>, instead of
-treating each timestamp as a category.</li>
-</ul>
-<p>For example, the hourly <strong>weather</strong> data shows the
-seasons when each feature is broken down by
-<strong>time_hour</strong>:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_boxplot.html">plot_boxplot</a></span><span class="op">(</span><span class="va">weather</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"time_hour"</span>, <span class="st">"temp"</span>, <span class="st">"dewp"</span>, <span class="st">"humid"</span>, <span class="st">"pressure"</span><span class="op">)</span><span class="op">]</span>, by <span class="op">=</span> <span class="st">"time_hour"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="dataexplorer-intro_files/figure-html/eda-plot-boxplot-date-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
-</div>
-<div class="section level4">
 <h4 id="qq-plot">QQ Plot<a class="anchor" aria-label="anchor" href="#qq-plot"></a>
 </h4>
 <p>Quantile-Quantile plot is a way to visualize the deviation from a
@@ -329,22 +307,22 @@ models like linear regression. To do so, we can use <code>plot_qq</code>
 function. By default, it compares with normal distribution.</p>
 <p>Note: The function will take a long time with many observations, so
 you may choose to specify an appropriate <code>sampled_rows</code>:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qq_data</span> <span class="op">&lt;-</span> <span class="va">final_data</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arr_delay"</span>, <span class="st">"air_time"</span>, <span class="st">"distance"</span>, <span class="st">"seats"</span><span class="op">)</span><span class="op">]</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/plot_qq.html">plot_qq</a></span><span class="op">(</span><span class="va">qq_data</span>, sampled_rows <span class="op">=</span> <span class="fl">1000L</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-qq-1.png" class="r-plt" alt="" width="576" style="display: block; margin: auto;"></p>
 <p>From the chart, <strong>air_time</strong>, <strong>distance</strong>
-and <strong>seats</strong> seems skewed on both tails. Let’s apply a
+and <strong>seats</strong> seem skewed on both tails. Let’s apply a
 simple log transformation and plot them again.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">log_qq_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/update_columns.html">update_columns</a></span><span class="op">(</span><span class="va">qq_data</span>, <span class="fl">2</span><span class="op">:</span><span class="fl">4</span>, <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/plot_qq.html">plot_qq</a></span><span class="op">(</span><span class="va">log_qq_data</span><span class="op">[</span>, <span class="fl">2</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span>, sampled_rows <span class="op">=</span> <span class="fl">1000L</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-qq-log-features-1.png" class="r-plt" alt="" width="576" style="display: block; margin: auto;"></p>
 <p>The distribution looks better now! If necessary, you may also view
 the QQ plot by another feature:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qq_data</span> <span class="op">&lt;-</span> <span class="va">final_data</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name_origin"</span>, <span class="st">"arr_delay"</span>, <span class="st">"air_time"</span>, <span class="st">"distance"</span>, <span class="st">"seats"</span><span class="op">)</span><span class="op">]</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/plot_qq.html">plot_qq</a></span><span class="op">(</span><span class="va">qq_data</span>, by <span class="op">=</span> <span class="st">"name_origin"</span>, sampled_rows <span class="op">=</span> <span class="fl">1000L</span><span class="op">)</span></span></code></pre></div>
@@ -354,8 +332,9 @@ the QQ plot by another feature:</p>
 <div class="section level3">
 <h3 id="correlation-analysis">Correlation Analysis<a class="anchor" aria-label="anchor" href="#correlation-analysis"></a>
 </h3>
-<p>To visualize correlation heatmap for all non-missing features:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<p>To visualize the correlation heatmap, using only rows without missing
+values:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_correlation.html">plot_correlation</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span>, maxcat <span class="op">=</span> <span class="fl">5L</span><span class="op">)</span></span>
 <span><span class="co">## 10 features with more than 5 categories ignored!</span></span>
 <span><span class="co">## dest: 100 categories</span></span>
@@ -371,34 +350,31 @@ the QQ plot by another feature:</p>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-correlation-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
 <p>You may also choose to visualize only discrete/continuous features
 with:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_correlation.html">plot_correlation</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"c"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_correlation.html">plot_correlation</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"d"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="principal-component-analysis">Principal Component Analysis<a class="anchor" aria-label="anchor" href="#principal-component-analysis"></a>
 </h3>
-<p>While you can always do <code>plot_prcomp(na.omit(final_data))</code>
-directly, but PCA works better with cleaner data. To perform and
-visualize PCA on some selected features:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<p>You could run <code>plot_prcomp(na.omit(final_data))</code> directly,
+but PCA works better on a few chosen, clean features:</p>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pca_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"origin"</span>, <span class="st">"dep_delay"</span>, <span class="st">"arr_delay"</span>, <span class="st">"air_time"</span>, <span class="st">"year_planes"</span>, <span class="st">"seats"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/plot_prcomp.html">plot_prcomp</a></span><span class="op">(</span><span class="va">pca_df</span>, variance_cap <span class="op">=</span> <span class="fl">0.9</span>, nrow <span class="op">=</span> <span class="fl">2L</span>, ncol <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-prcomp-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"><img src="dataexplorer-intro_files/figure-html/eda-plot-prcomp-2.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
-<p>With <code>variance_cap = 0.9</code>, the first 4 principal
-components are retained, capturing roughly 84% of the total variance.
-Let’s interpret the first four:</p>
+<p><code>variance_cap</code> is a ceiling: components are kept while
+their cumulative variance stays within it. Here the first 4 principal
+components capture roughly 84% of the total variance, and a fifth would
+take it to 94%, past the 90% cap. Let’s interpret the four:</p>
 <ul>
 <li>
 <strong>PC1 (~25% variance) - Flight delay severity.</strong> The
 dominant loadings are <code>dep_delay</code> (0.60) and
 <code>arr_delay</code> (0.61), both pointing in the same direction. This
 is unsurprising since departure and arrival delays are tightly coupled.
-A high PC1 score indicates a severely delayed flight. The small negative
-loadings on <code>air_time</code> and <code>seats</code> hint that
-longer flights on larger aircraft tend to absorb delays slightly
-better.</li>
+A high PC1 score indicates a severely delayed flight.</li>
 <li>
 <strong>PC2 (~22% variance) - Long-haul route profile (JFK
 hub).</strong> <code>origin_JFK</code> (0.53), <code>air_time</code>
@@ -413,19 +389,16 @@ it was delayed.</li>
 contrast.</strong> <code>origin_LGA</code> (0.68) and
 <code>origin_EWR</code> (-0.64) dominate this component. Since PC2
 already isolated the JFK effect, PC3 picks up the remaining airport
-distinction: LaGuardia vs. Newark. These two airports serve overlapping
-domestic markets but differ in carrier mix and runway configurations.
-The secondary loading on <code>year_planes</code> (-0.26) suggests that
-fleet age varies slightly between the two airports.</li>
+distinction: LaGuardia vs. Newark. The secondary loading on
+<code>year_planes</code> (-0.26) suggests that fleet age varies slightly
+between the two airports.</li>
 <li>
 <strong>PC4 (~18% variance) - Aircraft age vs. size
 trade-off.</strong> <code>year_planes</code> (0.51) loads positively
 while <code>seats</code> (-0.47) and <code>air_time</code> (-0.38) load
-negatively. This reflects a trade-off between newer, smaller regional
-jets and older, larger wide-body aircraft that fly longer routes. Newer
-planes in the fleet tend to be narrower-body, shorter-range models,
-whereas older planes (lower <code>year_planes</code>) tend to be
-wide-bodies with more seats covering longer distances.</li>
+negatively. Newer planes in this fleet tend to be smaller and fly
+shorter routes, while older planes (lower <code>year_planes</code>) tend
+to have more seats and fly longer ones.</li>
 </ul>
 <p>Together, these four components reveal that the main sources of
 variation in this flight data are (1) delay behavior, (2) route length
@@ -436,25 +409,55 @@ dimensions.</p>
 <div class="section level3">
 <h3 id="slicing-dicing">Slicing &amp; Dicing<a class="anchor" aria-label="anchor" href="#slicing-dicing"></a>
 </h3>
-<p>Often, slicing and dicing data in different ways could be crucial to
-your analysis, and yields insights quickly.</p>
+<p>Breaking every feature down by one other feature, often the one you
+want to predict, is a quick way to find relationships.</p>
 <div class="section level4">
 <h4 id="boxplots">Boxplots<a class="anchor" aria-label="anchor" href="#boxplots"></a>
 </h4>
-<p>Suppose you would like to build a model to predict arrival delays,
-you may visualize the distribution of all continuous features based on
-arrival delays with a boxplot:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<p>Suppose you want to build a model to predict arrival delays. A
+boxplot shows the distribution of every continuous feature within each
+range of arrival delay:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">## Reduce data size for demo purpose</span></span>
 <span><span class="va">arr_delay_df</span> <span class="op">&lt;-</span> <span class="va">final_data</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arr_delay"</span>, <span class="st">"month"</span>, <span class="st">"day"</span>, <span class="st">"hour"</span>, <span class="st">"minute"</span>, <span class="st">"dep_delay"</span>, <span class="st">"distance"</span>, <span class="st">"year_planes"</span>, <span class="st">"seats"</span><span class="op">)</span><span class="op">]</span></span>
 <span></span>
 <span><span class="co">## Call boxplot function</span></span>
 <span><span class="fu"><a href="../reference/plot_boxplot.html">plot_boxplot</a></span><span class="op">(</span><span class="va">arr_delay_df</span>, by <span class="op">=</span> <span class="st">"arr_delay"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-boxplot-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
-<p>Among all the subtle changes in correlation with arrival delays, you
-could immediately spot that planes with 300+ seats tend to have much
-longer delays (16 ~ 21 hours). You may now drill down further to verify
-or generate more hypotheses.</p>
+<p>The clearest pattern is <strong>dep_delay</strong>: its median climbs
+from about -2 minutes in the lowest range to 229, 510, 825 and 1,132
+minutes in the next four, so a late departure is the best early sign of
+a late arrival. Flights in the longer ranges also tend to leave later in
+the day (<strong>hour</strong>).</p>
+<p>Before reading too much into the higher boxes, check how many flights
+they hold. The 5 ranges are equal in width, and arrival delay is heavily
+skewed: they hold 323,807, 3,465, 45, 25 and 4 flights. A difference in
+the top range, such as larger <strong>seats</strong>, rests on only 4
+flights.</p>
+</div>
+<div class="section level4">
+<h4 id="dates-and-date-times">Dates and Date-Times<a class="anchor" aria-label="anchor" href="#dates-and-date-times"></a>
+</h4>
+<p><strong>DataExplorer</strong> treats Date and date-time
+(<code>POSIXct</code>) features as time, not as categories:</p>
+<ul>
+<li>
+<code>plot_histogram</code> and <code>plot_density</code> show them
+on their own page with a calendar axis, like <strong>time_hour</strong>
+above.</li>
+<li>A date <code>by</code> is split into 5 equal time periods, the same
+way <strong>arr_delay</strong> was split into 5 ranges above.</li>
+<li>
+<code>plot_bar</code> leaves them out, and so do
+<code>plot_correlation</code> and <code>plot_prcomp</code>, instead of
+treating each timestamp as a category.</li>
+</ul>
+<p>For example, the hourly <strong>weather</strong> data shows the
+seasons when each feature is broken down by
+<strong>time_hour</strong>:</p>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_boxplot.html">plot_boxplot</a></span><span class="op">(</span><span class="va">weather</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"time_hour"</span>, <span class="st">"temp"</span>, <span class="st">"dewp"</span>, <span class="st">"humid"</span>, <span class="st">"pressure"</span><span class="op">)</span><span class="op">]</span>, by <span class="op">=</span> <span class="st">"time_hour"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="dataexplorer-intro_files/figure-html/eda-plot-boxplot-date-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level4">
 <h4 id="scatterplots">Scatterplots<a class="anchor" aria-label="anchor" href="#scatterplots"></a>
@@ -466,9 +469,10 @@ or generate more hypotheses.</p>
 <span><span class="fu"><a href="../reference/plot_scatterplot.html">plot_scatterplot</a></span><span class="op">(</span><span class="va">arr_delay_df2</span>, by <span class="op">=</span> <span class="st">"arr_delay"</span>, sampled_rows <span class="op">=</span> <span class="fl">1000L</span><span class="op">)</span></span></code></pre></div>
 <p><img src="dataexplorer-intro_files/figure-html/eda-plot-scatterplot-1.png" class="r-plt" alt="" width="768" style="display: block; margin: auto;"></p>
 </div>
-<div class="section level4">
-<h4 id="interactive-plots">Interactive Plots<a class="anchor" aria-label="anchor" href="#interactive-plots"></a>
-</h4>
+</div>
+<div class="section level3">
+<h3 id="interactive-plots">Interactive Plots<a class="anchor" aria-label="anchor" href="#interactive-plots"></a>
+</h3>
 <p>All plotting functions in <strong>DataExplorer</strong> support an
 optional <code>plotly = TRUE</code> argument that converts static
 <strong>ggplot2</strong> charts into interactive <a href="https://plotly.com/r/" class="external-link">plotly</a> widgets. This is especially
@@ -498,9 +502,9 @@ The interactive version lets you hover over individual cells to see the
 exact variable pair and correlation coefficient:</p>
 <div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_correlation.html">plot_correlation</a></span><span class="op">(</span><span class="va">final_data</span>, plotly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<div class="section level5">
-<h5 id="known-limitations">Known limitations<a class="anchor" aria-label="anchor" href="#known-limitations"></a>
-</h5>
+<div class="section level4">
+<h4 id="known-limitations">Known limitations<a class="anchor" aria-label="anchor" href="#known-limitations"></a>
+</h4>
 <p>The <code>plotly = TRUE</code> option relies on
 <code><a href="https://rdrr.io/pkg/plotly/man/ggplotly.html" class="external-link">plotly::ggplotly()</a></code> to convert <strong>ggplot2</strong>
 objects. While this works well for most chart types, there are known
@@ -531,9 +535,9 @@ applies to HTML output. When generating PDF reports, static
 </ul>
 </div>
 </div>
-<div class="section level4">
-<h4 id="presentations">Presentations<a class="anchor" aria-label="anchor" href="#presentations"></a>
-</h4>
+<div class="section level3">
+<h3 id="presentations">Presentations<a class="anchor" aria-label="anchor" href="#presentations"></a>
+</h3>
 <p>When there are more features than fit on one page, plot functions
 draw several pages, and slide formats (e.g.,
 <code>ioslides_presentation</code>, <code>beamer_presentation</code>)
@@ -554,7 +558,6 @@ keeps the pages. The second starts a new slide titled “Histograms”
 before each page.</p>
 </div>
 </div>
-</div>
 <div class="section level2">
 <h2 id="feature-engineering">Feature Engineering<a class="anchor" aria-label="anchor" href="#feature-engineering"></a>
 </h2>
@@ -568,32 +571,23 @@ input class.</p>
 <div class="section level3">
 <h3 id="replace-missing-values">Replace missing values<a class="anchor" aria-label="anchor" href="#replace-missing-values"></a>
 </h3>
-<p>Missing values may have meanings for a feature. Other than imputation
-methods, we may also set them to some logical values. For example, for
-discrete features, we may want to group missing values to a new
-category. For continuous features, we may want to set missing values to
-a known number based on existing knowledge.</p>
-<p>In <strong>DataExplorer</strong>, this can be done by
-<code>set_missing</code>. The function automatically matches the
-argument for either discrete or continuous features, i.e., if you
-specify a number, all missing continuous values will be set to that
-number. If you specify a string, all missing discrete values will be set
-to that string. If you supply both, both types will be set.</p>
+<p>A missing value can carry meaning. Instead of imputing it, you may
+set it to a value that says what it means: a new category for discrete
+features, or a known number for continuous features when you know what
+the number should be.</p>
+<p>In <strong>DataExplorer</strong>, this is done by
+<code>set_missing</code>. A number is used for missing continuous values
+and a string for missing discrete values, and
+<code>list(0L, "unknown")</code> sets both.</p>
+<p>Here, plane and destination details are missing when a flight’s plane
+or destination isn’t in the reference tables, so “unknown” is a fair
+category. The missing numbers need more care: a missing
+<strong>arr_delay</strong> is a cancelled or diverted flight, and
+setting it to 0 would record it as on time. So let’s set only the
+discrete features:</p>
 <div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">## Return data.frame</span></span>
-<span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/set_missing.html">set_missing</a></span><span class="op">(</span><span class="va">final_data</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fl">0L</span>, <span class="st">"unknown"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">## Column [dep_time]: Set 8255 missing values to 0</span></span>
-<span><span class="co">## Column [dep_delay]: Set 8255 missing values to 0</span></span>
-<span><span class="co">## Column [arr_time]: Set 8713 missing values to 0</span></span>
-<span><span class="co">## Column [arr_delay]: Set 9430 missing values to 0</span></span>
-<span><span class="co">## Column [air_time]: Set 9430 missing values to 0</span></span>
-<span><span class="co">## Column [year_planes]: Set 57912 missing values to 0</span></span>
-<span><span class="co">## Column [engines]: Set 52606 missing values to 0</span></span>
-<span><span class="co">## Column [seats]: Set 52606 missing values to 0</span></span>
-<span><span class="co">## Column [lat_dest]: Set 7602 missing values to 0</span></span>
-<span><span class="co">## Column [lon_dest]: Set 7602 missing values to 0</span></span>
-<span><span class="co">## Column [alt_dest]: Set 7602 missing values to 0</span></span>
-<span><span class="co">## Column [tz_dest]: Set 7602 missing values to 0</span></span>
+<span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/set_missing.html">set_missing</a></span><span class="op">(</span><span class="va">final_data</span>, <span class="st">"unknown"</span><span class="op">)</span></span>
 <span><span class="co">## Column [tailnum]: Set 2512 missing values to unknown</span></span>
 <span><span class="co">## Column [type]: Set 52606 missing values to unknown</span></span>
 <span><span class="co">## Column [manufacturer]: Set 52606 missing values to unknown</span></span>
@@ -609,7 +603,7 @@ to that string. If you supply both, both types will be set.</p>
 <span><span class="co">## Update data.table by reference</span></span>
 <span><span class="co"># library(data.table)</span></span>
 <span><span class="co"># final_dt &lt;- data.table(final_data)</span></span>
-<span><span class="co"># set_missing(final_dt, list(0L, "unknown"))</span></span>
+<span><span class="co"># set_missing(final_dt, "unknown")</span></span>
 <span><span class="co"># plot_missing(final_dt)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -628,11 +622,16 @@ bottom 20% (by count) first:</p>
 <span><span class="co">##   manufacturer   cnt       pct   cum_pct</span></span>
 <span><span class="co">## 1       AIRBUS 88193 0.2618744 0.2618744</span></span>
 <span><span class="co">## 2       BOEING 82912 0.2461933 0.5080677</span></span>
-<span><span class="co">## 3      EMBRAER 66068 0.1961779 0.7042456</span></span></code></pre></div>
-<p>As we can see, manufacturer will be shrinked down to 4 categories,
-i.e., AIRBUS, BOEING, EMBRAER, and OTHER. If you like this threshold,
-you may specify <code>update = TRUE</code> to update the original
-dataset:</p>
+<span><span class="co">## 3      EMBRAER 66068 0.1961779 0.7042456</span></span>
+<span><span class="co">## 4         &lt;NA&gt; 52606 0.1562047 0.8604503</span></span></code></pre></div>
+<p>As we can see, AIRBUS, BOEING, EMBRAER and the missing manufacturers
+(<code>&lt;NA&gt;</code>) would be kept, and the rest grouped into
+OTHER. A category is grouped only when it lies wholly in the bottom 20%.
+The first three cover 70% of the flights, so <code>&lt;NA&gt;</code>
+starts inside the top 80% and is kept, although it takes the total to
+86%. If you like this threshold, add <code>update = TRUE</code> to get
+the updated data back. A data.table is updated in place; any other data
+frame comes back as a new object, so assign it:</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"manufacturer"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, update <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_df</span><span class="op">$</span><span class="va">manufacturer</span><span class="op">)</span></span></code></pre></div>
@@ -643,13 +642,15 @@ bucket the carrier with bottom 20% distance traveled, you may do the
 following:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"name_carrier"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, measure <span class="op">=</span> <span class="st">"distance"</span><span class="op">)</span></span>
-<span><span class="co">##             name_carrier      cnt       pct   cum_pct</span></span>
-<span><span class="co">## 1  United Air Lines Inc. 89705524 0.2561422 0.2561422</span></span>
-<span><span class="co">## 2   Delta Air Lines Inc. 59507317 0.1699153 0.4260575</span></span>
-<span><span class="co">## 3        JetBlue Airways 58384137 0.1667082 0.5927657</span></span>
-<span><span class="co">## 4 American Airlines Inc. 43864584 0.1252495 0.7180152</span></span></code></pre></div>
-<p>Similarly, if you like it, you may add <code>update = TRUE</code> to
-update the original dataset.</p>
+<span><span class="co">##               name_carrier      cnt        pct   cum_pct</span></span>
+<span><span class="co">## 1    United Air Lines Inc. 89705524 0.25614224 0.2561422</span></span>
+<span><span class="co">## 2     Delta Air Lines Inc. 59507317 0.16991526 0.4260575</span></span>
+<span><span class="co">## 3          JetBlue Airways 58384137 0.16670817 0.5927657</span></span>
+<span><span class="co">## 4   American Airlines Inc. 43864584 0.12524951 0.7180152</span></span>
+<span><span class="co">## 5 ExpressJet Airlines Inc. 30498951 0.08708572 0.8051009</span></span></code></pre></div>
+<p>Here the top four carriers cover 72% of the distance, so ExpressJet,
+which takes the total past 80%, is kept as well. Similarly, if you like
+it, add <code>update = TRUE</code> and assign the result:</p>
 <div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"name_carrier"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, measure <span class="op">=</span> <span class="st">"distance"</span>, update <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_df</span><span class="op">$</span><span class="va">name_carrier</span><span class="op">)</span></span></code></pre></div>
@@ -682,19 +683,18 @@ features will be turned into binary format.</p>
 <span><span class="co">## name: 102 categories</span></span>
 <span><span class="co">## tzone_dest: 8 categories</span></span></code></pre>
 <div id="htmlwidget-e5c8c404fe174e4c81bd" style="width:800px;height:1500px;" class="diagonalNetwork html-widget"></div>
-<script type="application/json" data-for="htmlwidget-e5c8c404fe174e4c81bd">{"x":{"root":{"name":"root (List of 2)","children":[{"name":"original ('data.frame')","children":[{"name":"dest (chr)"},{"name":"origin (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"year_planes (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"engine (chr)"},{"name":"name_origin (chr)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"name (chr)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dst_dest (chr)"},{"name":"tzone_dest (chr)"}]},{"name":"dummified ('data.frame')","children":[{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"year_planes (int)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dest (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engine (chr)"},{"name":"name (chr)"},{"name":"tzone_dest (chr)"},{"name":"origin_EWR (int)"},{"name":"origin_JFK (int)"},{"name":"origin_LGA (int)"},{"name":"type_Fixed.wing.multi.engine (int)"},{"name":"type_Fixed.wing.single.engine (int)"},{"name":"type_NA (int)"},{"name":"type_Rotorcraft (int)"},{"name":"name_origin_John.F.Kennedy.Intl (int)"},{"name":"name_origin_La.Guardia (int)"},{"name":"name_origin_Newark.Liberty.Intl (int)"},{"name":"dst_dest_A (int)"},{"name":"dst_dest_N (int)"},{"name":"dst_dest_NA (int)"}]}]},"options":{"height":1500,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>Note the <code>maxcat</code> argument. If a discrete feature has more
+<script type="application/json" data-for="htmlwidget-e5c8c404fe174e4c81bd">{"x":{"root":{"name":"root (List of 2)","children":[{"name":"original ('data.frame')","children":[{"name":"dest (chr)"},{"name":"origin (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"year_planes (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"engine (chr)"},{"name":"name_origin (chr)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"name (chr)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dst_dest (chr)"},{"name":"tzone_dest (chr)"}]},{"name":"dummified ('data.frame')","children":[{"name":"month.1 (int)"},{"name":"day.1 (int)"},{"name":"dep_time.1 (int)"},{"name":"sched_dep_time.1 (int)"},{"name":"dep_delay.1 (num)"},{"name":"arr_time.1 (int)"},{"name":"sched_arr_time.1 (int)"},{"name":"arr_delay.1 (num)"},{"name":"air_time.1 (num)"},{"name":"distance.1 (num)"},{"name":"hour.1 (num)"},{"name":"minute.1 (num)"},{"name":"year_planes.1 (int)"},{"name":"engines.1 (int)"},{"name":"seats.1 (int)"},{"name":"lat_origin.1 (num)"},{"name":"lon_origin.1 (num)"},{"name":"alt_origin.1 (num)"},{"name":"lat_dest.1 (num)"},{"name":"lon_dest.1 (num)"},{"name":"alt_dest.1 (num)"},{"name":"tz_dest.1 (num)"},{"name":"dest.1 (chr)"},{"name":"tailnum.1 (chr)"},{"name":"carrier.1 (chr)"},{"name":"flight.1 (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"time_hour.1 (POSIXct, format)"},{"name":"name_carrier.1 (chr)"},{"name":"manufacturer.1 (chr)"},{"name":"model.1 (chr)"},{"name":"engine.1 (chr)"},{"name":"name.1 (chr)"},{"name":"tzone_dest.1 (chr)"},{"name":"origin_EWR (int)"},{"name":"origin_JFK (int)"},{"name":"origin_LGA (int)"},{"name":"type_Fixed.wing.multi.engine (int)"},{"name":"type_Fixed.wing.single.engine (int)"},{"name":"type_NA (int)"},{"name":"type_Rotorcraft (int)"},{"name":"name_origin_John.F.Kennedy.Intl (int)"},{"name":"name_origin_La.Guardia (int)"},{"name":"name_origin_Newark.Liberty.Intl (int)"},{"name":"dst_dest_A (int)"},{"name":"dst_dest_N (int)"},{"name":"dst_dest_NA (int)"}]}]},"options":{"height":1500,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>Note the <code>maxcat</code> argument. If a discrete feature has more
 categories than <code>maxcat</code>, it will not be dummified. As a
 result, it will be returned untouched.</p>
 </div>
 <div class="section level3">
 <h3 id="drop-features">Drop features<a class="anchor" aria-label="anchor" href="#drop-features"></a>
 </h3>
-<p>After viewing the feature distribution, you often want to drop
-features that are insignificant. For example, features like
-<strong>dst_dest</strong> has mostly one value, and it doesn’t provide
-any valuable information. You can use <code>drop_columns</code> to
-quickly drop features. The function takes either names or column
-indices.</p>
+<p>After viewing the feature distributions, you often want to drop
+features that carry little information. For example,
+<strong>dst_dest</strong> has mostly one value. You can use
+<code>drop_columns</code> to quickly drop features. The function takes
+either names or column indices.</p>
 <div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/drop_columns.html">drop_columns</a></span><span class="op">(</span><span class="va">final_data</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dst_dest"</span>, <span class="st">"tzone_dest"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -733,8 +733,11 @@ customized function:</p>
 <h2 id="data-reporting">Data Reporting<a class="anchor" aria-label="anchor" href="#data-reporting"></a>
 </h2>
 <p>To organize all the data profiling statistics into a report, you may
-use the <code>create_report</code> function. It will run most of the EDA
-functions and output a html file.</p>
+use the <code>create_report</code> function. It runs most of the EDA
+functions and writes an HTML file. Pass
+<code>output_format = rmarkdown::pdf_document()</code> or
+<code><a href="https://pkgs.rstudio.com/rmarkdown/reference/github_document.html" class="external-link">rmarkdown::github_document()</a></code> for a PDF or Markdown report
+instead.</p>
 <div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/create_report.html">create_report</a></span><span class="op">(</span><span class="va">final_data</span><span class="op">)</span></span></code></pre></div>
 <p>To maximize the usage of this function, always supply a response
@@ -746,10 +749,10 @@ example,</p>
 <code>plotly = TRUE</code>:</p>
 <div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/create_report.html">create_report</a></span><span class="op">(</span><span class="va">final_data</span>, y <span class="op">=</span> <span class="st">"arr_delay"</span>, plotly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p>You may also customize each individual section using
-<code>configure_report</code> function. It returns all specified
-arguments in a list, and then will be passed to <code>do.call</code> to
-be invoked. There are 3 types of arguments in this function:</p>
+<p>You may also customize each section with
+<code>configure_report</code>. It returns a list of settings that
+<code>create_report</code> passes on to each section’s function. It
+takes 3 types of arguments:</p>
 <ol style="list-style-type: decimal">
 <li>switches (<code>add_*</code>): turn on/off a section</li>
 <li>arguments (<code>*_args</code>): customize each section</li>
@@ -837,7 +840,6 @@ function, you may edit the template below and pass it directly to
 <span>  <span class="op">)</span>,</span>
 <span>  <span class="st">"plot_missing"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="st">"plot_histogram"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  <span class="st">"plot_density"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="st">"plot_qq"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sampled_rows <span class="op">=</span> <span class="fl">1000L</span><span class="op">)</span>,</span>
 <span>  <span class="st">"plot_bar"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="st">"plot_correlation"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"cor_args"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"use"</span> <span class="op">=</span> <span class="st">"pairwise.complete.obs"</span><span class="op">)</span><span class="op">)</span>,</span>

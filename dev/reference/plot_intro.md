@@ -1,7 +1,7 @@
 # Plot introduction
 
 Plot basic information (from
-[introduce](http://boxuancui.github.io/DataExplorer/dev/reference/introduce.md))
+[introduce](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md))
 for input data.
 
 ## Usage
@@ -53,7 +53,7 @@ invisibly return the ggplot object
 
 ## See also
 
-[introduce](http://boxuancui.github.io/DataExplorer/dev/reference/introduce.md)
+[introduce](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md)
 
 ## Examples
 

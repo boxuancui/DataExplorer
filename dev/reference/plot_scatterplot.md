@@ -1,7 +1,8 @@
 # Create scatterplot for all features
 
 This function creates scatterplot for all features fixing on a selected
-feature.
+feature. Only continuous features are plotted against it; other features
+(discrete, dates and all missing) are ignored with a message.
 
 ## Usage
 
@@ -88,7 +89,7 @@ plot_scatterplot(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 

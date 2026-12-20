@@ -82,7 +82,7 @@ plot_bar(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 
@@ -96,10 +96,11 @@ invisibly return the named list of ggplot objects
 ## Details
 
 If a discrete feature contains more categories than `maxcat` specifies,
-it will not be passed to the plotting function.
+it will not be passed to the plotting function. The `by` feature is kept
+whatever its number of categories.
 
 Date and date-time features are not plotted as bars. See
-[plot_histogram](http://boxuancui.github.io/DataExplorer/dev/reference/plot_histogram.md).
+[plot_histogram](https://boxuancui.github.io/DataExplorer/dev/reference/plot_histogram.md).
 
 ## Examples
 

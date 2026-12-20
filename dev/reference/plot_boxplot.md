@@ -82,7 +82,7 @@ plot_boxplot(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 

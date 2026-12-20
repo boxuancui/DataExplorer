@@ -42,6 +42,10 @@ but will be counted towards the column count.
 The elements in the output list will have the same class as the input
 data.
 
+Column names are passed through
+[make.names](https://rdrr.io/r/base/make.names.html), e.g., `"a b"`
+becomes `"a.b"`.
+
 ## Examples
 
 ``` r

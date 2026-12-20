@@ -10,7 +10,9 @@ are also available to treat and format data.
 
 Useful links:
 
-- <http://boxuancui.github.io/DataExplorer/>
+- <https://boxuancui.github.io/DataExplorer/>
+
+- <https://github.com/boxuancui/DataExplorer>
 
 - Report bugs at <https://github.com/boxuancui/DataExplorer/issues>
 

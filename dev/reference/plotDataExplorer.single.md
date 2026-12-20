@@ -1,6 +1,7 @@
 # Plot single object
 
-Plot single DataExplorer object
+Plot single DataExplorer object. Deprecated: this function will be
+removed in a future release.
 
 ## Usage
 
@@ -43,6 +44,6 @@ invisibly return the ggplot object
 
 ## See also
 
-[plotDataExplorer](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.md)
-[plotDataExplorer.grid](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
-[plotDataExplorer.multiple](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.multiple.md)
+[plotDataExplorer](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.md)
+[plotDataExplorer.grid](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
+[plotDataExplorer.multiple](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.multiple.md)

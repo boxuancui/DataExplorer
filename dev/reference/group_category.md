@@ -55,10 +55,15 @@ group_category(
 
 ## Value
 
-If `update` is set to `FALSE`, returns categories with cumulative
-frequency less than the input threshold. The output class will match the
-class of input data. If `update` is set to `TRUE`, updated data will be
-returned, and the output class will match the class of input data.
+If `update` is set to `FALSE`, returns the categories that would be
+kept, in descending order of frequency (or of `measure`), with their
+count `cnt`, share `pct` and cumulative share `cum_pct`. A category is
+kept unless it lies wholly in the bottom `threshold` share, so the
+category that crosses the `1 - threshold` boundary is kept too, e.g.,
+with counts of 85, 10 and 5 and `threshold = 0.2`, the first is
+returned. The output class will match the class of input data. If
+`update` is set to `TRUE`, updated data will be returned, and the output
+class will match the class of input data.
 
 ## Details
 
@@ -90,6 +95,7 @@ group_category(data, "a", 0.2)
 #> 10:     14    27 0.054   0.706
 #> 11:     17    21 0.042   0.748
 #> 12:      3    19 0.038   0.786
+#> 13:     16    18 0.036   0.822
 
 # View cumulative frequency based on another measure
 group_category(data, "a", 0.2, measure = "b")
@@ -106,6 +112,7 @@ group_category(data, "a", 0.2, measure = "b")
 #>  9:     10 0.06108373 0.06156067 0.69954489
 #> 10:     17 0.04584915 0.04620714 0.74575203
 #> 11:     14 0.04347191 0.04381133 0.78956337
+#> 12:     15 0.03753909 0.03783220 0.82739556
 
 # Group bottom 20% categories based on cumulative frequency
 group_category(data, "a", 0.2, update = TRUE)
@@ -135,6 +142,7 @@ group_category(df, "a", 0.2)
 #> 11 20   2 0.04    0.72
 #> 12  7   2 0.04    0.76
 #> 13  4   2 0.04    0.80
+#> 14  2   2 0.04    0.84
 group_category(df, "a", 0.2, measure = "b", update = TRUE)
 #>        a           b
 #> 1  OTHER 0.020373305
@@ -145,7 +153,7 @@ group_category(df, "a", 0.2, measure = "b", update = TRUE)
 #> 6     14 0.144656546
 #> 7     16 0.083169172
 #> 8      9 0.213948655
-#> 9  OTHER 0.080024696
+#> 9     13 0.080024696
 #> 10    10 0.124592741
 #> 11    20 0.256929572
 #> 12    14 0.003419408
@@ -153,12 +161,12 @@ group_category(df, "a", 0.2, measure = "b", update = TRUE)
 #> 14 OTHER 0.069425177
 #> 15    10 0.001624242
 #> 16    19 0.863716054
-#> 17 OTHER 0.044421191
+#> 17    13 0.044421191
 #> 18 OTHER 0.020331713
 #> 19     9 0.103372486
 #> 20     6 0.133517823
 #> 21 OTHER 0.047434915
-#> 22 OTHER 0.031668132
+#> 22    13 0.031668132
 #> 23 OTHER 0.081896676
 #> 24 OTHER 0.006090181
 #> 25    14 0.071219310
@@ -224,7 +232,7 @@ group_category(df, "a", 0.2, update = TRUE)
 #> 33 OTHER 0.070745972
 #> 34    16 0.031218843
 #> 35    10 0.067868470
-#> 36 OTHER 0.066864912
+#> 36     2 0.066864912
 #> 37    10 0.088797072
 #> 38 OTHER 0.039481432
 #> 39    12 0.021024986
@@ -235,7 +243,7 @@ group_category(df, "a", 0.2, update = TRUE)
 #> 44     4 0.096057286
 #> 45    15 0.028048669
 #> 46    14 0.059014897
-#> 47 OTHER 0.041757003
+#> 47     2 0.041757003
 #> 48    11 0.289007986
 #> 49 OTHER 0.024127883
 #> 50    11 0.112046068

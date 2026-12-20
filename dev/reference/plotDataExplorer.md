@@ -1,6 +1,8 @@
 # Default DataExplorer plotting function
 
-S3 method for plotting various DataExplorer objects
+S3 method for plotting various DataExplorer objects. Deprecated: the
+`plot_*` functions draw their plots themselves; this function will be
+removed in a future release.
 
 ## Usage
 
@@ -52,9 +54,9 @@ object, e.g., to change the text color:
 
 ## See also
 
-[plotDataExplorer.grid](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
-[plotDataExplorer.single](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.single.md)
-[plotDataExplorer.multiple](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.multiple.md)
+[plotDataExplorer.grid](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
+[plotDataExplorer.single](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.single.md)
+[plotDataExplorer.multiple](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.multiple.md)
 
 ## Examples
 

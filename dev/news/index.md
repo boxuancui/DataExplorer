@@ -1,6 +1,230 @@
 # Changelog
 
+## DataExplorer (development version)
+
+- Now requires R 4.1 or later, as ggplot2 already does.
+- [\#218](https://github.com/boxuancui/DataExplorer/issues/218):
+  [`plotDataExplorer()`](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.md)
+  and its `grid`, `single` and `multiple` methods are deprecated and
+  warn when called. The `plot_*` functions no longer use them; they will
+  be removed in a future release.
+- [\#218](https://github.com/boxuancui/DataExplorer/issues/218): The
+  `parallel` argument of `plot_bar`, `plot_boxplot`, `plot_density`,
+  `plot_histogram`, `plot_prcomp`, `plot_qq` and `plot_scatterplot` is
+  deprecated and ignored: plots are always built serially, and any value
+  other than `FALSE` warns once per session. The `parallel` package is
+  no longer imported.
+- [\#218](https://github.com/boxuancui/DataExplorer/issues/218):
+  Returned plots no longer carry the internal “single” and “multiple”
+  classes, e.g., `class(plot_missing(airquality))` no longer starts with
+  “single”.
+- [\#235](https://github.com/boxuancui/DataExplorer/issues/235):
+  `plot_scatterplot(by = "x")` now plots every feature on its page.
+  Before, a column named `x` was mistaken for the page’s feature
+  indices, so pages showed the wrong features or failed to draw.
+- [\#217](https://github.com/boxuancui/DataExplorer/issues/217): When a
+  plot has nothing to draw (for example “No discrete features found!”
+  or, in `plot_prcomp`, missing values), the error now has class
+  `dataexplorer_skip`, so it can be caught by class. The messages are
+  unchanged. Such errors from `plot_histogram` and `plot_density`, and
+  their “Feature not found” error, now name the plot function’s call
+  instead of an internal helper.
+- [\#223](https://github.com/boxuancui/DataExplorer/issues/223):
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  no longer fails when `by` or `with` is configured without `y`, when a
+  numeric `y`’s only other numeric features have two values (which plots
+  treat as discrete), when a categorical `y` has more than `maxcat`
+  categories, or when every discrete feature (other than `y` or `with`)
+  has more than `maxcat` categories. Sections now apply under the same
+  rules the plot functions use; a correlation or principal component
+  analysis with nothing to analyse says why it is skipped. Nor does it
+  fail with “‘from’ must be a finite number” when `y` (or a
+  scatterplot’s configured `by`) is a date without any value: as
+  sections broken down by a number or date without values already were,
+  the scatterplot against it is left out.
+- [\#223](https://github.com/boxuancui/DataExplorer/issues/223):
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md)
+  keeps the `by` feature whatever its number of categories, instead of
+  failing with “is not found as a discrete feature!” when it has more
+  than `maxcat`.
+- [\#217](https://github.com/boxuancui/DataExplorer/issues/217): Reports
+  no longer attach data.table, rmarkdown and knitr to the search path.
+- [\#217](https://github.com/boxuancui/DataExplorer/issues/217):
+  Warnings in reports now name the plot function that gave them, e.g.,
+  `Warning in plot_prcomp(...)`, instead of showing its source code. The
+  warning messages are unchanged.
+- [\#224](https://github.com/boxuancui/DataExplorer/issues/224):
+  [`configure_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/configure_report.md)
+  works when called as
+  [`DataExplorer::configure_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/configure_report.md)
+  and with variables as arguments, e.g., from inside a function.
+- [\#224](https://github.com/boxuancui/DataExplorer/issues/224):
+  Arguments given in
+  [`configure_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/configure_report.md)’s
+  `*_args` are now added to the defaults instead of replacing them,
+  e.g., `plot_str_args = list(fontSize = 20)` keeps `type = "diagonal"`.
+- [\#225](https://github.com/boxuancui/DataExplorer/issues/225):
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  returns the report’s path (invisibly) and opens it in a browser only
+  in interactive sessions, so it no longer fails where there is no
+  browser.
+- [\#221](https://github.com/boxuancui/DataExplorer/issues/221):
+  [`group_category()`](https://boxuancui.github.io/DataExplorer/dev/reference/group_category.md)
+  no longer groups the dominant category: a category is grouped only
+  when it lies wholly in the bottom `threshold` share, e.g., with counts
+  of 85, 10 and 5 and `threshold = 0.2`, only the last two are grouped.
+  With `update = FALSE` it no longer converts the feature of a
+  data.table argument to character, and a missing value in `measure` no
+  longer returns zero rows.
+- [\#228](https://github.com/boxuancui/DataExplorer/issues/228):
+  [`set_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/set_missing.md)
+  no longer reports filling Date and all-missing logical columns with a
+  character value it did not set, and no longer truncates a fractional
+  value into an integer column (0.5 became 0). Integer columns accept
+  only whole numbers, and the messages count only the values actually
+  set. A character value no longer tries to fill date-time and difftime
+  columns, which used to give a “Coercing ‘character’ RHS to ‘double’”
+  warning.
+- [\#231](https://github.com/boxuancui/DataExplorer/issues/231):
+  [`update_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/update_columns.md)
+  stops with “Column(s) not found: nope” for names that are not columns,
+  instead of silently adding an all-missing column. The same goes for
+  numeric positions outside the columns, e.g., “Column(s) not found: 5”.
+- [\#219](https://github.com/boxuancui/DataExplorer/issues/219): Plots
+  and reports no longer corrupt numeric columns when the data has an
+  `integer64` column (as
+  [`data.table::fread()`](https://rdrr.io/pkg/data.table/man/fread.html)
+  reads large integers). Other numeric columns were reinterpreted bit by
+  bit, so `plot_histogram` showed values like 4.6e18 and
+  `plot_correlation` gave `NA`. The plot functions now read `integer64`
+  columns as double (with the bit64 package); functions that return
+  data, such as `split_columns` and `dummify`, keep them as they are.
+  [`introduce()`](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md),
+  [`plot_intro()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_intro.md),
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+  and
+  [`plot_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_missing.md)
+  now count missing `integer64` values: complete rows counted them as
+  present, and when bit64 was not loaded (e.g., data read with
+  [`readRDS()`](https://rdrr.io/r/base/readRDS.html)) no missing value
+  was counted at all.
+- [\#227](https://github.com/boxuancui/DataExplorer/issues/227):
+  [`introduce()`](https://boxuancui.github.io/DataExplorer/dev/reference/introduce.md),
+  [`plot_intro()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_intro.md)
+  and
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  no longer fail on list columns, such as nested tibbles. List columns
+  count as discrete features, and
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md)
+  counts their values. A matrix is now accepted as data, and functions
+  that return data give a data.table for it, instead of failing with
+  “invalid to set the class to matrix”. Duplicated column names now stop
+  every function that takes a data frame with “Column names must be
+  unique: a”, naming each duplicated name, instead of failing in
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+  or silently using only one of the columns. The exceptions are
+  [`plot_str()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_str.md),
+  which accepts nested lists and keeps repeated names apart on purpose,
+  and
+  [`drop_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/drop_columns.md),
+  [`update_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/update_columns.md)
+  and
+  [`set_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/set_missing.md),
+  which work by position or in place and so can repair such data, e.g.,
+  `drop_columns(data, 2L)`.
+- [\#222](https://github.com/boxuancui/DataExplorer/issues/222): Column
+  names that [`make.names()`](https://rdrr.io/r/base/make.names.html)
+  would change, such as `"a b"`, `"c-d"` or `"1x"`, now work as `by`,
+  `with`, `select` and `y` in the plot functions,
+  [`dummify()`](https://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)
+  and
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md),
+  and plots label features with their original names. Before,
+  `plot_bar(by = "c-d")` failed with “c-d is not found as a discrete
+  feature!”, `plot_boxplot(by = "a b")` plotted `a.b` against itself,
+  and `dummify(select = "my g")` failed.
+  [`dummify()`](https://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)
+  now keeps the original names of the columns it does not dummify;
+  [`split_columns()`](https://boxuancui.github.io/DataExplorer/dev/reference/split_columns.md)
+  still passes names through
+  [`make.names()`](https://rdrr.io/r/base/make.names.html).
+- [\#237](https://github.com/boxuancui/DataExplorer/issues/237):
+  [`plot_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_missing.md)
+  accepts a vector, as
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+  and
+  [`plot_intro()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_intro.md)
+  do, and plots it as one feature named `data`, instead of failing with
+  “Column `feature` not found in `.data`”.
+  [`profile_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+  on a vector now returns the same data frame as for
+  `data.frame(data = <vector>)`, instead of a bare numeric object.
+- [\#229](https://github.com/boxuancui/DataExplorer/issues/229): In
+  [`plot_missing()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_missing.md),
+  features whose missing share is above the largest `group` bound now
+  get the last band, instead of an `NA` band, e.g., 75% missing is “Bad”
+  with `group = list(Good = 0.05, Bad = 0.5)`.
+- [\#230](https://github.com/boxuancui/DataExplorer/issues/230):
+  [`plot_str()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_str.md)
+  keeps names containing a colon, a dollar sign or spaces, at any level:
+  columns named `a:b`, `a$b` and `a b` are shown as `a:b (int)`,
+  `a$b (int)` and `a b (int)`, instead of `a (b)`, `a (NA)` and
+  `ab (int)`. Repeated names are made unique with a suffix, e.g., `a b`
+  and `a b.1` (a repeated S4 slot `@c` is now `@c.1` instead of `X.c`),
+  and colons or dollar signs in values, such as the factor level
+  `"p:q"`, no longer cut the type short.
+- [\#220](https://github.com/boxuancui/DataExplorer/issues/220):
+  [`plot_scatterplot()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_scatterplot.md)
+  plots only continuous features against `by`. Before, a single
+  non-numeric column turned every value into text, so every panel had a
+  discrete axis with one tick per value, sorted alphabetically (as in
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  with `y` on mixed data). Other features are ignored with a message in
+  the style of
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md),
+  e.g., “1 columns ignored as not continuous.” followed by “Species:
+  discrete”. Reports leave out a scatterplot with no continuous feature
+  other than `by`.
+- [\#226](https://github.com/boxuancui/DataExplorer/issues/226): Clear
+  errors when nothing is left to plot.
+  [`plot_boxplot()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_boxplot.md),
+  [`plot_qq()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_qq.md),
+  [`plot_scatterplot()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_scatterplot.md)
+  and
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md)
+  stop with “No features left to plot after removing `x`” when `by` is
+  the only feature they could plot, instead of “Faceting variables must
+  have at least one value.” (or, in
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md),
+  a data.table error about type ‘NULL’).
+  [`plot_bar()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_bar.md)
+  no longer counts `by` as a feature of the page: it took a facet slot
+  with nothing drawn in it, and failed when that slot was a page by
+  itself. Pages now hold only features with bars, so there can be fewer,
+  e.g., `plot_bar(diamonds, by = "cut", nrow = 1, ncol = 2)` has one
+  page (color and clarity) instead of two.
+  [`plot_prcomp()`](https://boxuancui.github.io/DataExplorer/dev/reference/plot_prcomp.md)
+  stops with “No features with variance left for PCA” when every feature
+  is constant (including one-row data), instead of “Item 1 of j is 1
+  which is outside the column number range”, and other errors from
+  [`prcomp()`](https://rdrr.io/r/stats/prcomp.html) are no longer hidden
+  behind that one; reports skip the section with “No features with
+  variance left for PCA. Skipping principal component analysis.” These
+  errors have class `dataexplorer_skip`. A constant numeric or date `by`
+  is now one group, e.g., `[2.5,2.5]`, instead of failing with “‘breaks’
+  are not unique”.
+- [\#239](https://github.com/boxuancui/DataExplorer/issues/239):
+  `plot_qq(plotly = TRUE)` gives an interactive QQ plot instead of
+  failing with “Names must be unique”, so reports with `plotly = TRUE`
+  and a continuous feature render again, e.g.,
+  `create_report(airquality, y = "Ozone", plotly = TRUE)`. With plotly,
+  the QQ lines are drawn through each sample’s range instead of across
+  the panel (plotly cannot convert ggplot2’s full-width line in these
+  facets), unless `geom_qq_line_args` gives a `geom`.
+
 ## DataExplorer 0.10.0
+
+CRAN release: 2026-12-13
 
 ### Enhancements
 
@@ -24,7 +248,7 @@
 ### Bug Fixes
 
 - [\#134](https://github.com/boxuancui/DataExplorer/issues/134):
-  [`create_report()`](http://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
   now writes relative figure paths for GitHub Markdown output
   (`github_document`).
 - [\#135](https://github.com/boxuancui/DataExplorer/issues/135): Facets
@@ -38,7 +262,7 @@
   like a numeric `by`. Previously the grouping broke with ggplot2
   warnings.
 - [\#193](https://github.com/boxuancui/DataExplorer/issues/193):
-  [`create_report()`](http://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
+  [`create_report()`](https://boxuancui.github.io/DataExplorer/dev/reference/create_report.md)
   no longer fails when `y` (or a configured `by`) leaves no other
   continuous feature to plot; those histogram, density, QQ and boxplot
   sections are skipped.

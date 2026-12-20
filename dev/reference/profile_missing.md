@@ -21,7 +21,7 @@ action.
 
 ## See also
 
-[plot_missing](http://boxuancui.github.io/DataExplorer/dev/reference/plot_missing.md)
+[plot_missing](https://boxuancui.github.io/DataExplorer/dev/reference/plot_missing.md)
 
 ## Examples
 

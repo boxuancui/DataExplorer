@@ -29,7 +29,7 @@ plot_missing(
 - group:
 
   missing profile band taking a list of group name and group upper
-  bounds. Default is
+  bounds; features above the largest bound get the last band. Default is
   `list("Good" = 0.05, "OK" = 0.4, "Bad" = 0.8, "Remove" = 1)`.
 
 - group_color:
@@ -71,7 +71,7 @@ invisibly return the ggplot object
 
 ## See also
 
-[profile_missing](http://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
+[profile_missing](https://boxuancui.github.io/DataExplorer/dev/reference/profile_missing.md)
 
 ## Examples
 

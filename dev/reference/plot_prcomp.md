@@ -71,7 +71,7 @@ plot_prcomp(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 
@@ -96,7 +96,7 @@ Date and date-time features are left out.
 ## Note
 
 Discrete features will be
-[dummify](http://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)-ed
+[dummify](https://boxuancui.github.io/DataExplorer/dev/reference/dummify.md)-ed
 first before passing to [prcomp](https://rdrr.io/r/stats/prcomp.html).
 
 Missing values may create issues in

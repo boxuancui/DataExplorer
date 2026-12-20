@@ -1,6 +1,7 @@
 # Plot multiple objects
 
-Plot multiple DataExplorer objects with the defined layout
+Plot multiple DataExplorer objects with the defined layout. Deprecated:
+this function will be removed in a future release.
 
 ## Usage
 
@@ -61,6 +62,6 @@ invisibly return the named list of ggplot objects
 
 ## See also
 
-[plotDataExplorer](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.md)
-[plotDataExplorer.grid](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
-[plotDataExplorer.single](http://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.single.md)
+[plotDataExplorer](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.md)
+[plotDataExplorer.grid](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.grid.md)
+[plotDataExplorer.single](https://boxuancui.github.io/DataExplorer/dev/reference/plotDataExplorer.single.md)

@@ -74,7 +74,7 @@ plot_histogram(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 
@@ -88,7 +88,7 @@ invisibly return the named list of ggplot objects
 ## See also
 
 [geom_histogram](https://ggplot2.tidyverse.org/reference/geom_histogram.html)
-[plot_density](http://boxuancui.github.io/DataExplorer/dev/reference/plot_density.md)
+[plot_density](https://boxuancui.github.io/DataExplorer/dev/reference/plot_density.md)
 
 ## Examples
 
