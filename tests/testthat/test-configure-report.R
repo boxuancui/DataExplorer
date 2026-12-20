@@ -60,3 +60,10 @@ test_that("test local theme overwrite", {
     expect_identical(config[[x]]$ggtheme, quote(theme_light()))
   }
 })
+
+test_that("the default configuration is unchanged", {
+  ## Recorded from configure_report() before its rewrite (#224): the value, and its text, which also tells
+  ## integers from doubles
+  expect_snapshot_value(configure_report(), style = "serialize")
+  expect_snapshot(dput(configure_report()))
+})
