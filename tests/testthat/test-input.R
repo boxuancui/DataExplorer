@@ -58,7 +58,8 @@ test_that("missing integer64 values are counted when bit64 is installed but not 
   ## A fresh R process loads the package under test from where this session loaded it: the source tree under
   ## devtools::test() (with pkgload), the installed copy under R CMD check.
   pkg_path <- getNamespaceInfo(asNamespace("DataExplorer"), "path")
-  from_source <- dir.exists(file.path(pkg_path, "R")) && file.exists(file.path(pkg_path, "DESCRIPTION"))
+  ## An installed package has a Meta folder (and an R folder too, so that cannot tell them apart)
+  from_source <- !dir.exists(file.path(pkg_path, "Meta"))
   if (from_source) skip_if_not_installed("pkgload")
   dir <- withr::local_tempdir()
   data_file <- file.path(dir, "data.rds")
