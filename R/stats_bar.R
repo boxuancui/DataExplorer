@@ -12,10 +12,11 @@
 #' \itemize{
 #'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency}}
 #'   \item{ignored: \code{name} and number of \code{categories} of features above \code{maxcat}}
-#'   \item{features: the \code{feature}s laid out in pages, in order (including \code{by} and \code{with})}
+#'   \item{features: the \code{feature}s, in order (including \code{by} and \code{with}); plot_bar lays out all
+#'   but \code{by}}
 #' }
 #' and, when features are ignored, the "columns ignored" message as a note.
-#' Stops with a \code{dataexplorer_skip} error when no discrete feature is left.
+#' Stops with a \code{dataexplorer_skip} error when no discrete feature is left, or none besides \code{by}.
 #' @noRd
 #' @import data.table
 .stats_bar <- function(dt, meta, with, by, maxcat) {
@@ -41,6 +42,8 @@
 		drop_columns(discrete, names(ind))
 		if (length(discrete) == 0) .stats_skip("Note: All discrete features ignored! Nothing to plot!", call, "bar", notes)
 	}
+	## Nothing to plot besides `by` (#226). The planner's twin is .bar_draws(exclude = by): change them together.
+	if (!is.null(by) && identical(names(discrete), by)) .stats_skip_by(by, call, "bar", notes)
 	## Aggregate feature categories
 	feature_names <- names(discrete)
 	if (is.null(with)) {

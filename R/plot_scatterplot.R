@@ -79,6 +79,8 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## A `by` that is not a column is left to melt, which stops as it always has
   keep <- intersect(c(by, setdiff(.cols(meta, "continuous"), by)), names(data))
   dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by))
+  ## The report planner has a twin of this rule in plan_sections.R: change them together
+  if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
   feature_names <- unique(dt[["variable"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {

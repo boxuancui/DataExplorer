@@ -41,3 +41,10 @@ test_that("test by argument for plot_histogram and plot_density", {
   expect_error(plot_histogram(iris, by = "Nonexistent"))
   expect_error(plot_density(iris, by = "Nonexistent"))
 })
+
+test_that("a constant `by` is one group (#226)", {
+  p <- plot_histogram(data.frame(x = rep(1, 5), y = 1:5), by = "x")
+  expect_identical(levels(p[[1]]$data$by_f), "[1,1]")
+  p2 <- plot_density(data.frame(t = rep(as.POSIXct("2020-01-01 10:00", tz = "UTC"), 5), y = 1:5), by = "t")
+  expect_length(levels(p2[[1]]$data$by_f), 1L)
+})

@@ -10,13 +10,21 @@
 #'
 #' Prepare the \code{by} feature for plots that break down distributions.
 #' Numeric and date features are split into 5 equal ranges; other features are returned as is.
+#' A numeric or date feature with one value is one group, labelled like a range: \code{[2.5,2.5]} (#226).
 #' @param x input vector.
 #' @return a factor for numeric and date features, otherwise \code{x}.
 #' @noRd
 #' @import ggplot2
 .groupBy <- function(x) {
+	if (!is.numeric(x) && !.isDate(x)) return(x)
+	values <- x[!is.na(x)]
+	if (length(values) && all(values == values[1L])) {
+		## cut_interval stops on a range of zero width ("'breaks' are not unique")
+		value <- format(values[1L])
+		label <- paste0("[", value, ",", value, "]")
+		return(factor(ifelse(is.na(x), NA_character_, label), levels = label))
+	}
 	if (is.numeric(x)) return(cut_interval(x, 5))
-	if (!.isDate(x)) return(x)
 	groups <- cut_interval(as.numeric(x), 5)
 	breaks <- format(seq(min(x, na.rm = TRUE), max(x, na.rm = TRUE), length.out = 6))
 	levels(groups) <- paste0(c("[", rep("(", 4)), breaks[-6], ",", breaks[-1], "]")

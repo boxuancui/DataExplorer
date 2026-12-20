@@ -57,7 +57,8 @@ plot_bar <- function(data, with = NULL,
   ## Count categories of discrete features
   meta <- .col_meta(data, binary_as_factor = binary_as_factor)
   stats <- .with_notes(.stats_bar(data, meta, with, by, maxcat), sys.call())
-  feature_names <- stats$tables$features$feature
+  ## `by` has no bars of its own: laid out, it could fill a page by itself, which fails to draw (#226)
+  feature_names <- setdiff(stats$tables$features$feature, by)
   ## Label bars on a copy, leaving the statistics as they are
   dt2 <- copy(stats$tables$counts)
   dt2[, facet_value := paste0(value, "___", variable)]

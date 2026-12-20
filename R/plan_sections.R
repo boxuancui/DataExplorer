@@ -49,16 +49,18 @@
 		.bar_draws(dt, meta, exclude, arg("plot_bar", "maxcat"), isTRUE(arg("plot_bar", "binary_as_factor")))
 	}
 	## An analysis of the data `data()` returns by `fun` (correlation or principal components), or why it is skipped
-	analysis <- function(id, heading, fun, skipping, no_features, data, type = "all") {
+	analysis <- function(id, heading, fun, skipping, no_features, data, type = "all", variance = FALSE) {
 		reason <- if (no_features) {
 			"No continuous or discrete features!"
 		} else if (complete_rows == 0) {
 			"Insufficient complete rows!"
 		} else {
 			data <- data()
-			.nothing_to_analyse(data, arg(fun, "maxcat"), type)
+			.nothing_to_analyse(data, arg(fun, "maxcat"), type, variance)
 		}
 		if (is.null(reason)) return(section(id, heading, 3L, fun, c(list(data = data), opts(fun))))
+		## The plot functions' messages, ended as sentences
+		if (!grepl("[.!?]$", reason)) reason <- paste0(reason, ".")
 		section(id, heading, 3L, fun, reason = paste0(reason, " Skipping ", skipping, "."))
 	}
 	## Is there another feature than `by` among `features`, and can `by` be cut into groups? (Numbers and dates
@@ -149,7 +151,7 @@
 	if (has("plot_prcomp")) {
 		add_section(analysis("principal_component_analysis", "Principal Component Analysis", "plot_prcomp",
 		                     "principal component analysis", n_features - (has_y && !is_date(response)) <= 0,
-		                     function() if (has_y) na.omit(dt[, -response, with = FALSE]) else na.omit(dt)))
+		                     function() if (has_y) na.omit(dt[, -response, with = FALSE]) else na.omit(dt), variance = TRUE))
 	}
 
 	## Bivariate distribution, broken down by y or by a configured feature
@@ -211,13 +213,16 @@
 #' Why there is nothing to analyse
 #'
 #' The planner's twin of the rules of \code{.stats_correlation} and \code{.stats_prcomp}: they leave dates out, and
-#' \code{dummify} leaves out discrete features with more than \code{maxcat} categories. Change them together.
+#' \code{dummify} leaves out discrete features with more than \code{maxcat} categories; \code{.stats_prcomp} also
+#' needs a feature with variance (#226). Change them together.
 #' @param data data to analyse (complete rows).
 #' @param maxcat maximum categories.
 #' @param type features to analyse: "all", "discrete" or "continuous" (plot_correlation's \code{type}).
+#' @param variance does the analysis need a feature with variance (principal components)? A number varies when it
+#' has two values; a discrete feature's dummies vary when it has two categories (and at most \code{maxcat}).
 #' @return \code{NULL} when there is something to analyse, otherwise why not.
 #' @noRd
-.nothing_to_analyse <- function(data, maxcat, type = c("all", "discrete", "continuous")) {
+.nothing_to_analyse <- function(data, maxcat, type = c("all", "discrete", "continuous"), variance = FALSE) {
 	type <- match.arg(type)
 	data <- Filter(function(x) !.isDate(x), as.list(data))
 	numeric <- vapply(data, is.numeric, TRUE)
@@ -229,6 +234,13 @@
 		if (!dummies()) return(paste0("Every discrete feature has more than ", maxcat, " categories!"))
 	} else if (!any(numeric) && !dummies()) {
 		return(paste0("No continuous features, and every discrete feature has more than ", maxcat, " categories!"))
+	}
+	if (variance) {
+		varies <- function(x) length(x) > 1L && any(x != x[1L])
+		dummy_varies <- function(x) varies(x) && length(unique(x)) <= maxcat
+		if (!any(vapply(data[numeric], varies, TRUE)) && !any(vapply(data[!numeric], dummy_varies, TRUE))) {
+			return("No features with variance left for PCA")
+		}
 	}
 	NULL
 }

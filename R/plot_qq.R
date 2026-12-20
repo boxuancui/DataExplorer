@@ -48,6 +48,8 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   if (!is.null(by)) {
     by_feature <- data[[by]]
     if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
+    ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
+    if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "qq")
     dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = .groupBy(by_feature)), id.vars = "group"))
     dt2 <- dt[variable != by]
   } else {

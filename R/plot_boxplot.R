@@ -54,6 +54,8 @@ plot_boxplot <- function(data, by,
   ## Check feature to be broken down
   by_feature <- data[[by]]
   if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
+  ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
+  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "boxplot")
   dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = .groupBy(by_feature)), id.vars = "by_f"))
   dt2 <- dt[variable != by]
   feature_names <- unique(dt2[["variable"]])

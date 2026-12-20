@@ -31,3 +31,9 @@ test_that("only continuous features are plotted, on continuous axes (#220)", {
   expect_equal(as.character(unique(p2[[1]]$data$variable)), c("x", "y"))
   expect_type(p2[[1]]$data$value, "double")
 })
+
+test_that("nothing left to plot besides `by` gives a clear error (#226)", {
+  sp <- data.frame(`a b` = c(0.3, -1.2, 0.8, 1.5, -0.4), g = c("p", "q", "p", "q", "p"), check.names = FALSE)
+  expect_error(suppressMessages(plot_scatterplot(sp, by = "a b")),
+               "No features left to plot after removing `a b`", fixed = TRUE, class = "dataexplorer_skip")
+})

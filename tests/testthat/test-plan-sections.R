@@ -222,3 +222,13 @@ test_that("scatterplots need a continuous feature other than `by` (#220)", {
   plan2 <- .plan_sections(iris, "Species", configure_report())
   expect_true("plot_response_scatterplot" %in% vapply(plan2, `[[`, "", "id"))
 })
+
+test_that("principal component analysis needs a feature with variance (#226)", {
+  pca <- function(data) Filter(function(s) s$id == "principal_component_analysis", .plan_sections(data, NULL, configure_report()))[[1]]
+  expect_identical(pca(data.frame(a = rep(1, 5), b = rep("u", 5)))$reason,
+                   "No features with variance left for PCA. Skipping principal component analysis.")
+  expect_identical(pca(data.frame(a = 1, b = 2))$reason,
+                   "No features with variance left for PCA. Skipping principal component analysis.")
+  expect_null(pca(data.frame(a = rep(1, 5), b = c("u", "v", "u", "v", "u")))$reason)
+  expect_null(pca(data.frame(a = c(1, 2, 1, 2, 1), b = rep("u", 5)))$reason)
+})

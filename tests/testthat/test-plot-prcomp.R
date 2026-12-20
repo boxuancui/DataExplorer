@@ -13,3 +13,13 @@ test_that("test return object", {
 test_that("test zero variance", {
   expect_warning(plot_prcomp(subset(iris, Species == "setosa")))
 })
+
+test_that("no feature with variance gives a clear error (#226)", {
+  expect_error(suppressWarnings(plot_prcomp(data.frame(a = rep(1, 5), b = rep(2, 5)))),
+               "No features with variance left for PCA", fixed = TRUE, class = "dataexplorer_skip")
+  ## One row
+  expect_error(suppressWarnings(plot_prcomp(data.frame(a = 1, b = 2))),
+               "No features with variance left for PCA", fixed = TRUE, class = "dataexplorer_skip")
+  ## Other prcomp errors are no longer hidden
+  expect_error(plot_prcomp(iris, prcomp_args = list(tol = "a")), "non-numeric argument")
+})

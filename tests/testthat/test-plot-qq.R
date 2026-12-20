@@ -5,3 +5,13 @@ test_that("test return object", {
 	expect_equal(names(plot_list), c("page_1", "page_2"))
 	expect_true(all(vapply(plot_list, is_ggplot, TRUE)))
 })
+
+test_that("nothing left to plot besides `by` gives a clear error (#226)", {
+  expect_error(plot_qq(data.frame(x = 1:5, g = letters[1:5]), by = "x"),
+               "No features left to plot after removing `x`", fixed = TRUE, class = "dataexplorer_skip")
+})
+
+test_that("a constant `by` is one group (#226)", {
+  p <- plot_qq(data.frame(x = rep(1L, 5), y = 1:5), by = "x")
+  expect_identical(levels(p[[1]]$data$group), "[1,1]")
+})

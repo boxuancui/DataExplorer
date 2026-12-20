@@ -15,7 +15,8 @@
 #'   \item{dropped: \code{name} of the features dropped for zero variance}
 #' }
 #' and, when features are dropped, the zero-variance warning as a note.
-#' Stops with a \code{dataexplorer_skip} error when there are no features, or when prcomp fails on missing values.
+#' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, or when
+#' prcomp fails on missing values; other prcomp errors are not caught.
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
@@ -38,13 +39,16 @@
 		set(pc_data, j = which(zv_search), value = NULL)
 	}
 	dropped <- if (any(zv_search)) names(zv_search)[which(zv_search)] else character(0)
+	## Nothing left to analyse (#226). The planner's twin is .nothing_to_analyse(variance = TRUE): change them together.
+	if (ncol(pc_data) == 0) .stats_skip("No features with variance left for PCA", call, "prcomp", notes)
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
-	## Analyze principal components (other failures carry on with no components, as they always have: #226)
+	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
 		do.call("prcomp", c(prcomp_args_list, prcomp_args)),
 		error = function(e) {
+			if (!grepl("missing", e$message)) stop(e)
 			notes <<- c(notes, .stats_note(e$message))
-			if (grepl("missing", e$message)) .stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call(), "prcomp", notes)
+			.stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call(), "prcomp", notes)
 		}
 	)
 
