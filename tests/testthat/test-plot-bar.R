@@ -113,3 +113,32 @@ test_that("a `by` or `with` that is not a column stops first, with a clear messa
   ## Before any note
   expect_no_message(try(plot_bar(data.frame(d, long = as.character(1:3)), by = "misspelt", maxcat = 2), silent = TRUE))
 })
+
+test_that("`by` and `with` must be one column name, in every function taking them (#251)", {
+  d <- data.frame(g = c("a", "b", "a"), h = c("x", "x", "y"), n = c(1, 2, 3), m = c(2, 3, 5), long = as.character(1:3))
+  funs <- list(
+    bar_by = function(by) plot_bar(d, by = by, maxcat = 2), bar_with = function(by) plot_bar(d, with = by, maxcat = 2),
+    boxplot = function(by) plot_boxplot(d, by = by), qq = function(by) plot_qq(d, by = by),
+    histogram = function(by) plot_histogram(d, by = by), density = function(by) plot_density(d, by = by),
+    scatterplot = function(by) plot_scatterplot(d, by = by)
+  )
+  for (fun in names(funs)) {
+    arg <- if (fun == "bar_with") "with" else "by"
+    one <- paste0("`", arg, "` must be one column name.")
+    check <- function(value, expected) {
+      expect_no_message(err <- tryCatch(funs[[fun]](value), error = identity))
+      expect_identical(conditionMessage(err), expected, label = fun)
+      expect_null(conditionCall(err), label = fun)
+      expect_false(inherits(err, "dataexplorer_skip"), label = fun)
+    }
+    check("misspelt", paste0("`", arg, "` is not a column: misspelt"))
+    check(factor("misspelt"), paste0("`", arg, "` is not a column: misspelt"))
+    check(2, one)
+    check(character(0), one)
+    check(NA_character_, one)
+    check(c("n", "m"), one)
+    ## A factor naming a column works
+    ok <- if (fun %in% c("bar_by", "bar_with")) factor(if (fun == "bar_by") "g" else "n") else factor("n")
+    expect_no_error(suppressMessages(funs[[fun]](ok)))
+  }
+})

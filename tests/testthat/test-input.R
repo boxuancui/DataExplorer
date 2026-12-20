@@ -386,17 +386,15 @@ test_that("a list is a vector too: one list column, given back as a list (#244)"
 
 test_that("NULL data stops with a clear message in every function that takes data (#251)", {
   msg <- "`data` is NULL: there is nothing to explore."
-  funs <- list(
-    introduce = introduce, profile_missing = profile_missing, split_columns = split_columns,
-    drop_columns = function(d) drop_columns(d, 1L), dummify = dummify, set_missing = function(d) set_missing(d, 0L),
-    update_columns = function(d) update_columns(d, 1L, as.character),
-    group_category = function(d) group_category(d, "a", 0.2),
-    plot_intro = plot_intro, plot_missing = plot_missing, plot_bar = plot_bar, plot_histogram = plot_histogram,
-    plot_density = plot_density, plot_qq = plot_qq, plot_correlation = plot_correlation, plot_prcomp = plot_prcomp,
-    plot_boxplot = function(d) plot_boxplot(d, by = "a"), plot_scatterplot = function(d) plot_scatterplot(d, by = "a")
-  )
-  for (fun in names(funs)) {
-    err <- tryCatch(funs[[fun]](NULL), error = identity)
+  ns <- asNamespace("DataExplorer")
+  funs <- Filter(function(f) "data" %in% names(formals(get(f, ns))), getNamespaceExports("DataExplorer"))
+  expect_true(all(c("introduce", "create_report", "plot_str", "plot_bar", "group_category") %in% funs))
+  for (fun in funs) {
+    f <- get(fun, ns)
+    ## Other required arguments are filled with anything: NULL data stops first
+    required <- names(Filter(function(a) is.name(a) && !nzchar(as.character(a)), formals(f)))
+    args <- c(list(NULL), rep(list(1L), length(setdiff(required, "data"))))
+    err <- tryCatch(do.call(f, args), error = identity)
     expect_identical(conditionMessage(err), msg, label = fun)
     expect_null(conditionCall(err), label = fun)
   }

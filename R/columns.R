@@ -35,7 +35,7 @@
 #' @noRd
 #' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
-	if (is.null(data)) stop("`data` is NULL: there is nothing to explore.", call. = FALSE)
+	.check_not_null(data)
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
 	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
 	if (is.data.table(data) || is.matrix(data) || is.table(data)) {
@@ -62,6 +62,16 @@
 	out
 }
 
+#' Stop for NULL data
+#'
+#' The message every exported function that takes \code{data} gives for \code{NULL} (#251).
+#' @param data input data.
+#' @noRd
+.check_not_null <- function(data) {
+	if (is.null(data)) stop("`data` is NULL: there is nothing to explore.", call. = FALSE)
+	invisible(data)
+}
+
 #' Stop for columns that are not there
 #'
 #' The error \code{update_columns} has always given, shared with group_category and the \code{by} and \code{with}
@@ -72,19 +82,22 @@
 	stop("Column(s) not found: ", paste(unknown, collapse = ", "), call. = FALSE)
 }
 
-#' Check that \code{by} or \code{with} is a column
+#' Check that \code{by} or \code{with} is one column name
 #'
-#' Plot functions check this before anything else, so a misspelt name gives this message and no note first (#251).
-#' It is a user error, not a \code{dataexplorer_skip}. Values other than names are left to the caller.
+#' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
+#' (#251). It is a user error, not a \code{dataexplorer_skip}. Positions are not accepted: they are not what the
+#' plots select by.
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
+#' @return \code{x}, as a string when it is a factor; \code{NULL} for \code{NULL}.
 #' @noRd
 .check_column <- function(dt, x, arg) {
-	if (is.character(x) && !all(x %in% names(dt))) {
-		stop("`", arg, "` is not a column: ", paste(setdiff(x, names(dt)), collapse = ", "), call. = FALSE)
-	}
-	invisible(x)
+	if (is.null(x)) return(NULL)
+	if (is.factor(x)) x <- as.character(x)
+	if (!is.character(x) || length(x) != 1L || is.na(x)) stop("`", arg, "` must be one column name.", call. = FALSE)
+	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
+	x
 }
 
 #' Give data back as a vector

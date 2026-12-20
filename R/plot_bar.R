@@ -55,8 +55,8 @@ plot_bar <- function(data, with = NULL,
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
   ## A misspelt name stops before any note (#251)
-  .check_column(data, with, "with")
-  .check_column(data, by, "by")
+  with <- .check_column(data, with, "with")
+  by <- .check_column(data, by, "by")
   ## Count categories of discrete features
   meta <- .col_meta(data, binary_as_factor = binary_as_factor)
   stats <- .with_notes(.stats_bar(data, meta, with, by, maxcat, call = sys.call()), sys.call())

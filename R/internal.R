@@ -21,7 +21,7 @@
 	if (length(values) && all(values == values[1L])) {
 		## cut_interval stops on a range of zero width ("'breaks' are not unique")
 		## Numbers are formatted as cut_interval does, with 3 significant digits (#251)
-		value <- if (is.numeric(x)) formatC(values[1L], digits = 3, width = 1) else format(values[1L])
+		value <- if (is.numeric(x)) formatC(as.numeric(values[1L]), digits = 3, width = 1) else format(values[1L])
 		label <- paste0("[", value, ",", value, "]")
 		return(factor(ifelse(is.na(x), NA_character_, label), levels = label))
 	}

@@ -33,6 +33,7 @@
 #' plot_str(obj, type = "d", max_level = 2)
 
 plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, print_network = TRUE, ...) {
+  .check_not_null(data)
   ## Declare variable first to pass R CMD check
   i <- idx <- parent <- NULL
   ## Capture str output, with the characters the parser splits on hidden in names (#230)

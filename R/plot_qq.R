@@ -45,7 +45,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
   ## A misspelt name stops before any note (#251)
-  .check_column(data, by, "by")
+  by <- .check_column(data, by, "by")
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
   ## Stop if no continuous features
@@ -54,7 +54,6 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## Check feature to be broken down
   if (!is.null(by)) {
     by_feature <- data[[by]]
-    if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
     ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
     if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "qq")
     dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = .groupBy(by_feature)), id.vars = "group"))

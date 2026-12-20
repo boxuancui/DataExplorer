@@ -64,5 +64,6 @@ test_that("a constant numeric `by` is labelled like the other groups (#251)", {
   expect_identical(levels(DataExplorer:::.groupBy(d$k)), "[2.12,2.12]")
   expect_identical(levels(DataExplorer:::.groupBy(c(1234567.891, NA))), "[1.23e+06,1.23e+06]")
   expect_identical(levels(DataExplorer:::.groupBy(c(2.5, 2.5))), "[2.5,2.5]")
+  expect_identical(levels(DataExplorer:::.groupBy(c(123456L, 123456L))), levels(DataExplorer:::.groupBy(c(123456, 123456))))
   expect_identical(levels(DataExplorer:::.groupBy(as.Date(c("2025-01-01", "2025-01-01")))), "[2025-01-01,2025-01-01]")
 })
