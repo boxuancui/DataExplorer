@@ -12,7 +12,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page
 #' @param ncol number of columns per page
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_boxplot
@@ -43,42 +43,36 @@ plot_boxplot <- function(data, by,
                          ggtheme = theme_gray(), theme_config = list(),
                          nrow = 3L, ncol = 4L,
                          parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
   variable <- by_f <- value <- NULL
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Stop if no continuous features
-  split_obj <- split_columns(data, binary_as_factor = binary_as_factor)
-  if (split_obj$num_continuous == 0) stop("No Continuous Features!")
-  ## Get continuous features
-  continuous <- split_obj$continuous
+  continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")
   ## Check feature to be broken down
   by_feature <- data[[by]]
   if (is.null(by_feature)) stop(paste0("Feature \"", by, "\" not found!"))
+  ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
+  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "boxplot")
   dt <- suppressWarnings(melt.data.table(data.table(continuous, "by_f" = .groupBy(by_feature)), id.vars = "by_f"))
   dt2 <- dt[variable != by]
   feature_names <- unique(dt2[["variable"]])
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, length(feature_names))
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      base_plot <- ggplot(dt2[variable %in% feature_names[x]], aes(x = by_f, y = value)) +
-        do.call("geom_boxplot", geom_boxplot_args) +
-        do.call(paste0("scale_y_", scale_y), list()) +
-        coord_flip() +
-        xlab(by)
-      if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
-      base_plot
-    }
-  )
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
+    base_plot <- ggplot(.page_rows(dt2, features), aes(x = by_f, y = value)) +
+      do.call("geom_boxplot", geom_boxplot_args) +
+      do.call(paste0("scale_y_", scale_y), list()) +
+      coord_flip() +
+      xlab(by)
+    if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
+    base_plot
+  })
   ## Plot objects
-  class(plot_list) <- c("multiple", class(plot_list))
-  plotDataExplorer(
-    plot_obj = plot_list,
-    page_layout = layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

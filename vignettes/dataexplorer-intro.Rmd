@@ -15,15 +15,15 @@ vignette: >
 ```{r setup, include=FALSE}
 library(rmarkdown)
 library(knitr)
-library(parallel)
 library(DataExplorer)
 library(data.table)
 library(ggplot2)
-library(nycflights13)
+if (requireNamespace("nycflights13", quietly = TRUE)) library(nycflights13)
 library(networkD3)
 set.seed(1)
 
 opts_chunk$set(
+eval = requireNamespace("nycflights13", quietly = TRUE),
 collapse = TRUE,
 fig.width = 6,
 fig.height = 6,
@@ -33,7 +33,7 @@ screenshot.force = FALSE
 )
 ```
 
-This document introduces the package [DataExplorer](http://boxuancui.github.io/DataExplorer/), and shows how it can help you with different tasks throughout your data exploration process.
+This document introduces the package [DataExplorer](https://boxuancui.github.io/DataExplorer/), and shows how it can help you with different tasks throughout your data exploration process.
 
 There are 3 main goals for **DataExplorer**:
 
@@ -473,7 +473,7 @@ Take **manufacturer** feature for example, suppose we want to group the long tai
 group_category(data = final_data, feature = "manufacturer", threshold = 0.2)
 ```
 
-As we can see, AIRBUS, BOEING and EMBRAER would be kept, and the rest grouped into OTHER. If you like this threshold, add `update = TRUE` to get the updated data back. A data.table is updated in place; any other data frame comes back as a new object, so assign it:
+As we can see, AIRBUS, BOEING, EMBRAER and the missing manufacturers (`<NA>`) would be kept, and the rest grouped into OTHER. A category is grouped only when it lies wholly in the bottom 20%. The first three cover 70% of the flights, so `<NA>` starts inside the top 80% and is kept, although it takes the total to 86%. If you like this threshold, add `update = TRUE` to get the updated data back. A data.table is updated in place; any other data frame comes back as a new object, so assign it:
 
 ```{r fe-group-category-count-update, results='hide'}
 final_df <- group_category(data = final_data, feature = "manufacturer", threshold = 0.2, update = TRUE)
@@ -486,7 +486,7 @@ Instead of shrinking categories by frequency, you may also group the categories 
 group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance")
 ```
 
-Similarly, if you like it, add `update = TRUE` and assign the result:
+Here the top four carriers cover 72% of the distance, so ExpressJet, which takes the total past 80%, is kept as well. Similarly, if you like it, add `update = TRUE` and assign the result:
 
 ```{r fe-group-category-metric-update, results='hide'}
 final_df <- group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance", update = TRUE)

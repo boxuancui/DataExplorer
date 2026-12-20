@@ -29,6 +29,8 @@ This function splits the input data into two \link[data.table]{data.table} objec
 Features with all missing values will be dropped from the output data, but will be counted towards the column count.
 
 The elements in the output list will have the same class as the input data.
+
+Column names are passed through \link{make.names}, e.g., \code{"a b"} becomes \code{"a.b"}.
 }
 \examples{
 output <- split_columns(iris)

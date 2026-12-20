@@ -46,7 +46,7 @@ plot_scatterplot(
 
 \item{ncol}{number of columns per page}
 
-\item{parallel}{enable parallel? Default is \code{FALSE}.}
+\item{parallel}{deprecated and ignored; plots are built serially. Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
 }
@@ -55,6 +55,7 @@ invisibly return the named list of ggplot objects
 }
 \description{
 This function creates scatterplot for all features fixing on a selected feature.
+Only continuous features are plotted against it; other features (discrete, dates and all missing) are ignored with a message.
 }
 \examples{
 plot_scatterplot(iris, by = "Species")

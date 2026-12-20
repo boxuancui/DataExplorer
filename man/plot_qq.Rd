@@ -40,9 +40,11 @@ plot_qq(
 
 \item{ncol}{number of columns per page. Default is 3.}
 
-\item{parallel}{enable parallel? Default is \code{FALSE}.}
+\item{parallel}{deprecated and ignored; plots are built serially. Default is \code{FALSE}.}
 
-\item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
+\item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
+The QQ lines are then drawn as paths through each sample's range (unless \code{geom_qq_line_args} gives a \code{geom}),
+since plotly cannot convert the default \code{abline} in these facets.}
 }
 \value{
 invisibly return the named list of ggplot objects

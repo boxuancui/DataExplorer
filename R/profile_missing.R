@@ -11,23 +11,12 @@
 #' profile_missing(airquality)
 
 profile_missing <- function(data) {
-	## Declare variable first to pass R CMD check
-	feature <- num_missing <- pct_missing <- group <- NULL
-	## Check if input is data.table
-	is_data_table <- is.data.table(data)
-	## Detect input data class
-	data_class <- class(data)
-	## Set data to data.table
-	if (!is_data_table) data <- data.table(data)
-	## Extract missing value distribution
-	missing_value <- data.table(
-		"feature" = names(data),
-		"num_missing" = sapply(data, function(x) {sum(is.na(x))})
-	)
-	missing_value[, feature := factor(feature, levels = feature[order(-rank(num_missing))])]
-	missing_value[, pct_missing := num_missing / nrow(data)][]
+	## A vector is profiled as a data frame with one column, data: setting a vector's class on the profile, as other
+	## inputs have theirs set, would not give a table (#237)
+	if (is.null(dim(data)) && !is.list(data)) data <- data.frame(data = data)
+	input <- .as_dt(data)
+	## Only missing counts are needed: skip the distinct-value pass
+	stats <- .stats_missing(input$dt, .col_meta(input$dt, unique = FALSE))
 	## Set data class back to original
-	if (!is_data_table) class(missing_value) <- data_class
-
-	missing_value
+	input$restore(stats$tables$profile)
 }

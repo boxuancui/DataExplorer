@@ -12,7 +12,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page. Default is 4.
 #' @param ncol number of columns per page. Default is 4.
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_histogram
@@ -47,12 +47,14 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
                            ggtheme = theme_gray(), theme_config = list(),
                            nrow = 4L, ncol = 4L,
                            parallel = FALSE, plotly = FALSE) {
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  .check_parallel(parallel)
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Create ggplot objects for each page
+  stats <- .stats_distribution(data, .col_meta(data), by, binary_as_factor, call = sys.call())
   pages <- .distributionPages(
-    data = data, by = by, binary_as_factor = binary_as_factor, scale_x = scale_x,
-    nrow = nrow, ncol = ncol, parallel = parallel,
+    groups = stats$tables$groups, scale_x = scale_x,
+    nrow = nrow, ncol = ncol,
     FUN = function(page) {
       if (is.null(by)) {
         ggplot(page, aes(x = .data[["value"]])) +
@@ -67,9 +69,9 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
     }
   )
   ## Plot objects
-  plotDataExplorer(
-    plot_obj = pages$plot_list,
-    page_layout = pages$page_layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

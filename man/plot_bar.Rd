@@ -46,7 +46,7 @@ plot_bar(
 
 \item{ncol}{number of columns per page. Default is 3.}
 
-\item{parallel}{enable parallel? Default is \code{FALSE}.}
+\item{parallel}{deprecated and ignored; plots are built serially. Default is \code{FALSE}.}
 
 \item{plotly}{if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.}
 }
@@ -57,7 +57,7 @@ invisibly return the named list of ggplot objects
 Plot bar chart for each discrete feature, based on either frequency or another continuous feature.
 }
 \details{
-If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function.
+If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function. The \code{by} feature is kept whatever its number of categories.
 
 Date and date-time features are not plotted as bars. See \link{plot_histogram}.
 }

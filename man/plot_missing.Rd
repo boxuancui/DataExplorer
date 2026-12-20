@@ -20,7 +20,7 @@ plot_missing(
 \arguments{
 \item{data}{input data}
 
-\item{group}{missing profile band taking a list of group name and group upper bounds. Default is \code{list("Good" = 0.05, "OK" = 0.4, "Bad" = 0.8, "Remove" = 1)}.}
+\item{group}{missing profile band taking a list of group name and group upper bounds; features above the largest bound get the last band. Default is \code{list("Good" = 0.05, "OK" = 0.4, "Bad" = 0.8, "Remove" = 1)}.}
 
 \item{group_color}{bar color list for each of the group. Default is \code{list("Good" = "#1B9E77", "OK" = "#E6AB02", "Bad" = "#D95F02", "Remove" = "#E41A1C")}.}
 

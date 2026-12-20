@@ -1,6 +1,7 @@
 #' Create scatterplot for all features
 #'
 #' This function creates scatterplot for all features fixing on a selected feature.
+#' Only continuous features are plotted against it; other features (discrete, dates and all missing) are ignored with a message.
 #' @param data input data
 #' @param by feature name to be fixed at
 #' @param sampled_rows number of rows to sample if data has too many rows. Default is all rows, which means do not sample.
@@ -13,7 +14,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page
 #' @param ncol number of columns per page
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_scatterplot
@@ -58,37 +59,44 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
                              ggtheme = theme_gray(), theme_config = list(),
                              nrow = 3L, ncol = 3L,
                              parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
-  variable <- NULL
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  variable <- kind <- name <- NULL
+  ## Set data to data.table, with columns plots cannot use converted (#219, #227)
+  data <- .as_dt(data, plottable = TRUE)$dt
   ## Sample data if necessary
   if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
-  ## Create plot function
-  dt <- suppressWarnings(melt.data.table(data, id.vars = by))
+  ## Plot continuous features only: melting any other column with them turned every value into text (#220)
+  meta <- .col_meta(data)
+  ignored <- meta[kind != "continuous" & name != by]
+  if (nrow(ignored)) {
+    kind_label <- c(discrete = "discrete", date = "date", datetime = "date-time", all_missing = "all missing")
+    .with_notes(.stats_note(paste0(c(
+      nrow(ignored), " columns ignored as not continuous.\n",
+      paste0(ignored$name, ": ", kind_label[ignored$kind], "\n")
+    ), collapse = "")), sys.call())
+  }
+  ## A `by` that is not a column is left to melt, which stops as it always has
+  keep <- intersect(c(by, setdiff(.cols(meta, "continuous"), by)), names(data))
+  dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by))
+  ## The report planner has a twin of this rule in plan_sections.R: change them together
+  if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
   feature_names <- unique(dt[["variable"]])
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, length(feature_names))
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      base_plot <- ggplot(dt[variable %in% feature_names[x]], aes(x = .data[[by]], y = .data[["value"]])) +
-        do.call("geom_point", geom_point_args) +
-        coord_flip() +
-        xlab(by)
-      if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
-      if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
-      if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
-      base_plot
-    }
-  )
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
+    base_plot <- ggplot(.page_rows(dt, features), aes(x = .data[[by]], y = .data[["value"]])) +
+      do.call("geom_point", geom_point_args) +
+      coord_flip() +
+      xlab(by)
+    if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
+    if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
+    if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
+    base_plot
+  })
   ## Plot objects
-  class(plot_list) <- c("multiple", class(plot_list))
-  plotDataExplorer(
-    plot_obj = plot_list,
-    page_layout = layout,
+  .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,

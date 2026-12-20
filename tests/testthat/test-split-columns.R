@@ -1,4 +1,3 @@
-context("split column type")
 data("diamonds", package = "ggplot2")
 
 test_that("test data.table return object", {
@@ -8,8 +7,8 @@ test_that("test data.table return object", {
     names(dt_output)[order(names(dt_output))],
     c("continuous", "discrete", "num_all_missing", "num_continuous", "num_discrete")
   )
-  expect_is(dt_output$discrete, "data.table")
-  expect_is(dt_output$continuous, "data.table")
+  expect_s3_class(dt_output$discrete, "data.table")
+  expect_s3_class(dt_output$continuous, "data.table")
   expect_equal(
     sum(dt_output$num_discrete, dt_output$num_continuous, dt_output$num_all_missing),
     ncol(dt)
@@ -23,8 +22,8 @@ test_that("test data.frame return object", {
     names(df_output)[order(names(df_output))],
     c("continuous", "discrete", "num_all_missing", "num_continuous", "num_discrete")
   )
-  expect_is(df_output$discrete, "data.frame")
-  expect_is(df_output$continuous, "data.frame")
+  expect_s3_class(df_output$discrete, "data.frame")
+  expect_s3_class(df_output$continuous, "data.frame")
   expect_equal(
     sum(df_output$num_discrete, df_output$num_continuous, df_output$num_all_missing),
     ncol(df)
@@ -51,6 +50,7 @@ test_that("test data.frame with all missing columns", {
 })
 
 test_that("test binary categories", {
+  set.seed(1)
   df <- data.frame(
     "a" = sample.int(n = 2L, size = 26L, replace = TRUE),
     "b" = rep(c(-1L, 1L), each = 13L),
@@ -73,4 +73,26 @@ test_that("test binary categories", {
   expect_equal(df_output_true$num_all_missing, 0L)
   expect_setequal(names(df_output_true$discrete), c("a", "b", "c", "d", "e", "g", "h"))
   expect_setequal(names(df_output_true$continuous), "f")
+})
+
+test_that("all-missing columns are counted and left out of both feature types", {
+  dt <- data.table(
+    "a" = seq.int(10L),
+    "b" = rep(NA_character_, 10L),
+    "c" = rep(NA_integer_, 10L),
+    "d" = as.numeric(seq.int(10L)) / 3
+  )
+  for (input in list(dt, as.data.frame(dt))) {
+    out <- split_columns(input)
+    expect_equal(out$num_all_missing, 2L)
+    expect_equal(names(out$continuous), c("a", "d"))
+    expect_equal(out$num_continuous, 2L)
+    expect_equal(out$num_discrete, 0L)
+    expect_equal(ncol(out$discrete), 0L)
+  }
+  ## Partly missing columns are not all-missing
+  out <- split_columns(data.table("a" = c(1, NA), "b" = c(NA_character_, "x"), "c" = c(NA_real_, NA)))
+  expect_equal(out$num_all_missing, 1L)
+  expect_equal(names(out$continuous), "a")
+  expect_equal(names(out$discrete), "b")
 })

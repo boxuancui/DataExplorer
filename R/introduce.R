@@ -16,33 +16,13 @@
 #'   \item{memory_usage: estimated memory allocation in bytes. See \link[utils]{object.size}.}
 #' }
 #' @import data.table
-#' @importFrom stats complete.cases
-#' @importFrom utils object.size
 #' @export introduce
 #' @examples
 #' introduce(mtcars)
 
 introduce <- function(data) {
-	## Check and set to data.table
-	is_data_table <- is.data.table(data)
-	data_class <- class(data)
-	if (!is.data.table(data)) data <- data.table(data)
-
-	split_data <- split_columns(data)
-
-	output <- data.table(
-		"rows" = nrow(data),
-		"columns" = ncol(data),
-		"discrete_columns" = split_data[["num_discrete"]],
-		"continuous_columns" = split_data[["num_continuous"]],
-		"all_missing_columns" = split_data[["num_all_missing"]],
-		"total_missing_values" = sum(is.na(data)),
-		"complete_rows" = sum(complete.cases(data)),
-		"total_observations" = nrow(data) * ncol(data),
-		"memory_usage" = as.numeric(object.size(data))
-	)
-
+	input <- .as_dt(data)
+	stats <- .stats_intro(input$dt, .col_meta(input$dt))
 	## Set data class back to original
-	if (!is_data_table) class(output) <- data_class
-	output
+	input$restore(stats$tables$intro)
 }

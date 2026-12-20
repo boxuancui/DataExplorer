@@ -36,7 +36,8 @@
 invisibly return the named list of ggplot objects
 }
 \description{
-Plot multiple DataExplorer objects with the defined layout
+Plot multiple DataExplorer objects with the defined layout.
+Deprecated: this function will be removed in a future release.
 }
 \seealso{
 \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.single}

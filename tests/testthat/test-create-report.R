@@ -1,48 +1,90 @@
-context("create report")
-dir_name <- getwd()
-file_name <- "testthat-report.html"
-file_dir <- file.path(dir_name, file_name)
+## Reports are rendered into temporary directories; create_report() opens a browser in interactive sessions,
+## which render_manifest() replaces with a no-op. See helper-report.R.
+airquality_config <- list(
+  introduce = list(), plot_intro = list(), plot_missing = list(), plot_histogram = list(nrow = 1L, ncol = 2L)
+)
 
-test_that("test overall functionalities", {
+test_that("report 1: y = Species", {
   skip_on_cran()
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Species",
-                report_title = "1/6: Set y as Species", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Sepal.Length",
-                report_title = "2/6: Set y as Sepal.Length", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name,
-                config = list("introduce" = list(), "plot_prcomp" = list()),
-                report_title = "3/6: `introduce` & `plot_prcomp`", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, y = "Species",
-                config = list("plot_bar" = list("with" = "Sepal.Length"), "plot_prcomp" = list()),
-                report_title = "4/6: Set y as Species; `plot_bar` with Sepal.Length; `plot_prcomp`",
-                quiet = TRUE)
-  create_report(data.frame("a" = seq.int(5L), "b" = rep(NA, 5L)),
-                output_file = file_name, output_dir = dir_name,
-                config = list("plot_correlation" = list(), "plot_prcomp" = list()),
-                report_title = "5/6: Detect 0 complete rows", quiet = TRUE)
-  create_report(airquality, y = "Ozone", plotly = TRUE,
-                config = list(
-                    "introduce" = list(),
-                    "plot_intro" = list(),
-                    "plot_missing" = list(),
-                    "plot_histogram" = list(nrow = 1L, ncol = 2L)
-                ),
-                output_file = file_name, output_dir = dir_name,
-                report_title = "6/6: Test plotly", quiet = TRUE)
-  create_report(iris, output_file = file_name, output_dir = dir_name, quiet = TRUE)
-  Sys.sleep(5)
-  expect_true(file.exists(file_dir))
-  expect_gte(file.info(file_dir)$size, 100000)
-  if (file.exists(file_dir)) expect_true(file.remove(file_dir))
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Species", report_title = "1/7: Set y as Species")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 2: y = Sepal.Length", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Sepal.Length", report_title = "2/7: Set y as Sepal.Length")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 3: introduce and plot_prcomp only", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, config = list(introduce = list(), plot_prcomp = list()),
+                       report_title = "3/7: `introduce` & `plot_prcomp`")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 4: y = Species, plot_bar with Sepal.Length, plot_prcomp", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, y = "Species",
+                       config = list(plot_bar = list(with = "Sepal.Length"), plot_prcomp = list()),
+                       report_title = "4/7: Set y as Species; `plot_bar` with Sepal.Length; `plot_prcomp`")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 5: 0 complete rows", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(data.frame(a = seq.int(5L), b = rep(NA, 5L)),
+                       config = list(plot_correlation = list(), plot_prcomp = list()),
+                       report_title = "5/7: Detect 0 complete rows")
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "Insufficient complete rows", all = FALSE)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report 6: airquality with plotly", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(airquality, y = "Ozone", plotly = TRUE, config = airquality_config,
+                       report_title = "6/7: Test plotly")
+  expect_length(m$errors, 0)
+  expect_gt(m$plotly, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("a plotly report with QQ plots renders (#239)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  skip_if_not_installed("plotly")
+  m <- render_manifest(airquality, y = "Ozone", plotly = TRUE, config = list(plot_qq = list()),
+                       report_title = "Test plotly QQ plots")
+  expect_length(m$errors, 0)
+  expect_true(all(c("#### QQ Plot", "#### QQ Plot (by Ozone)") %in% m$sections))
+  expect_gt(m$plotly, 0)
+})
+
+test_that("report 7: default iris", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris)
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
 })
 
 test_that("test if non-existing y throws an error", {
   skip_on_cran()
+  withr::local_options(browser = function(url) invisible(url))
+  withr::local_dir(withr::local_tempdir())
   expect_error(create_report(iris, y = "abc"))
-  if (file.exists(file_dir)) file.remove(file_dir)
 })
-
-if (file.exists(file_dir)) file.remove(file_dir)
 
 test_that("GitHub Markdown reports use relative figure paths", {
   skip_on_cran()
@@ -115,8 +157,8 @@ test_that("PDF reports keep headings above their charts and charts on the page",
     output_file = "report.tex",
     output_dir = output,
     intermediates_dir = output,
-    params = list(data = data.table::data.table(data), report_config = configure_report(), response = NULL,
-                  set_title = "Data Profiling Report", plotly = FALSE),
+    params = list(set_title = "Data Profiling Report", plotly = FALSE,
+                  sections = .plan_sections(data.table::data.table(data), NULL, configure_report())),
     envir = new.env(parent = asNamespace("DataExplorer")),
     quiet = TRUE
   )
@@ -135,4 +177,101 @@ test_that("PDF reports keep headings above their charts and charts on the page",
   create_report(data, output_format = rmarkdown::pdf_document(), output_file = "report.pdf",
                 output_dir = output, quiet = TRUE)
   expect_true(file.exists(file.path(output, "report.pdf")))
+})
+
+test_that("report with `with` and `by` but no y renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  config <- configure_report(
+    plot_bar_args = list(with = "Sepal.Length"),
+    plot_qq_args = list(by = "Species"),
+    plot_boxplot_args = list(by = "Species"),
+    plot_scatterplot_args = list(by = "Species")
+  )
+  m <- render_manifest(iris, config = config)
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report with a numeric y whose other numbers are binary renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  data <- data.frame(y = rnorm(40), a = rep(0:1, 20), b = rep(c(1, 0), 20), g = rep(c("u", "v"), 20))
+  m <- render_manifest(data, y = "y")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("report with a categorical y above `maxcat` renders (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  data <- data.frame(id = sprintf("id%02d", seq_len(60)), g = rep(c("u", "v"), 30), x = rnorm(60))
+  m <- render_manifest(data, y = "id")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("reports with discrete features above `maxcat` render (#223)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  set.seed(1)
+  id <- as.character(1:200)
+  ## The only discrete feature is above `maxcat`
+  m <- render_manifest(data.frame(id = id, x = rnorm(200)))
+  ## plot_correlation warns that it ignored id, as it always has
+  expect_match(m$errors, "^## Warning in dummify\\(data, maxcat = maxcat\\): Ignored all discrete features")
+  expect_snapshot_value(m$sections, style = "json2")
+  ## Nothing else either, so principal components are skipped
+  m <- render_manifest(data.frame(id = id))
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "every discrete feature has more than 50 categories", all = FALSE)
+  expect_snapshot_value(m$sections, style = "json2")
+  ## Nothing besides y within `maxcat`
+  m <- render_manifest(data.frame(id = id, g = rep(c("u", "v"), 100), x = rnorm(200)), y = "g")
+  expect_length(m$errors, 0)
+  expect_snapshot_value(m$sections, style = "json2")
+})
+
+test_that("reports render in an environment that does not see DataExplorer's internals", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  for (envir in list(new.env(), new.env(parent = baseenv()))) {
+    m <- render_manifest(iris, y = "Species", envir = envir)
+    expect_length(m$errors, 0)
+    headings <- sub("^#+ ", "", grep("^#", m$sections, value = TRUE))
+    expect_identical(headings, vapply(.plan_sections(iris, "Species", configure_report()), "[[", "", "heading"))
+  }
+})
+
+test_that("the report template calls no internal function", {
+  template <- readLines(system.file("rmd_template/report.rmd", package = "DataExplorer"), warn = FALSE)
+  expect_false(any(grepl("(^|[^[:alnum:]_.])\\.[[:alpha:]_][[:alnum:]_.]*\\(", template)))
+})
+
+test_that("the report template attaches no packages (#223)", {
+  template <- readLines(system.file("rmd_template/report.rmd", package = "DataExplorer"), warn = FALSE)
+  expect_false(any(grepl("\\b(library|require)\\(", template)))
+})
+
+test_that("create_report returns the report's path and needs no browser (#225)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  withr::local_options(browser = "")
+  dir <- withr::local_tempdir()
+  expect_invisible(
+    path <- create_report(iris, output_file = "report.html", output_dir = dir, quiet = TRUE,
+                          config = list(introduce = list()))
+  )
+  expect_identical(normalizePath(path), normalizePath(file.path(dir, "report.html")))
+})
+
+test_that("a date y without values does not stop the report", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = as.Date(NA))
+  m <- render_manifest(data, y = "y", config = list(plot_histogram = list(), plot_scatterplot = list()))
+  expect_length(m$errors, 0)
+  expect_false(any(grepl("plot_response_scatterplot", m$sections)))
 })

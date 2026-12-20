@@ -11,7 +11,7 @@
 #' @param theme_config a list of configurations to be passed to \link[ggplot2]{theme}.
 #' @param nrow number of rows per page
 #' @param ncol number of columns per page
-#' @param parallel enable parallel? Default is \code{FALSE}.
+#' @param parallel deprecated and ignored; plots are built serially. Default is \code{FALSE}.
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_prcomp
@@ -39,39 +39,17 @@ plot_prcomp <- function(data,
                         ggtheme = theme_gray(),
                         theme_config = list(), nrow = 3L, ncol = 3L,
                         parallel = FALSE, plotly = FALSE) {
+  .check_parallel(parallel)
   ## Declare variable first to pass R CMD check
-  pc <- pct <- cum_pct <- Feature <- variable <- value <- NULL
-  ## Check if input is data.table and leave dates out
-  data <- .dropDates(data)
-  if (ncol(data) == 0) stop("No continuous or discrete features found!")
-  ## Dummify data
-  dt <- suppressWarnings(split_columns(dummify(data, maxcat = maxcat))$continuous)
-  zv_search <- sapply(dt, function(x) length(unique(x)) == 1)
-  if (any(zv_search)) {
-    warning("The following features are dropped due to zero variance:\n",
-            paste0("\t* ", names(zv_search)[which(zv_search)], "\n"))
-    drop_columns(dt, which(zv_search))
-  }
-  prcomp_args_list <- list("x" = dt, "retx" = FALSE)
-  ## Analyze principal components
-  pca <- tryCatch(
-    do.call("prcomp", c(prcomp_args_list, prcomp_args)),
-    error = function(e) {
-      message(e$message)
-      if (grepl("missing", e$message)) stop("\nConsider passing `na.omit(data)` as input.")
-    }
-  )
-  
-  ## Calcualte principal components standard deviation
-  var_exp <- pca$sdev ^ 2
-  pc_var <- data.table(
-    "pc" = paste0("PC", seq_along(pca$sdev)),
-    "var" = var_exp,
-    "pct" = var_exp / sum(var_exp),
-    "cum_pct" = cumsum(var_exp) / sum(var_exp)
-  )
-  min_cum_pct <- min(pc_var$cum_pct)
-  pc_var2 <- pc_var[cum_pct <= max(variance_cap, min_cum_pct)]
+  pc <- pct <- cum_pct <- Feature <- value <- NULL
+  ## Set data to data.table
+  data <- .as_dt(data, plottable = TRUE, vector_name = "dt")$dt
+  ## Analyze principal components (dates are left out there)
+  stats <- .with_notes(.stats_prcomp(data, maxcat, prcomp_args, variance_cap, call = sys.call()), sys.call())
+  pc_var <- stats$tables$variance
+  rotation_dt <- stats$tables$rotation
+  ## Components kept under variance_cap (the ones in rotation_dt)
+  pc_var2 <- pc_var[pc_var$kept, !"kept"]
   ## Create explained variance plot
   varexp_plot <- ggplot(pc_var2, aes(x = reorder(pc, pct), y = pct)) +
     geom_bar(stat = "identity") +
@@ -82,74 +60,37 @@ plot_prcomp <- function(data,
   varexp_plot <- varexp_plot +
     do.call("geom_label", c(geom_label_args_list, geom_label_args))
   ## Format rotation data
-  rotation_dt <- data.table(
-    "Feature" = rownames(pca$rotation),
-    data.table(pca$rotation)[, seq.int(nrow(pc_var2)), with = FALSE]
-  )
   melt_rotation_dt <- melt.data.table(rotation_dt, id.vars = "Feature")
-  feature_names <- rotation_dt[["Feature"]]
-  ## Calculate number of pages
-  layout <- .getPageLayout(nrow, ncol, ncol(rotation_dt) - 1L)
   ## Create list of ggplot objects
-  plot_list <- .lapply(
-    parallel = parallel,
-    X = layout,
-    FUN = function(x) {
-      ggplot(melt_rotation_dt[variable %in% paste0("PC", x)], aes(x = Feature, y = value)) +
-        geom_bar(stat = "identity") +
-        coord_flip() +
-        ylab("Relative Importance")
-    }
-  )
+  pages <- .paginate(paste0("PC", seq_len(ncol(rotation_dt) - 1L)), nrow, ncol, function(features) {
+    ggplot(.page_rows(melt_rotation_dt, features), aes(x = Feature, y = value)) +
+      geom_bar(stat = "identity") +
+      coord_flip() +
+      ylab("Relative Importance")
+  })
   ## Plot objects
-  class(varexp_plot) <- c("single", class(varexp_plot))
-  class(plot_list) <- c("multiple", class(plot_list))
-  if (plotly && isTRUE(getOption("knitr.in.progress")) && requireNamespace("htmltools", quietly = TRUE)) {
-    out1 <- plotDataExplorer(
-      plot_obj = varexp_plot,
-      title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = TRUE
+  page_0 <- .present_single(
+    plot = varexp_plot,
+    title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
+    ggtheme = ggtheme,
+    theme_config = theme_config,
+    plotly = plotly
+  )
+  pc_pages <- .present_pages(
+    plots = pages$plots,
+    layout = pages$layout,
+    title = title,
+    ggtheme = ggtheme,
+    theme_config = theme_config,
+    plotly = plotly,
+    facet_wrap_args = list(
+      "facet" = ~ variable,
+      "nrow" = nrow,
+      "ncol" = ncol,
+      "scales" = "free_x"
     )
-    out2 <- plotDataExplorer(
-      plot_obj = plot_list,
-      page_layout = layout,
-      title = title,
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = TRUE,
-      facet_wrap_args = list(
-        "facet" = ~ variable,
-        "nrow" = nrow,
-        "ncol" = ncol,
-        "scales" = "free_x"
-      )
-    )
-    return(tagList(out1, out2))
-  }
-  invisible(c(
-    list(
-      "page_0" = plotDataExplorer(
-        plot_obj = varexp_plot,
-        title = "% Variance Explained By Principal Components\n(Note: Labels indicate cumulative % explained variance)",
-        ggtheme = ggtheme,
-        theme_config = theme_config,
-        plotly = plotly
-      )),
-    plotDataExplorer(
-      plot_obj = plot_list,
-      page_layout = layout,
-      title = title,
-      ggtheme = ggtheme,
-      theme_config = theme_config,
-      plotly = plotly,
-      facet_wrap_args = list(
-        "facet" = ~ variable,
-        "nrow" = nrow,
-        "ncol" = ncol,
-        "scales" = "free_x"
-      )
-    )
-  ))
+  )
+  ## In knitr, plotly objects are returned together for rendering
+  if (plotly && isTRUE(getOption("knitr.in.progress"))) return(tagList(page_0, pc_pages))
+  invisible(c(list("page_0" = page_0), pc_pages))
 }

@@ -1,4 +1,3 @@
-context("plot bar charts for discrete features")
 data(diamonds, package = "ggplot2")
 
 test_that("test maximum categories", {
@@ -12,17 +11,18 @@ test_that("test maximum categories", {
 
 test_that("test return object", {
   plot_list <- plot_bar(diamonds)
-  expect_is(plot_list, "list")
+  expect_type(plot_list, "list")
   expect_equal(names(plot_list), "page_1")
   expect_true(is_ggplot(plot_list[[1]]))
   
   plot_list2 <- plot_bar(diamonds, nrow = 1L, ncol = 1L)
-  expect_is(plot_list2, "list")
+  expect_type(plot_list2, "list")
   expect_equal(names(plot_list2), c("page_1", "page_2", "page_3"))
   expect_true(all(vapply(plot_list2, is_ggplot, TRUE)))
 })
 
 test_that("test binary categories", {
+  set.seed(1)
   df <- data.frame(
     "a" = sample.int(n = 2L, size = 26L, replace = TRUE),
     "b" = letters,
@@ -33,4 +33,72 @@ test_that("test binary categories", {
   expect_silent(plot_bar(df, with = "c"))
   expect_silent(plot_bar(df, with = "a", binary_as_factor = FALSE))
   expect_error(plot_bar(df, by = "c"))
+})
+
+test_that("features above `maxcat` categories are reported and left out", {
+  dt <- data.frame(
+    a = factor(rep(1, 10)),
+    b = factor(rep(1:2, 5)),
+    c = factor(rep(1:5, 2)),
+    d = factor(1:10)
+  )
+  ignored_message <- function(maxcat) {
+    msg <- NULL
+    p <- withCallingHandlers(
+      plot_bar(dt, maxcat = maxcat),
+      message = function(m) {
+        msg <<- conditionMessage(m)
+        invokeRestart("muffleMessage")
+      }
+    )
+    list(message = msg, facets = facet_names(p))
+  }
+  out <- ignored_message(1L)
+  expect_identical(out$message, "3 columns ignored with more than 1 categories.\nb: 2 categories\nc: 5 categories\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = "a"))
+  out <- ignored_message(2L)
+  expect_identical(out$message, "2 columns ignored with more than 2 categories.\nc: 5 categories\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = c("a", "b")))
+  out <- ignored_message(5L)
+  expect_identical(out$message, "1 columns ignored with more than 5 categories.\nd: 10 categories\n\n")
+  expect_identical(out$facets, list(page_1 = c("a", "b", "c")))
+  ## Nothing to ignore
+  expect_silent(p <- plot_bar(dt, maxcat = 10L))
+  expect_identical(facet_names(p), list(page_1 = c("a", "b", "c", "d")))
+  ## Everything ignored
+  expect_error(suppressMessages(plot_bar(dt, maxcat = 0L)), "All discrete features ignored")
+})
+
+test_that("duplicated names stop with an error (#227)", {
+  dup <- data.table(a = c("x", "y", "x"), b = 1:3, a = c("p", "p", "q"), check.names = FALSE)
+  expect_error(plot_bar(dup), "^Column names must be unique: a$")
+  expect_error(plot_bar(as.data.frame(dup), by = "b"), "^Column names must be unique: a$")
+})
+
+test_that("`by` is kept even when it has more than `maxcat` categories (#223)", {
+  dt <- data.frame(id = sprintf("id%02d", 1:12), g = rep(c("u", "v"), 6), h = sprintf("h%02d", 1:12))
+  msg <- NULL
+  p <- withCallingHandlers(
+    plot_bar(dt, by = "id", maxcat = 5L),
+    message = function(m) {
+      msg <<- conditionMessage(m)
+      invokeRestart("muffleMessage")
+    }
+  )
+  ## Only the other features above `maxcat` are left out
+  expect_identical(msg, "1 columns ignored with more than 5 categories.\nh: 12 categories\n\n")
+  expect_identical(facet_names(p), list(page_1 = "g"))
+  expect_setequal(as.character(p[[1]]$data$id), dt$id)
+})
+
+test_that("`by` never fills a page by itself, and nothing left besides it gives a clear error (#226)", {
+  p <- plot_bar(diamonds[1:200, ], by = "cut", nrow = 1L, ncol = 1L)
+  expect_named(p, c("page_1", "page_2"))
+  expect_identical(lapply(p, function(pg) unique(as.character(pg$data$variable))), list(page_1 = "color", page_2 = "clarity"))
+  ## `by` used to take a facet slot with nothing drawn in it: two features by cut on 1 x 2 pages were 2 pages
+  p2 <- plot_bar(diamonds[1:200, ], by = "cut", nrow = 1L, ncol = 2L)
+  expect_named(p2, "page_1")
+  expect_identical(unique(as.character(p2[[1]]$data$variable)), c("color", "clarity"))
+  expect_error(plot_bar(iris, by = "Species"),
+               "No features left to plot after removing `Species`", fixed = TRUE, class = "dataexplorer_skip")
 })

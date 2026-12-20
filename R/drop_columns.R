@@ -30,17 +30,12 @@
 #' drop_columns(df, letters[2L:25L])
 
 drop_columns <- function(data, ind) {
-  ## Check if input is data.table
+  ## Set data to data.table (data.table input is changed in place)
+  input <- .as_dt(data, unique_names = FALSE)
   is_data_table <- is.data.table(data)
-  ## Detect input data class
-  data_class <- class(data)
-  ## Set data to data.table
-  if (!is_data_table) data <- data.table(data)
+  data <- input$dt
   ## Drop columns
   data[, (ind) := NULL]
   ## Set data class back to original
-  if (!is_data_table) {
-    class(data) <- data_class
-    return(data)
-  }
+  if (!is_data_table) return(input$restore(data))
 }

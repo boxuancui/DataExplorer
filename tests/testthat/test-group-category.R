@@ -1,17 +1,16 @@
-context("group category")
 data("diamonds", package = "ggplot2")
 
 test_that("test non-data.table objects without update", {
-  expect_is(group_category(iris, "Species", 0.2), "data.frame")
-  expect_lt(sum(group_category(iris, "Species", 0.2)[["cnt"]]), nrow(iris))
-  expect_lt(sum(group_category(iris, "Species", 0.2, "Sepal.Length")[["cnt"]]), sum(iris$Sepal.Length))
+  expect_s3_class(group_category(iris, "Species", 0.5), "data.frame")
+  expect_lt(sum(group_category(iris, "Species", 0.5)[["cnt"]]), nrow(iris))
+  expect_lt(sum(group_category(iris, "Species", 0.5, "Sepal.Length")[["cnt"]]), sum(iris$Sepal.Length))
 })
 
 test_that("test data.table objects without update", {
   dt <- data.table(iris)
-  expect_is(group_category(dt, "Species", 0.2), "data.table")
-  expect_lt(sum(group_category(dt, "Species", 0.2)[["cnt"]]), nrow(dt))
-  expect_lt(sum(group_category(dt, "Species", 0.2, "Sepal.Length")[["cnt"]]), sum(dt$Sepal.Length))
+  expect_s3_class(group_category(dt, "Species", 0.5), "data.table")
+  expect_lt(sum(group_category(dt, "Species", 0.5)[["cnt"]]), nrow(dt))
+  expect_lt(sum(group_category(dt, "Species", 0.5, "Sepal.Length")[["cnt"]]), sum(dt$Sepal.Length))
 })
 
 test_that("test update without measure", {
@@ -43,11 +42,38 @@ test_that("test update with different name", {
 test_that("test excluding columns", {
   dt <- data.table("a" = c(rep("c1", 25), rep("c2", 10), "c3", "c4"))
   group_category(dt, "a", 0.8, update = TRUE, exclude = c("c3", "c4"))
-  expect_identical(unique(dt$a), c("OTHER", "c3", "c4"))
+  expect_identical(unique(dt$a), c("c1", "OTHER", "c3", "c4"))
 })
 
 test_that("test non-data.table objects with update", {
-  expect_is(group_category(iris, "Species", 0.2, update = TRUE), "data.frame")
+  expect_s3_class(group_category(iris, "Species", 0.2, update = TRUE), "data.frame")
   expect_equal(class(group_category(diamonds, "cut", 0.2, update = TRUE)), class(diamonds))
   expect_equal(dim(group_category(iris, "Species", 0.2, update = TRUE)), dim(iris))
+})
+
+test_that("a dominant category is kept and only the bottom categories are grouped (#221)", {
+  df <- data.frame(a = c(rep("A", 85), rep("B", 10), rep("C", 5)))
+  expect_identical(group_category(df, "a", 0.2)[["a"]], "A")
+  out <- group_category(df, "a", 0.2, update = TRUE)
+  expect_identical(unique(out$a[1:85]), "A")
+  expect_identical(unique(out$a[86:100]), "OTHER")
+  dt <- data.table::data.table(df)
+  group_category(dt, "a", 0.2, update = TRUE)
+  expect_identical(sort(unique(dt$a)), c("A", "OTHER"))
+})
+
+test_that("update = FALSE leaves a data.table argument unchanged (#221)", {
+  dt <- data.table::data.table(a = factor(c(rep("A", 85), rep("B", 10), rep("C", 5))), m = 1)
+  before <- data.table::copy(dt)
+  group_category(dt, "a", 0.2)
+  group_category(dt, "a", 0.2, measure = "m")
+  expect_identical(dt, before)
+})
+
+test_that("a missing value in measure does not empty the result (#221)", {
+  df <- data.frame(a = c("A", "A", "B", "C"), m = c(8, NA, 1, 1))
+  out <- group_category(df, "a", 0.2, measure = "m")
+  expect_gt(nrow(out), 0L)
+  expect_identical(out[["a"]], "A")
+  expect_equal(out[["cnt"]], 8)
 })

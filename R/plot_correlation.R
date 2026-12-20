@@ -33,48 +33,24 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
                              plotly = FALSE) {
   ## Declare variable first to pass R CMD check
   Var1 <- Var2 <- value <- NULL
-  ## Set data to data.table and leave dates out
-  data <- .dropDates(data)
-  if (ncol(data) == 0) stop("No continuous or discrete features found!")
-  ## Split data
-  split_data <- split_columns(data)
-  ## Match column type and raise appropriate alerts if necessary
-  col_type <- match.arg(type)
-  if (col_type == "continuous") {
-    if (split_data$num_continuous == 0) stop("Not enough continuous features!")
-    final_data <- split_data$continuous
-  }
-  
-  if (col_type == "discrete") {
-    if (split_data$num_discrete == 0) stop("No discrete features found!")
-    final_data <- split_columns(dummify(split_data$discrete, maxcat = maxcat))$continuous
-  }
-  
-  if (col_type == "all") {
-    if (split_data$num_discrete == 0) {
-      final_data <- data
-    } else {
-      final_data <- split_columns(dummify(data, maxcat = maxcat))$continuous
-    }
-  }
-  
-  ## Calculate correlation and melt into tidy data format
-  cor_args_list <- list("x" = final_data)
-  plot_data <- as.data.frame(as.table(do.call("cor", c(cor_args_list, cor_args))), responseName = "value")
+  ## Set data to data.table
+  data <- .as_dt(data, plottable = TRUE, vector_name = "dt")$dt
+  ## Calculate correlation (dates are left out there) and melt into tidy data format
+  cor_matrix <- .stats_correlation(data, .col_meta(data), type, maxcat, cor_args, call = sys.call())$tables$matrix
+  plot_data <- as.data.frame(as.table(cor_matrix), responseName = "value")
   ## Create ggplot object
   output <- ggplot(plot_data, aes(x = Var1, y = Var2, fill = value)) +
     geom_tile() +
     scale_fill_gradient2("Correlation Meter", limits = c(-1, 1), low = "#0571b0", high = "#ca0020", space = "Lab") +
     xlab("Features") + ylab("Features")
-  if (ncol(final_data) <= 20) {
+  if (nrow(cor_matrix) <= 20) {
     geom_text_args_list <- list("mapping" = aes(label = round(value, 2)))
     output <- output +
       do.call("geom_text", c(geom_text_args_list, geom_text_args))
   }
   ## Plot object
-  class(output) <- c("single", class(output))
-  plotDataExplorer(
-    plot_obj = output,
+  .present_single(
+    plot = output,
     title = title,
     ggtheme = ggtheme,
     theme_config = theme_config,
