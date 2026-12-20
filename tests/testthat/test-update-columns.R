@@ -13,3 +13,17 @@ test_that("test basic functionality", {
 test_that("test non-data.table objects", {
   expect_s3_class(update_columns(iris, 1L, as.character), "data.frame")
 })
+
+test_that("unknown column names are reported, not added (#231)", {
+  dt <- data.table(a = 1:2)
+  expect_error(update_columns(dt, "nope", as.character), "Column(s) not found: nope", fixed = TRUE)
+  expect_error(update_columns(iris, c("Species", "x", "y"), as.character), "Column(s) not found: x, y", fixed = TRUE)
+  expect_identical(names(dt), "a")
+})
+
+test_that("out-of-range positions are reported (#231)", {
+  dt <- data.table(a = 1:2, b = 3:4)
+  expect_error(update_columns(dt, 5L, as.character), "Column(s) not found: 5", fixed = TRUE)
+  expect_error(update_columns(dt, c(1, 3, 0), as.character), "Column(s) not found: 3, 0", fixed = TRUE)
+  expect_identical(dt$a, 1:2)
+})
