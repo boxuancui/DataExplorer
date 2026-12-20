@@ -7,6 +7,7 @@
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
+#' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
 #'   \item{variance: \code{pc}, \code{var}, \code{pct} and \code{cum_pct} of every principal component, and
@@ -20,9 +21,9 @@
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
-.stats_prcomp <- function(dt, meta, maxcat, prcomp_args, variance_cap) {
-	## Errors carry the plot function's call, as they always have
-	call <- sys.call(sys.parent())
+.stats_prcomp <- function(dt, meta, maxcat, prcomp_args, variance_cap, call = NULL) {
+	## Errors carry the plot function's call, as they always have; without one, look up the caller's
+	if (is.null(call)) call <- sys.call(sys.parent())
 	notes <- character()
 	## Leave dates out (dummify classifies the columns it gets). The report planner has a twin of these rules,
 	## .nothing_to_analyse() in plan_sections.R: change them together.

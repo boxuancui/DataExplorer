@@ -36,7 +36,7 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
   ## Set data to data.table and leave dates out
   data <- .drop_dates(.as_dt(data, plottable = TRUE, vector_name = "dt")$dt)
   ## Calculate correlation and melt into tidy data format
-  cor_matrix <- .stats_correlation(data, .col_meta(data), type, maxcat, cor_args)$tables$matrix
+  cor_matrix <- .stats_correlation(data, .col_meta(data), type, maxcat, cor_args, call = sys.call())$tables$matrix
   plot_data <- as.data.frame(as.table(cor_matrix), responseName = "value")
   ## Create ggplot object
   output <- ggplot(plot_data, aes(x = Var1, y = Var2, fill = value)) +

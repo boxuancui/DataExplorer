@@ -434,3 +434,26 @@ test_that(".stats_or_skip turns a skip into skipped statistics, keeping earlier 
   ## Other errors are not caught
   expect_error(.stats_or_skip(.stats_bar(dt, .col_meta(dt), NULL, "nope", 50), "bar"), "nope is not found")
 })
+
+test_that("statistics skips carry the call they are given", {
+  call <- quote(plot_it(dt))
+  skip_call <- function(expr) {
+    cnd <- tryCatch(expr, error = identity)
+    expect_s3_class(cnd, "dataexplorer_skip")
+    conditionCall(cnd)
+  }
+  dt <- data.table(x = c(1, 2, 4))
+  expect_identical(skip_call(.stats_bar(dt, .col_meta(dt), NULL, NULL, 50, call = call)), call)
+  expect_identical(skip_call(.stats_correlation(dt, .col_meta(dt), "discrete", 20L, list(), call = call)), call)
+  dt <- data.table(d = as.Date("2020-01-01") + 0:2)
+  expect_identical(skip_call(.stats_prcomp(dt, .col_meta(dt), 50L, list(scale. = TRUE), 0.8, call = call)), call)
+  dt <- data.table(g = letters[1:3])
+  expect_identical(skip_call(.stats_distribution(dt, .col_meta(dt), NULL, TRUE, call = call)), call)
+  ## An unknown `by` carries it too
+  cnd <- tryCatch(.stats_distribution(data.table(x = 1:3), .col_meta(data.table(x = 1:3)), "nope", TRUE, call = call),
+                  error = identity)
+  expect_identical(conditionCall(cnd), call)
+  ## Plot functions pass their own call, wherever they are called from
+  cnd <- tryCatch(lapply(list(data.frame(x = 1:3)), function(d) plot_correlation(d, type = "d")), error = identity)
+  expect_identical(conditionCall(cnd), quote(plot_correlation(d, type = "d")))
+})
