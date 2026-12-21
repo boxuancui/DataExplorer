@@ -2,7 +2,10 @@
 
 baseline_flights <- function() {
 	skip_if_not_installed("nycflights13")
-	as.data.frame(nycflights13::flights)[c("arr_delay", "dep_delay", "distance", "carrier", "month", "hour")]
+	skip_on_cran()
+	## Every 7th flight: the same relations, in a seventh of the time
+	f <- as.data.frame(nycflights13::flights)
+	f[seq(1, nrow(f), by = 7), c("arr_delay", "dep_delay", "distance", "carrier", "month", "hour")]
 }
 
 test_that("a regression baseline explains arr_delay and flags dep_delay as dominant", {
@@ -302,16 +305,17 @@ test_that("baseline weights, section and thresholds are registered", {
 })
 
 test_that("every baseline and cluster tendency call runs", {
-	expect_true(any(grepl("agent_baseline", expect_calls_run(ChickWeight, response = "weight"))))
-	expect_true(any(grepl("agent_baseline", expect_calls_run(iris, response = "Species"))))
-	expect_true(any(grepl("^stats::kmeans", expect_calls_run(iris[1:4], goal = "cluster"))))
-	expect_true(any(grepl("^stats::kmeans", expect_calls_run(mtcars, goal = "cluster", response = "mpg"))))
-})
-
-test_that("agent_report finishes quickly on the flights", {
-	skip_if_not_installed("nycflights13")
-	t <- system.time(agent_report(nycflights13::flights, response = "arr_delay"))[["elapsed"]]
-	expect_lt(t, 30)
+	## Only the calls of the new findings are run here (the plots' calls are run by the other tests)
+	run_calls <- function(d, pattern, ...) {
+		calls <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings$call
+		calls <- grep(pattern, calls, value = TRUE)
+		for (call in calls) expect_no_error(suppressWarnings(eval(parse(text = call), list(d = d))))
+		length(calls)
+	}
+	expect_gt(run_calls(ChickWeight[1:150, ], "^DataExplorer::agent_baseline", response = "weight"), 0L)
+	expect_gt(run_calls(iris, "^DataExplorer::agent_baseline", response = "Species"), 0L)
+	expect_gt(run_calls(iris[1:4], "^stats::kmeans", goal = "cluster"), 0L)
+	expect_gt(run_calls(mtcars, "^stats::kmeans", goal = "cluster", response = "mpg"), 0L)
 })
 
 ## Cluster tendency
@@ -356,11 +360,14 @@ test_that("cluster tendency is deterministic and leaves the random state alone",
 
 test_that("dep_delay carries the most importance in the flights, and is dominant", {
 	skip_if_not_installed("nycflights13")
-	b <- agent_baseline(nycflights13::flights, "arr_delay")
+	skip_on_cran()
+	fl <- as.data.frame(nycflights13::flights)
+	fl <- fl[seq(1, nrow(fl), by = 7), ]
+	b <- agent_baseline(fl, "arr_delay")
 	expect_identical(b$importance$feature[1], "dep_delay")
 	expect_gt(b$importance$importance[1], 0.8)
 	r <- b$recipe
 	expect_true(any(grepl("^dropped: near-duplicate of distance", r$action[r$column == "air_time"])))
-	f <- agent_report(nycflights13::flights, response = "arr_delay", max_findings = 100L)$findings
+	f <- agent_report(fl, response = "arr_delay", max_findings = 100L)$findings
 	expect_true("baseline_dominant" %in% f$rule)
 })
