@@ -21,8 +21,8 @@
 #' \itemize{
 #'   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
 #'   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-#'   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed} and
-#'   \code{values}.}
+#'   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
+#'   \code{values} and \code{max_rows}.}
 #'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
 #'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
 #'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -54,11 +54,12 @@
 #' text altogether.
 #' @section Full numbers:
 #' The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
-#' expression with the report's \code{goal} (unless it was assumed), \code{response} and \code{values = FALSE}
-#' (when given), that returns the full numbers behind the findings. It names the goal's sections (response,
-#' predict and baseline for predict; cluster and baseline for cluster; forecast and baseline for forecast; and
-#' targets when the goal was assumed) and the sections of any finding left out, keeping those with numbers. When
-#' findings were left out, the next line counts them. A report naming no section, such as an explore report
+#' expression with the report's \code{goal} (unless it was assumed), \code{response}, \code{values = FALSE} and
+#' \code{max_rows} (when given), that returns the full numbers behind the findings. It names the goal's sections
+#' first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
+#' baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
+#' keeping those with numbers. When findings were left out, the next line counts them, and says their sections are
+#' included when every one of them is. A report naming no section, such as an explore report
 #' showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
 #' only while the text with it still fits.
 #' @section Goals:
@@ -298,7 +299,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 
 	header <- list(
 		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = sample$sampled,
-		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed, values = values
+		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed, values = values,
+		max_rows = max_rows
 	)
 	new_de_agent_report(
 		header, findings, sections, skipped, nrow(result$findings) - length(kept), .agent_note(),
@@ -428,7 +430,7 @@ new_de_agent_report <- function(header, findings, sections, skipped, omitted, no
 validate_de_agent_report <- function(x) {
 	if (!inherits(x, "de_agent_report")) stop("`x` must be a de_agent_report object.")
 	h <- x$header
-	fields <- c("rows", "columns", "kinds", "sampled", "data_expr", "response", "goal", "goal_assumed", "values")
+	fields <- c("rows", "columns", "kinds", "sampled", "data_expr", "response", "goal", "goal_assumed", "values", "max_rows")
 	if (!is.list(h) || !all(fields %in% names(h))) stop("`header` must be a list with ", paste(fields, collapse = ", "), ".")
 	if (!identical(names(h$kinds), c("continuous", "discrete", "date", "all_missing"))) {
 		stop("`header$kinds` must count continuous, discrete, date and all_missing columns.")
@@ -543,8 +545,8 @@ format.de_agent_report <- function(x, ...) {
 
 #' The Full numbers block
 #'
-#' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed) and
-#' the sections of the findings left out, those with numbers, with the arguments that reproduce the report.
+#' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed),
+#' then the sections of the findings left out, those with numbers, with the arguments that reproduce the report.
 #' @param x a \code{de_agent_report} object.
 #' @param omitted the number of findings left out.
 #' @param omitted_sections their sections.
@@ -552,16 +554,19 @@ format.de_agent_report <- function(x, ...) {
 #' @noRd
 .format_full_numbers <- function(x, omitted, omitted_sections) {
 	h <- x$header
-	sections <- c(.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets", omitted_sections)
-	sections <- intersect(.agent_sections, sections)
+	## The goal's sections in the goal's order, then those of the findings left out in report order
+	sections <- c(.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets")
+	sections <- unique(c(sections, intersect(.agent_sections, omitted_sections)))
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
 	if (!length(sections)) return(NULL)
+	max_rows <- !is.null(h$max_rows) && !identical(as.numeric(h$max_rows), as.numeric(formals(agent_report)$max_rows))
 	args <- c(
 		h$data_expr,
 		deparse1(sections),
 		if (!isTRUE(h$goal_assumed)) paste0("goal = ", deparse1(h$goal)),
 		if (!is.null(h$response)) paste0("response = ", deparse1(h$response)),
-		if (isFALSE(h$values)) "values = FALSE"
+		if (isFALSE(h$values)) "values = FALSE",
+		if (max_rows) paste0("max_rows = ", .count(h$max_rows))
 	)
 	c(
 		paste0("Full numbers: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
@@ -570,7 +575,12 @@ format.de_agent_report <- function(x, ...) {
 			if ("baseline" %in% sections) ", including the baseline's scores, every column's importance and the cleaning recipe",
 			"."
 		),
-		if (omitted > 0L) paste0(.count(omitted), " findings did not fit above; their sections are included.")
+		if (omitted > 0L) {
+			paste0(
+				.count(omitted), " findings did not fit above",
+				if (all(omitted_sections %in% sections)) "; their sections are included", "."
+			)
+		}
 	)
 }
 

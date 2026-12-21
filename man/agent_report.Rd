@@ -41,8 +41,8 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
 \itemize{
   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-  \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed} and
-  \code{values}.}
+  \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
+  \code{values} and \code{max_rows}.}
   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -87,11 +87,12 @@ text altogether.
 \section{Full numbers}{
 
 The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
-expression with the report's \code{goal} (unless it was assumed), \code{response} and \code{values = FALSE}
-(when given), that returns the full numbers behind the findings. It names the goal's sections (response,
-predict and baseline for predict; cluster and baseline for cluster; forecast and baseline for forecast; and
-targets when the goal was assumed) and the sections of any finding left out, keeping those with numbers. When
-findings were left out, the next line counts them. A report naming no section, such as an explore report
+expression with the report's \code{goal} (unless it was assumed), \code{response}, \code{values = FALSE} and
+\code{max_rows} (when given), that returns the full numbers behind the findings. It names the goal's sections
+first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
+baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
+keeping those with numbers. When findings were left out, the next line counts them, and says their sections are
+included when every one of them is. A report naming no section, such as an explore report
 showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
 only while the text with it still fits.
 }

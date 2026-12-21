@@ -86,15 +86,15 @@ Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "pred
 
 Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it.
 
-The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. The report ends with a Full numbers line: one `agent_section()` call for the sections behind the goal, plus any section whose findings did not fit. Always run it, the same way you ran the report:
+The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. The report ends with a Full numbers line: one `agent_section()` call for the sections behind the goal, plus any section whose findings did not fit. Always run it, the same way you ran the report, and save what it prints to a file:
 
 ```
-Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))'
+Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))' > de_full_numbers.txt
 ```
 
-It prints a table per section with every row the findings summarise: each column's numbers where the findings name only the top few, and for `predict` and `forecast` the baseline's scores, every column's importance and its cleaning recipe.
+Then read all of `de_full_numbers.txt`, in parts if it is longer than your tools show at once. It holds a table per section with every row the findings summarise: each column's numbers where the findings name only the top few, and for `predict` and `forecast` the baseline's scores, every column's importance and its cleaning recipe.
 
-MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (one section's full numbers). After `profile_data`, call `profile_section` with the sections its Full numbers line names, and the same response, goal and values. To add it (other MCP clients take the same command):
+MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full numbers of the sections you name). After `profile_data`, call `profile_section` with the sections its Full numbers line names, and the same response, goal and values. To add it (other MCP clients take the same command):
 
 ```
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"
