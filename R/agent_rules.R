@@ -35,6 +35,10 @@
 #'   \item{trend: least absolute Spearman correlation of a numeric response with the time column.}
 #'   \item{seasonality, seasonality_months, seasonality_weeks: least share of the response's variance between months
 #'   (or weekdays), and least months (or weeks) of data.}
+#'   \item{seasonality_days, seasonality_hour: least days of sub-daily data, and least share of the response's variance
+#'   within a day between hours of the day.}
+#'   \item{series_key_levels, series_key_unique: most levels of a column tried as the key of repeated times, and least
+#'   share of rows it makes distinct.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -77,7 +81,11 @@
 	trend = 0.3,
 	seasonality = 0.1,
 	seasonality_months = 24L,
-	seasonality_weeks = 4L
+	seasonality_weeks = 4L,
+	seasonality_days = 14L,
+	seasonality_hour = 0.2,
+	series_key_levels = 50L,
+	series_key_unique = 0.99
 )
 
 #' Date formats \code{text_date} reads
@@ -311,6 +319,7 @@
 	list(id = "pca_structure", section = "cluster", fun = ".rule_pca_structure", summary = NA_character_, when = ".when_cluster"),
 	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
 	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
+	list(id = "series_key", section = "forecast", fun = ".rule_series_key", summary = NA_character_, when = ".when_forecast"),
 	list(id = "trend", section = "forecast", fun = ".rule_trend", summary = NA_character_, when = ".when_forecast_numeric"),
 	list(id = "seasonality", section = "forecast", fun = ".rule_seasonality", summary = NA_character_, when = ".when_forecast_numeric")
 )

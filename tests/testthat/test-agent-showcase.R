@@ -41,10 +41,14 @@ test_that("penguins_raw: every call runs on its non-syntactic names, and cluster
 	expect_true("scale_spread" %in% f$rule)
 })
 
-test_that("weather: forecasting temp finds the uneven hourly steps", {
+test_that("weather: forecasting temp finds the uneven hourly steps, the three airports and the daily cycle", {
 	skip_if_not_installed("nycflights13")
 	f <- agent_report(nycflights13::weather, response = "temp", goal = "forecast")$findings
 	expect_true("irregular_time" %in% f$rule)
+	expect_identical(f$columns[f$rule == "series_key"], list(c("time_hour", "origin")))
+	expect_identical(f$evidence[f$rule == "series_key"][[1L]]$series, 3L)
+	hour <- f$evidence[f$rule == "seasonality"]
+	expect_identical(vapply(hour, `[[`, "", "period"), "hour")
 })
 
 test_that("flights: dep_delay is the first finding when predicting arr_delay", {

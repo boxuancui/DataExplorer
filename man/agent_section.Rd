@@ -50,8 +50,10 @@ table).
   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
   \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
-  \code{trend_rho}, \code{month_share} and \code{weekday_share} (the shares of the response's variance between
-  months and weekdays, when there is enough data).}
+  \code{trend_rho}, \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's
+  variance between months and weekdays, and within a day between hours, when there is enough data), and
+  \code{series_key}: when the time column repeats, the column(s) telling its rows apart, joined by commas, or "" when
+  none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
