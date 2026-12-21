@@ -305,3 +305,269 @@
 	if (!isTRUE(ctx$values)) t$top_level <- NULL
 	t
 }
+
+## Correlation
+
+#' Pairs of numeric columns with their correlation
+#' @param ctx the report's context.
+#' @return a data.frame with \code{feature_1}, \code{feature_2} and \code{r}, each pair once, in column order
+#' (pairs whose correlation cannot be computed are left out), or \code{NULL} when the statistics are skipped.
+#' @noRd
+.correlation_pairs <- function(ctx) {
+	ctx$memo("correlation_pairs", function() {
+		m <- .agent_table(ctx, "correlation", "matrix")
+		if (is.null(m)) return(NULL)
+		m <- as.matrix(m)
+		i <- which(upper.tri(m), arr.ind = TRUE)
+		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i], stringsAsFactors = FALSE)
+		p <- p[is.finite(p$r), , drop = FALSE]
+		p[order(match(p$feature_1, colnames(m)), match(p$feature_2, colnames(m))), , drop = FALSE]
+	})
+}
+
+#' Findings of a correlation rule
+#' @param ctx the report's context.
+#' @param rule the rule's id.
+#' @param keep a function of absolute correlations telling which pairs the rule reports.
+#' @param score a function of the absolute correlations giving scores.
+#' @param describe the words after the two columns, with the correlation.
+#' @noRd
+.correlation_rule <- function(ctx, rule, keep, score, describe) {
+	p <- .correlation_pairs(ctx)
+	if (is.null(p)) return(.no_findings())
+	p <- p[keep(abs(p$r)), , drop = FALSE]
+	.per_row(p, function(i) {
+		cols <- c(p$feature_1[i], p$feature_2[i])
+		.finding(
+			"correlation", rule, score(abs(p$r[i])),
+			paste0(cols[1L], " and ", cols[2L], " ", describe, " (r = ", .num(p$r[i]), ")."),
+			list(r = p$r[i]), cols,
+			## The plot's own settings, so it shows the same r
+			call = .finding_call("plot_correlation", ctx, cols,
+			                     list(type = "continuous", cor_args = list(use = "pairwise.complete.obs")))
+		)
+	})
+}
+
+.rule_strong_correlation <- function(ctx) {
+	th <- .agent_thresholds
+	.correlation_rule(ctx, "strong_correlation", function(r) r >= th$strong_correlation & r < th$near_duplicate,
+	                  function(r) r * 0.7, "are strongly correlated")
+}
+
+.rule_near_duplicate <- function(ctx) {
+	th <- .agent_thresholds
+	.correlation_rule(ctx, "near_duplicate", function(r) r >= th$near_duplicate, function(r) 0.85, "are near duplicates")
+}
+
+## Principal components
+
+#' The features of the principal components, with their source columns
+#' @param ctx the report's context.
+#' @return a data.frame with the \code{feature} names of the rotation (a discrete column's dummies are named by
+#' level, such as "Species_setosa"), the \code{source} column of each, and \code{label}, the name the report uses:
+#' the feature itself, or with \code{values = FALSE} the source and the level's index, such as "Species [level 1]",
+#' as levels are values from the data. \code{NULL} when the statistics are skipped.
+#' @noRd
+.pca_features <- function(ctx) {
+	ctx$memo("pca_features", function() {
+		rot <- .pca_table(ctx, "rotation")
+		if (is.null(rot)) return(NULL)
+		f <- as.character(rot$Feature)
+		discrete <- ctx$meta$name[ctx$meta$kind == "discrete"]
+		own <- f %in% ctx$meta$name[ctx$meta$kind == "continuous"]
+		source <- f
+		for (i in which(!own)) {
+			hit <- discrete[startsWith(f[i], paste0(discrete, "_"))]
+			if (length(hit)) source[i] <- hit[which.max(nchar(hit))]
+		}
+		index <- integer(length(f))
+		for (s in unique(source)) index[source == s] <- seq_len(sum(source == s))
+		label <- if (isTRUE(ctx$values)) f else ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+		data.frame(feature = f, source = source, label = label, stringsAsFactors = FALSE)
+	})
+}
+
+#' A table of the principal component statistics
+#'
+#' Tells the engine when they are skipped (the plan kept the section, but \code{prcomp} cannot run).
+#' @noRd
+.pca_table <- function(ctx, table) {
+	s <- ctx$stats("prcomp")
+	if (is.character(s)) {
+		reason <- trimws(s)
+		if (startsWith(reason, "Consider passing")) reason <- "Infinite or missing values stop prcomp."
+		if (!grepl("[.!?]$", reason)) reason <- paste0(reason, ".")
+		ctx$skip("pca", paste0(reason, " Skipping principal component analysis."))
+		return(NULL)
+	}
+	s$tables[[table]]
+}
+
+#' Call drawing the principal components
+#'
+#' \code{plot_prcomp} stops at missing values, so the call omits them, and leaves the response out as the
+#' report's plot does.
+#' @noRd
+.prcomp_call <- function(ctx) {
+	cols <- if (isFALSE(ctx$select)) NULL else setdiff(names(ctx$dt), ctx$response)
+	call <- .finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
+	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
+	sub("plot_prcomp\\((.*)\\)$", "plot_prcomp(stats::na.omit(\\1))", call)
+}
+
+#' Components plot_prcomp keeps
+#' @param v the \code{variance} table of \code{.stats_prcomp}.
+#' @return how many components explain at most 80\% of the variance (plot_prcomp's \code{variance_cap}), at least 1.
+#' @noRd
+.pca_kept <- function(v) max(1L, sum(v$cum_pct <= 0.8))
+
+.rule_pca_compact <- function(ctx) {
+	v <- .pca_table(ctx, "variance")
+	if (is.null(v)) return(.no_findings())
+	k <- .pca_kept(v)
+	.finding(
+		"pca", "pca_compact", 0.3,
+		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance."),
+		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		call = .prcomp_call(ctx)
+	)
+}
+
+.rule_pca_drivers <- function(ctx) {
+	v <- .pca_table(ctx, "variance")
+	rot <- .pca_table(ctx, "rotation")
+	feat <- .pca_features(ctx)
+	if (is.null(v) || is.null(rot)) return(.no_findings())
+	th <- .agent_thresholds
+	pcs <- seq_len(min(th$pca_components, ncol(rot) - 1L))
+	rbindlist(lapply(pcs, function(j) {
+		load <- rot[[j + 1L]]
+		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
+		labels <- feat$label[top]
+		.finding(
+			"pca", "pca_drivers", 0.3,
+			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),
+			list(variance_share = v$pct[j], features = paste(labels, collapse = ", "), loadings = load[top]),
+			unique(feat$source[top]),
+			call = .prcomp_call(ctx)
+		)
+	}))
+}
+
+## Response
+
+#' Is a column discrete as the association statistics read it?
+#' @noRd
+.assoc_discrete <- function(meta, col) {
+	i <- match(col, meta$name)
+	meta$kind[i] == "discrete" || (meta$kind[i] == "continuous" && meta$n_unique[i] <= 2L)
+}
+
+#' Call drawing a feature against the response
+#' @param ctx the report's context.
+#' @param f the feature.
+#' @return a call that runs and draws, or \code{NA}.
+#' @noRd
+.response_call <- function(ctx, f) {
+	y <- ctx$response
+	cols <- c(f, y)
+	fd <- .assoc_discrete(ctx$meta, f)
+	yd <- .assoc_discrete(ctx$meta, y)
+	maxcat <- .agent_thresholds$bar_maxcat
+	n_levels <- function(col) ctx$meta$n_unique[match(col, ctx$meta$name)]
+	by <- function(col) list(by = col)
+	if (!fd && !yd) {
+		.finding_call("plot_scatterplot", ctx, cols, by(y))
+	} else if (!fd && yd) {
+		.finding_call("plot_boxplot", ctx, cols, by(y))
+	} else if (fd && yd) {
+		if (n_levels(f) > maxcat) NA_character_ else .finding_call("plot_bar", ctx, cols, by(y))
+	} else {
+		## A boxplot cannot draw a date against a discrete feature
+		date_y <- ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")
+		if (n_levels(f) > maxcat || date_y) NA_character_ else .finding_call("plot_boxplot", ctx, cols, by(f))
+	}
+}
+
+#' The association of each feature with the response
+#' @param ctx the report's context.
+#' @return the \code{.stats_association} table, or \code{NULL} without a response or when skipped.
+#' @noRd
+.response_table <- function(ctx) {
+	if (is.null(ctx$response)) return(NULL)
+	.agent_table(ctx, "association", "association")
+}
+
+.rule_response_strongest <- function(ctx) {
+	t <- .response_table(ctx)
+	if (is.null(t)) return(.no_findings())
+	th <- .agent_thresholds
+	t <- t[t$value >= th$response_strongest]
+	t <- t[seq_len(min(nrow(t), th$response_top))]
+	words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
+	.per_row(t, function(i) {
+		f <- t$feature[i]
+		r <- t$value[i] * if (t$measure[i] == "pearson") t$sign[i] else 1
+		evidence <- list(measure = t$measure[i], value = t$value[i], n = t$n[i])
+		if (t$measure[i] == "pearson") evidence$sign <- t$sign[i]
+		.finding(
+			"response", "response_strongest", t$value[i] * 0.8,
+			paste0(f, " goes with ", ctx$response, " (", words[[t$measure[i]]], " ", .num(r), ")."),
+			evidence, c(f, ctx$response),
+			call = .response_call(ctx, f)
+		)
+	})
+}
+
+.rule_response_time_trend <- function(ctx) {
+	y <- ctx$response
+	if (is.null(y) || !(y %in% ctx$meta$name) || !(ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime"))) {
+		return(.no_findings())
+	}
+	meta <- ctx$meta
+	features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
+	when <- as.numeric(ctx$dt[[y]])
+	rows <- lapply(features, function(f) {
+		x <- as.numeric(ctx$dt[[f]])
+		ok <- is.finite(x) & is.finite(when)
+		rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
+		list(feature = f, rho = rho, n = sum(ok))
+	})
+	t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
+	                n = vapply(rows, `[[`, 0L, "n"), stringsAsFactors = FALSE)
+	t <- t[!is.na(t$rho) & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+	.per_row(t, function(i) {
+		f <- t$feature[i]
+		.finding(
+			"response", "response_time_trend", 0.5,
+			paste0(f, " trends with ", y, " (Spearman rho ", .num(t$rho[i]), ")."),
+			list(rho = t$rho[i], n = t$n[i]), c(f, y),
+			call = .finding_call("plot_scatterplot", ctx, c(f, y), list(by = y))
+		)
+	})
+}
+
+## Section numbers
+
+.numbers_correlation <- function(ctx) {
+	p <- .correlation_pairs(ctx)
+	if (is.null(p)) data.frame() else p
+}
+
+.numbers_pca <- function(ctx) {
+	v <- .pca_table(ctx, "variance")
+	rot <- .pca_table(ctx, "rotation")
+	if (is.null(v) || is.null(rot)) return(data.frame())
+	feat <- .pca_features(ctx)
+	rows <- lapply(seq_len(.pca_kept(v)), function(j) {
+		data.frame(component = v$pc[j], feature = feat$label, loading = rot[[j + 1L]], variance_share = v$pct[j],
+		           cumulative_share = v$cum_pct[j], stringsAsFactors = FALSE)
+	})
+	do.call(rbind, rows)
+}
+
+.numbers_response <- function(ctx) {
+	t <- .response_table(ctx)
+	if (is.null(t)) data.frame() else as.data.frame(t)
+}

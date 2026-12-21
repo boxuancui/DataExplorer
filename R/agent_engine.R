@@ -122,7 +122,10 @@
 #' \itemize{
 #'   \item{\code{memo(key, fun)}: \code{fun()}, computed once per key.}
 #'   \item{\code{stats(name)}: the statistics \code{.stats_<name>} computes (intro, missing, shape, time, levels,
-#'   association or missing_pattern; the last two use the response as target), or the reason they are skipped.}
+#'   association, missing_pattern, correlation or prcomp; association and missing_pattern use the response as
+#'   target), or the reason they are skipped.}
+#'   \item{\code{skip(section, reason)}: a rule's way to say its section turned out to be skipped, after the plan
+#'   kept it; \code{skipped()} gives those reasons, named by section.}
 #' }
 #' @noRd
 .agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE) {
@@ -136,6 +139,9 @@
 	ctx$plan <- plan
 	ctx$select <- select
 	cache <- new.env(parent = emptyenv())
+	skipped <- new.env(parent = emptyenv())
+	ctx$skip <- function(section, reason) assign(section, reason, envir = skipped)
+	ctx$skipped <- function() unlist(as.list(skipped))[intersect(.agent_sections, ls(skipped))]
 	ctx$memo <- function(key, fun) {
 		if (!exists(key, envir = cache, inherits = FALSE)) assign(key, fun(), envir = cache)
 		get(key, envir = cache, inherits = FALSE)
@@ -150,6 +156,14 @@
 				levels = .stats_levels(dt, meta),
 				association = .stats_association(dt, meta, response),
 				missing_pattern = .stats_missing_pattern(dt, meta, response),
+				## As the report's plots compute them: correlation of the numbers, pairwise complete (plot_correlation's
+				## defaults for maxcat), principal components of the complete rows without the response (plot_prcomp's)
+				correlation = suppressWarnings(.stats_correlation(dt, meta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
+				prcomp = .stats_prcomp(
+					stats::na.omit(if (is.null(response)) dt else dt[, setdiff(names(dt), response), with = FALSE]),
+					## variance_cap 2 keeps every component's rotation: rules choose the components they describe
+					50L, list(scale. = TRUE), 2
+				),
 				stop("Unknown statistics: ", name)
 			), name)
 			if (is.null(s$skipped)) s else s$skipped
@@ -196,8 +210,8 @@
 #' sort them.
 #' @param ctx the report's context.
 #' @param run sections that run.
-#' @return a list with \code{findings} (sorted, without ids) and \code{quiet}, the sections that ran rules and
-#' found nothing.
+#' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
+#' found nothing, and \code{skipped}, the reasons (named by section) of sections whose statistics skipped.
 #' @noRd
 #' @import data.table
 .run_rules <- function(ctx, run) {
@@ -217,8 +231,9 @@
 	position[findings$summary] <- .Machine$integer.max
 	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), position)]
 	findings$summary <- NULL
-	quiet <- intersect(.agent_sections, setdiff(ran, findings$section))
-	list(findings = findings, quiet = quiet)
+	skipped <- ctx$skipped()
+	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped))))
+	list(findings = findings, quiet = quiet, skipped = skipped)
 }
 
 #' Cap a rule's findings

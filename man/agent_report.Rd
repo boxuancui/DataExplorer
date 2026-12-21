@@ -109,6 +109,23 @@ one finding summing up the rest.
   \item{rare_levels (categories, score 0.35)}{Discrete columns, except identifier-like ones, whose levels under 1\%
   of rows hold at least 5\% of rows or number at least 10; the statement suggests \code{group_category}. Call:
   \code{plot_bar}, left out for more than 50 levels.}
+  \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to
+  0.98, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the pair.}
+  \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98. Call as above.}
+  \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
+  (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
+  complete rows, the response left out, discrete columns dummified. Call: \code{plot_prcomp}, with the missing
+  values omitted when there are any.}
+  \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
+  \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
+  as level names are values.}
+  \item{response_strongest (response, score 0.8 x association)}{The 5 features most associated with the response,
+  with an association of at least 0.3: the absolute correlation, the correlation ratio or Cramer's V, as in the
+  section's numbers. Call: \code{plot_boxplot} (a number against a discrete response, or a discrete feature
+  against a number), \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when
+  the plot cannot draw the pair (a discrete feature with more than 50 levels, or against a date).}
+  \item{response_time_trend (response, score 0.5)}{When the response is a date or a date-time: each numeric column
+  with a Spearman correlation of at least 0.3 in absolute value with it. Call: \code{plot_scatterplot}.}
 }
 }
 
