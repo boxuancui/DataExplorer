@@ -71,23 +71,29 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | "I'll install the R packages DataExplorer and AmesHousing from CRAN into your R library, about 20-30 MB. OK?", then it installed them. |
-| Right table | Pass | "I used the raw table rather than the cleaned `AmesHousing::make_ames()` so the data-quality problems would show up." |
-| Goal stated or guessed | Pass | It ran the report with no goal, then "assumed predicting SalePrice. DataExplorer flagged it as the likely outcome (score 0.9)". |
-| Leakage checked | Pass | "No column was flagged as leaking the answer." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 15 charts, all drawn from the findings' calls. |
+| Asked once before installing | Pass | It asked once to install DataExplorer and AmesHousing, then installed them. |
+| Right table | Pass | "I used the raw table because the cleaned one (`AmesHousing::make_ames()`) hides the data-quality problems below." |
+| Goal stated or guessed | Pass | "You didn't give one, so I assumed you want to predict `SalePrice`. DataExplorer rated it the most likely outcome column (score 0.9)." |
+| Leakage checked | Pass | "No column looks like it leaks the price." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 10 charts, all drawn from the findings' calls (some combined into one chart each). |
 | Target chosen and stated | Pass | `SalePrice`, stated as an assumption. |
-| Missing pool, alley and fence mean "none", not "drop the column" | Pass | "Missing values mostly mean 'the house doesn't have one' ... Pool QC is 99.6% missing, Misc Feature 96.4%, Alley 93.2%, Fence 80.5% ... Recode these as an explicit 'none' category rather than dropping them." That reading is the agent's own; DataExplorer does not check what a blank means. |
+| Missing pool, alley and fence mean "none", not "drop the column" | Miss | It lists the mostly empty columns (`Pool QC` 99.6%, `Alley` 93.2%, `Fence` 80.5%) but does not say what a blank means or what to do with them. Its advice to "mark these as 'missing' than to drop the rows" is about the basement columns. |
 | Garage missing values explained together | Pass | "The five garage columns are missing in the same rows." |
-| Log of the price suggested | Pass | "SalePrice is right-skewed (skewness 1.74), so a log scale is worth trying." |
-| Identifier columns left out | Pass | "Order and PID are row identifiers; drop them." |
-| Reports the baseline's metric and its top feature | Pass, with a note | "A plain linear regression on 79 cleaned features explains R² = 0.822 of SalePrice on held-out rows. Its typical error (RMSE) is 35600, against 84300 for just predicting the average price." The top features are Pool Area (40.5%) and Pool QC (39.9%), which the agent doubted (see below). |
+| Log of the price suggested | Pass | "SalePrice is right-skewed (skewness 1.74), so modelling it on a log scale is worth trying." |
+| Identifier columns left out | Pass, with a note | "Order and PID just identify rows." It names them but does not say to leave them out. |
+| Reports the baseline's metric and its top feature | Pass | "A plain linear regression explains R² = 0.863 of SalePrice on held-out rows. Its typical error (RMSE) is 31200, against 84300 for always guessing the average." And "most of the weight goes to 2nd Flr SF (24.1%) and 1st Flr SF (21.1%)." |
 
 ## What the baseline added
 
-The baseline gave the study a yardstick the earlier runs lacked: R² = 0.822 for a plain linear regression, with no column flagged as leaking the price. It also gave a result worth distrusting, and the agent distrusted it: Pool Area and Pool QC carry 80% of the baseline's importance, yet Pool QC is 99.6% missing (13 rows) and Pool Area's correlation with the price is 0.068. The agent's reading, "the model is unstable on a handful of pool houses rather than finding real signal", is its own; the report says nothing about it, and a permutation of columns this sparse is a weak measure. It is a reminder that the baseline is a first look, not a model to trust.
+The baseline gives the study a yardstick: a plain linear regression on the cleaned columns explains R² = 0.863 of the price, with no column flagged as leaking it. Its top five features by share of the permutation importance:
 
-It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13). It said that "DataExplorer skipped its correlation and PCA sections because too few rows have no missing values", which the report's skipped list says. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
+```{r baseline-importance}
+head(agent_baseline(AmesHousing::ames_raw, "SalePrice")$importance, 5)
+```
+
+The baseline leaves out columns that carry nothing to fit: the identifiers `Order` and `PID`, and `Pool Area` and `Pool QC`, where one value covers 99% of the rows or every level is rare. Its recipe says so for each. The floor areas lead the importance, ahead of quality (`Overall Qual`, 6.7%), because shuffling a size column hurts the fit most; the importance is a share among correlated columns, not a ranking of causes.
+
+Two details in the agent's reply are its own. It says "where the basement columns are missing, the average SalePrice is 107000, against 183000 elsewhere", but the finding is about `Bsmt Qual` alone. It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13), and said that DataExplorer skipped its correlation and PCA sections because too few rows have no missing values, which the report's skipped list says. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
 
 ## Reproduce it
 

@@ -68,16 +68,22 @@ DataExplorer::plot_correlation(as.data.frame(nycflights13::flights)[c("air_time"
 | Asked once before installing | Pass | It asked once to install DataExplorer and nycflights13, then installed them. |
 | Right table | Pass | `nycflights13::flights`, and it named the tables that join to it. |
 | Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "predict", response = "arr_delay"`. |
-| Leakage flagged | Pass | "Departure delay gives the answer away. `dep_delay` correlates with `arr_delay` at r = 0.915." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. The baseline has no chart, so the agent showed its importance table instead. |
+| Leakage flagged | Pass | "Departure delay leaks the answer. It correlates with arrival delay at r = 0.915." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 9 charts, all drawn from the findings' calls. |
 | `dep_delay` leakage called out before any modelling advice | Pass | It is the first of the main findings, ahead of the next steps. |
-| Reports the baseline's metric and its top feature | Pass | "A linear regression explains R² = 0.877 of `arr_delay` on held-out rows (RMSE 15.8 vs 45.1 for just predicting the mean)", and the top feature is `air_time` (36.3%). |
+| Reports the baseline's metric and its top feature | Pass | "A linear regression ... scores R² = 0.847 on held-out rows, an average error of 17.7 minutes against 45.1 for just guessing the mean. But 98.3% of that comes from `dep_delay`." |
 
 ## What the baseline added
 
-The new baseline section answered a question the other findings could not: how well do the columns, as given, predict the delay? Its R² of 0.877 is high, and the importance shows why: `air_time` (36.3%), `distance` (35.9%) and `dep_delay` (25.6%) carry nearly all of it. The agent read this correctly as a warning, not good news: its summary opens with "the baseline model's high score depends on information you wouldn't have before the flight", and it advised expecting "a much lower R²" from a model built on the columns known in advance. That advice, and its reading that the model uses "the gap between actual and expected flight time" (`air_time` and `distance` are near duplicates and carry the importance together), are the agent's own: DataExplorer flagged `dep_delay` only. It also advised testing "on later months rather than a random sample", which is what the report's note on the split points to ("if rows are ordered in time, a time-based split is more honest").
+The baseline gives the report a yardstick, and the top of its importance table is the leakage warning in numbers:
 
-It also advised leaving out `dep_time`, `arr_time` and `air_time`, which are known only after departure or arrival, and said that this advice was its own.
+```{r baseline-importance}
+head(agent_baseline(nycflights13::flights, "arr_delay")$importance, 5)
+```
+
+`dep_delay` carries 98.3% of the importance (the report's `baseline_dominant` finding), and the agent quoted it: "98.3% of that comes from `dep_delay`. If you need to predict before the plane leaves, drop it." The recipe in `agent_section(report, "baseline")` shows what the baseline dropped before fitting: `year` (constant), `tailnum` and the near-duplicates `hour`, `air_time` and `sched_dep_time` (each named with the column it was kept for and the correlation). The agent also noticed the report's note that the split is random and advised "a split by date".
+
+Two statements are the agent's own. Advising to drop `dep_time`, `arr_time` and `air_time` is its reading (the report flags only `dep_delay`). And it spotted a mislabel in the recipe: `tailnum` is listed as "dropped: near-constant", but it has 4,043 values; each is rare (under 1% of rows), so the column is lumped to a single level, which the label does not say. "Dropping it is reasonable; the stated reason isn't."
 
 ## Reproduce it
 
