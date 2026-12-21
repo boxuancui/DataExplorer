@@ -1,0 +1,71 @@
+---
+title: "DataExplorer and other EDA tools"
+description: >
+  A feature table comparing DataExplorer with the R packages skimr, summarytools,
+  dlookr and SmartEDA, and the Python libraries ydata-profiling and sweetviz,
+  with what each does that the others do not.
+---
+
+This page compares DataExplorer with other tools for exploring a dataset: what each one does, and where another one does more. Every statement about another package was checked on 2026-12-21 against the sources at the end of the page, and the version checked is given there. "Not checked" means the sources I read did not settle it. Check the current documentation before you decide, as the packages change.
+
+DataExplorer's own entries describe the development version (1.0.0). The functions for AI agents (`agent_report()` and the others) are not in the 0.10.0 release on CRAN.
+
+## R packages
+
+| | DataExplorer | skimr | summarytools | dlookr | SmartEDA |
+|---|---|---|---|---|---|
+| Report on the whole dataset in one call | `create_report()` | none in the reference index | `dfSummary()` makes a summary table (HTML output through `view()`); no report function | `eda_web_report()`, `diagnose_web_report()` | `ExpReport()` |
+| Missing values | `plot_missing()`, `plot_intro()` | `skim()` counts them (`n_missing`, `complete_rate`); no plot function | `dfSummary()` shows counts and proportions; no plot function | `plot_na_pareto()`, `plot_na_hclust()`, `plot_na_intersect()` | `ExpData()` reports counts and percentages; no plot function |
+| Correlations | `plot_correlation()` | none in the reference index | none among the exports | `correlate()` and its `plot()` method | `ExpReport()` includes correlation when the target is continuous; no plot function among the exports |
+| Principal components | `plot_prcomp()` | none in the reference index | none among the exports | not listed in the reference index | none among the exports |
+| Q-Q plots | `plot_qq()` | none in the reference index | none among the exports | `plot_qq_numeric()`, `plot_normality()` | `ExpOutQQ()` |
+| Statistical tests | none | none in the reference index | not checked | `normality()` (Shapiro-Wilk) | not checked |
+| Fixing the data | `set_missing()`, `group_category()`, `dummify()`, `update_columns()`, `drop_columns()`, `split_columns()` | none in the reference index | none among the exports | `imputate_na()`, `imputate_outlier()`, `binning()`, `transform()` | none among the exports |
+| Plain-text findings for AI agents | `agent_report()`, `agent_tools()`, `agent_skill()` | not checked | not checked | not checked | not checked |
+
+What the others do that DataExplorer does not:
+
+- **skimr** prints a compact per-column summary, with small inline histograms, that works in a pipe and can be extended with your own summary functions.
+- **summarytools** has frequency tables, cross-tabulations and descriptive statistics, in plain text, Markdown or HTML (`freq()`, `ctable()`, `descr()`).
+- **dlookr** goes further on data quality and treatment: outlier diagnosis, normality tests, binning, imputation, the predictive power score (`pps()`) and reports for data in a database.
+- **SmartEDA** has information value and weight of evidence (`ExpInfoValue()`, `ExpWoeTable()`) for a target, and custom summary tables.
+
+## Python libraries
+
+| | DataExplorer (R) | ydata-profiling | sweetviz |
+|---|---|---|---|
+| Report on the whole dataset in one call | `create_report()` | `ProfileReport()`, exported as HTML or JSON | two lines of code, one self-contained HTML file |
+| Missing values | `plot_missing()` | part of the multivariate analysis | counted in the summary of each column |
+| Correlations | `plot_correlation()` | yes | associations for numeric, categorical and mixed columns |
+| Principal components | `plot_prcomp()` | not checked | not checked |
+| Comparing two datasets | none | yes | yes, a main feature |
+| Analysis of a target column | the `by` argument of several plots | not checked | yes, a main feature |
+| Time series and text columns | date columns are supported; no autocorrelation or text analysis | time-series and text analysis | not checked |
+| Plain-text findings for AI agents | `agent_report()` | JSON export | not checked |
+
+ydata-profiling and sweetviz work on pandas DataFrames, and DataExplorer on R data frames. From Python, an agent can still run DataExplorer through R, as the [AI agents article](agents.html) describes. The PyPI page of ydata-profiling says the package has been renamed fg-data-profiling and that the old package will no longer be updated.
+
+## Sources
+
+Checked on 2026-12-21. The CRAN versions and descriptions come from the CRAN package database; the function lists come from each package's reference index, or from the `NAMESPACE` (exports) and help files in the source package of the version named.
+
+<!--
+Claims about other packages in the tables above, and where each was checked (2026-12-21):
+skimr 2.2.2 (CRAN, published 2026-01-10): https://docs.ropensci.org/skimr/reference/index.html and https://cran.r-project.org/package=skimr
+summarytools 1.1.5 (CRAN, 2026-01-27): https://cran.r-project.org/src/contrib/summarytools_1.1.5.tar.gz (NAMESPACE, man/dfSummary.Rd, man/view.Rd)
+dlookr 0.6.5 (CRAN, 2025-08-31): https://choonghyunryu.github.io/dlookr/reference/index.html and https://cran.r-project.org/package=dlookr
+SmartEDA 0.3.10 (CRAN, 2024-01-30): https://cran.r-project.org/src/contrib/SmartEDA_0.3.10.tar.gz (NAMESPACE, man/ExpData.Rd, man/ExpReport.Rd, man/ExpNumViz.Rd)
+ydata-profiling 4.18.4: https://pypi.org/project/ydata-profiling/
+sweetviz 2.3.3: https://pypi.org/project/sweetviz/
+-->
+
+| Package | Version checked | Source |
+|---|---|---|
+| skimr | 2.2.2 | [reference index](https://docs.ropensci.org/skimr/reference/index.html), [CRAN](https://cran.r-project.org/package=skimr) |
+| summarytools | 1.1.5 | [CRAN source package](https://cran.r-project.org/package=summarytools): exports, `dfSummary` and `view` help files |
+| dlookr | 0.6.5 | [reference index](https://choonghyunryu.github.io/dlookr/reference/index.html), [CRAN](https://cran.r-project.org/package=dlookr) |
+| SmartEDA | 0.3.10 | [CRAN source package](https://cran.r-project.org/package=SmartEDA): exports, `ExpData`, `ExpReport` and `ExpNumViz` help files |
+| ydata-profiling | 4.18.4 | [PyPI](https://pypi.org/project/ydata-profiling/) |
+| sweetviz | 2.3.3 | [PyPI](https://pypi.org/project/sweetviz/) |
+
+"None in the reference index" and "none among the exports" mean I found no function for it in that list; a package may still do it through another function or another package.

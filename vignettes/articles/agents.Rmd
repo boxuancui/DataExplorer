@@ -1,5 +1,8 @@
 ---
 title: "Using DataExplorer with AI agents"
+description: >
+  How to give an AI agent a dataset profile from DataExplorer: the R shell and
+  MCP routes, the Claude Code plugin and the skill, Python users and sensitive data.
 ---
 
 ```{r setup, include = FALSE}

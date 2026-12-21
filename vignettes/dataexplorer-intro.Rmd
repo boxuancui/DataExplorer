@@ -1,5 +1,8 @@
 ---
 title: "Introduction to DataExplorer"
+description: >
+  A tour of DataExplorer: describe a dataset, plot distributions, missing values,
+  correlations and principal components, treat the data and build a report.
 author: "Boxuan Cui"
 date: "`r Sys.Date()`"
 output:

@@ -20,8 +20,27 @@ template:
     navbar-light-active-color: "#1D3B5E"
     code-color: "#1D3B5E"
     pre-bg: "#EBEBEB"
+  opengraph:
+    image:
+      src: man/figures/card.png
+      alt: "DataExplorer logo and the line: Profile a dataset in one line of R."
   includes:
     in_header: |
+      <meta name="twitter:card" content="summary_large_image">
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "DataExplorer",
+        "description": "Automated data exploration process for analytic tasks and predictive modeling, so that users could focus on understanding data and extracting insights. The package scans and analyzes each variable, and visualizes them with typical graphical techniques.",
+        "url": "https://boxuancui.github.io/DataExplorer/",
+        "codeRepository": "https://github.com/boxuancui/DataExplorer",
+        "programmingLanguage": "R",
+        "license": "https://opensource.org/licenses/MIT",
+        "author": {"@type": "Person", "name": "Boxuan Cui"},
+        "keywords": ["R", "exploratory data analysis", "data profiling", "data visualization", "missing values", "correlation", "principal component analysis", "AI agents"]
+      }
+      </script>
       <!-- Google tag (gtag.js) -->
       <script async src="https://www.googletagmanager.com/gtag/js?id=G-WEZQEP9LD5"></script>
       <script>
@@ -58,6 +77,10 @@ articles:
   contents:
   - articles/for-ai-agents
   - articles/agents
+- title: Exploring data
+  contents:
+  - articles/eda-questions
+  - articles/comparison
 - title: Introduction
   contents:
   - dataexplorer-intro
