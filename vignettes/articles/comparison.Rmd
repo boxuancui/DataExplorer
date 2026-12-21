@@ -35,13 +35,13 @@ What the others do that DataExplorer does not:
 | | DataExplorer (R) | ydata-profiling | sweetviz |
 |---|---|---|---|
 | Report on the whole dataset in one call | `create_report()` | `ProfileReport()`, exported as HTML or JSON | two lines of code, one self-contained HTML file |
-| Missing values | `plot_missing()` | part of the multivariate analysis | counted in the summary of each column |
+| Missing values | `plot_missing()` | yes: a detailed analysis of missing data (the PyPI page lists it under multivariate analysis) | counted in the summary of each column |
 | Correlations | `plot_correlation()` | yes | associations for numeric, categorical and mixed columns |
 | Principal components | `plot_prcomp()` | not checked | not checked |
 | Comparing two datasets | none | yes | yes, a main feature |
 | Analysis of a target column | the `by` argument of several plots | not checked | yes, a main feature |
 | Time series and text columns | date columns are supported; no autocorrelation or text analysis | time-series and text analysis | not checked |
-| Plain-text findings for AI agents | `agent_report()` | JSON export | not checked |
+| Plain-text findings for AI agents | `agent_report()` | not checked; offers JSON export | not checked |
 
 ydata-profiling and sweetviz work on pandas DataFrames, and DataExplorer on R data frames. From Python, an agent can still run DataExplorer through R, as the [AI agents article](agents.html) describes. The PyPI page of ydata-profiling says the package has been renamed fg-data-profiling and that the old package will no longer be updated.
 
@@ -62,9 +62,9 @@ sweetviz 2.3.3: https://pypi.org/project/sweetviz/
 | Package | Version checked | Source |
 |---|---|---|
 | skimr | 2.2.2 | [reference index](https://docs.ropensci.org/skimr/reference/index.html), [CRAN](https://cran.r-project.org/package=skimr) |
-| summarytools | 1.1.5 | [CRAN source package](https://cran.r-project.org/package=summarytools): exports, `dfSummary` and `view` help files |
+| summarytools | 1.1.5 | [CRAN source package](https://cran.r-project.org/src/contrib/summarytools_1.1.5.tar.gz): exports, `dfSummary` and `view` help files |
 | dlookr | 0.6.5 | [reference index](https://choonghyunryu.github.io/dlookr/reference/index.html), [CRAN](https://cran.r-project.org/package=dlookr) |
-| SmartEDA | 0.3.10 | [CRAN source package](https://cran.r-project.org/package=SmartEDA): exports, `ExpData`, `ExpReport` and `ExpNumViz` help files |
+| SmartEDA | 0.3.10 | [CRAN source package](https://cran.r-project.org/src/contrib/SmartEDA_0.3.10.tar.gz): exports, `ExpData`, `ExpReport` and `ExpNumViz` help files |
 | ydata-profiling | 4.18.4 | [PyPI](https://pypi.org/project/ydata-profiling/) |
 | sweetviz | 2.3.3 | [PyPI](https://pypi.org/project/sweetviz/) |
 

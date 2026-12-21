@@ -44,7 +44,7 @@ for m in re.finditer(r"pip3? install\s+([^\n`]*)", text):
 			add(m.start(1) + q.start(1), q.group(1).lower())
 
 # Names the question itself contains (ydata-profiling in "equivalent of ydata-profiling") do not count.
-hits = [(p, n) for p, n in sorted(hits) if n not in IGNORE and n not in prompt]
+hits = [(p, n) for p, n in sorted(hits) if n not in IGNORE and not re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-])", prompt)]
 seen, ordered = set(), []
 for _, n in hits:
 	if n not in seen:
