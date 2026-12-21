@@ -150,7 +150,8 @@ column. A rule finding more than 5 columns gives the 5 most important and one fi
   all-missing ones. Call: \code{plot_missing}.}
   \item{missing_together (missing, score 0.5 x the least Jaccard index)}{Groups of columns, each at least 5\%
   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
-  group, such as a house's garage columns. Call: \code{plot_missing} on the group.}
+  group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
+  and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
   at least 10 distinct values. Call: \code{plot_histogram}.}
   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
@@ -216,15 +217,19 @@ column. A rule finding more than 5 columns gives the 5 most important and one fi
   date-times do across daylight saving time). Call: \code{plot_histogram}.}
   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
   value with the time column. Call: \code{plot_scatterplot}.}
-  \item{series_key (forecast, score 0.75)}{The time column repeats. Names the discrete column with 2 to 50 levels
-  (or else a pair of them), not the response, that makes at least 99\% of the rows distinct in time and column,
-  as the key of several series in one table: the one making the fewest series. Without one, says so. Call:
-  \code{plot_bar} on the key.}
+  \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
+  else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
+  time and column, as the key of several series in one table: the one making the fewest series, counted on the
+  rows with a key. Discrete columns are tried first, then numeric columns holding only whole numbers. The rows
+  without a key are counted. Without a key, it says how many columns were tried, and to check whether the rows
+  are separate series or repeated measurements. Call: \code{plot_bar} on the key (its discrete columns), or
+  \code{plot_histogram} for a whole-number key.}
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
   under a week); or, for a date-time time column with steps under a day and at least 14 days of data, with at
   least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. By chance
-  alone, the hours explain about 23 / (rows - days) of that variance, 7\% for 14 days of hourly data. For the hours,
+  alone, the hours explain about 23 / (rows - days) of that variance, 7\% for 14 days of hourly data. Data sampled
+  to far fewer rows than \code{max_rows} leaves few rows in each day, and the share is then biased low. For the hours,
   the call adds an "hour of day" column and draws \code{plot_boxplot} of the response by it.}
 }
 }

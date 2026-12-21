@@ -401,13 +401,50 @@ test_that("series_key finds the column that tells repeated times apart", {
 	expect_goal_calls_run(d, goal = "forecast", response = "temp")
 	expect_false(any(grepl("EWR", format(agent_report(d, goal = "forecast", response = "temp", values = FALSE)))))
 	expect_identical(agent_section(agent_report(d, goal = "forecast"), "forecast")$series_key, "station")
-	## Repeats with no key: no column with at most 50 levels tells them apart
+	## Repeats with no key: the only other column has a level per row
 	d <- data.frame(when = rep(when, 2), id = paste0("id", seq_len(2 * length(when))), temp = seq_len(2 * length(when)))
 	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$columns, list("when"))
-	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and no column with at most 50 ",
-	                                     "levels tells the rows of a time apart; aggregate them per time, or find what does."))
+	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and no text, factor or ",
+	                                     "whole-number column has 2 to 50 levels to tell them apart; check whether these are ",
+	                                     "separate series or repeated measurements before forecasting."))
 	expect_true(is.na(f$call))
+	## Repeats with candidates that do not tell them apart: says how many were tried
+	d$flag <- rep(c("x", "y"), length.out = nrow(d))
+	d$flag[d$when == when[1L]] <- "x"
+	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and none of the 1 columns tried ",
+	                                     "(text, factor or whole-number columns with 2 to 50 levels, and pairs of the first ",
+	                                     "10) tells them apart; check whether these are separate series or repeated ",
+	                                     "measurements before forecasting."))
+})
+
+test_that("series_key counts series without missing keys, and tries whole-number keys", {
+	when <- as.POSIXct("2021-03-01", tz = "UTC") + 3600 * (0:(24 * 10 - 1))
+	n <- length(when)
+	## A numeric station ID
+	d <- data.frame(when = rep(when, 3), sid = rep(1:3, each = n), temp = seq_len(3 * n) / 7)
+	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	expect_identical(f$columns, list(c("when", "sid")))
+	expect_match(f$statement, "sid (3 levels) tells them apart: this looks like 3 series in one table", fixed = TRUE)
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["sid"])')
+	expect_goal_calls_run(d, goal = "forecast", response = "temp")
+	## Fractional numbers are not keys
+	d$sid <- d$sid + 0.5
+	expect_identical(goal_findings(d, "series_key", goal = "forecast", response = "temp")$columns, list("when"))
+	## Missing keys: 30 random rows of a 3-station table are not a fourth series
+	set.seed(4)
+	d <- data.frame(when = rep(when, 3), station = rep(c("EWR", "JFK", "LGA"), each = n), temp = seq_len(3 * n))
+	d$station[sample(nrow(d), 30)] <- NA
+	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	expect_identical(f$evidence[[1L]]$series, 3L)
+	expect_identical(f$evidence[[1L]]$rows_without_key, 30L)
+	expect_match(f$statement, "station (3 levels) tells them apart: this looks like 3 series in one table; forecast each separately. 30 rows have no station.", fixed = TRUE)
+	## A whole series without a station: two levels, two series
+	d$station <- rep(c("EWR", "JFK", NA), each = n)
+	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	expect_identical(f$evidence[[1L]]$series, 2L)
+	expect_match(f$statement, "station (2 levels)", fixed = TRUE)
 })
 
 test_that("date-times in daylight-saving time zones are evenly spaced; a real gap is not", {

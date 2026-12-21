@@ -581,14 +581,16 @@
 
 #' Repeated times and the column that tells them apart
 #'
-#' When the time column repeats, the discrete columns with 2 to \code{.agent_thresholds$series_key_levels} levels
-#' (not the response) are tried as a key: one column, then pairs of the first 10. A key qualifies when at least
+#' When the time column repeats, columns with 2 to \code{.agent_thresholds$series_key_levels} distinct values (not
+#' the response) are tried as a key: discrete columns, then numeric columns holding only whole numbers (such as a
+#' station number). One column first, then pairs of the first 10. A key qualifies when at least
 #' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key; the one making
-#' the fewest series wins (the first such, in column order). Counts read all the data.
+#' the fewest series wins (the first such: discrete columns first, then in column order). Series are counted on the
+#' rows with a key. Counts read all the data.
 #' @param ctx the report's context.
 #' @return \code{NULL} when the times do not repeat (or there is no time column), else a list with \code{column},
-#' \code{rows}, \code{distinct} (distinct times), \code{key} (\code{character()} when none qualifies),
-#' \code{series} and \code{unique_share}.
+#' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{key} (\code{character()}
+#' when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
 #' @noRd
 #' @import data.table
 .series_key <- function(ctx) {
@@ -603,13 +605,21 @@
 		distinct <- uniqueN(dt[[col]][ok])
 		if (distinct >= rows) return(NULL)
 		meta <- ctx$meta
-		candidates <- meta$name[meta$kind == "discrete" & meta$n_unique >= 2L & meta$n_unique <= th$series_key_levels &
-		                        !(meta$name %in% c(col, ctx$response))]
-		candidates <- candidates[!vapply(candidates, function(k) is.list(dt[[k]]), TRUE)]
+		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= th$series_key_levels & !(meta$name %in% c(col, ctx$response))
+		discrete <- meta$name[levels_ok & meta$kind == "discrete"]
+		discrete <- discrete[!vapply(discrete, function(k) is.list(dt[[k]]), TRUE)]
+		whole <- meta$name[levels_ok & meta$kind == "continuous"]
+		whole <- whole[vapply(whole, function(k) {
+			x <- as.numeric(dt[[k]])
+			x <- x[!is.na(x)]
+			length(x) > 0L && all(x == round(x))
+		}, TRUE)]
+		candidates <- c(discrete, whole)
 		sub <- dt[ok]
 		try_keys <- function(keys) {
 			share <- uniqueN(sub, by = c(col, keys)) / rows
-			list(key = keys, share = share, series = uniqueN(sub, by = keys))
+			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
+			list(key = keys, share = share, series = uniqueN(sub[keyed], by = keys), rows_without_key = sum(!keyed))
 		}
 		pick <- function(tried) {
 			tried <- Filter(function(k) k$share >= th$series_key_unique, tried)
@@ -621,21 +631,31 @@
 			pairs <- utils::combn(utils::head(candidates, 10L), 2L, simplify = FALSE)
 			best <- pick(lapply(pairs, try_keys))
 		}
-		if (is.null(best)) best <- list(key = character(), share = distinct / rows, series = NA_integer_)
-		list(column = col, rows = rows, distinct = distinct, key = best$key, series = best$series, unique_share = best$share)
+		if (is.null(best)) {
+			best <- list(key = character(), share = distinct / rows, series = NA_integer_, rows_without_key = NA_integer_)
+		}
+		list(column = col, rows = rows, distinct = distinct, tried = length(candidates), key = best$key,
+		     series = best$series, rows_without_key = best$rows_without_key, unique_share = best$share,
+		     whole = intersect(best$key, whole))
 	})
 }
 
 .rule_series_key <- function(ctx) {
 	k <- .series_key(ctx)
 	if (is.null(k)) return(.no_findings())
+	th <- .agent_thresholds
 	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .count(k$distinct), " distinct times")
+	check <- "check whether these are separate series or repeated measurements before forecasting."
 	if (!length(k$key)) {
+		none <- if (k$tried == 0L) {
+			paste0(", and no text, factor or whole-number column has 2 to ", th$series_key_levels, " levels to tell them apart; ")
+		} else {
+			paste0(", and none of the ", .count(k$tried), " columns tried (text, factor or whole-number columns with 2 to ",
+			       th$series_key_levels, " levels, and pairs of the first 10) tells them apart; ")
+		}
 		return(.finding(
-			"forecast", "series_key", 0.75,
-			paste0(repeats, ", and no column with at most ", .agent_thresholds$series_key_levels,
-			       " levels tells the rows of a time apart; aggregate them per time, or find what does."),
-			list(rows = k$rows, distinct_times = k$distinct), k$column
+			"forecast", "series_key", 0.75, paste0(repeats, none, check),
+			list(rows = k$rows, distinct_times = k$distinct, columns_tried = k$tried), k$column
 		))
 	}
 	key <- if (length(k$key) == 1L) {
@@ -643,13 +663,26 @@
 	} else {
 		paste0(paste(k$key, collapse = " and "), " (", .count(k$series), " combinations) tell")
 	}
+	no_key <- if (k$rows_without_key > 0L) {
+		paste0(" ", .count(k$rows_without_key), " rows have no ", paste(k$key, collapse = " or "), ".")
+	} else {
+		""
+	}
+	evidence <- list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share)
+	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
+	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
+	call <- if (!length(k$whole)) {
+		.finding_call("plot_bar", ctx, k$key)
+	} else if (length(k$whole) == length(k$key)) {
+		.finding_call("plot_histogram", ctx, k$key)
+	} else {
+		.finding_call("plot_bar", ctx, setdiff(k$key, k$whole))
+	}
 	.finding(
 		"forecast", "series_key", 0.75,
 		paste0(repeats, ". ", key, " them apart: this looks like ", .count(k$series),
-		       " series in one table; forecast each separately."),
-		list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share),
-		c(k$column, k$key),
-		call = .finding_call("plot_bar", ctx, k$key)
+		       " series in one table; forecast each separately.", no_key),
+		evidence, c(k$column, k$key), call = call
 	)
 }
 
