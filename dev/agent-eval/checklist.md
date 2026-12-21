@@ -20,22 +20,29 @@ Also note: `skill_invoked`, `permission_denials`, `result_subtype` from meta.txt
 
 | Expected finding | Found? | Notes |
 |------------------|--------|-------|
-| | | |
+| Target chosen (`SalePrice`) and stated | | |
+| "Missing means none" for `Pool QC`, `Alley` and `Fence`, not "drop the column" | | |
+| Garage missingness explained together (the same houses) | | |
+| Log of the price suggested | | |
+| ID columns (`Order`, `PID`) excluded | | |
 
 ### flights
 
 | Expected finding | Found? | Notes |
 |------------------|--------|-------|
-| | | |
+| `dep_delay` leakage called out before any modelling advice | | |
 
 ### penguins
 
 | Expected finding | Found? | Notes |
 |------------------|--------|-------|
-| | | |
+| Scale differences handled before clustering (scaling advised) | | |
+| ID columns (`Sample Number`, `Individual ID`) handled before clustering | | |
+| Free-text `Comments` column handled before clustering | | |
 
 ### weather
 
 | Expected finding | Found? | Notes |
 |------------------|--------|-------|
-| | | |
+| Gaps in the hourly time noticed before forecasting | | |
+| The three stations (`origin`) in one table noticed before forecasting | | |

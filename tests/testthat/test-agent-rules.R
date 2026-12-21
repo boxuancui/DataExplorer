@@ -203,6 +203,33 @@ test_that("missing_together fires for pairs missing in the same rows", {
 	expect_identical(nrow(rule_findings(d, "missing_together")), 0L)
 })
 
+test_that("missing_together gives one finding per group of columns missing in the same rows", {
+	## g1 to g3 are missing in rows 1 to 10, g4 in rows 1 to 9: one group, its least Jaccard index 0.9
+	n <- 40
+	miss <- function(rows) replace(seq_len(n), rows, NA)
+	d <- data.frame(x = 1:n, g1 = miss(1:10), g2 = miss(1:10), g3 = miss(1:10), g4 = miss(1:9))
+	f <- rule_findings(d, "missing_together")
+	expect_identical(f$columns, list(c("g1", "g2", "g3", "g4")))
+	expect_identical(f$score, 0.45)
+	expect_identical(f$statement, paste0("g1, g2, g3 and g4 are missing in the same rows (for each pair, at least 90% ",
+	                                     "of the rows missing either)."))
+	expect_identical(f$evidence, list(list(columns = 4L, jaccard = 0.9)))
+	expect_identical(f$call, 'DataExplorer::plot_missing(as.data.frame(d)[c("g1", "g2", "g3", "g4")])')
+	expect_identical(agent_section(agent_report(d, data_expr = "d"), "missing")$missing_with[2:5],
+	                 c("g2, g3, g4", "g1, g3, g4", "g1, g2, g4", "g1, g2, g3"))
+	expect_calls_run(d)
+	## A chain is not a group: a and b, and b and c, overlap enough, but a and c do not (Jaccard index 0.8)
+	d <- data.frame(x = 1:n, a = miss(1:18), b = miss(1:20), c = miss(3:20))
+	f <- rule_findings(d, "missing_together")
+	expect_identical(f$columns, list(c("a", "b")))
+	expect_identical(f$statement, "a and b are missing in the same rows (90% of the rows missing either).")
+	## Groups are columns, not pairs: two groups of three are two findings
+	d <- data.frame(x = 1:n, p1 = miss(1:10), q1 = miss(31:40), p2 = miss(1:10), q2 = miss(31:40), p3 = miss(1:10),
+	                q3 = miss(31:40))
+	f <- rule_findings(d, "missing_together")
+	expect_identical(f$columns, list(c("p1", "p2", "p3"), c("q1", "q2", "q3")))
+})
+
 test_that("skewed fires for skewed columns with enough distinct values", {
 	set.seed(2)
 	d <- data.frame(s = rexp(200)^2, n = rnorm(200), few = c(rep(0, 190), rep(1:4, length.out = 10)))

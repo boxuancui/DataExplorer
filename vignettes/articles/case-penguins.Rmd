@@ -1,0 +1,91 @@
+---
+title: "Case study: are there natural groups among the Palmer penguins?"
+description: "agent_report() and Claude Code on the raw Palmer penguins data: columns on very different scales, identifiers and a mostly missing comments column before clustering."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`datasets::penguins_raw` holds measurements of 344 penguins of three species on three islands near Palmer Station, Antarctica, collected by Kristen Gorman and the Palmer Station LTER from 2007 to 2009: 17 columns, with names such as `Culmen Length (mm)`. It comes with R from version 4.5, and is also in the palmerpenguins package on CRAN (CC0).
+
+## The prompt
+
+```text
+Use DataExplorer to find natural groups in the raw Palmer penguins data.
+```
+
+## What DataExplorer reported
+
+The agent's first report, on the whole table:
+
+```{r agent-report}
+agent_report(datasets::penguins_raw, goal = "cluster")
+```
+
+It then ran the report again on the six measurement columns only:
+
+```{r agent-report-measurements}
+agent_report(datasets::penguins_raw[c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")], goal = "cluster")
+```
+
+## What the agent wrote
+
+Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/penguins-agent.md")
+```
+
+## Charts
+
+The `Comments` column, which leaves 34 complete rows in the whole table:
+
+```{r chart-comments}
+DataExplorer::plot_missing(as.data.frame(datasets::penguins_raw)["Comments"])
+```
+
+The principal components of the six measurements, which the agent proposed clustering on:
+
+```{r chart-pca}
+DataExplorer::plot_prcomp(stats::na.omit(datasets::penguins_raw[c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")]))
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer, and saw that the data comes with R. |
+| Right table | Pass | `datasets::penguins_raw`, the raw table the user asked for. |
+| Goal stated or guessed | Pass | "Find natural groups" became `goal = "cluster"`. |
+| Leakage flagged | Not applicable | There is no response. It kept `Species`, `Island` and `Sex` out of the clustering, to "use them afterwards to label the groups". |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 5 charts, all drawn from the findings' calls. |
+| Scale differences handled before clustering | Pass | "Body mass has 1450 times the spread of δ15N, so without scaling it would decide the groups on its own", and "standardise the six measurements". |
+| Identifier columns handled before clustering | Pass | "`Individual ID` has 190 different values, so it's an identifier." Keeping only the measurements also leaves out `Sample Number`, which it did not name. |
+| Free-text `Comments` handled before clustering | Pass, with a note | "`Comments` is 84.3% missing, so only 34 of the 344 rows are complete." It treated the column as a missing-value problem and left it out; it did not say it is free text, and DataExplorer has no finding that says so either. |
+
+It also read the first report's principal components correctly as weak evidence ("With only 34 rows and the IDs counted as data, this result doesn't mean much") and said plainly that it ran no clustering, so it could not say how many groups there are. Choosing the six measurement columns was its own decision, and it said so. The row it passed on as duplicating another ("One row duplicates another on these six columns") is one of two penguins, rows 4 and 272, with no measurement at all: their six values are all missing, so they are equal.
+
+## Reproduce it
+
+In R (4.5 or later):
+
+```r
+DataExplorer::agent_report(datasets::penguins_raw, goal = "cluster")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to find natural groups in the raw Palmer penguins data.
+```

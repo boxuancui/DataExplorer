@@ -1,0 +1,13 @@
+---
+title: "Case studies"
+description: "Four well-known datasets, what agent_report() finds in each, and what an AI agent did with the findings."
+---
+
+Each case study takes a well-known dataset and a one-line request, as a user would type it to an AI coding agent. It shows what `agent_report()` found, evaluated when this site was built, and the reply that Claude Code wrote after following the DataExplorer skill, quoted unedited. Each one then lists what the agent got right and what it missed.
+
+| Dataset | Size | Goal | Headline findings | Case study |
+|---|---|---|---|---|
+| `AmesHousing::ames_raw` | 2,930 × 82 | explore, then predict `SalePrice` | `Pool QC` (99.6%), `Alley` and `Fence` mostly missing; the five garage columns missing for the same houses; `SalePrice` skewed (1.74); `Order` and `PID` are identifiers | [House prices](case-ames-housing.html) |
+| `nycflights13::flights` | 336,776 × 19 | predict `arr_delay` | `dep_delay` almost determines `arr_delay` (r = 0.915), so it may leak the outcome; `arr_delay` skewed; near-duplicate columns | [Flight delays](case-flight-delays.html) |
+| `datasets::penguins_raw` | 344 × 17 | cluster | `Body Mass (g)` has 1,450 times the standard deviation of `Delta 15 N (o/oo)`; `Comments` 84.3% missing, leaving 34 complete rows; `Individual ID` has 190 levels; two constant columns | [Penguin groups](case-penguins.html) |
+| `nycflights13::weather` | 26,115 × 15 | forecast `temp` | three airports' series in one table; uneven hourly steps with gaps; the hour of the day explains 46.7% of `temp`'s variance within a day; `wind_gust` 79.6% missing | [Weather forecast](case-weather-forecast.html) |

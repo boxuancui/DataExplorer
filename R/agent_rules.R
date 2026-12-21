@@ -10,7 +10,8 @@
 #'   (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
 #'   \item{missing_heavy: least share of a column missing.}
-#'   \item{missing_together: least Jaccard index of two columns' missing rows, and least share missing of each.}
+#'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
+#'   share missing of each column.}
 #'   \item{skewed, skewed_unique: least absolute skewness, and least distinct values.}
 #'   \item{heavy_tails: least excess kurtosis.}
 #'   \item{outliers: least share of values beyond 3 IQR from the quartiles.}
@@ -34,6 +35,10 @@
 #'   \item{trend: least absolute Spearman correlation of a numeric response with the time column.}
 #'   \item{seasonality, seasonality_months, seasonality_weeks: least share of the response's variance between months
 #'   (or weekdays), and least months (or weeks) of data.}
+#'   \item{seasonality_days, seasonality_hour: least days of sub-daily data, and least share of the response's variance
+#'   within a day between hours of the day.}
+#'   \item{series_key_levels, series_key_unique: most levels of a column tried as the key of repeated times, and least
+#'   share of rows it makes distinct.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -76,7 +81,11 @@
 	trend = 0.3,
 	seasonality = 0.1,
 	seasonality_months = 24L,
-	seasonality_weeks = 4L
+	seasonality_weeks = 4L,
+	seasonality_days = 14L,
+	seasonality_hour = 0.2,
+	series_key_levels = 50L,
+	series_key_unique = 0.99
 )
 
 #' Date formats \code{text_date} reads
@@ -278,7 +287,7 @@
 	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
 	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers"),
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
-	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "pairs missing together"),
+	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
 	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
 	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),
 	list(id = "outliers", section = "distribution", fun = ".rule_outliers", summary = "with outliers"),
@@ -310,6 +319,7 @@
 	list(id = "pca_structure", section = "cluster", fun = ".rule_pca_structure", summary = NA_character_, when = ".when_cluster"),
 	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
 	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
+	list(id = "series_key", section = "forecast", fun = ".rule_series_key", summary = NA_character_, when = ".when_forecast"),
 	list(id = "trend", section = "forecast", fun = ".rule_trend", summary = NA_character_, when = ".when_forecast_numeric"),
 	list(id = "seasonality", section = "forecast", fun = ".rule_seasonality", summary = NA_character_, when = ".when_forecast_numeric")
 )

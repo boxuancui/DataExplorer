@@ -61,7 +61,8 @@
 #'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out and the principal
 #'   components, all without the response.}
 #'   \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
-#'   uneven steps, and with a numeric response its trend and seasonality. Without a date column the forecast section
+#'   uneven steps, repeated times and the column telling them apart (several series in one table), and with a numeric
+#'   response its trend and seasonality, by month, weekday or hour of the day. Without a date column the forecast section
 #'   is skipped.}
 #' }
 #' @section Likely targets:
@@ -105,8 +106,10 @@
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
 #'   all-missing ones. Call: \code{plot_missing}.}
-#'   \item{missing_together (missing, score 0.5 x Jaccard index)}{Pairs of columns, each at least 5\% missing, whose
-#'   missing rows overlap with a Jaccard index of at least 0.9. Call: \code{plot_missing} on the pair.}
+#'   \item{missing_together (missing, score 0.5 x the least Jaccard index)}{Groups of columns, each at least 5\%
+#'   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
+#'   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
+#'   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
 #'   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
 #'   at least 10 distinct values. Call: \code{plot_histogram}.}
 #'   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
@@ -172,9 +175,20 @@
 #'   date-times do across daylight saving time). Call: \code{plot_histogram}.}
 #'   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
 #'   value with the time column. Call: \code{plot_scatterplot}.}
+#'   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
+#'   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
+#'   time and column, as the key of several series in one table: the one making the fewest series, counted on the
+#'   rows with a key. Discrete columns are tried first, then numeric columns holding only whole numbers. The rows
+#'   without a key are counted. Without a key, it says how many columns were tried, and to check whether the rows
+#'   are separate series or repeated measurements. Call: \code{plot_bar} on the key (its discrete columns), or
+#'   \code{plot_histogram} for a whole-number key.}
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
 #'   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
-#'   under a week).}
+#'   under a week); or, for a date-time time column with steps under a day and at least 14 days of data, with at
+#'   least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. By chance
+#'   alone, the hours explain about 23 / (rows - days) of that variance, 7\% for 14 days of hourly data. Data sampled
+#'   to far fewer rows than \code{max_rows} leaves few rows in each day, and the share is then biased low. For the hours,
+#'   the call adds an "hour of day" column and draws \code{plot_boxplot} of the response by it.}
 #' }
 #' @export
 #' @seealso \link{agent_section} for a section's full numbers.
@@ -252,8 +266,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
 #'   of values that are numbers and dates.}
 #'   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing} and
-#'   \code{missing_with}, the columns it is missing together with (as \code{missing_together} finds them), joined
-#'   by commas.}
+#'   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
+#'   commas.}
 #'   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
 #'   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
 #'   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero} and
@@ -279,8 +293,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
 #'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
 #'   \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
-#'   \code{trend_rho}, \code{month_share} and \code{weekday_share} (the shares of the response's variance between
-#'   months and weekdays, when there is enough data).}
+#'   \code{trend_rho}, \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's
+#'   variance between months and weekdays, and within a day between hours, when there is enough data), and
+#'   \code{series_key}: when the time column repeats, the column(s) telling its rows apart, joined by commas, or "" when
+#'   none does.}
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},

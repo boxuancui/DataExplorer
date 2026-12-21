@@ -1,0 +1,92 @@
+---
+title: "Case study: is New York's hourly weather ready for a temperature forecast?"
+description: "agent_report() and Claude Code on the nycflights13 weather data: three stations in one table, gaps in the hourly steps and a daily temperature cycle."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`nycflights13::weather` has hourly weather readings at New York City's three airports (EWR, JFK and LGA) in 2013: 26,115 rows and 15 columns. It comes from the Iowa Environmental Mesonet's ASOS records, through the nycflights13 package on CRAN (CC0).
+
+## The prompt
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```
+
+## What DataExplorer reported
+
+The agent ran the same report as here:
+
+```{r agent-report}
+agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+## What the agent wrote
+
+Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/weather-agent.md")
+```
+
+## Charts
+
+Temperature by hour of the day. No DataExplorer function draws a column by its hour, so the report's call adds an "hour of day" column first:
+
+```{r chart-hour}
+DataExplorer::plot_boxplot(local({x <- as.data.frame(nycflights13::weather)[c("temp", "time_hour")]; x[["hour of day"]] <- factor(as.POSIXlt(x[["time_hour"]])$hour); x[c("temp", "hour of day")]}), by = "hour of day")
+```
+
+The three airports, about 8,700 hourly rows each:
+
+```{r chart-origin}
+DataExplorer::plot_bar(as.data.frame(nycflights13::weather)["origin"])
+```
+
+The wind gust column, mostly missing:
+
+```{r chart-gust}
+DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | "OK to install it? Once you say yes, I'll do the rest without stopping". |
+| Right table | Pass | `nycflights13::weather`; it notes that the table joins to `flights` on `origin` and `time_hour`. |
+| Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast", response = "temp"`. |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "only helps if you'll know it for the hours you forecast ... The same goes for every other weather column." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
+| Gaps in the hourly time noticed before forecasting | Pass | "There are 5 gaps longer than twice the hourly step, and the longest is 0.25 days. Fill them in before fitting ARIMA or ETS models". |
+| The three stations noticed before forecasting | Pass | "This table holds 3 separate series ... Forecast each airport on its own", its first point. |
+
+It also used the daily cycle ("The hour of day explains 46.7% of temperature's variance within a day, so use a 24-hour seasonal period") and said that one year of data has no repeated yearly cycle to learn from. Its remark that `wind_speed` "looks like a bad reading" at about 1,000 comes from the chart, and it said so: the report gives the skewness and kurtosis, not the value.
+
+An earlier run, before DataExplorer reported repeated times and the hour of the day, also noticed the three airports, by working them out from the row count, and said that DataExplorer reported no trend or seasonality for `temp`. That gap led to the two findings this run used.
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```

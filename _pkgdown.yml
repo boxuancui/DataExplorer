@@ -61,6 +61,14 @@ articles:
 - title: Introduction
   contents:
   - dataexplorer-intro
+- title: Case studies
+  navbar: Case studies
+  contents:
+  - articles/case-studies
+  - articles/case-ames-housing
+  - articles/case-flight-delays
+  - articles/case-penguins
+  - articles/case-weather-forecast
 
 reference:
 - title: Package

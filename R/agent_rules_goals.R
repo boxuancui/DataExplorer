@@ -482,11 +482,14 @@
 
 #' Seasonality of the response
 #'
-#' The share of the response's variance between months of the year (with at least 24 months of data) and between
-#' days of the week (with at least 4 weeks of data, and steps under a week).
+#' The share of the response's variance between months of the year (with at least 24 months of data), between
+#' days of the week (with at least 4 weeks of data, and steps under a week) and, for a date-time time column with
+#' steps under a day and at least 14 days of data, the share of its variance within a day (around each calendar
+#' day's mean, in the column's time zone) between hours of the day.
 #' @param ctx the report's context.
-#' @return a data.frame with \code{period} ("month" or "weekday"), \code{share} and \code{units} (months, or weeks
-#' spanned), one row per period with enough data; \code{NULL} without a numeric response or a time column.
+#' @return a data.frame with \code{period} ("month", "weekday" or "hour"), \code{share} and \code{units} (months,
+#' weeks or days spanned), one row per period with enough data; \code{NULL} without a numeric response or a time
+#' column.
 #' @noRd
 .forecast_seasons <- function(ctx) {
 	ctx$memo("forecast_seasons", function() {
@@ -520,6 +523,14 @@
 		if (weeks >= th$seasonality_weeks && isTRUE(t$step_days[1L] < 7)) {
 			out <- rbind(out, data.frame(period = "weekday", share = share(lt$wday + 1L), units = weeks, stringsAsFactors = FALSE))
 		}
+		days <- t$span_days[1L]
+		if (inherits(x, "POSIXt") && isTRUE(t$step_days[1L] < 1) && days >= th$seasonality_days) {
+			## Within each calendar day, so the days' own levels (weather, trend) do not count as a daily cycle
+			within_day <- yv - stats::ave(yv, lt$year * 1000L + lt$yday)
+			eta <- if (length(within_day) >= 2L) .eta(within_day, lt$hour) else NA_real_
+			out <- rbind(out, data.frame(period = "hour", share = if (is.na(eta)) NA_real_ else eta^2, units = days,
+			                             stringsAsFactors = FALSE))
+		}
 		out
 	})
 }
@@ -527,19 +538,152 @@
 .rule_seasonality <- function(ctx) {
 	s <- .forecast_seasons(ctx)
 	if (is.null(s)) return(.no_findings())
-	s <- s[!is.na(s$share) & s$share >= .agent_thresholds$seasonality, , drop = FALSE]
+	th <- .agent_thresholds
+	s <- s[!is.na(s$share) & s$share >= ifelse(s$period == "hour", th$seasonality_hour, th$seasonality), , drop = FALSE]
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
 	.per_row(s, function(i) {
-		month <- s$period[i] == "month"
+		period <- s$period[i]
+		statement <- switch(period,
+			hour = paste0(y, " follows the hour of the day: the hour explains ", .pct(s$share[i]),
+			              " of its variance within a day."),
+			paste0(y, " varies with the ", if (period == "month") "month of the year" else "day of the week", ": ",
+			       .pct(s$share[i]), " of its variance lies between ", if (period == "month") "months" else "weekdays", ".")
+		)
+		unit <- switch(period, month = "months", weekday = "weeks", hour = "days")
 		.finding(
-			"forecast", "seasonality", 0.5,
-			paste0(y, " varies with the ", if (month) "month of the year" else "day of the week", ": ", .pct(s$share[i]),
-			       " of its variance lies between ", if (month) "months" else "weekdays", "."),
-			c(list(period = s$period[i], share = s$share[i]), stats::setNames(list(s$units[i]), if (month) "months" else "weeks")),
-			c(y, col)
+			"forecast", "seasonality", 0.5, statement,
+			c(list(period = period, share = s$share[i]), stats::setNames(list(s$units[i]), unit)),
+			c(y, col),
+			call = if (period == "hour") .hour_call(ctx, y, col) else NA_character_
 		)
 	})
+}
+
+#' A call drawing the response by hour of the day
+#'
+#' No DataExplorer function draws a column by its hour, so the call adds an hour column, named "hour of day", to
+#' the response and the time column, and draws a boxplot of the response by it.
+#' @param ctx the report's context.
+#' @param y the response.
+#' @param col the time column.
+#' @return the call, or \code{NA} when calls cannot select columns (see \code{.finding_call}).
+#' @noRd
+.hour_call <- function(ctx, y, col) {
+	if (isFALSE(ctx$select)) return(NA_character_)
+	hour <- "hour of day"
+	paste0(
+		"DataExplorer::plot_boxplot(local({x <- as.data.frame(", ctx$data_expr, ")[", deparse1(c(y, col)), "]; ",
+		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", deparse1(col), "]])$hour); x[", deparse1(c(y, hour)), "]}), ",
+		"by = ", deparse1(hour), ")"
+	)
+}
+
+#' Repeated times and the column that tells them apart
+#'
+#' When the time column repeats, columns with 2 to \code{.agent_thresholds$series_key_levels} distinct values (not
+#' the response) are tried as a key: discrete columns, then numeric columns holding only whole numbers (such as a
+#' station number). One column first, then pairs of the first 10. A key qualifies when at least
+#' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key; the one making
+#' the fewest series wins (the first such: discrete columns first, then in column order). Series are counted on the
+#' rows with a key. Counts read all the data.
+#' @param ctx the report's context.
+#' @return \code{NULL} when the times do not repeat (or there is no time column), else a list with \code{column},
+#' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{key} (\code{character()}
+#' when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
+#' @noRd
+#' @import data.table
+.series_key <- function(ctx) {
+	ctx$memo("series_key", function() {
+		t <- .time_columns(ctx)
+		if (is.null(t)) return(NULL)
+		th <- .agent_thresholds
+		col <- t$feature[1L]
+		dt <- ctx$dt
+		ok <- !is.na(dt[[col]])
+		rows <- sum(ok)
+		distinct <- uniqueN(dt[[col]][ok])
+		if (distinct >= rows) return(NULL)
+		meta <- ctx$meta
+		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= th$series_key_levels & !(meta$name %in% c(col, ctx$response))
+		discrete <- meta$name[levels_ok & meta$kind == "discrete"]
+		discrete <- discrete[!vapply(discrete, function(k) is.list(dt[[k]]), TRUE)]
+		whole <- meta$name[levels_ok & meta$kind == "continuous"]
+		whole <- whole[vapply(whole, function(k) {
+			x <- as.numeric(dt[[k]])
+			x <- x[!is.na(x)]
+			length(x) > 0L && all(x == round(x))
+		}, TRUE)]
+		candidates <- c(discrete, whole)
+		sub <- dt[ok]
+		try_keys <- function(keys) {
+			share <- uniqueN(sub, by = c(col, keys)) / rows
+			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
+			list(key = keys, share = share, series = uniqueN(sub[keyed], by = keys), rows_without_key = sum(!keyed))
+		}
+		pick <- function(tried) {
+			tried <- Filter(function(k) k$share >= th$series_key_unique, tried)
+			if (!length(tried)) return(NULL)
+			tried[[which.min(vapply(tried, function(k) k$series, 0L))]]
+		}
+		best <- pick(lapply(candidates, try_keys))
+		if (is.null(best) && length(candidates) >= 2L) {
+			pairs <- utils::combn(utils::head(candidates, 10L), 2L, simplify = FALSE)
+			best <- pick(lapply(pairs, try_keys))
+		}
+		if (is.null(best)) {
+			best <- list(key = character(), share = distinct / rows, series = NA_integer_, rows_without_key = NA_integer_)
+		}
+		list(column = col, rows = rows, distinct = distinct, tried = length(candidates), key = best$key,
+		     series = best$series, rows_without_key = best$rows_without_key, unique_share = best$share,
+		     whole = intersect(best$key, whole))
+	})
+}
+
+.rule_series_key <- function(ctx) {
+	k <- .series_key(ctx)
+	if (is.null(k)) return(.no_findings())
+	th <- .agent_thresholds
+	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .count(k$distinct), " distinct times")
+	check <- "check whether these are separate series or repeated measurements before forecasting."
+	if (!length(k$key)) {
+		none <- if (k$tried == 0L) {
+			paste0(", and no text, factor or whole-number column has 2 to ", th$series_key_levels, " levels to tell them apart; ")
+		} else {
+			paste0(", and none of the ", .count(k$tried), " columns tried (text, factor or whole-number columns with 2 to ",
+			       th$series_key_levels, " levels, and pairs of the first 10) tells them apart; ")
+		}
+		return(.finding(
+			"forecast", "series_key", 0.75, paste0(repeats, none, check),
+			list(rows = k$rows, distinct_times = k$distinct, columns_tried = k$tried), k$column
+		))
+	}
+	key <- if (length(k$key) == 1L) {
+		paste0(k$key, " (", .count(k$series), " levels) tells")
+	} else {
+		paste0(paste(k$key, collapse = " and "), " (", .count(k$series), " combinations) tell")
+	}
+	no_key <- if (k$rows_without_key > 0L) {
+		paste0(" ", .count(k$rows_without_key), " rows have no ", paste(k$key, collapse = " or "), ".")
+	} else {
+		""
+	}
+	evidence <- list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share)
+	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
+	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
+	call <- if (!length(k$whole)) {
+		.finding_call("plot_bar", ctx, k$key)
+	} else if (length(k$whole) == length(k$key)) {
+		.finding_call("plot_histogram", ctx, k$key)
+	} else {
+		.finding_call("plot_bar", ctx, setdiff(k$key, k$whole))
+	}
+	.finding(
+		"forecast", "series_key", 0.75,
+		paste0(repeats, ". ", key, " them apart: this looks like ", .count(k$series),
+		       " series in one table; forecast each separately.", no_key),
+		evidence, c(k$column, k$key), call = call
+	)
 }
 
 ## Section numbers
@@ -585,15 +729,19 @@
 		min_step_days = vapply(steps, `[[`, 0, "min"), max_step_days = vapply(steps, `[[`, 0, "max"),
 		n_gaps = t$n_gaps, longest_gap_days = t$longest_gap_days,
 		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
-		trend_rho = NA_real_, month_share = NA_real_, weekday_share = NA_real_,
+		trend_rho = NA_real_, month_share = NA_real_, weekday_share = NA_real_, hour_share = NA_real_,
+		series_key = NA_character_,
 		stringsAsFactors = FALSE
 	)
+	k <- .series_key(ctx)
+	if (!is.null(k)) out$series_key[1L] <- paste(k$key, collapse = ", ")
 	tr <- .forecast_trend(ctx)
 	if (!is.null(tr)) out$trend_rho[1L] <- tr$rho
 	s <- .forecast_seasons(ctx)
 	if (!is.null(s)) {
 		if ("month" %in% s$period) out$month_share[1L] <- s$share[s$period == "month"]
 		if ("weekday" %in% s$period) out$weekday_share[1L] <- s$share[s$period == "weekday"]
+		if ("hour" %in% s$period) out$hour_share[1L] <- s$share[s$period == "hour"]
 	}
 	out
 }
