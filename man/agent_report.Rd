@@ -214,7 +214,7 @@ column. A rule finding more than 5 columns gives the 5 most important and one fi
   majority class's accuracy) for 3 to 10. With \code{values = FALSE} classes are not named. When the data has a date
   column, the statement says that a time-based split is more honest. Before the fit, near-constant columns (one value
   in 99\% of rows, or all levels under 1\%), near-duplicates (|r| of 0.95 or more: the one less related to the
-  response goes) and columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
+  response goes) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
   Call: \code{agent_baseline}.}
   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
   importance on the held-out rows, each with a share of at least 5\% of the total.}

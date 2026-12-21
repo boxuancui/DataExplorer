@@ -53,11 +53,14 @@ The data is cleaned in this order, with every statistic learned on the training 
   absolute value; the column is then standardised.}
   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
   flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other";
-  a column left with one level is dropped as near-constant.}
+  a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
+  as near-constant.}
   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
-  decreasing correlation, and the recipe names the one kept. A column whose coefficient the fit cannot estimate
-  (aliased with others) is dropped too, and the model refitted. Such columns are listed with an importance of 0.}
+  decreasing correlation, and the recipe names the one kept. A model column (a level's dummy, a missing flag) whose
+  coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
+  only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
+  \item{Columns missing in the same rows share one missing flag, named after the first of them.}
 }
 Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings

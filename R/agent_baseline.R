@@ -17,11 +17,14 @@
 #'   absolute value; the column is then standardised.}
 #'   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
 #'   flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other";
-#'   a column left with one level is dropped as near-constant.}
+#'   a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
+#'   as near-constant.}
 #'   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
 #'   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
-#'   decreasing correlation, and the recipe names the one kept. A column whose coefficient the fit cannot estimate
-#'   (aliased with others) is dropped too, and the model refitted. Such columns are listed with an importance of 0.}
+#'   decreasing correlation, and the recipe names the one kept. A model column (a level's dummy, a missing flag) whose
+#'   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
+#'   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
+#'   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
 #' }
 #' Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
 #' 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
@@ -114,6 +117,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	actions <- list()
 	act <- function(column, action) actions[[length(actions) + 1L]] <<- data.frame(column = column, action = action)
 	specs <- list()
+	## The rows each flagged column is missing in
+	missing <- list()
 	for (f in features) {
 		x <- train[[f]]
 		i <- match(f, meta$name)
@@ -166,6 +171,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 		} else {
 			x <- as.character(x)
 			spec <- .learn_categorical(x, max_levels, .agent_thresholds$baseline_rare_share)
+			if (spec$n_kept == 0L) {
+				act(f, "dropped: all levels rare")
+				next
+			}
 			if (length(spec$levels) < 2L) {
 				act(f, "dropped: near-constant")
 				next
@@ -177,8 +186,21 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 			}
 		}
 		specs[[f]] <- spec
+		if (spec$flag) missing[[f]] <- is.na(x)
 	}
 	recipe <- if (length(actions)) do.call(rbind, actions) else data.frame(column = character(), action = character())
+	## Columns missing in the same rows would give identical flags: the first column's flag stands for the group
+	if (length(missing) > 1L) {
+		key <- vapply(missing, function(v) paste(which(v), collapse = ","), "")
+		for (k in unique(key)) {
+			members <- names(missing)[key == k]
+			for (m in members[-1L]) {
+				specs[[m]]$flag <- FALSE
+				idx <- recipe$column == m & grepl(" \\+ missing flag$", recipe$action)
+				recipe$action[idx] <- sub(" \\+ missing flag$", paste0(" (missing flag shared with ", members[1L], ")"), recipe$action[idx])
+			}
+		}
+	}
 	list(specs = specs, recipe = recipe)
 }
 
@@ -218,7 +240,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 #' @param max_levels most levels kept; the others are lumped into "Other".
 #' @param min_share least share of the training rows (missing ones included) a level needs to be kept.
 #' @return a list: \code{mode}, \code{levels} (the model's levels, most frequent first; "Other" last when lumped)
-#' and \code{lumped}.
+#' \code{lumped} and \code{n_kept}, the number of levels kept.
 #' @noRd
 .learn_categorical <- function(x, max_levels, min_share = 0) {
 	lv <- .levels_by_count(x)
@@ -226,7 +248,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	keep <- seq_along(lv) <= max_levels & share >= min_share
 	lumped <- !all(keep)
 	lv <- if (lumped) c(lv[keep], "Other") else lv
-	list(type = "categorical", mode = lv[1L], levels = lv, lumped = lumped, flag = FALSE)
+	list(type = "categorical", mode = lv[1L], levels = lv, lumped = lumped, flag = FALSE, n_kept = sum(keep))
 }
 
 #' Apply the cleaning to rows
@@ -243,10 +265,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	for (f in names(specs)) {
 		spec <- specs[[f]]
 		x <- dt[[f]]
-		before <- length(cols)
+		fc <- list()
 		if (spec$type == "date") {
 			parts <- .date_parts(x, hour = !is.null(spec$parts$hour))
-			for (p in names(spec$parts)) cols <- c(cols, .encode_one(paste0(f, "_", p), spec$parts[[p]], parts[[p]]))
+			for (p in names(spec$parts)) fc <- c(fc, .encode_one(paste0(f, "_", p), spec$parts[[p]], parts[[p]]))
 			missing <- is.na(x)
 		} else {
 			if (spec$type == "numeric") {
@@ -255,11 +277,14 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 			} else {
 				x <- as.character(x)
 			}
-			cols <- c(cols, .encode_one(f, spec, x))
+			fc <- .encode_one(f, spec, x)
 			missing <- is.na(x)
 		}
-		if (spec$flag) cols[[paste0(f, "_missing")]] <- as.numeric(missing)
-		owner <- c(owner, rep(f, length(cols) - before))
+		if (spec$flag) fc[[paste0(f, "_missing")]] <- as.numeric(missing)
+		## Design columns the fit found aliased are left out
+		if (length(spec$exclude)) fc <- fc[setdiff(names(fc), spec$exclude)]
+		cols <- c(cols, fc)
+		owner <- c(owner, rep(f, length(fc)))
 	}
 	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
 	attr(out, "owner") <- owner
@@ -338,6 +363,21 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 
 ## Fit
 
+#' Recipe action for an aliased design column
+#' @param column the model column's name: \code{<feature>=<level>}, \code{<feature>_<part>=<level>} of a date,
+#' \code{<feature>_missing}, or the feature's name.
+#' @param feature the feature it belongs to.
+#' @noRd
+.alias_action <- function(column, feature) {
+	if (column == paste0(feature, "_missing")) return("missing flag aliased, left out")
+	rest <- substring(column, nchar(feature) + 1L)
+	if (startsWith(rest, "=")) return(paste0("level ", substring(rest, 2L), " aliased, left out"))
+	if (startsWith(rest, "_") && grepl("=", rest, fixed = TRUE)) {
+		return(paste0("level ", sub("^[^=]*=", "", rest), " aliased, left out"))
+	}
+	"column aliased, left out"
+}
+
 #' Drop near-duplicate numeric features
 #'
 #' Of each pair of numeric features whose training columns correlate at least \code{baseline_duplicate_r} in
@@ -387,13 +427,14 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 #' @param lv,positive,majority the classes, the positive class and the most frequent one (\code{NULL} for a
 #' regression).
 #' @return a list with \code{model}, \code{metrics} (without the row counts), \code{note}, \code{loss} (a function
-#' of encoded test rows), \code{prep} (cleaning of rows), \code{X_test} and \code{aliased}: the features with a
-#' coefficient the fit could not estimate.
+#' of encoded test rows), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
+#' \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
 #' @noRd
 .baseline_fit <- function(type, specs, train, test, y_train, y_test, lv, positive, majority) {
 	X_train <- .baseline_encode(specs, train)
 	## Syntactic names for the formula, apart from the response's own column
-	safe <- make.names(c(".response", names(X_train)), unique = TRUE)[-1L]
+	original <- names(X_train)
+	safe <- make.names(c(".response", original), unique = TRUE)[-1L]
 	owner <- stats::setNames(attr(X_train, "owner"), safe)
 	names(X_train) <- safe
 	prep <- function(d) {
@@ -449,8 +490,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 		models <- model
 	}
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
-	aliased <- unique(unname(owner[na_terms]))
-	list(model = model, metrics = metrics, note = note, loss = loss, prep = prep, X_test = X_test, aliased = aliased)
+	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
+	aliased <- design[safe %in% na_terms, , drop = FALSE]
+	list(model = model, metrics = metrics, note = note, loss = loss, prep = prep, X_test = X_test, aliased = aliased,
+	     design = design)
 }
 
 #' Fit the baseline on a data.table
@@ -524,10 +567,19 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	zero <- c(zero, dup$dropped)
 	repeat {
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
-		if (!length(fit$aliased)) break
-		recipe <- rbind(recipe, data.frame(column = fit$aliased, action = "dropped: aliased in the fit"))
-		zero <- c(zero, fit$aliased)
-		specs <- specs[setdiff(names(specs), fit$aliased)]
+		if (!nrow(fit$aliased)) break
+		## Only the aliased design columns go; a feature goes when every one of its columns is aliased
+		for (f in unique(fit$aliased$feature)) {
+			bad <- fit$aliased$column[fit$aliased$feature == f]
+			if (all(fit$design$column[fit$design$feature == f] %in% bad)) {
+				recipe <- rbind(recipe, data.frame(column = f, action = "dropped: aliased in the fit"))
+				zero <- c(zero, f)
+				specs[[f]] <- NULL
+			} else {
+				specs[[f]]$exclude <- c(specs[[f]]$exclude, bad)
+				recipe <- rbind(recipe, data.frame(column = f, action = vapply(bad, .alias_action, "", feature = f, USE.NAMES = FALSE)))
+			}
+		}
 		if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	}
 	model <- fit$model
@@ -718,6 +770,8 @@ print.de_agent_baseline <- function(x, ...) {
 	b <- .report_baseline(ctx)
 	if (is.null(b)) return(data.frame())
 	m <- b$metrics
+	## Level names are values
+	if (!isTRUE(ctx$values)) b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
 	part <- function(part, name, value, detail) {
 		data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
 	}

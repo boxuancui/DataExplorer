@@ -132,8 +132,8 @@ test_that("near-constant columns are dropped or lumped, and the recipe says so",
 	b <- agent_baseline(d, "y")
 	act <- function(col) b$recipe$action[b$recipe$column == col]
 	expect_identical(act("z"), "dropped: near-constant")
-	## Every level of h is under 1%: only "Other" is left
-	expect_identical(act("h"), "dropped: near-constant")
+	## Every level of h is under 1%: no level is kept
+	expect_identical(act("h"), "dropped: all levels rare")
 	expect_true("rare levels lumped (top 10 and >= 1% kept)" %in% act("k"))
 	expect_false("z" %in% b$features)
 	expect_true(all(c("x", "g", "k") %in% b$features))
@@ -169,6 +169,45 @@ test_that("a column the fit cannot estimate is dropped as aliased", {
 	b <- agent_baseline(d, "y")
 	expect_true(any(b$recipe$action == "dropped: aliased in the fit"))
 	expect_false(anyNA(stats::coef(b$model)))
+})
+
+test_that("columns missing in the same rows share one missing flag", {
+	set.seed(6)
+	n <- 400
+	d <- data.frame(a = rnorm(n), b = rnorm(n), c = rnorm(n), g = sample(c("u", "v"), n, TRUE), stringsAsFactors = FALSE)
+	d$y <- d$c + rnorm(n)
+	d$a[1:60] <- NA
+	d$b[1:60] <- NA
+	d$g[1:60] <- NA
+	d$c[100:130] <- NA
+	b <- agent_baseline(d, "y")
+	act <- function(col) b$recipe$action[b$recipe$column == col]
+	expect_true("imputed median + missing flag" %in% act("a"))
+	expect_true("imputed median (missing flag shared with a)" %in% act("b"))
+	expect_true("imputed mode (missing flag shared with a)" %in% act("g"))
+	expect_true("imputed median + missing flag" %in% act("c"))
+	nm <- names(b$model$coefficients)
+	expect_true(all(c("a_missing", "c_missing") %in% nm))
+	expect_false(any(c("b_missing", "g_missing") %in% nm))
+})
+
+test_that("one aliased dummy is left out and the rest of its feature stays", {
+	set.seed(5)
+	n <- 300
+	g <- sample(c("p", "q", "r"), n, TRUE)
+	## b comes first and is the indicator of p, so the fit cannot estimate one of g's dummies
+	d <- data.frame(b = as.numeric(g == "p"), g = g, a = rnorm(n), stringsAsFactors = FALSE)
+	d$y <- d$a + rnorm(n)
+	b <- agent_baseline(d, "y")
+	act <- b$recipe$action[b$recipe$column == "g"]
+	expect_match(act, "^level [pqr] aliased, left out$")
+	expect_false("dropped: aliased in the fit" %in% act)
+	expect_true(all(c("b", "g", "a") %in% b$features))
+	expect_false(anyNA(stats::coef(b$model)))
+	r <- agent_report(d, response = "y", max_findings = 100L, values = FALSE)
+	detail <- agent_section(r, "baseline")$detail
+	expect_true("a level aliased, left out" %in% detail)
+	expect_false(any(grepl("^level ", detail), na.rm = TRUE))
 })
 
 test_that("a date's parts are permuted together", {
