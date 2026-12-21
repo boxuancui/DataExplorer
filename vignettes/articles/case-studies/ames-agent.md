@@ -1,20 +1,18 @@
-I ran DataExplorer 1.0.0 on the raw Ames table and turned its findings into an HTML report with 15 charts.
+I profiled the raw Ames housing table and wrote an HTML report with 20 findings and 15 charts. The chart files sit next to it. The biggest catch is that the baseline model leans heavily on two pool columns that barely have any data, so that result needs checking before anyone relies on it.
 
-**The data:** `AmesHousing::ames_raw` has 2930 house sales and 82 columns (37 continuous, 45 discrete). I used the raw table rather than the cleaned `make_ames()`, so the data problems stay visible.
-
-**The goal:** you didn't give one, so I assumed **predicting `SalePrice`**. DataExplorer picked it as the likely outcome (score 0.9) on a first pass, and I reran the report with that goal.
+**Data and goal:** `AmesHousing::ames_raw` has 2930 house sales and 82 columns (37 numeric, 45 categorical). You didn't name a goal, so I assumed **predicting SalePrice**: DataExplorer flagged it as the likely outcome (score 0.9). I used the raw table rather than the cleaned `AmesHousing::make_ames()` so the data-quality problems would show up.
 
 **Main findings:**
-1. **Price is right-skewed** (skewness 1.74), so it's worth modelling on a log scale. No column was flagged as leaking the price.
-2. **Strongest predictors:** Overall Qual (correlation 0.799), Neighborhood (correlation ratio 0.757), Exter Qual and Bsmt Qual (0.71 each), Gr Liv Area (0.707) and Kitchen Qual (0.694). Pool QC also scores 0.726, but that rests on only 13 rows, so I wouldn't trust it.
-3. **Several columns are mostly empty:** Pool QC (99.6% missing), Misc Feature (96.4%), Alley (93.2%) and Fence (80.5%). The five garage columns go missing in the same rows, and so do the basement columns.
-4. **The gaps are linked to price.** Where Bsmt Qual is missing, the average price is 107000, against 183000 elsewhere. In this dataset a blank usually means "the house doesn't have one" (no basement, pool or garage) rather than a lost value. That's my reading, not something DataExplorer checked. So recode blanks as "None" instead of dropping or filling them. One surprise: houses with no Alley value average 183000, against 145000 for those with one.
+1. **A simple model already does well.** A plain linear regression on 79 cleaned features explains R² = 0.822 of SalePrice on held-out rows. Its typical error (RMSE) is 35600, against 84300 for just predicting the average price. No column was flagged as leaking the answer.
+2. **The pool result looks wrong.** The baseline puts 40.5% of its importance on Pool Area and 39.9% on Pool QC. But Pool QC is 99.6% missing (its correlation ratio of 0.726 rests on only 13 rows), and Pool Area's correlation with SalePrice is just 0.068. My guess is that the model is unstable on a handful of pool houses rather than finding real signal. Try dropping or merging the pool columns and refitting.
+3. **Strongest real predictors:** Overall Qual (correlation 0.799), Neighborhood (0.757), Exter Qual and Bsmt Qual (0.71 each), and Gr Liv Area (0.707). SalePrice is right-skewed (skewness 1.74), so a log scale is worth trying.
+4. **Missing values mostly mean "the house doesn't have one", and they carry signal.** Pool QC is 99.6% missing, Misc Feature 96.4%, Alley 93.2%, Fence 80.5% and Fireplace Qu 48.5%. The five garage columns are missing in the same rows. Where Bsmt Qual is missing, the average sale price is 107000, against 183000 elsewhere. Recode these as an explicit "none" category rather than dropping them.
 5. **Clean-up:**
-   - Drop `Order` and `PID`, which are just row IDs.
-   - `MS SubClass` holds numbers stored as text. They are building-class codes, so keep it as a category.
-   - Several columns barely vary and add little, e.g. Utilities is 99.9% 'AllPub' and Street is 99.6% 'Pave'.
-   - Misc Val, Pool Area and Lot Area are very lopsided (skewness 22, 16.9 and 12.8), and the first two are almost all zeros.
+   * Order and PID are row identifiers; drop them.
+   * MS SubClass is stored as text but every value is a number; treat it as a category.
+   * Lot Area (skewness 12.8) and Misc Val (skewness 22) are heavily skewed.
+   * Utilities (99.9% one value) and Street (99.6%) are almost constant.
 
-**Not done:** DataExplorer skipped its correlation-matrix and PCA sections because too few rows are complete. They should run once the blanks are recoded. All charts rendered. I couldn't create a `report/` subfolder without your approval, so the charts (`F1.png`–`F15.png`) are next to the HTML file.
+DataExplorer skipped its correlation and PCA sections because too few rows have no missing values. All 15 charts rendered.
 
-**Report:** `report.html` in the working folder. An AI wrote the summary at the top, from the DataExplorer findings, and every number in it comes from those findings.
+The report is at `/private/var/folders/bc/5q46hvl12c34zscj59mwpmbr0000gn/T/tmp.CU7VB6eCSh/work/report.html`. Its summary was written by an AI from the DataExplorer findings, and every number in it comes from the DataExplorer output.
