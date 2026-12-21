@@ -186,3 +186,176 @@ test_that("the evidence and thresholds are formatted for the text", {
 	expect_true(all(vapply(.agent_rules, function(r) r$section %in% .agent_sections, TRUE)))
 	expect_identical(.goal_weight("predict", "overview"), 1)
 })
+
+## Missing, distribution and categories rules
+
+test_that("missing_heavy fires for columns 20% or more missing, not for all-missing ones", {
+	d <- data.frame(a = c(rep(NA, 3), 1:7), b = 1:10, c = NA_real_, e = c(NA, 1:9))
+	f <- rule_findings(d, "missing_heavy")
+	expect_identical(f$columns, list("a"))
+	expect_identical(f$section, "missing")
+	expect_identical(f$score, 0.3)
+	expect_identical(f$statement, "a is 30% missing.")
+	expect_identical(f$call, 'DataExplorer::plot_missing(as.data.frame(d)["a"])')
+	expect_calls_run(d)
+})
+
+test_that("missing_together fires for pairs missing in the same rows", {
+	d <- data.frame(a = c(rep(NA, 4), 1:16), b = c(rep(NA, 4), 16:1), c = c(1:16, NA, NA, 1, 2), e = 1:20)
+	f <- rule_findings(d, "missing_together")
+	expect_identical(f$columns, list(c("a", "b")))
+	expect_identical(f$score, 0.5)
+	expect_identical(f$statement, "a and b are missing in the same rows (100% of the rows missing either).")
+	expect_identical(f$call, 'DataExplorer::plot_missing(as.data.frame(d)[c("a", "b")])')
+	expect_calls_run(d)
+	d$b <- c(1:4, rep(NA, 4), 1:12)
+	expect_identical(nrow(rule_findings(d, "missing_together")), 0L)
+})
+
+test_that("skewed fires for skewed columns with enough distinct values", {
+	set.seed(2)
+	d <- data.frame(s = rexp(200)^2, n = rnorm(200), few = c(rep(0, 190), rep(1:4, length.out = 10)))
+	f <- rule_findings(d, "skewed")
+	expect_identical(f$columns, list("s"))
+	expect_match(f$statement, "^s is skewed to the right \\(skewness [0-9.]+\\)\\.$")
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["s"])')
+	expect_match(rule_findings(data.frame(x = -rexp(100)^2), "skewed")$statement, "skewed to the left \\(skewness -")
+	expect_calls_run(d)
+})
+
+test_that("heavy_tails fires for kurtosis of 7 or more", {
+	set.seed(3)
+	d <- data.frame(t = c(rnorm(500), 40, -40), n = rnorm(502))
+	f <- rule_findings(d, "heavy_tails")
+	expect_identical(f$columns, list("t"))
+	expect_identical(f$score, 0.4)
+	expect_match(f$statement, "^t has heavy tails \\(excess kurtosis [0-9.]+\\)\\.$")
+	expect_identical(f$call, 'DataExplorer::plot_qq(as.data.frame(d)["t"])')
+	expect_calls_run(d)
+})
+
+test_that("outliers fires beyond 3 IQR and quotes the most extreme value only with values", {
+	set.seed(4)
+	d <- data.frame(o = c(rnorm(97), 500, -900, 700), n = rnorm(100))
+	f <- rule_findings(d, "outliers")
+	expect_identical(f$columns, list("o"))
+	expect_equal(f$score, 0.33)
+	expect_identical(f$statement, "o has 3% outliers, beyond 3 IQR from the quartiles; the most extreme is -900.")
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["o"])')
+	expect_identical(rule_findings(d, "outliers", values = FALSE)$statement, "o has 3% outliers, beyond 3 IQR from the quartiles.")
+	expect_calls_run(d)
+})
+
+test_that("many_zeros fires when half the values or more are zero", {
+	d <- data.frame(z = c(rep(0, 6), 1:4), n = 1:10)
+	f <- rule_findings(d, "many_zeros")
+	expect_identical(f$columns, list("z"))
+	expect_identical(f$score, 0.3)
+	expect_identical(f$statement, "z is 60% zeros.")
+	expect_identical(nrow(rule_findings(data.frame(z = c(rep(0, 5), 1:5)), "many_zeros")), 1L)
+	expect_identical(nrow(rule_findings(data.frame(z = c(rep(0, 4), 1:6)), "many_zeros")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("date_range fires for each date column and quotes dates only with values", {
+	d <- data.frame(when = as.Date("2020-01-01") + 0:49, x = 1:50)
+	f <- rule_findings(d, "date_range")
+	expect_identical(f$columns, list("when"))
+	expect_identical(f$score, 0.35)
+	expect_identical(f$statement, "when runs from 2020-01-01 to 2020-02-19 (49 days).")
+	expect_identical(rule_findings(d, "date_range", values = FALSE)$statement, "when spans 49 days.")
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["when"])')
+	expect_identical(nrow(rule_findings(data.frame(x = 1:5), "date_range")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("date_gaps fires for dates with gaps, counting them", {
+	d <- data.frame(when = as.Date("2020-01-01") + c(0:20, 60:80))
+	f <- rule_findings(d, "date_gaps")
+	expect_identical(f$score, 0.5)
+	expect_identical(f$statement, "when has 1 gaps in time, the longest 40 days.")
+	expect_identical(nrow(rule_findings(data.frame(when = as.Date("2020-01-01") + 0:30), "date_gaps")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("dominant_level fires when one level covers 90% or more", {
+	d <- data.frame(f = c(rep("yes", 18), "no", "maybe"), g = rep(c("a", "b"), 10))
+	f <- rule_findings(d, "dominant_level")
+	expect_identical(f$columns, list("f"))
+	expect_identical(f$score, 0.54)
+	expect_identical(f$statement, "f is 90% 'yes'.")
+	expect_identical(rule_findings(d, "dominant_level", values = FALSE)$statement, "f has one level covering 90% of rows.")
+	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["f"])')
+	expect_identical(nrow(rule_findings(data.frame(f = rep("x", 20)), "dominant_level")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("high_cardinality fires for columns with many levels, not for identifiers", {
+	d <- data.frame(many = rep(paste0("L", 1:60), length.out = 150), id = paste0("i", 1:150), few = rep(c("a", "b", "c"), 50))
+	f <- rule_findings(d, "high_cardinality")
+	expect_identical(f$columns, list("many"))
+	expect_identical(f$score, 0.45)
+	expect_match(f$statement, "^many has 60 levels \\(40% of its values are distinct\\)\\.$")
+	expect_true(is.na(f$call))
+	expect_calls_run(d)
+})
+
+test_that("rare_levels fires for rare levels holding 5% of rows, or 10 or more", {
+	d <- data.frame(r = c(rep("a", 195), paste0("z", 1:10)), g = rep(c("p", "q"), length.out = 205))
+	f <- rule_findings(d, "rare_levels")
+	expect_identical(f$columns, list("r"))
+	expect_identical(f$score, 0.35)
+	expect_identical(f$statement, "r has 10 rare levels (under 1% of rows each) holding 4.88% of rows; group_category() can pool them.")
+	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["r"])')
+	expect_identical(nrow(rule_findings(data.frame(r = c(rep("a", 195), paste0("z", 1:5)), g = 1), "rare_levels")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("calls are left out where plot_bar would drop the column", {
+	d <- data.frame(r = c(rep("a", 3000), paste0("z", 1:60)), g = rep(c("p", "q"), length.out = 3060))
+	f <- rule_findings(d, "rare_levels")
+	expect_identical(nrow(f), 1L)
+	expect_true(is.na(f$call))
+})
+
+test_that("section numbers are one data.frame per section, with data values only when values = TRUE", {
+	set.seed(1)
+	d <- data.frame(level = c(rep("SECRET_LEVEL_42", 95), letters[1:5]), x = c(rnorm(99), 987654.321),
+	                when = as.Date("1999-12-31") + c(0:49, 80:129), m1 = c(rep(NA, 10), 1:90), m2 = c(rep(NA, 10), 90:1))
+	r <- agent_report(d, data_expr = "d")
+	expect_identical(names(agent_section(r, "missing")), c("feature", "n_missing", "pct_missing", "missing_with"))
+	expect_identical(agent_section(r, "missing")$missing_with[4:5], c("m2", "m1"))
+	dist <- agent_section(r, "distribution")
+	expect_identical(dist$kind[dist$feature == "when"], "date")
+	expect_true(all(c("max", "date_min", "top_level") %in% c(names(dist), names(agent_section(r, "categories")))))
+	r2 <- agent_report(d, values = FALSE, data_expr = "d")
+	expect_false(any(c("min", "q1", "median", "q3", "max", "date_min", "date_max") %in% names(agent_section(r2, "distribution"))))
+	expect_false("top_level" %in% names(agent_section(r2, "categories")))
+	expect_true("skewness" %in% names(agent_section(r2, "distribution")))
+})
+
+test_that("values = FALSE quotes nothing from the data", {
+	set.seed(1)
+	d <- data.frame(level = c(rep("SECRET_LEVEL_42", 95), letters[1:5]),
+	                x = c(rnorm(99), 987654.321), when = as.Date("1999-12-31") + c(0:49, 80:129))
+	txt <- paste(format(agent_report(d, values = FALSE)), collapse = "\n")
+	for (v in c("SECRET_LEVEL_42", "987654", "1999-12-31", "2000-")) expect_false(grepl(v, txt, fixed = TRUE))
+	expect_true(grepl("SECRET_LEVEL_42", paste(format(agent_report(d)), collapse = "\n")))
+})
+
+test_that("the new rules cope with non-syntactic names and degenerate columns", {
+	d <- data.frame(`a b` = rep(c(0, NA, 5, Inf), length.out = 22), `x-y` = rep(c("u", "v"), 11), check.names = FALSE)
+	expect_calls_run(d)
+	expect_no_error(agent_report(data.frame(a = c(Inf, 1, 2, NA), b = NA)))
+})
+
+test_that("numeric columns with at most two distinct values give no distribution findings", {
+	set.seed(6)
+	d <- data.frame(flag = rep(c(0, 0, 0, 0, 0, 0, 0, 0, 0, 1), 10), zero = 0, flag75 = rep(c(0, 0, 0, 1), 25), n = rnorm(100))
+	r <- agent_report(d, max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$section == "distribution"]
+	expect_false(any(c("flag", "zero", "flag75") %in% unlist(f$columns)))
+	expect_calls_run(d)
+	expect_identical(nrow(rule_findings(d, "many_zeros")), 0L)
+	expect_identical(nrow(rule_findings(d, "outliers")), 0L)
+})

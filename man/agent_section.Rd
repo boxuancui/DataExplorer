@@ -22,7 +22,19 @@ table).
   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
   of values that are numbers and dates.}
+  \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing} and
+  \code{missing_with}, the columns it is missing together with (as \code{missing_together} finds them), joined
+  by commas.}
+  \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
+  \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
+  \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero} and
+  \code{pct_outlier}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
+  \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
+  \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
+  \code{top_share}, \code{n_rare}, \code{rare_share} and \code{high_cardinality}.}
 }
+With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
+\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, for every column.
