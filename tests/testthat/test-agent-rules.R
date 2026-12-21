@@ -130,6 +130,17 @@ test_that("every call parses and runs", {
 	expect_calls_run(table(c(NA, NA), useNA = "always"))
 })
 
+test_that("calls parse and run for a data symbol that is not syntactic", {
+	`my data` <- data.frame(a = c(NA, NA), b = 1:2)
+	r <- agent_report(`my data`)
+	expect_identical(r$header$data_expr, "`my data`")
+	calls <- r$findings$call[!is.na(r$findings$call)]
+	expect_length(calls, 2L)
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	for (call in calls) expect_no_error(eval(parse(text = call)))
+})
+
 test_that("findings carry the documented columns and are sorted by score, section and column", {
 	r <- agent_report(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))
 	expect_identical(names(r$findings), c("id", "section", "rule", "score", "statement", "evidence", "columns", "call"))

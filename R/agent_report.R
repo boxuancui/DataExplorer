@@ -138,7 +138,7 @@ agent_section <- function(x, section, ...) {
 #' @param expr \code{substitute()} of the data argument.
 #' @return a string.
 #' @noRd
-.data_expr <- function(expr) if (is.language(expr)) deparse1(expr) else "data"
+.data_expr <- function(expr) if (is.language(expr)) deparse1(expr, backtick = TRUE) else "data"
 
 #' Check a count argument
 #' @param x value of the argument.
