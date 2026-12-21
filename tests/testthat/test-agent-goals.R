@@ -44,6 +44,20 @@ test_that("outcome words inside a name count (SalePrice)", {
 	t <- t[t$rule == "likely_targets", ]
 	expect_identical(unlist(t$columns)[1], "SalePrice")
 	expect_false("Order" %in% unlist(t$columns))
+	## Outcome words of 4 or more letters also start a word (churned, Fraud); short ones (y) match only whole
+	first_target <- function(d) {
+		f <- agent_report(d)$findings
+		unlist(f$columns[f$rule == "likely_targets"])[1]
+	}
+	d <- data.frame(id = 1:100, amount = rexp(100), is_churned = rep(0:1, 50), x = rnorm(100))
+	expect_identical(first_target(d), "is_churned")
+	d <- data.frame(id = 1:100, amount = rexp(100), isFraud = rep(0:1, 50), x = rnorm(100))
+	expect_identical(first_target(d), "isFraud")
+	d <- data.frame(year = sample(2000:2010, 100, TRUE), x = rnorm(100))
+	t <- agent_section(d, "targets")
+	expect_false(grepl("name looks like an outcome", t$reason[t$column == "year"]))
+	expect_true(all(vapply(c("delayed", "prices", "targets", "Labels", "results", "scored", "defaulted", "y_val"), .outcome_name, TRUE)))
+	expect_false(any(vapply(c("year", "yield", "is_rich", "my"), .outcome_name, TRUE)))
 })
 
 test_that("bad responses fail clearly or skip (Review Focus 4)", {

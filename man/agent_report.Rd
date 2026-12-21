@@ -87,10 +87,12 @@ text altogether.
 
 A column's candidate score is the sum of these terms, capped at 1:
 \itemize{
-  \item{+0.5 when a word of its name is an outcome word, or the name ends in "_target", "_label" or "_flag".
-  Names are split into words at underscores, dots, spaces, hyphens, parentheses and changes from lower to upper
-  case, in lower case: "SalePrice" gives "sale" and "price". The outcome words are y, target, label, class,
-  outcome, response, result, churn, default, survived, status, price, sales, revenue, score and delay.}
+  \item{+0.5 when a word of its name is an outcome word or starts with one of 4 or more letters, or the name ends
+  in "_target", "_label" or "_flag". Names are split into words at underscores, dots, spaces, hyphens,
+  parentheses and changes from lower to upper case, in lower case: "SalePrice" gives "sale" and "price",
+  "is_churned" gives "is" and "churned" (starting with "churn"), "isFraud" gives "is" and "fraud". The outcome
+  words are y, target, label, class, outcome, response, result, churn, default, survived, status, price, sales,
+  revenue, score, delay and fraud; "y" matches only the whole word "y", not "year".}
   \item{+0.2 for the last column.}
   \item{+0.2 for a binary column (of any type), a discrete one with 3 to 10 levels, or a numeric one with more than
   10 distinct values.}

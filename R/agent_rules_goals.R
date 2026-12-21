@@ -39,8 +39,23 @@
 #' @noRd
 .agent_outcome_words <- c(
 	"y", "target", "label", "class", "outcome", "response", "result", "churn", "default", "survived", "status",
-	"price", "sales", "revenue", "score", "delay"
+	"price", "sales", "revenue", "score", "delay", "fraud"
 )
+
+#' Does a column name look like an outcome?
+#'
+#' A word of the name (see \code{.name_words}) is an outcome word, or starts with one of 4 or more letters
+#' ("churned", "prices"), or the name ends in _target, _label or _flag. Short outcome words (y) match whole words
+#' only.
+#' @param name a column name.
+#' @return \code{TRUE} or \code{FALSE}.
+#' @noRd
+.outcome_name <- function(name) {
+	words <- .name_words(name)
+	long <- .agent_outcome_words[nchar(.agent_outcome_words) >= 4L]
+	any(words %in% .agent_outcome_words) || any(outer(words, long, startsWith)) ||
+		grepl("_(target|label|flag)$", tolower(name))
+}
 
 #' Words of a column name
 #'
@@ -55,8 +70,8 @@
 
 #' Score each column as a likely target
 #'
-#' The sum of the terms that apply, capped at 1: +0.5 when a word of the name is an outcome word (or the name ends
-#' in _target, _label or _flag), +0.2 for the last column, +0.2 for a binary column, a discrete one with 3 to 10
+#' The sum of the terms that apply, capped at 1: +0.5 when the name looks like an outcome (see
+#' \code{.outcome_name}), +0.2 for the last column, +0.2 for a binary column, a discrete one with 3 to 10
 #' levels or a numeric one with more than 10 distinct values, and -1 for an identifier, a date, a constant or a
 #' column without values.
 #' @param ctx the report's context.
@@ -74,7 +89,7 @@
 			kind <- meta$kind[j]
 			k <- meta$n_unique[j]
 			terms <- c()
-			if (any(.name_words(name) %in% .agent_outcome_words) || grepl("_(target|label|flag)$", tolower(name))) {
+			if (.outcome_name(name)) {
 				terms <- c(terms, "name looks like an outcome" = 0.5)
 			}
 			if (j == p) terms <- c(terms, "last column" = 0.2)
