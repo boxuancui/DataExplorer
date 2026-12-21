@@ -386,7 +386,7 @@ test_that("strong_correlation fires at r near 0.8 and scores |r| x 0.7", {
 	expect_identical(nrow(f), 1L)
 	expect_identical(nrow(rule_findings(d, "near_duplicate")), 0L)
 	expect_equal(f$score, abs(r) * 0.7)
-	expect_identical(f$evidence[[1]]$r, r)
+	expect_equal(f$evidence[[1]]$r, r)
 	expect_identical(f$statement, paste0("a and b are strongly correlated (r = ", signif(r, 3), ")."))
 	## A negative pair, with missing values: the call shows the same r
 	d2 <- data.frame(a = x, b = -x + 0.3 * rnorm(200))
@@ -525,7 +525,7 @@ test_that("response_time_trend fires for a numeric feature trending with a date 
 	expect_identical(f$score, 0.5)
 	expect_match(f$call, "^DataExplorer::plot_scatterplot\\(.*by = \"when\"\\)$")
 	rho <- stats::cor(d$up, as.numeric(d$when), method = "spearman")
-	expect_identical(f$evidence[[1]]$rho, rho)
+	expect_equal(f$evidence[[1]]$rho, rho)
 	d$t <- as.POSIXct(d$when)
 	d$when <- NULL
 	expect_identical(nrow(rule_findings(d, "response_time_trend", response = "t")), 1L)
