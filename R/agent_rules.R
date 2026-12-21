@@ -3,6 +3,8 @@
 #' Every threshold a rule uses, documented in \code{?agent_report} under "Rules".
 #' \itemize{
 #'   \item{per_rule: most findings one rule gives; the rest are summed up in one more finding.}
+#'   \item{call_columns: most columns a finding's call draws; a finding about more says how many it draws.}
+#'   \item{evidence_values: most values of an evidence vector printed; the rest are counted.}
 #'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
@@ -36,6 +38,8 @@
 #' @noRd
 .agent_thresholds <- list(
 	per_rule = 5L,
+	call_columns = 10L,
+	evidence_values = 10L,
 	duplicate_share = 0.05,
 	text_share = 0.95,
 	id_min_rows = 20L,

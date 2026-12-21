@@ -4,16 +4,6 @@ rule_findings <- function(d, rule_id, ...) {
 	f[which(f$rule == rule_id)]
 }
 
-## Run every call of a report on `d` (written against the expression "d"), with no graphics file
-expect_calls_run <- function(d) {
-	r <- agent_report(d, max_findings = 100L, data_expr = "d")
-	calls <- r$findings$call[!is.na(r$findings$call)]
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
-	for (call in calls) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
-	invisible(calls)
-}
-
 test_that("shape always fires, with a call to plot_intro", {
 	f <- rule_findings(airquality, "shape")
 	expect_identical(nrow(f), 1L)

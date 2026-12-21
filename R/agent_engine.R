@@ -82,6 +82,9 @@
 	if (!is.list(evidence) || (length(evidence) && (is.null(names(evidence)) || any(!nzchar(names(evidence)))))) {
 		stop("`evidence` must be a named list.")
 	}
+	## A call cut to its first columns (see .finding_call) says so
+	drawn <- attr(call, "columns_drawn")
+	if (!is.null(drawn)) evidence$call_draws <- paste0(drawn[1L], " of ", drawn[2L], " columns")
 	data.table(
 		section = section, rule = rule, score = as.numeric(score), statement = statement,
 		evidence = list(evidence), columns = list(as.character(columns)), call = as.character(call)
@@ -102,14 +105,35 @@
 #' @param ctx the report's context (see \code{.agent_context}): its \code{data_expr}, and \code{select}, which is
 #' \code{FALSE} when the data's columns cannot be selected by name from \code{as.data.frame} (a vector or a table,
 #' whose columns \code{as.data.frame} names otherwise): the call then draws the whole data.
-#' @param columns columns to draw, or \code{NULL} for the whole data.
+#' @param columns columns to draw, or \code{NULL} for the whole data. The call draws the first
+#' \code{.agent_thresholds$call_columns} of them, so no call is longer than a line: \code{.finding} then says so in
+#' the evidence.
 #' @param args a named list of further arguments, each deparsed.
-#' @return a string.
+#' @param drop columns to leave out of the whole data instead (\code{columns} is then ignored), or \code{NULL}.
+#' @return a string; when \code{columns} was cut, with the attribute \code{columns_drawn}: the columns drawn and
+#' the columns given.
 #' @noRd
-.finding_call <- function(fun, ctx, columns = NULL, args = list()) {
-	data <- if (is.null(columns) || isFALSE(ctx$select)) ctx$data_expr else paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(columns), "]")
+.finding_call <- function(fun, ctx, columns = NULL, args = list(), drop = NULL) {
+	expr <- ctx$data_expr
+	max_columns <- .agent_thresholds$call_columns
+	drawn <- NULL
+	if (isFALSE(ctx$select)) {
+		data <- expr
+	} else if (!is.null(drop)) {
+		data <- paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+	} else if (is.null(columns)) {
+		data <- expr
+	} else {
+		if (length(columns) > max_columns) {
+			drawn <- c(max_columns, length(columns))
+			columns <- columns[seq_len(max_columns)]
+		}
+		data <- paste0("as.data.frame(", expr, ")[", deparse1(columns), "]")
+	}
 	args <- vapply(names(args), function(nm) paste0(nm, " = ", deparse1(args[[nm]])), "", USE.NAMES = FALSE)
-	paste0("DataExplorer::", fun, "(", paste(c(data, args), collapse = ", "), ")")
+	call <- paste0("DataExplorer::", fun, "(", paste(c(data, args), collapse = ", "), ")")
+	if (!is.null(drawn)) attr(call, "columns_drawn") <- as.integer(drawn)
+	call
 }
 
 #' Create the report's context
@@ -126,19 +150,27 @@
 #' @param select can calls select columns of the data by name? See \code{.finding_call}.
 #' @param goal_assumed was the goal assumed (not given)? Likely targets are looked for only when it was, and there
 #' is no response.
-#' @return an environment with those fields and two functions:
+#' @param sample the rows of \code{dt} that pairwise and model statistics read (see \code{.sample_rows}), or
+#' \code{NULL} for all of them.
+#' @return an environment with those fields (\code{dt} is all the data, \code{sample} the sampled rows) and these
+#' functions:
 #' \itemize{
 #'   \item{\code{memo(key, fun)}: \code{fun()}, computed once per key.}
 #'   \item{\code{stats(name)}: the statistics \code{.stats_<name>} computes (intro, missing, shape, time, levels,
 #'   association, missing_pattern, correlation or prcomp; association and missing_pattern use the response as
-#'   target), or the reason they are skipped.}
+#'   target), or the reason they are skipped. Counts and per-column facts a sample could change (intro, missing,
+#'   time and levels) read all the data; the others read the sample (see \code{.sample_meta}), and the shape table
+#'   then gives the full data's counts (\code{n}, \code{n_missing}, \code{n_unique}) beside the sample's moments.}
 #'   \item{\code{skip(section, reason)}: a rule's way to say its section turned out to be skipped, after the plan
 #'   kept it; \code{skipped()} gives those reasons, named by section.}
 #' }
 #' @noRd
-.agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE, goal_assumed = FALSE) {
+.agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE, goal_assumed = FALSE,
+                           sample = NULL) {
 	ctx <- new.env(parent = emptyenv())
 	ctx$dt <- dt
+	ctx$sample <- if (is.null(sample)) dt else sample
+	smeta <- .sample_meta(meta, ctx$sample, nrow(dt))
 	ctx$meta <- meta
 	ctx$response <- response
 	ctx$goal <- goal
@@ -157,28 +189,105 @@
 	}
 	ctx$stats <- function(name) {
 		ctx$memo(paste0("stats:", name), function() {
+			sample <- ctx$sample
 			s <- .stats_or_skip(switch(name,
+				## Counts and per-column facts: all the data
 				intro = .stats_intro(dt, meta),
 				missing = .stats_missing(dt, meta),
-				shape = .stats_shape(dt, meta),
 				time = .stats_time(dt, meta),
 				levels = .stats_levels(dt, meta),
-				association = .stats_association(dt, meta, response),
-				missing_pattern = .stats_missing_pattern(dt, meta, response),
+				## Moments, pairs and models: the sample
+				shape = .stats_shape(sample, smeta),
+				association = .stats_association(sample, smeta, response),
+				missing_pattern = .stats_missing_pattern(sample, smeta, response),
 				## As the report's plots compute them: correlation of the numbers, pairwise complete (plot_correlation's
 				## defaults for maxcat), principal components of the complete rows without the response (plot_prcomp's)
-				correlation = suppressWarnings(.stats_correlation(dt, meta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
-				prcomp = .stats_prcomp(
-					stats::na.omit(if (is.null(response)) dt else dt[, setdiff(names(dt), response), with = FALSE]),
+				correlation = suppressWarnings(.stats_correlation(sample, smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
+				## dummify's message about columns with too many levels is for people; the agent report prints only itself
+				prcomp = suppressMessages(.stats_prcomp(
+					stats::na.omit(if (is.null(response)) sample else sample[, setdiff(names(sample), response), with = FALSE]),
 					## variance_cap 2 keeps every component's rotation: rules choose the components they describe
 					50L, list(scale. = TRUE), 2
-				),
+				)),
 				stop("Unknown statistics: ", name)
 			), name)
-			if (is.null(s$skipped)) s else s$skipped
+			if (!is.null(s$skipped)) return(s$skipped)
+			if (name == "shape" && nrow(sample) < nrow(dt)) {
+				t <- copy(s$tables$numeric)
+				i <- match(t$feature, meta$name)
+				set(t, j = "n", value = nrow(dt) - meta$n_missing[i])
+				set(t, j = "n_missing", value = meta$n_missing[i])
+				set(t, j = "n_unique", value = meta$n_unique[i])
+				s$tables$numeric <- t
+			}
+			s
 		})
 	}
 	ctx
+}
+
+#' Column facts of a sample
+#'
+#' The statistics read from a sample need its own missing counts (shares and overlaps of missing values are of its
+#' rows), and a column without any value in the sample is all missing there. Kinds and distinct values stay the
+#' full data's.
+#' @param meta output of \code{.col_meta} for all the data.
+#' @param sample the sampled rows.
+#' @param n_rows the full data's rows.
+#' @return \code{meta}, with the sample's \code{n_missing} and its all-missing columns when \code{sample} has fewer
+#' rows than \code{n_rows}.
+#' @noRd
+#' @import data.table
+.sample_meta <- function(meta, sample, n_rows) {
+	if (nrow(sample) == n_rows) return(meta)
+	n_missing <- vapply(sample, function(x) sum(.is_na(x)), 0L, USE.NAMES = FALSE)
+	meta <- copy(meta)
+	set(meta, j = "n_missing", value = n_missing)
+	set(meta, j = "kind", value = ifelse(n_missing == nrow(sample), "all_missing", meta$kind))
+	meta
+}
+
+#' Run an expression with a fixed seed
+#'
+#' Evaluate \code{expr} after \code{set.seed(seed)} with R's default generators (so the user's \code{RNGkind} does
+#' not change the result), then put the user's random state back: their \code{.Random.seed}, or none when there was
+#' none (with their generator kinds).
+#' @param seed an integer seed.
+#' @param expr the expression.
+#' @return the value of \code{expr}.
+#' @noRd
+.with_seed <- function(seed, expr) {
+	env <- globalenv()
+	had_seed <- exists(".Random.seed", envir = env, inherits = FALSE)
+	if (had_seed) old_seed <- get(".Random.seed", envir = env, inherits = FALSE) else old_kind <- RNGkind()
+	on.exit({
+		if (had_seed) {
+			assign(".Random.seed", old_seed, envir = env)
+		} else {
+			## Setting the kinds seeds the generator; the seed it makes goes, as there was none
+			suppressWarnings(do.call(RNGkind, as.list(old_kind)))
+			if (exists(".Random.seed", envir = env, inherits = FALSE)) rm(".Random.seed", envir = env)
+		}
+	})
+	set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
+	expr
+}
+
+#' Sample rows
+#'
+#' Rows for the statistics that read a sample, drawn without replacement under a fixed seed and kept in their order.
+#' @param dt a data.table.
+#' @param max_rows most rows to keep.
+#' @param seed the seed (see \code{.with_seed}).
+#' @return a list with \code{dt}, the rows kept (\code{dt} itself when it has at most \code{max_rows} rows), and
+#' \code{sampled}: \code{NULL}, or a list with \code{rows_used}, \code{rows_total} and \code{seed}.
+#' @noRd
+.sample_rows <- function(dt, max_rows, seed = 1L) {
+	n <- nrow(dt)
+	if (n <= max_rows) return(list(dt = dt, sampled = NULL))
+	size <- as.integer(floor(max_rows))
+	rows <- sort(.with_seed(seed, sample.int(n, size)))
+	list(dt = dt[rows], sampled = list(rows_used = size, rows_total = n, seed = as.integer(seed)))
 }
 
 #' Which agent sections run, and why others are skipped
@@ -319,15 +428,21 @@
 #' Format evidence
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
-#' platforms. A vector is joined by commas.
+#' platforms. A vector is joined by commas: its first \code{.agent_thresholds$evidence_values} values, then how many
+#' more, such as "... (290 more)".
 #' @param evidence a named list.
 #' @return a string, e.g. "rows=153; share=0.333".
 #' @noRd
 .format_evidence <- function(evidence) {
+	max_values <- .agent_thresholds$evidence_values
 	value <- function(x) {
+		more <- length(x) - max_values
+		if (more > 0L) x <- x[seq_len(max_values)]
 		if (is.double(x)) x <- signif(x, 3)
 		if (is.numeric(x)) x <- format(x, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
-		paste(as.character(x), collapse = ", ")
+		x <- as.character(x)
+		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
+		paste(x, collapse = ", ")
 	}
 	paste(paste0(names(evidence), "=", vapply(evidence, value, "", USE.NAMES = FALSE)), collapse = "; ")
 }
