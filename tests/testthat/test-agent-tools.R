@@ -1,0 +1,113 @@
+skip_if_not_installed("ellmer")
+
+fixture_dir <- test_path("fixtures")
+
+tool_names <- function(tools) vapply(tools, function(t) t@name, "")
+
+test_that("agent_tools() gives profile_data and profile_section, in that order", {
+	tools <- agent_tools()
+	expect_equal(tool_names(tools), c("profile_data", "profile_section"))
+	expect_true(all(vapply(tools, inherits, NA, "ellmer::ToolDef")))
+	expect_match(tools[[1]]@description, "first", ignore.case = TRUE)
+	args <- tools[[1]]@arguments@properties
+	expect_match(args$data@description, "CSV, TSV or Parquet")
+	expect_match(args$goal@description, "cluster: group the rows")
+	expect_equal(args$goal@values, c("explore", "predict", "cluster", "forecast"))
+	expect_false(args$goal@required)
+	expect_equal(tools[[2]]@arguments@properties$section@values, .agent_sections)
+})
+
+test_that("tools can be called directly, with paths resolved against root", {
+	withr::local_dir(fixture_dir)
+	tools <- agent_tools()
+	out <- tools[[1]](data = "sales.csv")
+	expect_type(out, "character")
+	expect_length(out, 1L)
+	expect_match(out, "Data: data.table::fread(\"", fixed = TRUE)
+	sec <- tools[[2]](data = "sales.csv", section = "missing")
+	expect_type(sec, "character")
+	expect_length(sec, 1L)
+})
+
+test_that("a relative path is resolved against root, not the working directory", {
+	root <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
+	tools <- agent_tools(root = root)
+	withr::local_dir(tempdir())
+	expect_match(tools[[1]](data = "sales.csv"), "Data: data.table::fread(\"", fixed = TRUE)
+})
+
+test_that("profile_section says so when a section has no numbers", {
+	withr::local_dir(fixture_dir)
+	out <- agent_tools()[[2]](data = "sales.csv", section = "missing")
+	expect_true(length(out) == 1L && nzchar(out))
+})
+
+test_that("a data frame in envir is used by name", {
+	d <- data.frame(a = c(1, 2, 3, 4, 5, 6), b = c(2, 4, 5, 9, 10, 12))
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	out <- tools[[1]](data = "d")
+	expect_match(out, "Data: d", fixed = TRUE)
+	`odd name` <- d
+	out <- agent_tools(envir = environment())[[1]](data = "odd name")
+	expect_match(out, "Data: `odd name`", fixed = TRUE)
+})
+
+test_that("a non-data-frame object in envir is refused, not read as a path", {
+	x <- 1:3
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	expect_error(tools[[1]](data = "x"), "x is not a data frame.", fixed = TRUE)
+})
+
+test_that("paths outside the root, URLs and unknown types are refused", {
+	root <- file.path(tempdir(), "de-root")
+	dir.create(root, showWarnings = FALSE)
+	outside <- file.path(tempdir(), "de-outside.csv")
+	file.copy(file.path(fixture_dir, "sales.csv"), outside, overwrite = TRUE)
+	file.copy(file.path(fixture_dir, "sales.csv"), file.path(root, "in.csv"), overwrite = TRUE)
+	writeLines("x", file.path(root, "a.xlsx"))
+	tools <- agent_tools(root = root)
+	expect_match(tools[[1]](data = "in.csv"), "fread", fixed = TRUE)
+	expect_error(tools[[1]](data = "../de-outside.csv"), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = outside), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = "https://x/y.csv"), "URLs are not supported; download the file first.", fixed = TRUE)
+	expect_error(tools[[1]](data = "a.xlsx"), "Unsupported file type: .xlsx. Use CSV, TSV or Parquet.", fixed = TRUE)
+	expect_error(tools[[1]](data = "missing.csv"))
+	expect_error(tools[[1]](data = "/etc/hosts"), "outside the allowed folder", fixed = TRUE)
+})
+
+test_that("a sibling folder sharing the root's prefix is outside", {
+	base <- file.path(tempdir(), "de-prefix")
+	dir.create(file.path(base, "data"), recursive = TRUE, showWarnings = FALSE)
+	dir.create(file.path(base, "data2"), showWarnings = FALSE)
+	file.copy(file.path(fixture_dir, "sales.csv"), file.path(base, "data2", "s.csv"), overwrite = TRUE)
+	tools <- agent_tools(root = file.path(base, "data"))
+	expect_error(tools[[1]](data = file.path(base, "data2", "s.csv")), "outside the allowed folder", fixed = TRUE)
+})
+
+test_that("a symlink inside root pointing outside is refused", {
+	skip_on_os("windows")
+	root <- file.path(tempdir(), "de-link-root")
+	dir.create(root, showWarnings = FALSE)
+	outside <- file.path(tempdir(), "de-link-outside.csv")
+	file.copy(file.path(fixture_dir, "sales.csv"), outside, overwrite = TRUE)
+	link <- file.path(root, "link.csv")
+	unlink(link)
+	skip_if_not(file.symlink(outside, link))
+	expect_error(agent_tools(root = root)[[1]](data = "link.csv"), "outside the allowed folder", fixed = TRUE)
+})
+
+test_that("Parquet is read when nanoparquet is installed", {
+	skip_if_not_installed("nanoparquet")
+	root <- file.path(tempdir(), "de-parquet")
+	dir.create(root, showWarnings = FALSE)
+	nanoparquet::write_parquet(data.table::fread(file.path(fixture_dir, "sales.csv")), file.path(root, "sales.parquet"))
+	out <- agent_tools(root = root)[[1]](data = "sales.parquet")
+	expect_match(out, "Data: nanoparquet::read_parquet(\"", fixed = TRUE)
+})
+
+test_that("the root comes from the option and is fixed when agent_tools() is called", {
+	withr::local_options(DataExplorer.agent_root = fixture_dir)
+	tools <- agent_tools()
+	withr::local_options(DataExplorer.agent_root = tempdir())
+	expect_match(tools[[1]](data = "sales.csv"), "fread", fixed = TRUE)
+})
