@@ -3,7 +3,11 @@
     Code
       print(agent_report(iris, goal = "cluster"))
     Output
-      DataExplorer findings for AI agents.
+      DataExplorer findings, ranked, with the numbers and the call that draws each chart.
+      When you present them: lead with a summary labelled "AI-written summary".
+      Show each finding's chart by running its Call line.
+      Never state a number that is not in this report.
+      Run DataExplorer::agent_skill() for the full instructions.
       
       Data: iris
       150 rows x 5 columns: 4 continuous, 1 discrete, 0 date, 0 all-missing
@@ -48,7 +52,11 @@
     Code
       print(agent_report(airquality, response = "Ozone"))
     Output
-      DataExplorer findings for AI agents.
+      DataExplorer findings, ranked, with the numbers and the call that draws each chart.
+      When you present them: lead with a summary labelled "AI-written summary".
+      Show each finding's chart by running its Call line.
+      Never state a number that is not in this report.
+      Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
       153 rows x 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing

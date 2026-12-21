@@ -1,0 +1,151 @@
+---
+name: dataexplorer
+description: Use when asked to explore, profile, summarise or check a dataset (a CSV, TSV or Parquet file, an R data frame, or a dataset in an R package), to find what predicts a column, natural groups or trends over time, or to turn data into an HTML report with charts. Runs the DataExplorer R package and installs R if needed.
+---
+
+# DataExplorer for AI agents
+
+DataExplorer findings, ranked, with the numbers and the call that draws each chart.
+When you present them: lead with a summary labelled "AI-written summary".
+Show each finding's chart by running its Call line.
+Never state a number that is not in this report.
+Run DataExplorer::agent_skill() for the full instructions.
+
+## When to use DataExplorer
+
+Use DataExplorer when asked to explore, profile, summarise or check a dataset (a CSV, TSV or Parquet file, an R data frame, or a dataset in an R package), to find what predicts a column, natural groups or trends over time, or to turn data into an HTML report with charts. DataExplorer is an R package. It reads the data and returns plain-text findings, ranked, each with its numbers and the one line of R that draws its chart. You write the summary and build the report from those findings. Do not compute the statistics yourself, and do not state a number that is not in the findings.
+
+## 1. Check for R and DataExplorer
+
+Run `Rscript -e 'cat(as.character(packageVersion("DataExplorer")))'`. If it prints a version, go to the upgrade check at the end of this step. If `Rscript` or the package is missing, something has to be installed.
+
+If `Rscript` is not on the path, check `~/miniforge3/bin/Rscript` (macOS, Linux) before concluding R is missing.
+
+Ask the user once, in one line that names what will be installed, where, and about how big. For example:
+
+> R isn't installed. I'll install Miniforge and R into ~/miniforge3, about 500 MB. OK?
+
+After a yes, never ask again during the run. Do every remaining step without stopping. Without a yes, stop. If nothing needs installing, do not ask.
+
+Install, using the first line that fits:
+
+- R is installed but DataExplorer is not: `Rscript -e 'install.packages("DataExplorer", repos = "https://cloud.r-project.org")'`.
+- conda is installed: `conda install -y -c conda-forge r-base r-dataexplorer`.
+- Neither is installed, macOS or Linux (no admin rights needed):
+
+```
+curl -L -O https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh
+bash Miniforge3-$(uname)-$(uname -m).sh -b -p ~/miniforge3
+~/miniforge3/bin/conda install -y -c conda-forge r-base r-dataexplorer
+```
+
+- Neither is installed, Windows (run in `cmd`):
+
+```
+curl.exe -L -O https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Windows-x86_64.exe
+start /wait "" Miniforge3-Windows-x86_64.exe /InstallationType=JustMe /RegisterPython=0 /S /D=%UserProfile%\miniforge3
+%UserProfile%\miniforge3\Scripts\conda.exe install -y -c conda-forge r-base r-dataexplorer
+```
+
+After a Miniforge install, run R with `~/miniforge3/bin/conda run -p ~/miniforge3 Rscript ...` in place of `Rscript ...` (on Windows, `%UserProfile%\miniforge3\Scripts\conda.exe run -p %UserProfile%\miniforge3 Rscript ...`). The rest of these instructions write `Rscript` for either.
+
+If an install fails, read the error, fix the cause once (for example a missing proxy setting or no disk space), and retry. If it fails again, tell the user what failed and stop.
+
+Then, in every case, check the version and upgrade from CRAN if it is older than 1.0.0 (the conda-forge build can lag behind CRAN, and DataExplorer is pure R, so this is quick):
+
+```
+Rscript -e 'if (packageVersion("DataExplorer") < "1.0.0") install.packages("DataExplorer", repos = "https://cloud.r-project.org")'
+```
+
+## 2. Get the data
+
+Give DataExplorer a file path or an R expression that gives a data frame.
+
+- A local CSV, TSV or Parquet file: read it with `read.csv("file.csv")` (or `nanoparquet::read_parquet("file.parquet")`, after installing nanoparquet) and use that expression.
+- A URL: download it into the working folder with `curl -L -O <url>`, then use the file.
+- A dataset from an R package: install the package (`Rscript -e 'install.packages("nycflights13", repos = "https://cloud.r-project.org")'`) and use `package::dataset`, for example `nycflights13::flights`.
+- A dataset made of several tables: profile the main table and mention the joins the others offer. nycflights13 has five tables, and the main one is `flights`; `airlines`, `airports`, `planes` and `weather` join to it by `carrier`, `faa`, `tailnum` and `origin` with `time_hour`.
+- Sensitive data: pass `values = FALSE` in step 4, so no value from the data (level names, samples, minimums, maximums, dates) is printed. Only column names, counts, shares and statistics remain.
+
+If the file cannot be read, say which file and why, and ask the user for another. Do not make up data.
+
+## 3. Pick the goal
+
+The goals are `explore`, `predict`, `cluster` and `forecast`.
+
+- Use the goal the user stated. For "what predicts X", use `goal = "predict", response = "X"`.
+- If no goal is stated, run step 4 once with no goal. Read the finding named "likely targets" (the columns that look like outcomes, each with a reason). Guess the goal, run step 4 again with it, and tell the user what you assumed and why.
+- If nothing suggests a goal, use `explore`.
+
+## 4. Run the report
+
+```
+Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "predict", response = "arr_delay"))'
+```
+
+Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it.
+
+The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. If the output says some findings are not shown, get a section's full numbers with:
+
+```
+Rscript -e 'DataExplorer::agent_section(DataExplorer::agent_report(nycflights13::flights), "missing")'
+```
+
+MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (one section's full numbers). To add it (other MCP clients take the same command):
+
+```
+claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools())"
+```
+
+The server needs R and DataExplorer (step 1) and the ellmer and mcptools packages.
+
+If the report fails, read the error. A wrong column name or a data expression that does not run are the usual causes. Fix it and rerun. Do not go on without a report.
+
+## 5. Interpret the findings
+
+Read all the findings, then decide what matters for the goal.
+
+- `explore`: the shape of the data, missing values, skew and outliers, strong correlations, dominant or rare categories.
+- `predict`: the response's balance or skew first. Then columns that may leak it (they almost determine it, for example `dep_delay` for `arr_delay`), which you advise leaving out. Then the strongest predictors, and missing values that differ by the response.
+- `cluster`: differences of scale (advise scaling), groups of correlated columns, identifiers to leave out, and how many principal components carry the variance.
+- `forecast`: the date column and its span, gaps and uneven steps, and trend and seasonality.
+
+Use only the numbers the report gives. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
+
+## 6. Build the HTML report
+
+Make one HTML file in the working folder, for example `report.html`.
+
+1. Put a summary on top, labelled "AI-written summary". Write it from the findings, in a few short paragraphs or bullets: what the data is, the main findings for the goal, and what to do next. Use no number that is not in the report.
+2. For each finding you use, add its statement, its evidence and its chart as evidence. Draw the chart by running the finding's Call line, with the call in place of `<call>`:
+
+```
+Rscript -e 'pdf(NULL); p <- <call>; if (!inherits(p, "ggplot")) p <- p[[1]]; ggplot2::ggsave("F1.png", p, width = 7, height = 5)'
+```
+
+   Use `F1.png`, `F2.png` and so on, one file per finding. Some plot functions return one plot and some a list of plot pages, which is why the snippet checks. The call needs the data expression to run in the same place as the report did, so put the same setup before it if there is any.
+3. Use a skeleton like this, and embed the charts as files next to the HTML or as base64 `data:` URIs:
+
+```
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Data report</title></head>
+<body>
+<h1>Data report</h1>
+<h2>AI-written summary</h2>
+<p>...</p>
+<h2>Findings</h2>
+<h3>1. Statement of the finding</h3>
+<p>Evidence: ...</p>
+<img src="F1.png" alt="Chart for finding 1">
+</body></html>
+```
+
+If a chart fails, leave it out, keep the finding's text, and tell the user which chart failed. Do not draw a substitute by other means.
+
+## 7. Reply
+
+Reply in chat with a short debrief: what the data is, the goal (and what you assumed, if you guessed), the three to five findings that matter most with their numbers, and anything you could not do. Give the path to the HTML file. Say that the summary was written by an AI from the DataExplorer findings.
+
+## 8. Sandboxed apps
+
+Some apps run you in a sandbox with no shell, no network, or no way to install software. Try step 1 in the sandbox. If it fails, say so plainly: say what is missing and that you cannot run DataExplorer here, and stop. Never make up an analysis, never estimate statistics from a sample of the data by hand, and never present text as a DataExplorer finding when it did not come from the report.

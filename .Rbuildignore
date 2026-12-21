@@ -16,3 +16,6 @@
 ^code_of_conduct\.md$
 ^CRAN-SUBMISSION$
 ^dev$
+^skills$
+^\.claude-plugin$
+^vignettes/articles$
