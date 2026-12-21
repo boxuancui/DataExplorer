@@ -1,24 +1,22 @@
-I profiled `nycflights13::weather` with DataExplorer, using a forecast goal with `temp` as the target. The report is at `report.html` in the working folder, with 8 charts.
+I installed DataExplorer 1.0.0, profiled `nycflights13::weather` with `goal = "forecast"` and `response = "temp"`, and built an HTML report from the findings.
 
-**The data:** 26,115 hourly rows and 15 columns, from 2013-01-01 01:00 to 2013-12-30 18:00 (364 days).
+**Main points for forecasting temperature**
 
-**What matters for forecasting temperature:**
-
-1. **There are three series, not one.** The 26,115 rows cover only 8,714 distinct times, because `origin` (the three airports) splits them. Forecast each airport on its own.
-2. **There is a strong daily cycle.** Hour of day explains 46.7% of the variation in temperature within a day.
-3. **The timestamps have a few gaps.** There are 5 gaps longer than twice the usual hourly step, the longest 0.25 days (6 hours). Fill them or aggregate before using a model that expects regular steps.
-4. **The simple trend model did badly, which is surprising.** On the last 20% of each series (73.1 days), a trend + hour-of-day model had a mean absolute error of 44.4, about 89% worse than the 23.5 from repeating the last value. Repeating the last day scored 20.5, and the plain series average scored best at 15.2.
-   - My guess at the cause: the training period ends around October, so a straight-line trend fitted on the warming months keeps rising into late autumn. With only one year of data, the yearly cycle can't be learned as a repeating season.
-   - What to do: model the yearly cycle directly (for example, sine and cosine terms on the day of the year) and add recent temperatures as inputs. Measure any model against the 20.5 and 15.2 baselines, not only the last value.
+1. **The table holds 3 series in one.** It has 26115 rows but only 8714 distinct times, because each `origin` airport has its own readings. Forecast each airport separately.
+2. **The time index is close to regular.** It covers 2013-01-01 to 2013-12-30 (364 days) in hourly steps, with 5 gaps longer than twice the usual step. The longest is 0.25 days. Fill or aggregate these before using a model that expects regular steps.
+3. **Hour of day matters a lot.** It explains 46.7% of the variation in `temp` within a day.
+4. **The simple baseline model only looks good at first glance.** DataExplorer held out the last 73.1 days. A model using only hour of day had a mean absolute error of 15.1. Repeating the last value gave 23.5 (the model is 35.8% better) and repeating the last day gave 20.5.
+   - But predicting the series mean gives 15.2, almost the same as the model.
+   - Over a 73-day horizon most of the error comes from the seasons, and one year of data isn't enough to learn that yearly cycle.
+   - Treat 15.1 as a floor to beat, not a usable forecaster.
 5. **Other columns:**
-   - **Dew point** tracks temperature closely (correlation 0.894). Its future values aren't known in advance, so only past values can help a forecast.
-   - **Wind gust** is 79.6% missing.
-   - **Wind speed** is extremely skewed (skewness 68.9), and its histogram runs past 900, which suggests at least one impossible reading to remove.
-   - **Year** has only one value and can be dropped. Only 4,980 rows have no missing values.
+   - `dewp` moves closely with `temp` (r = 0.894). It would only help a forecast if you can predict it ahead too.
+   - `wind_gust` is 79.6% missing.
+   - `wind_speed` has extreme skew (68.9) and very heavy tails (kurtosis 8350), which points to at least one bad reading to check before using it.
 
-To be clear about the limits: an AI wrote the summary in the report from the DataExplorer findings. The yearly-cycle explanation is my reading of the results, not something DataExplorer reported. Two charts weren't drawn: the baseline comparison only prints a table, and the gaps finding uses the same time histogram as the date-range finding.
+**Suggested next steps:**
+- Split the data by airport and fill the gaps.
+- Forecast over hours to a few days, using lagged temperature plus hour-of-day terms.
+- To capture the seasons, add day of year or use more than one year of data.
 
-Files are in `/private/var/folders/bc/5q46hvl12c34zscj59mwpmbr0000gn/T/tmp.2ch536FQRT/work/`:
-- `report.html`
-- F*.png
-- charts.R
+The report is at `report.html` in the working folder. It has 8 charts (`F*.png`, saved next to it), and all of them rendered without errors. The baseline findings have no chart because they are model summaries. The summary at the top of the report and this reply were written by an AI from the DataExplorer findings.
