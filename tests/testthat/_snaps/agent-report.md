@@ -3,7 +3,11 @@
     Code
       print(agent_report(airquality))
     Output
-      DataExplorer findings for AI agents.
+      DataExplorer findings, ranked, with the numbers and the call that draws each chart.
+      When you present them: lead with a summary labelled "AI-written summary".
+      Show each finding's chart by running its Call line.
+      Never state a number that is not in this report.
+      Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
       153 rows x 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing
@@ -40,7 +44,11 @@
       print(agent_report(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01",
       k = 1, e = NA)))
     Output
-      DataExplorer findings for AI agents.
+      DataExplorer findings, ranked, with the numbers and the call that draws each chart.
+      When you present them: lead with a summary labelled "AI-written summary".
+      Show each finding's chart by running its Call line.
+      Never state a number that is not in this report.
+      Run DataExplorer::agent_skill() for the full instructions.
       
       Data: data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)
       25 rows x 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing

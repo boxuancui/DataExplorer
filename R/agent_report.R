@@ -324,13 +324,6 @@ agent_section <- function(x, section, ...) {
 	invisible(x)
 }
 
-#' How to present the findings
-#'
-#' The note printed first in the agent report.
-#' @return a character vector, one element per line.
-#' @noRd
-.agent_note <- function() "DataExplorer findings for AI agents."
-
 #' Create an agent report
 #'
 #' @param header,findings,sections,skipped,omitted,note,checked,omitted_sections see the value of

@@ -2,7 +2,7 @@ test_that("agent_report prints the note, header and ranked findings", {
 	r <- agent_report(airquality)
 	expect_s3_class(r, "de_agent_report")
 	out <- format(r)
-	expect_identical(out[1], "DataExplorer findings for AI agents.")
+	expect_identical(out[seq_along(r$note)], r$note)
 	expect_true("Data: airquality" %in% out)
 	expect_true(any(grepl("^153 rows x 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing$", out)))
 	expect_identical(r$findings$id, paste0("F", seq_len(nrow(r$findings))))

@@ -32,7 +32,8 @@ Suggests:
     ellmer (>= 0.3.0),
     mcptools (>= 0.2.0),
     nanoparquet,
-    S7
+    S7,
+    yaml
 SystemRequirements: pandoc (>= 1.12.3) - https://pandoc.org
 License: MIT + file LICENSE
 Language: en-US
