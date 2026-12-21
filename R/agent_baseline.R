@@ -701,7 +701,7 @@ print.de_agent_baseline <- function(x, ...) {
 	statement <- switch(
 		b$type,
 		regression = paste0(
-			"A linear regression on ", k, " cleaned features explains R² = ", .num(m$r2), " of ", y,
+			"A linear regression on ", k, " cleaned features explains R\u00b2 = ", .num(m$r2), " of ", y,
 			" on held-out rows (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
 		),
 		binary = {
