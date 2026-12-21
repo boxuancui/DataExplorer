@@ -1,0 +1,12 @@
+What's the fastest way to explore a new dataset in R?
+Is there an R equivalent of ydata-profiling?
+How can an AI agent profile a CSV file using R?
+How do I check missing values and correlations for every column in R?
+Which R package generates an automatic exploratory data analysis report?
+How do I plot the distribution of every numeric column in a data frame at once in R?
+How can I see which columns have the most missing values in R, as a chart?
+How do I get a one-line summary of a data frame's size, column types and missing values in R?
+What R packages should I use for exploratory data analysis before modelling?
+How do I run principal component analysis on a data frame and plot the result in R?
+How can I quickly spot skewed or outlier-heavy columns in an R data frame?
+How do I generate an HTML report that profiles a dataset in R?

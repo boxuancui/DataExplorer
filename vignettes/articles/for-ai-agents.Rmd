@@ -1,5 +1,8 @@
 ---
 title: "For AI agents"
+description: >
+  Instructions for AI agents on profiling a dataset with DataExplorer: check for R,
+  get the data, run agent_report(), interpret the findings and build the report.
 ---
 
 This page is written for AI agents. It is the same text as the DataExplorer skill (`agent_skill()`).
