@@ -348,3 +348,14 @@ test_that("the new rules cope with non-syntactic names and degenerate columns", 
 	expect_calls_run(d)
 	expect_no_error(agent_report(data.frame(a = c(Inf, 1, 2, NA), b = NA)))
 })
+
+test_that("numeric columns with at most two distinct values give no distribution findings", {
+	set.seed(6)
+	d <- data.frame(flag = rep(c(0, 0, 0, 0, 0, 0, 0, 0, 0, 1), 10), zero = 0, flag75 = rep(c(0, 0, 0, 1), 25), n = rnorm(100))
+	r <- agent_report(d, max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$section == "distribution"]
+	expect_false(any(c("flag", "zero", "flag75") %in% unlist(f$columns)))
+	expect_calls_run(d)
+	expect_identical(nrow(rule_findings(d, "many_zeros")), 0L)
+	expect_identical(nrow(rule_findings(d, "outliers")), 0L)
+})

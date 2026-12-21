@@ -13,6 +13,16 @@
 	if (is.character(s)) NULL else s$tables[[table]]
 }
 
+#' The shape table without flags
+#' @param ctx the report's context.
+#' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
+#' those with at most 2 as discrete, and they are flags, not distributions), or \code{NULL}.
+#' @noRd
+.shape_table <- function(ctx) {
+	t <- .agent_table(ctx, "shape", "numeric")
+	if (is.null(t)) NULL else t[t$n_unique > 2L]
+}
+
 #' Round a number for a statement
 #' @param x a number.
 #' @return the number to 3 significant digits, in full.
@@ -79,7 +89,7 @@
 ## Distribution
 
 .rule_skewed <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
+	t <- .shape_table(ctx)
 	if (is.null(t)) return(.no_findings())
 	t <- t[is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique]
 	.per_row(t, function(i) {
@@ -94,7 +104,7 @@
 }
 
 .rule_heavy_tails <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
+	t <- .shape_table(ctx)
 	if (is.null(t)) return(.no_findings())
 	t <- t[is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails]
 	.per_row(t, function(i) {
@@ -109,7 +119,7 @@
 }
 
 .rule_outliers <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
+	t <- .shape_table(ctx)
 	if (is.null(t)) return(.no_findings())
 	t <- t[!is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers]
 	.per_row(t, function(i) {
@@ -134,7 +144,7 @@
 }
 
 .rule_many_zeros <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
+	t <- .shape_table(ctx)
 	if (is.null(t)) return(.no_findings())
 	t <- t[!is.na(t$pct_zero) & t$pct_zero >= .agent_thresholds$many_zeros]
 	.per_row(t, function(i) {
