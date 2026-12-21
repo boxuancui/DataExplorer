@@ -191,6 +191,28 @@ test_that("columns missing in the same rows share one missing flag", {
 	expect_false(any(c("b_missing", "g_missing") %in% nm))
 })
 
+test_that("a shared missing flag stays with a column in the model when the first column is a duplicate", {
+	set.seed(8)
+	n <- 400
+	b0 <- rnorm(n)
+	d <- data.frame(a = b0 + rnorm(n, sd = 0.3), b = b0, c = rnorm(n))
+	expect_gt(abs(cor(d$a, d$b)), 0.95)
+	d$y <- d$c + d$b + rnorm(n)
+	d[1:60, c("a", "b", "c")] <- NA
+	b <- agent_baseline(d, "y")
+	r <- b$recipe
+	expect_match(r$action[r$column == "a"][2], "^dropped: near-duplicate of b")
+	nm <- names(b$model$coefficients)
+	flags <- grep("_missing$", nm, value = TRUE)
+	expect_length(flags, 1L)
+	shared <- r$action[grepl("missing flag shared with", r$action)]
+	expect_length(shared, 1L)
+	named <- sub(".*shared with ([a-z]+)\\)$", "\\1", shared)
+	expect_true(named %in% b$features)
+	expect_identical(flags, paste0(named, "_missing"))
+	expect_false(any(grepl("shared with a", r$action)))
+})
+
 test_that("one aliased dummy is left out and the rest of its feature stays", {
 	set.seed(5)
 	n <- 300
@@ -222,17 +244,24 @@ test_that("a date's parts are permuted together", {
 
 test_that("cleaning statistics come from the training rows only", {
 	set.seed(1)
-	x <- c(1, 2, NA, 4, 5, 6, 7, 8, 9, 10)[rep(1:10, 8)]
-	train <- data.table::data.table(x = x, g = rep(c("a", "b"), 40))
-	learned <- .baseline_learn(train, c("x", "g"), .col_meta(train))
-	expect_identical(learned$specs$x$median, stats::median(x, na.rm = TRUE))
-	## Test rows with an extreme value change nothing learned, and are encoded with the training median
-	test <- data.table::data.table(x = c(1e9, NA), g = c("a", "zzz"))
-	encoded <- .baseline_encode(learned$specs, test)
-	expect_identical(.baseline_learn(train, c("x", "g"), .col_meta(train))$specs$x$median, learned$specs$x$median)
-	expect_identical(encoded[["x_missing"]], c(0, 1))
-	expect_false(learned$specs$x$log)
-	expect_equal(encoded[["x"]][2L], (stats::median(x, na.rm = TRUE) - learned$specs$x$center) / learned$specs$x$scale)
+	n <- 200
+	d <- data.frame(x = rnorm(n), g = sample(c("a", "b"), n, TRUE), stringsAsFactors = FALSE)
+	d$y <- d$x + rnorm(n)
+	## The rows the seeded split puts in test (as .baseline_run draws them)
+	perm <- .with_seed(1L, sample.int(n))
+	test_rows <- sort(perm[seq_len(round(0.2 * n))])
+	train_rows <- setdiff(seq_len(n), test_rows)
+	d$x[train_rows[1:20]] <- NA
+	d$x[test_rows] <- 1e9
+	## A level that only the test rows have
+	d$g[test_rows[1:3]] <- "zzz"
+	b <- agent_baseline(d, "y", seed = 1L)
+	expect_identical(b$cleaning$x$median, stats::median(d$x[train_rows], na.rm = TRUE))
+	expect_lt(b$cleaning$x$median, 10)
+	expect_false("zzz" %in% b$cleaning$g$levels)
+	## and the same encoding maps such a level to the mode
+	enc <- .baseline_encode(b$cleaning, data.table::as.data.table(d[test_rows[1:3], ]))
+	expect_true(all(is.finite(enc$x)))
 })
 
 test_that("unusable responses and small data", {

@@ -50,7 +50,8 @@
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response.}
 #'   \item{seed, split: the seed, and "random 80/20".}
-#'   \item{response, features, positive, majority, note, has_date: the response; the columns used; the less frequent
+#'   \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
+#'   to clean each of them (for the model's use, on the training rows); the less frequent
 #'   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
 #'   \code{NULL}; and whether the data has a date column.}
 #' }
@@ -117,8 +118,6 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	actions <- list()
 	act <- function(column, action) actions[[length(actions) + 1L]] <<- data.frame(column = column, action = action)
 	specs <- list()
-	## The rows each flagged column is missing in
-	missing <- list()
 	for (f in features) {
 		x <- train[[f]]
 		i <- match(f, meta$name)
@@ -186,19 +185,35 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 			}
 		}
 		specs[[f]] <- spec
-		if (spec$flag) missing[[f]] <- is.na(x)
 	}
 	recipe <- if (length(actions)) do.call(rbind, actions) else data.frame(column = character(), action = character())
-	## Columns missing in the same rows would give identical flags: the first column's flag stands for the group
-	if (length(missing) > 1L) {
-		key <- vapply(missing, function(v) paste(which(v), collapse = ","), "")
-		for (k in unique(key)) {
-			members <- names(missing)[key == k]
-			for (m in members[-1L]) {
-				specs[[m]]$flag <- FALSE
-				idx <- recipe$column == m & grepl(" \\+ missing flag$", recipe$action)
-				recipe$action[idx] <- sub(" \\+ missing flag$", paste0(" (missing flag shared with ", members[1L], ")"), recipe$action[idx])
-			}
+	list(specs = specs, recipe = recipe)
+}
+
+#' Share missing flags between columns missing in the same rows
+#'
+#' Such columns would give identical flags: the first column still in the model keeps its flag for the group, the
+#' others' recipe rows say so. Run after the near-duplicates are dropped, so the flag stays with a column that is
+#' in the model.
+#' @param specs the cleaning of each feature.
+#' @param recipe the recipe so far.
+#' @param train the training rows.
+#' @return a list with \code{specs} and \code{recipe}.
+#' @noRd
+.share_missing_flags <- function(specs, recipe, train) {
+	flagged <- names(specs)[vapply(specs, function(sp) isTRUE(sp$flag), TRUE)]
+	if (length(flagged) < 2L) return(list(specs = specs, recipe = recipe))
+	key <- vapply(flagged, function(f) {
+		x <- train[[f]]
+		miss <- if (is.numeric(x)) is.na(x) | !is.finite(x) else is.na(x)
+		paste(which(miss), collapse = ",")
+	}, "")
+	for (k in unique(key)) {
+		members <- flagged[key == k]
+		for (m in members[-1L]) {
+			specs[[m]]$flag <- FALSE
+			idx <- recipe$column == m & grepl(" \\+ missing flag$", recipe$action)
+			recipe$action[idx] <- sub(" \\+ missing flag$", paste0(" (missing flag shared with ", members[1L], ")"), recipe$action[idx])
 		}
 	}
 	list(specs = specs, recipe = recipe)
@@ -565,6 +580,9 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	specs <- dup$specs
 	recipe <- rbind(recipe, dup$recipe)
 	zero <- c(zero, dup$dropped)
+	shared <- .share_missing_flags(specs, recipe, train)
+	specs <- shared$specs
+	recipe <- shared$recipe
 	repeat {
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
 		if (!nrow(fit$aliased)) break
@@ -608,7 +626,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
 	structure(list(
 		type = type, model = model, metrics = metrics, importance = importance, recipe = recipe,
 		rows_dropped = as.integer(rows_dropped), seed = seed, split = "random 80/20", response = response,
-		features = used, positive = positive, majority = majority, note = note, has_date = has_date
+		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
 	), class = "de_agent_baseline")
 }
 

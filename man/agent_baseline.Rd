@@ -29,7 +29,8 @@ an object of class \code{de_agent_baseline}, a list with
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
   \item{rows_dropped: rows without a response.}
   \item{seed, split: the seed, and "random 80/20".}
-  \item{response, features, positive, majority, note, has_date: the response; the columns used; the less frequent
+  \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
+  to clean each of them (for the model's use, on the training rows); the less frequent
   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
   \code{NULL}; and whether the data has a date column.}
 }
