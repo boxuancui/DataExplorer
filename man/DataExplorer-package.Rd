@@ -20,7 +20,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Boxuan Cui \email{boxuancui@gmail.com}
+\strong{Maintainer}: Boxuan Cui \email{boxuancui@gmail.com} (\href{https://orcid.org/0009-0009-8683-2468}{ORCID})
 
 }
 \keyword{internal}

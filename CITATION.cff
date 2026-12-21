@@ -14,6 +14,7 @@ abstract: >-
 authors:
   - family-names: Cui
     given-names: Boxuan
+    orcid: "https://orcid.org/0009-0009-8683-2468"
 license: MIT
 url: "https://boxuancui.github.io/DataExplorer/"
 repository-code: "https://github.com/boxuancui/DataExplorer"
