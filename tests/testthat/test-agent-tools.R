@@ -111,3 +111,36 @@ test_that("the root comes from the option and is fixed when agent_tools() is cal
 	withr::local_options(DataExplorer.agent_root = tempdir())
 	expect_match(tools[[1]](data = "sales.csv"), "fread", fixed = TRUE)
 })
+
+test_that("outside paths are refused before existence is reported", {
+	root <- file.path(tempdir(), "de-probe-root")
+	dir.create(root, showWarnings = FALSE)
+	tools <- agent_tools(root = root)
+	expect_error(tools[[1]](data = file.path(tempdir(), "no-such-file.csv")), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = "../no-such-file.csv"), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = "/no/such/dir/x.csv"), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = "sub/../../no-such-file.csv"), "outside the allowed folder", fixed = TRUE)
+	expect_error(tools[[1]](data = "no-such-file.csv"), "File not found: no-such-file.csv", fixed = TRUE)
+})
+
+test_that("a missing ellmer package is named", {
+	local_mocked_bindings(.has_package = function(pkg) FALSE)
+	expect_error(
+		agent_tools(),
+		"agent_tools() needs the ellmer package: install.packages(\"ellmer\")",
+		fixed = TRUE
+	)
+})
+
+test_that("a missing nanoparquet package is named", {
+	root <- file.path(tempdir(), "de-parquet-missing")
+	dir.create(root, showWarnings = FALSE)
+	writeLines("x", file.path(root, "s.parquet"))
+	tools <- agent_tools(root = root)
+	local_mocked_bindings(.has_package = function(pkg) pkg != "nanoparquet")
+	expect_error(
+		tools[[1]](data = "s.parquet"),
+		"Reading Parquet needs the nanoparquet package: install.packages(\"nanoparquet\")",
+		fixed = TRUE
+	)
+})
