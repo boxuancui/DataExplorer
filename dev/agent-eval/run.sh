@@ -113,10 +113,17 @@ if [ "$fresh" = 0 ]; then
 	iso_flags=(--restricted --tools "Bash,Read,Glob,Grep,Edit,Write,Skill"
 		--settings "$settings" --plugin-dir "$repo_root"
 		--strict-mcp-config --mcp-config '{"mcpServers":{}}')
-	export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+	export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1
 	# Non-model check that only dataexplorer is loaded.
 	claude --restricted --settings "$settings" --plugin-dir "$repo_root" plugin list </dev/null > "$out/plugin-list.txt" 2>&1
 	cat "$out/plugin-list.txt"
+	# Gate: abort before any model call if a plugin other than dataexplorer and the
+	# built-in cc-plugin-* is loaded or enabled (disabled ones are fine).
+	bad="$(awk '/❯/ {name=$2} /Status:/ && (/loaded/ || /enabled/) && !/disabled/ && name !~ /^dataexplorer@/ && name !~ /^cc-plugin-/ {print name}' "$out/plugin-list.txt" | paste -sd, -)"
+	if [ -n "$bad" ]; then
+		echo "Aborting before any model call: unexpected plugins are active ($bad)." >&2
+		exit 1
+	fi
 	preexisting_version="$(ver_in env "${envvars[@]}")"
 	outside_before="$(snapshot_outside env "${envvars[@]}")"
 	echo "Isolation ok: .libPaths()[1] = $first_lib; DataExplorer already visible: $preexisting_version"
@@ -128,6 +135,7 @@ else
 	docker build -q -t "$image" "$here" >/dev/null || { echo "docker build failed" >&2; exit 1; }
 	container="$(docker run -d --rm -e CLAUDE_CODE_OAUTH_TOKEN \
 		-e R_PROFILE_USER=/eval/Rprofile.site \
+		-e CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 \
 		-v "$base/repo:/eval/repo:ro" \
 		-v "$base/Rprofile.site:/eval/Rprofile.site:ro" \
 		-v "$repo_root:/eval/plugin:ro" \
@@ -145,7 +153,7 @@ run_claude() {
 			--permission-mode bypassPermissions --max-turns 60 "$@"
 	else
 		(cd "$work" && env -u CLAUDECODE -u CLAUDE_CODE_CHILD_SESSION \
-			-u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN "${envvars[@]}" \
+			-u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN "${envvars[@]}" \
 			claude "${iso_flags[@]}" -p "$p" \
 			--output-format stream-json --verbose \
 			--permission-mode dontAsk --max-turns 60 "$@" </dev/null)
@@ -233,8 +241,21 @@ fi
 	echo "mode=$mode"
 	echo "prompt=$prompt"
 	echo "dataexplorer_visible_before_run=$preexisting_version"
-	echo "maintainer_library_unchanged=$unchanged"
+	echo "maintainer_dataexplorer_unchanged=$unchanged"
 } > "$out/meta.txt"
+
+# Redact the OAuth token, if run.sh's own environment has one, from everything
+# recorded (text files only). Never prints the value.
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+	hits="$(grep -rlIF -- "$CLAUDE_CODE_OAUTH_TOKEN" "$out" 2>/dev/null)"
+	if [ -n "$hits" ]; then
+		while IFS= read -r f; do
+			TOKEN_TO_REDACT="$CLAUDE_CODE_OAUTH_TOKEN" perl -pi -e 's/\Q$ENV{TOKEN_TO_REDACT}\E/[REDACTED]/g' "$f"
+		done <<<"$hits"
+		echo "WARNING: the OAuth token appeared in the recorded output and was redacted ($(wc -l <<<"$hits" | tr -d ' ') file(s)). Consider rotating it." >&2
+		echo "token_redacted=yes" >> "$out/meta.txt"
+	fi
+fi
 
 cp "$here/checklist.md" "$out/checklist.md"
 echo "Done in ${wall}s. Output: $out"

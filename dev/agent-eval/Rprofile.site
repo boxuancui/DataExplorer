@@ -9,7 +9,11 @@ local({
 	# dependencies from CRAN.
 	orig <- utils::install.packages
 	wrapper <- function(pkgs, lib, repos = getOption("repos"), ...) {
-		repos <- c(local = repo, repos[names(repos) != "local"])
+		if (!is.null(repos)) { # repos = NULL means a local file install: leave it alone
+			nm <- names(repos)
+			if (is.null(nm)) nm <- rep("", length(repos))
+			repos <- c(local = repo, repos[nm != "local"])
+		}
 		if (missing(lib)) orig(pkgs, repos = repos, ...) else orig(pkgs, lib, repos = repos, ...)
 	}
 	patch <- function(env) {

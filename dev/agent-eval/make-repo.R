@@ -31,10 +31,24 @@ invisible(file.copy(tarball, contrib, overwrite = TRUE))
 tools::write_PACKAGES(contrib, type = "source")
 cat("Built", basename(tarball), "into", contrib, "\n")
 
-# On macOS/Windows R looks for binaries first: give it an empty binary index so
-# it falls back to the source tarball (and CRAN binaries serve the dependencies).
+# On macOS/Windows R prefers binaries, and picks CRAN's older DataExplorer binary
+# over a newer local source. So also serve a binary of the release candidate from
+# the local repo; the highest version then wins.
 if (.Platform$pkgType != "source") {
 	bcontrib <- sub("^file://", "", contrib.url(paste0("file://", file.path(out, "repo")), .Platform$pkgType))
 	dir.create(bcontrib, recursive = TRUE, showWarnings = FALSE)
-	invisible(file.create(file.path(bcontrib, "PACKAGES")))
+	bdir <- tempfile("de-bin-")
+	dir.create(bdir)
+	on.exit(unlink(bdir, recursive = TRUE), add = TRUE)
+	setwd(bdir)
+	blib <- file.path(bdir, "lib")
+	dir.create(blib)
+	res <- system2(file.path(R.home("bin"), "R"),
+		c("CMD", "INSTALL", "--build", "--no-test-load", paste0("--library=", shQuote(blib)),
+			shQuote(file.path(contrib, basename(tarball)))),
+		stdout = TRUE, stderr = TRUE)
+	bin <- list.files(bdir, "^DataExplorer_.*\\.(tgz|zip)$", full.names = TRUE)
+	if (length(bin) != 1L) stop("Binary build failed:\n", paste(res, collapse = "\n"))
+	invisible(file.copy(bin, bcontrib, overwrite = TRUE))
+	tools::write_PACKAGES(bcontrib, type = .Platform$pkgType)
 }
