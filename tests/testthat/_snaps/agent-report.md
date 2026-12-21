@@ -37,6 +37,9 @@
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
       Checked, nothing notable: structure, correlation
+      
+      Full numbers: DataExplorer::agent_section(airquality, "targets")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 
 ---
 
@@ -78,4 +81,7 @@
       - pca: Insufficient complete rows! Skipping principal component analysis.
       
       Checked, nothing notable: missing, distribution, categories, targets
+      
+      Full numbers: DataExplorer::agent_section(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA), "targets")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 

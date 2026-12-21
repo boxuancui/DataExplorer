@@ -57,7 +57,8 @@ test_that("agent_section builds the report from data, and gives an empty data.fr
 	expect_identical(s$name, names(iris))
 	expect_identical(agent_section(agent_report(iris), "forecast"), data.frame())
 	expect_identical(agent_section(data.frame(a = c(NA, NA), b = c(NA, NA)), "pca"), data.frame())
-	expect_error(agent_section(iris, c("overview", "structure")), "one section name")
+	expect_error(agent_section(iris, character()), "section names")
+	expect_error(agent_section(iris, NA_character_), "section names")
 })
 
 test_that("agent_report handles more degenerate data: no columns, no rows, vectors", {
@@ -110,13 +111,21 @@ test_that("findings are cut to max_findings, and the rest are counted", {
 	out <- format(r)
 	expect_true("Findings (2 of 11, most important first):" %in% out)
 	expect_identical(
-		out[length(out)],
-		'9 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") and agent_section(report, "targets") have them.'
+		out[length(out) - 2:0],
+		c(
+			'Full numbers: DataExplorer::agent_section(d, c("overview", "structure", "pca", "targets"))',
+			"Run it before you suggest next steps. It prints every row behind the findings above.",
+			"9 findings did not fit above; their sections are included."
+		)
 	)
 	r <- agent_report(d, max_findings = 4)
-	expect_identical(format(r)[length(format(r))], '7 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") and agent_section(report, "targets") have them.')
+	expect_identical(format(r)[length(format(r))], "7 findings did not fit above; their sections are included.")
 	r <- agent_report(d[1:3], max_findings = 3)
-	expect_identical(format(r)[length(format(r))], '5 more findings: agent_section(report, "overview") and agent_section(report, "pca") and agent_section(report, "targets") have them.')
+	expect_identical(
+		format(r)[length(format(r)) - 2L],
+		'Full numbers: DataExplorer::agent_section(d[1:3], c("overview", "pca", "targets"))'
+	)
+	expect_identical(format(r)[length(format(r))], "5 findings did not fit above; their sections are included.")
 })
 
 test_that("print shows the formatted lines and returns the report invisibly", {
@@ -141,7 +150,8 @@ test_that("wide data stays within the output budget (Review Focus 1)", {
 	wide[paste0("g", 1:100)] <- replicate(100, sample(letters, 200, TRUE), simplify = FALSE)
 	out <- format(agent_report(wide))
 	expect_lte(sum(nchar(out)) + length(out), 8000)
-	expect_true(any(grepl("more findings: agent_section", out)))
+	expect_true(startsWith(out[length(out) - 2L], "Full numbers: DataExplorer::agent_section(wide, "))
+	expect_match(out[length(out)], "^[0-9]+ findings did not fit above; their sections are included\\.$")
 })
 
 test_that("large data is sampled with a fixed seed and the header says so", {
@@ -257,11 +267,12 @@ test_that("the output cap keeps findings in rank order while they fit, and count
 	expect_false(is.unsorted(shown, strictly = TRUE))
 	expect_true(paste0("Findings (", length(shown), " of ", nrow(r$findings) + r$omitted, ", most important first):") %in% out)
 	dropped <- nrow(r$findings) - length(shown) + r$omitted
-	expect_true(startsWith(out[length(out)], paste0(dropped, " more findings: agent_section(report, ")))
+	expect_identical(out[length(out)], paste0(dropped, " findings did not fit above; their sections are included."))
+	expect_true(startsWith(out[length(out) - 2L], "Full numbers: DataExplorer::agent_section(wide, "))
 	## Shown findings keep their rank's number
 	expect_identical(sub("^[0-9]+\\. \\[[a-z]+\\] ", "", grep("^[0-9]+\\. \\[", out, value = TRUE)), r$findings$statement[shown])
-	## Small reports are unchanged
-	expect_false(any(grepl("more findings", format(agent_report(airquality)))))
+	## Small reports leave nothing out
+	expect_false(any(grepl("did not fit above", format(agent_report(airquality)))))
 })
 
 test_that("a finding too long to print is skipped, and lower-ranked ones that fit are kept", {
@@ -280,7 +291,9 @@ test_that("a finding too long to print is skipped, and lower-ranked ones that fi
 	expect_gt(length(shown), 0L)
 	group <- match("correlated_groups", r$findings$rule)
 	expect_true(any(as.integer(sub("\\..*", "", shown)) > group))
-	expect_true(any(grepl("agent_section(report, \"cluster\")", out[length(out)], fixed = TRUE)))
+	full <- grep("^Full numbers: ", out, value = TRUE)
+	expect_length(full, 1L)
+	expect_true(grepl("\"cluster\"", full, fixed = TRUE))
 })
 
 test_that("a call draws at most 10 columns and says so, and long evidence vectors are cut", {
@@ -318,4 +331,112 @@ test_that("agent_report prints nothing but its result, also for columns with man
 	expect_silent(r <- agent_report(d))
 	expect_silent(agent_report(d, response = "x"))
 	expect_silent(agent_report(d, goal = "cluster"))
+})
+
+## Full numbers
+
+## The Full numbers block: its lines, from "Full numbers: " to the end, or NULL
+full_numbers <- function(out) {
+	i <- which(startsWith(out, "Full numbers: "))
+	if (!length(i)) return(NULL)
+	expect_length(i, 1L)
+	expect_identical(out[i - 1L], "")
+	out[i:length(out)]
+}
+
+predict_data <- function() {
+	set.seed(5)
+	d <- data.frame(x1 = stats::rnorm(200), x2 = stats::rnorm(200), g = sample(c("a", "b", "c"), 200, TRUE))
+	d$y <- 2 * d$x1 + stats::rnorm(200)
+	d
+}
+
+test_that("a predict report ends with the Full numbers call of its goal's sections, and the call runs", {
+	d <- predict_data()
+	r <- agent_report(d, goal = "predict", response = "y")
+	block <- full_numbers(format(r))
+	expect_identical(block, c(
+		'Full numbers: DataExplorer::agent_section(d, c("response", "predict", "baseline"), goal = "predict", response = "y")',
+		paste0(
+			"Run it before you suggest next steps. It prints every row behind the findings above, including the ",
+			"baseline's scores, every column's importance and the cleaning recipe."
+		)
+	))
+	numbers <- eval(parse(text = sub("^Full numbers: ", "", block[1])))
+	expect_type(numbers, "list")
+	expect_identical(names(numbers), c("response", "predict", "baseline"))
+	for (s in names(numbers)) {
+		expect_s3_class(numbers[[s]], "data.frame")
+		expect_gt(nrow(numbers[[s]]), 0L)
+		expect_identical(numbers[[s]], r$sections[[s]])
+	}
+})
+
+test_that("the flights report names the response, predict and baseline sections in its Full numbers call", {
+	skip_on_cran()
+	skip_if_not_installed("nycflights13")
+	flights7 <- nycflights13::flights[seq(1, nrow(nycflights13::flights), by = 7), ]
+	r <- agent_report(flights7, goal = "predict", response = "arr_delay")
+	out <- format(r)
+	expect_lte(sum(nchar(out)) + length(out), 8000)
+	block <- full_numbers(out)
+	expect_true(startsWith(block[1], "Full numbers: DataExplorer::agent_section(flights7, c("))
+	expect_true(endsWith(block[1], '"response", "predict", "baseline"), goal = "predict", response = "arr_delay")'))
+	numbers <- eval(parse(text = sub("^Full numbers: ", "", block[1])))
+	expect_true(all(c("response", "predict", "baseline") %in% names(numbers)))
+	expect_true(all(vapply(numbers, NROW, 0L) > 0L))
+})
+
+test_that("an explore report with nothing left out has no Full numbers block, and one with findings cut lists their sections", {
+	expect_null(full_numbers(format(agent_report(airquality, goal = "explore"))))
+	r <- agent_report(airquality, goal = "explore", max_findings = 3)
+	expect_gt(r$omitted, 0L)
+	sections <- r$omitted_sections[vapply(r$omitted_sections, function(s) NROW(r$sections[[s]]) > 0L, TRUE)]
+	expect_identical(full_numbers(format(r)), c(
+		paste0("Full numbers: DataExplorer::agent_section(airquality, ", deparse1(sections), ", goal = \"explore\")"),
+		"Run it before you suggest next steps. It prints every row behind the findings above.",
+		paste0(r$omitted, " findings did not fit above; their sections are included.")
+	))
+})
+
+test_that("an assumed goal is left out of the call, and the likely targets are listed", {
+	expect_identical(
+		full_numbers(format(agent_report(airquality)))[1],
+		'Full numbers: DataExplorer::agent_section(airquality, "targets")'
+	)
+	d <- predict_data()
+	block <- full_numbers(format(agent_report(d, response = "y")))
+	expect_identical(block[1], 'Full numbers: DataExplorer::agent_section(d, c("response", "predict", "baseline"), response = "y")')
+})
+
+test_that("values = FALSE is in the call", {
+	d <- predict_data()
+	block <- full_numbers(format(agent_report(d, goal = "predict", response = "y", values = FALSE)))
+	expect_true(endsWith(block[1], ', goal = "predict", response = "y", values = FALSE)'))
+	numbers <- eval(parse(text = sub("^Full numbers: ", "", block[1])))
+	expect_identical(numbers$baseline, agent_report(d, goal = "predict", response = "y", values = FALSE)$sections$baseline)
+})
+
+test_that("a report at the 8,000-character cap still ends with the Full numbers block", {
+	set.seed(6)
+	wide <- as.data.frame(stats::setNames(replicate(300, rexp(50), simplify = FALSE), paste0(strrep("long_name_", 20), 1:300)))
+	wide$y <- stats::rnorm(50)
+	r <- agent_report(wide, response = "y", goal = "predict", max_findings = 100L)
+	out <- format(r)
+	expect_lte(sum(nchar(out)) + length(out), 8000)
+	block <- full_numbers(out)
+	expect_length(block, 3L)
+	expect_match(block[1], '^Full numbers: DataExplorer::agent_section\\(wide, c\\(.*"predict".*\\), goal = "predict", response = "y"\\)$')
+	expect_match(block[3], "^[0-9]+ findings did not fit above; their sections are included\\.$")
+})
+
+test_that("agent_section gives several sections as a named list, in the order given", {
+	r <- agent_report(iris)
+	both <- agent_section(r, c("structure", "overview", "forecast"))
+	expect_identical(names(both), c("structure", "overview", "forecast"))
+	expect_identical(both$structure, agent_section(r, "structure"))
+	expect_identical(both$overview, agent_section(r, "overview"))
+	expect_identical(both$forecast, data.frame())
+	expect_error(agent_section(r, c("overview", "nope")), "Unknown section: nope")
+	expect_identical(names(agent_section(iris, c("overview", "pca"))), c("overview", "pca"))
 })

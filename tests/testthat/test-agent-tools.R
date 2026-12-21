@@ -15,7 +15,12 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(args$goal, "description"), "cluster: group the rows")
 	expect_equal(S7::prop(args$goal, "values"), c("explore", "predict", "cluster", "forecast"))
 	expect_false(S7::prop(args$goal, "required"))
-	expect_equal(S7::prop(S7::prop(S7::prop(tools[[2]], "arguments"), "properties")$section, "values"), .agent_sections)
+	args2 <- S7::prop(S7::prop(tools[[2]], "arguments"), "properties")
+	expect_identical(names(args2), c("data", "section", "response", "goal", "values"))
+	expect_match(S7::prop(args2$section, "description"), paste(.agent_sections, collapse = ", "), fixed = TRUE)
+	expect_identical(S7::prop(args2$goal, "description"), S7::prop(args$goal, "description"))
+	expect_identical(S7::prop(args2$values, "description"), S7::prop(args$values, "description"))
+	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
 })
 
 test_that("tools can be called directly, with paths resolved against root", {
@@ -185,4 +190,26 @@ test_that("paths are resolved as the operating system does", {
 	expect_match(out, paste0("Data: data.table::fread(file = \"", normalizePath(root, winslash = "/"), "/my sales.csv\")"), fixed = TRUE)
 	out <- tools[[1]](data = "sub/../my sales.csv")
 	expect_match(out, "/root/my sales.csv\")", fixed = TRUE)
+})
+
+test_that("profile_section gives several sections, with the goal and values passed through", {
+	set.seed(5)
+	d <- data.frame(x1 = stats::rnorm(200), x2 = stats::rnorm(200), g = sample(c("a", "b", "c"), 200, TRUE))
+	d$y <- 2 * d$x1 + stats::rnorm(200)
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	out <- tools[[2]](data = "d", section = "predict, baseline", response = "y", goal = "predict")
+	lines <- strsplit(out, "\n", fixed = TRUE)[[1]]
+	expect_true(all(c("== predict ==", "== baseline ==") %in% lines))
+	expect_lt(match("== predict ==", lines), match("== baseline ==", lines))
+	expect_true(any(grepl("importance", lines, fixed = TRUE)))
+	## The goal is passed: without it, the cluster section has no numbers
+	out <- tools[[2]](data = "d", section = "cluster,forecast", goal = "cluster")
+	lines <- strsplit(out, "\n", fixed = TRUE)[[1]]
+	expect_true("== cluster ==" %in% lines)
+	expect_true("No numbers for section forecast." %in% lines)
+	expect_identical(tools[[2]](data = "d", section = "cluster"), "No numbers for section cluster.")
+	## values = FALSE leaves out the columns holding values
+	expect_false(grepl("top_level", tools[[2]](data = "d", section = "categories", values = FALSE), fixed = TRUE))
+	expect_true(grepl("top_level", tools[[2]](data = "d", section = "categories"), fixed = TRUE))
+	expect_error(tools[[2]](data = "d", section = "overview, nope"), "Unknown section: nope")
 })

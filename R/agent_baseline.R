@@ -854,8 +854,9 @@ print.de_agent_baseline <- function(x, ...) {
 
 #' Cluster tendency
 #'
-#' The numeric columns with a standard deviation above 0 (the response left out), scaled on their complete rows,
-#' are sampled to \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6.
+#' The numeric columns with a standard deviation above 0 (the response and the columns the structure section finds
+#' identifier-like left out, as the cluster section flags them), scaled on their complete rows, are sampled to
+#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6.
 #' @param ctx the report's context.
 #' @return \code{NULL} when too few columns or rows, else a list with \code{k} (the best), \code{silhouette} (that
 #' k's mean silhouette), \code{by_k} (the mean silhouette of each k tried, named by k) and \code{columns}.
@@ -864,8 +865,10 @@ print.de_agent_baseline <- function(x, ...) {
 	ctx$memo("cluster_tendency", function() {
 		th <- .agent_thresholds
 		spread <- .cluster_spread(ctx)
-		if (is.null(spread) || nrow(spread) < 2L) return(NULL)
-		cols <- spread$feature
+		if (is.null(spread)) return(NULL)
+		s <- .agent_structure(ctx)
+		cols <- setdiff(spread$feature, s$name[s$id_like %in% TRUE])
+		if (length(cols) < 2L) return(NULL)
 		x <- ctx$sample[, cols, with = FALSE][, lapply(.SD, as.numeric)]
 		x <- x[Reduce(`&`, lapply(x, is.finite))]
 		if (nrow(x) < th$cluster_min_rows) return(NULL)

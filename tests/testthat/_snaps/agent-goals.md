@@ -49,6 +49,9 @@
          Call: DataExplorer::plot_intro(iris)
       
       Checked, nothing notable: structure, missing, distribution, categories
+      
+      Full numbers: DataExplorer::agent_section(iris, "cluster", goal = "cluster")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 
 ---
 
@@ -108,4 +111,7 @@
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
       Checked, nothing notable: structure, correlation, response
+      
+      Full numbers: DataExplorer::agent_section(airquality, c("response", "predict", "baseline"), response = "Ozone")
+      Run it before you suggest next steps. It prints every row behind the findings above, including the baseline's scores, every column's importance and the cleaning recipe.
 
