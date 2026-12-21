@@ -10,7 +10,8 @@
 #'   (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
 #'   \item{missing_heavy: least share of a column missing.}
-#'   \item{missing_together: least Jaccard index of two columns' missing rows, and least share missing of each.}
+#'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
+#'   share missing of each column.}
 #'   \item{skewed, skewed_unique: least absolute skewness, and least distinct values.}
 #'   \item{heavy_tails: least excess kurtosis.}
 #'   \item{outliers: least share of values beyond 3 IQR from the quartiles.}
@@ -278,7 +279,7 @@
 	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
 	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers"),
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
-	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "pairs missing together"),
+	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
 	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
 	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),
 	list(id = "outliers", section = "distribution", fun = ".rule_outliers", summary = "with outliers"),

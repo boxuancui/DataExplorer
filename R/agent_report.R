@@ -105,8 +105,9 @@
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
 #'   all-missing ones. Call: \code{plot_missing}.}
-#'   \item{missing_together (missing, score 0.5 x Jaccard index)}{Pairs of columns, each at least 5\% missing, whose
-#'   missing rows overlap with a Jaccard index of at least 0.9. Call: \code{plot_missing} on the pair.}
+#'   \item{missing_together (missing, score 0.5 x the least Jaccard index)}{Groups of columns, each at least 5\%
+#'   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
+#'   group, such as a house's garage columns. Call: \code{plot_missing} on the group.}
 #'   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
 #'   at least 10 distinct values. Call: \code{plot_histogram}.}
 #'   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
@@ -252,8 +253,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
 #'   of values that are numbers and dates.}
 #'   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing} and
-#'   \code{missing_with}, the columns it is missing together with (as \code{missing_together} finds them), joined
-#'   by commas.}
+#'   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
+#'   commas.}
 #'   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
 #'   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
 #'   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero} and

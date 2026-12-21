@@ -57,22 +57,33 @@
 }
 
 .rule_missing_together <- function(ctx) {
-	.per_row(.missing_pairs(ctx), function(i) {
-		pairs <- .missing_pairs(ctx)
-		cols <- c(pairs$feature_1[i], pairs$feature_2[i])
+	groups <- .missing_groups(ctx)
+	if (!length(groups)) return(.no_findings())
+	rbindlist(lapply(groups, function(g) {
+		cols <- g$columns
+		statement <- if (length(cols) == 2L) {
+			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
+		} else {
+			named <- if (length(cols) <= .agent_thresholds$per_rule) {
+				paste0(paste(cols[-length(cols)], collapse = ", "), " and ", cols[length(cols)])
+			} else {
+				.name_list(cols)
+			}
+			paste0(named, " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
+			       " of the rows missing either).")
+		}
+		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)
 		.finding(
-			"missing", "missing_together", 0.5 * pairs$jaccard[i],
-			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(pairs$jaccard[i]),
-			       " of the rows missing either)."),
-			list(jaccard = pairs$jaccard[i]), cols,
+			"missing", "missing_together", 0.5 * g$jaccard, statement, evidence, cols,
 			call = .finding_call("plot_missing", ctx, cols)
 		)
-	})
+	}))
 }
 
 #' Pairs of columns missing together
 #' @param ctx the report's context.
-#' @return the pairs of \code{.stats_missing_pattern} that \code{missing_together} reports, or \code{NULL}.
+#' @return the pairs of \code{.stats_missing_pattern} whose Jaccard index and shares missing reach the thresholds of
+#' \code{missing_together}, or \code{NULL}.
 #' @noRd
 .missing_pairs <- function(ctx) {
 	ctx$memo("missing_pairs", function() {
@@ -83,6 +94,52 @@
 		share <- stats::setNames(p$pct_missing, as.character(p$feature))
 		t[t$jaccard >= th$missing_together & share[t$feature_1] >= th$missing_together_share &
 		  	share[t$feature_2] >= th$missing_together_share]
+	})
+}
+
+#' Groups of columns missing together
+#'
+#' Columns are joined into groups in which every pair is one of \code{.missing_pairs} (complete linkage): pairs are
+#' taken from the highest Jaccard index down, and two groups merge only when all their cross pairs qualify. So a
+#' chain (a with b, b with c, but not a with c) is not one group.
+#' @param ctx the report's context.
+#' @return a list of groups of at least two columns, each a list with \code{columns} (in the data's order) and
+#' \code{jaccard}, the least Jaccard index of its pairs; groups are in the order of their first column.
+#' @noRd
+.missing_groups <- function(ctx) {
+	ctx$memo("missing_groups", function() {
+		pairs <- .missing_pairs(ctx)
+		if (is.null(pairs) || !nrow(pairs)) return(list())
+		## A pair's key: its columns' positions, the smaller first
+		key <- function(a, b) {
+			i <- match(a, names(ctx$dt))
+			j <- match(b, names(ctx$dt))
+			paste(pmin(i, j), pmax(i, j))
+		}
+		jaccard <- stats::setNames(pairs$jaccard, key(pairs$feature_1, pairs$feature_2))
+		group <- list()
+		of <- character()
+		for (i in seq_len(nrow(pairs))) {
+			a <- pairs$feature_1[i]
+			b <- pairs$feature_2[i]
+			ga <- if (a %in% names(of)) of[[a]] else a
+			gb <- if (b %in% names(of)) of[[b]] else b
+			if (ga == gb) next
+			ma <- if (is.null(group[[ga]])) a else group[[ga]]
+			mb <- if (is.null(group[[gb]])) b else group[[gb]]
+			cross <- key(rep(ma, each = length(mb)), rep(mb, times = length(ma)))
+			if (!all(cross %in% names(jaccard))) next
+			members <- c(ma, mb)
+			group[[ga]] <- members
+			group[[gb]] <- NULL
+			of[members] <- ga
+		}
+		out <- lapply(unname(group), function(cols) {
+			cols <- cols[order(match(cols, names(ctx$dt)))]
+			within <- utils::combn(cols, 2L)
+			list(columns = cols, jaccard = min(jaccard[key(within[1L, ], within[2L, ])]))
+		})
+		out[order(vapply(out, function(g) match(g$columns[1L], names(ctx$dt)), 0L))]
 	})
 }
 
@@ -270,11 +327,10 @@
 	if (is.null(p)) return(data.frame())
 	p <- data.frame(feature = as.character(p$feature), n_missing = p$num_missing, pct_missing = p$pct_missing,
 	                stringsAsFactors = FALSE)
-	pairs <- .missing_pairs(ctx)
+	groups <- .missing_groups(ctx)
 	with <- vapply(p$feature, function(f) {
-		if (is.null(pairs)) return("")
-		partners <- c(pairs$feature_2[pairs$feature_1 == f], pairs$feature_1[pairs$feature_2 == f])
-		paste(partners, collapse = ", ")
+		for (g in groups) if (f %in% g$columns) return(paste(setdiff(g$columns, f), collapse = ", "))
+		""
 	}, "", USE.NAMES = FALSE)
 	p$missing_with <- with
 	p[match(names(ctx$dt), p$feature), , drop = FALSE]
