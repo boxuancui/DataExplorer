@@ -10,10 +10,16 @@
       Response: none
       Goal: explore (assumed)
       
-      Findings (1 of 1, most important first):
+      Findings (3 of 3, most important first):
       1. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
          Evidence: rows=153; columns=6; complete_rows=111; missing_values=44
          Call: DataExplorer::plot_intro(airquality)
+      2. [missing] Ozone is 24.2% missing.
+         Evidence: missing=37; pct_missing=0.242
+         Call: DataExplorer::plot_missing(as.data.frame(airquality)["Ozone"])
+      3. [distribution] Ozone is skewed to the right (skewness 1.23).
+         Evidence: skewness=1.23; unique_values=67
+         Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
       Checked, nothing notable: structure
 
@@ -51,4 +57,6 @@
       Skipped sections:
       - correlation: Insufficient complete rows! Skipping correlation analysis.
       - pca: Insufficient complete rows! Skipping principal component analysis.
+      
+      Checked, nothing notable: missing, distribution, categories
 

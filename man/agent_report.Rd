@@ -84,6 +84,31 @@ one finding summing up the rest.
   "2020-01-31" or "2020/01/31".}
   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
   every row, in data with at least 20 rows.}
+  \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
+  all-missing ones. Call: \code{plot_missing}.}
+  \item{missing_together (missing, score 0.5 x Jaccard index)}{Pairs of columns, each at least 5\% missing, whose
+  missing rows overlap with a Jaccard index of at least 0.9. Call: \code{plot_missing} on the pair.}
+  \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
+  at least 10 distinct values. Call: \code{plot_histogram}.}
+  \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
+  \code{plot_qq}.}
+  \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
+  the quartiles. With \code{values = TRUE} the statement quotes the most extreme value. Call:
+  \code{plot_histogram}.}
+  \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
+  Call: \code{plot_histogram}.}
+  \item{date_range (distribution, score 0.35)}{Each date column: its span in days, and with \code{values = TRUE}
+  its first and last date. Call: \code{plot_histogram}.}
+  \item{date_gaps (distribution, score 0.5)}{Date columns with differences over twice their usual step: the
+  number of gaps and the longest, in days. Call: \code{plot_histogram}.}
+  \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
+  least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
+  \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as
+  many levels as values, in data with at least 20 rows, except identifier-like columns. No call, as
+  \code{plot_bar} drops such columns.}
+  \item{rare_levels (categories, score 0.35)}{Discrete columns, except identifier-like ones, whose levels under 1\%
+  of rows hold at least 5\% of rows or number at least 10; the statement suggests \code{group_category}. Call:
+  \code{plot_bar}, left out for more than 50 levels.}
 }
 }
 

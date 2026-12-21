@@ -7,13 +7,34 @@
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
+#'   \item{missing_heavy: least share of a column missing.}
+#'   \item{missing_together: least Jaccard index of two columns' missing rows, and least share missing of each.}
+#'   \item{skewed, skewed_unique: least absolute skewness, and least distinct values.}
+#'   \item{heavy_tails: least excess kurtosis.}
+#'   \item{outliers: least share of values beyond 3 IQR from the quartiles.}
+#'   \item{many_zeros: least share of zeros.}
+#'   \item{dominant_level: least share of the most common level.}
+#'   \item{rare_share, rare_levels: least share of rows in rare levels (under 1\% each), and least number of rare levels.}
+#'   \item{bar_maxcat: most levels \code{plot_bar} draws (its default \code{maxcat}); calls are left out beyond it.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
 	per_rule = 5L,
 	duplicate_share = 0.05,
 	text_share = 0.95,
-	id_min_rows = 20L
+	id_min_rows = 20L,
+	missing_heavy = 0.2,
+	missing_together = 0.9,
+	missing_together_share = 0.05,
+	skewed = 1,
+	skewed_unique = 10L,
+	heavy_tails = 7,
+	outliers = 0.01,
+	many_zeros = 0.5,
+	dominant_level = 0.9,
+	rare_share = 0.05,
+	rare_levels = 10L,
+	bar_maxcat = 50L
 )
 
 #' Date formats \code{text_date} reads
@@ -211,7 +232,18 @@
 	list(id = "duplicate_rows", section = "overview", fun = ".rule_duplicate_rows", summary = NA_character_),
 	list(id = "text_number", section = "structure", fun = ".rule_text_number", summary = "text holding numbers"),
 	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
-	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers")
+	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers"),
+	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
+	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "pairs missing together"),
+	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
+	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),
+	list(id = "outliers", section = "distribution", fun = ".rule_outliers", summary = "with outliers"),
+	list(id = "many_zeros", section = "distribution", fun = ".rule_many_zeros", summary = "mostly zeros"),
+	list(id = "date_range", section = "distribution", fun = ".rule_date_range", summary = "date ranges"),
+	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
+	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
+	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
+	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels")
 )
 
 #' Full numbers of each section
@@ -225,5 +257,8 @@
 		intro$duplicate_rows <- .agent_duplicates(ctx)
 		intro
 	},
-	structure = function(ctx) as.data.frame(.agent_structure(ctx))
+	structure = function(ctx) as.data.frame(.agent_structure(ctx)),
+	missing = function(ctx) .numbers_missing(ctx),
+	distribution = function(ctx) .numbers_distribution(ctx),
+	categories = function(ctx) .numbers_categories(ctx)
 )
