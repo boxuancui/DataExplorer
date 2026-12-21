@@ -96,9 +96,11 @@ data (20 training points without a season), or it is skipped and listed in the r
 error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the training rows: hour
 of day (steps under a day), weekday or month. Yardsticks: \code{last_value} (the last training value),
 \code{seasonal_repeat} (the last season's value at the same hour, weekday or month; none without a season) and the
-trend + season linear model, whose terms are numeric time in days and a factor for each detected season with 2
-levels in training. Importance is the rise in held-out error when a term is dropped and the model refitted
-(negative rises counting as 0), as shares. The result has \code{type = "forecast"}; \code{metrics} holds
+linear model, whose terms are a factor for each detected season with 2 levels in training and, when validation
+prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model
+with and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the
+rest is too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is dropped and the model refitted
+(negative rises counting as 0), as shares of the chosen model's terms. The result has \code{type = "forecast"}; \code{metrics} holds
 \code{mae_last}, \code{mae_seasonal}, \code{mae_model}, \code{mae_mean}, \code{skill_seasonal} and
 \code{skill_model} (one minus the error over \code{mae_last}), \code{n_train}, \code{n_test}, \code{n_series},
 \code{season} and \code{horizon} (the held-out span in days); \code{model} is the list of fitted models, and

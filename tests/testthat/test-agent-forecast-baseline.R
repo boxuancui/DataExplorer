@@ -64,6 +64,52 @@ test_that("a seasonal series gets an hour-of-day season and a model that beats t
 	expect_identical(f$call[f$rule == "forecast_baseline"], 'DataExplorer::agent_baseline(d, "y", goal = "forecast")')
 })
 
+level_data <- function(level) {
+	set.seed(1)
+	when <- as.POSIXct("2024-01-01", tz = "UTC") + 3600 * (0:(24L * 60L - 1L))
+	day <- (seq_along(when) - 1) / 24
+	hour <- as.POSIXlt(when)$hour
+	data.frame(when = when, y = level(day) + 5 * sin(2 * pi * hour / 24) + stats::rnorm(length(when)))
+}
+
+test_that("the trend is kept when validation on the training part prefers it", {
+	b <- agent_baseline(hourly_data(), "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: trend \\+ hour of day \\(trend kept: validation MAE [0-9.]+ with it vs [0-9.]+ without\\)$")
+	expect_true("trend" %in% b$importance$feature)
+	expect_match(fc_findings(hourly_data())$statement[1], "a trend + hour of day model forecasts", fixed = TRUE)
+})
+
+test_that("a level that turns around late in training leaves the trend out", {
+	d <- level_data(function(day) ifelse(day < 40, 0.5 * day, 20 - 2 * (day - 40)))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: season only \\(trend left out: validation MAE [0-9.]+ with it vs [0-9.]+ without\\)$")
+	expect_identical(b$importance$feature, "hour of day")
+	expect_identical(b$importance$importance, 1)
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "a hour of day model forecasts", fixed = TRUE)
+	expect_false(grepl("trend", f$statement[f$rule == "forecast_baseline"]))
+})
+
+test_that("without a season and without a validated trend the model is level-only", {
+	## Weekly steps: no weekday, no month season
+	set.seed(1)
+	k <- 0:79
+	d <- data.frame(week = as.Date("2023-01-01") + 7 * k, y = ifelse(k < 40, 0.5 * k, 20 - 3 * (k - 40)) + stats::rnorm(80))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: level only")
+	expect_match(fc_findings(d)$statement[1], "a level-only model forecasts", fixed = TRUE)
+	expect_identical(nrow(b$importance), 0L)
+})
+
+test_that("forecast_drivers does not fire when the model does not beat the last value", {
+	d <- level_data(function(day) ifelse(day < 30, day, 30))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_lte(b$metrics$skill_model, 0)
+	f <- fc_findings(d)
+	expect_false("forecast_drivers" %in% f$rule)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "% worse than the last value\\.$")
+})
+
 test_that("a random walk is weak: no season, the model does not beat the last value", {
 	d <- walk_data()
 	b <- agent_baseline(d, "y", goal = "forecast")

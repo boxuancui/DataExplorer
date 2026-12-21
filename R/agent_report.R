@@ -221,13 +221,16 @@
 #'   nothing is fitted and these rules do not run. The season is the strongest the seasonality rule's detector finds
 #'   in the training rows (hour of day, weekday or month). The held-out points are forecast from the training data
 #'   alone by repeating the last value, by repeating the last season (the same hour, weekday or month; absent without a
-#'   season) and by a linear model of the trend and the season (\code{lm}); the statement gives their mean absolute
+#'   season) and by a linear model (\code{lm}) of the season, with the trend when validation prefers it: the last 20\%
+#'   of the training part validates a model with and one without the trend, both fitted on the rest, and the lower
+#'   error wins (the trend is left out when the rest is too short); the recipe records the choice. The statement gives their mean absolute
 #'   errors, weighted by held-out points across series, and the model's skill, one minus its error over the last
 #'   value's error. With \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with
 #'   \code{goal = "forecast"}.}
-#'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Up to 3 terms (the trend, the season terms) each with
-#'   at least 10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted,
-#'   rises below 0 counting as 0, as shares of the total.}
+#'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value: up to 3
+#'   terms of the chosen model (the trend, the season terms) each with at least 10\% of what the model gains: the rise
+#'   in held-out error when the term is dropped and the model refitted, rises below 0 counting as 0, as shares of the
+#'   total (a model of one term gives it 1).}
 #'   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
 #'   behaves close to a random walk at this horizon.}
 #' }

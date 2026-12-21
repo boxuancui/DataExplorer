@@ -57,17 +57,17 @@
 	t0 <- s$t[1L]
 	feats <- data.frame(t = s$t - t0)
 	for (p in seasons) feats[[p]] <- factor(.season_index(s$x, p))
-	## A season term needs 2 levels in training
-	terms <- c("trend", seasons[vapply(seasons, function(p) nlevels(droplevels(feats[[p]][train])) >= 2L, TRUE)])
-	fit_mae <- function(used) {
+	fit_mae <- function(used, tr, te) {
+		## A season term needs 2 levels in the rows it is fitted on
 		keep <- setdiff(used, "trend")
+		keep <- keep[vapply(keep, function(p) nlevels(droplevels(feats[[p]][tr])) >= 2L, TRUE)]
 		rhs <- c(if ("trend" %in% used) "t", keep)
 		if (!length(rhs)) rhs <- "1"
-		d <- feats[train, , drop = FALSE]
+		d <- feats[tr, , drop = FALSE]
 		for (p in keep) d[[p]] <- droplevels(d[[p]])
-		d$y <- s$y[train]
+		d$y <- s$y[tr]
 		model <- stats::lm(stats::as.formula(paste("y ~", paste(rhs, collapse = " + "))), data = d)
-		new <- feats[test, , drop = FALSE]
+		new <- feats[te, , drop = FALSE]
 		for (p in keep) {
 			lv <- levels(d[[p]])
 			f <- factor(as.character(new[[p]]), levels = lv)
@@ -75,9 +75,28 @@
 			new[[p]] <- f
 		}
 		pred <- suppressWarnings(stats::predict(model, newdata = new))
-		list(model = model, mae = mean(abs(s$y[test] - pred)))
+		list(model = model, mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
 	}
-	full <- fit_mae(terms)
+	## The form is chosen on the training part alone: its last 20% validates a model with and one without the trend,
+	## both fitted on the rest; too short a rest and the trend is left out
+	th <- .agent_thresholds
+	n_val <- as.integer(round(th$forecast_holdout * length(train)))
+	inner <- train[seq_len(length(train) - n_val)]
+	validation <- setdiff(train, inner)
+	long_enough <- if (is.na(season)) {
+		length(inner) >= th$forecast_min_train
+	} else {
+		diff(range(s$t[inner])) >= th$forecast_train_seasons * .forecast_season_info$days[match(season, .forecast_season_info$period)]
+	}
+	val_trend <- val_level <- NA_real_
+	use_trend <- FALSE
+	if (n_val >= 1L && long_enough) {
+		val_trend <- fit_mae(c("trend", seasons), inner, validation)$mae
+		val_level <- fit_mae(seasons, inner, validation)$mae
+		use_trend <- isTRUE(val_trend < val_level)
+	}
+	full <- fit_mae(c(if (use_trend) "trend", seasons), train, test)
+	terms <- full$terms
 	y_test <- s$y[test]
 	mae <- function(p) mean(abs(y_test - p))
 	seasonal <- NA_real_
@@ -90,10 +109,11 @@
 		pred[is.na(pred)] <- mean(s$y[window])
 		seasonal <- mae(pred)
 	}
-	increase <- vapply(terms, function(term) fit_mae(setdiff(terms, term))$mae - full$mae, 0)
+	increase <- vapply(terms, function(term) fit_mae(setdiff(terms, term), train, test)$mae - full$mae, 0)
 	list(
 		mae_last = mae(rep(s$y[max(train)], length(test))), mae_seasonal = seasonal, mae_model = full$mae,
 		mae_mean = mae(rep(mean(s$y[train]), length(test))), increase = increase, model = full$model,
+		use_trend = use_trend, val_trend = val_trend, val_level = val_level,
 		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
 		train_time = s$t[train], test_time = s$t[test]
 	)
@@ -200,11 +220,12 @@
 	## Importance: the rise in holdout error when a term is dropped, summed over the series (weighted), as shares
 	label_of <- function(term) if (term == "trend") "trend" else .forecast_season_info$label[match(term, .forecast_season_info$period)]
 	all_terms <- unique(unlist(lapply(scored, function(r) names(r$increase))))
-	all_terms <- c("trend", intersect(.forecast_season_info$period, all_terms))
+	all_terms <- c(if ("trend" %in% all_terms) "trend", intersect(.forecast_season_info$period, all_terms))
 	rise <- vapply(all_terms, function(term) {
 		sum(vapply(scored, function(r) if (term %in% names(r$increase)) max(r$increase[[term]], 0) else 0, 0) * w) / sum(w)
 	}, 0)
-	share <- if (sum(rise) > 0) rise / sum(rise) else rise
+	## A model of a single term gives that term all the gain
+	share <- if (length(rise) == 1L) 1 else if (sum(rise) > 0) rise / sum(rise) else rise
 	importance <- data.frame(feature = vapply(all_terms, label_of, ""), importance = unname(share), stringsAsFactors = FALSE)
 	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
 	rownames(importance) <- NULL
@@ -220,8 +241,29 @@
 	recipe <- rbind(recipe, data.frame(
 		column = y, stringsAsFactors = FALSE,
 		action = paste0("holdout: the last ", .pct(th$forecast_holdout), " of the time span of each series; the rest trains")
-	), data.frame(column = "trend", action = "numeric time in days", stringsAsFactors = FALSE))
-	for (p in intersect(.forecast_season_info$period, all_terms)) {
+	))
+	## The chosen form, from the validation on the training part
+	used_trend <- vapply(scored, function(r) r$use_trend, TRUE)
+	checked <- vapply(scored, function(r) !is.na(r$val_trend), TRUE)
+	season_terms <- intersect(.forecast_season_info$period, all_terms)
+	without <- if (length(season_terms)) "season only" else "level only"
+	val <- if (any(checked)) {
+		paste0("validation MAE ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_trend, 0), w[checked])),
+		       " with it vs ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_level, 0), w[checked])),
+		       " without")
+	} else {
+		"the training part is too short to validate it"
+	}
+	choice <- if (all(used_trend)) {
+		paste0("model: ", paste(c("trend", vapply(season_terms, label_of, "")), collapse = " + "), " (trend kept: ", val, ")")
+	} else if (!any(used_trend)) {
+		paste0("model: ", without, " (trend left out: ", val, ")")
+	} else {
+		paste0("model: trend kept in ", sum(used_trend), " of ", length(scored), " series (", val, ")")
+	}
+	recipe <- rbind(recipe, data.frame(column = "model", action = choice, stringsAsFactors = FALSE))
+	if (any(used_trend)) recipe <- rbind(recipe, data.frame(column = "trend", action = "numeric time in days", stringsAsFactors = FALSE))
+	for (p in season_terms) {
 		recipe <- rbind(recipe, data.frame(
 			column = label_of(p), action = "season term: a factor with a level for each one in training", stringsAsFactors = FALSE
 		))
@@ -319,12 +361,13 @@
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
 	y <- ctx$response
-	terms <- paste(c("trend", b$features[b$features != "trend"]), collapse = " + ")
+	terms <- if (length(b$features)) paste(b$features, collapse = " + ") else NA_character_
+	form <- if (is.na(terms)) "a level-only" else paste0("a ", terms)
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(
 		"Over the last 20% of the time span (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
-		"), a ", terms, " model forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
+		"), ", form, " model forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
 		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
 		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value.")
@@ -337,7 +380,8 @@
 
 .rule_forecast_drivers <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
-	if (is.null(b)) return(.no_findings())
+	## With no gain over the last value there is nothing to attribute
+	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0)) return(.no_findings())
 	t <- utils::head(b$importance, 3L)
 	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
 	.per_row(t, function(i) {
