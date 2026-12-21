@@ -1,7 +1,8 @@
 Package: DataExplorer
 Title: Agentic and Automated Exploratory Data Analysis
 Version: 0.10.0.9000
-Authors@R: person("Boxuan", "Cui", email = "boxuancui@gmail.com", role = c("aut", "cre"))
+Authors@R: person("Boxuan", "Cui", email = "boxuancui@gmail.com", role = c("aut", "cre"),
+    comment = c(ORCID = "0009-0009-8683-2468"))
 Description: Automates exploratory data analysis so that anyone can go from raw data to clear
     insights quickly. Hand a dataset to an AI assistant and get back prioritized findings about its
     quality, structure and relationships, with concrete next steps for whatever you want to learn

@@ -19,3 +19,4 @@
 ^skills$
 ^\.claude-plugin$
 ^vignettes/articles$
+^CITATION\.cff$
