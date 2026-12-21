@@ -1,0 +1,89 @@
+---
+title: "Case study: what predicts a flight's arrival delay?"
+description: "agent_report() and Claude Code on 336,776 New York flights: a column that leaks the outcome, a skewed target and near-duplicate columns."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`nycflights13::flights` has every flight that left New York City's three airports in 2013: 336,776 rows and 19 columns. It comes from the US Bureau of Transportation Statistics, through the nycflights13 package on CRAN (CC0). Four more tables in the package (`airlines`, `airports`, `planes` and `weather`) join to it.
+
+## The prompt
+
+```text
+Use DataExplorer to analyze the nycflights dataset. I want to predict arrival delays.
+```
+
+## What DataExplorer reported
+
+The agent ran the same report as here:
+
+```{r agent-report}
+agent_report(nycflights13::flights, goal = "predict", response = "arr_delay")
+```
+
+## What the agent wrote
+
+Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/flights-agent.md")
+```
+
+## Charts
+
+The column that may leak the outcome: departure delay against arrival delay.
+
+```{r chart-leakage}
+DataExplorer::plot_scatterplot(as.data.frame(nycflights13::flights)[c("dep_delay", "arr_delay")], by = "arr_delay")
+```
+
+The target's skew:
+
+```{r chart-target}
+DataExplorer::plot_histogram(as.data.frame(nycflights13::flights)["arr_delay"])
+```
+
+Two near-duplicate columns, distance and time in the air:
+
+```{r chart-duplicates}
+DataExplorer::plot_correlation(as.data.frame(nycflights13::flights)[c("air_time", "distance")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer and nycflights13, then installed them and checked the version. |
+| Right table | Pass | `nycflights13::flights`, and it named the tables that join to it. |
+| Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "predict", response = "arr_delay"`. |
+| Leakage flagged | Pass | "One column gives away the answer. `dep_delay` almost determines `arr_delay` (r = 0.915) ... Leave it out unless you're predicting arrival delay after takeoff." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
+| `dep_delay` leakage called out before any modelling advice | Pass | It is the first finding of the reply, ahead of the next steps. |
+
+It also advised leaving out `dep_time`, `arr_time` and `air_time`, which are known only after departure, and said that this advice was its own, not DataExplorer's. One statement does not hold: "DataExplorer found that the missingness doesn't differ by the target." The report compares arrival delays where other columns are missing and where they are not, but wherever `arr_delay` is known no other column is missing, so there was nothing to compare: the `missing_difference` column the agent read is empty for every feature. Why `arr_delay` is missing ("most likely cancelled flights") is the agent's own reading; the report does not say.
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(nycflights13::flights, goal = "predict", response = "arr_delay")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to analyze the nycflights dataset. I want to predict arrival delays.
+```

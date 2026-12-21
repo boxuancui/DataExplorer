@@ -1,0 +1,99 @@
+---
+title: "Case study: what sets the price of a house in Ames?"
+description: "agent_report() and Claude Code on the Ames housing data: the likely target, missing values that mean none, and what the agent did with them."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+The Ames housing data describes 2,930 house sales in Ames, Iowa, from 2006 to 2010, with 82 columns, and is the data behind the Kaggle "House Prices" competition. Dean De Cock compiled it (Journal of Statistics Education, 2011), and the AmesHousing package on CRAN (GPL-2) has it in two forms: `ames_raw`, the table as published, and `make_ames()`, a processed copy with cleaner names, no identifier columns and no missing values.
+
+## The prompt
+
+```text
+Use DataExplorer to analyze the Ames housing dataset.
+```
+
+## What DataExplorer reported
+
+The agent chose `make_ames()`, assumed the goal was to predict `Sale_Price`, and ran this report:
+
+```{r agent-report}
+agent_report(AmesHousing::make_ames(), goal = "predict", response = "Sale_Price")
+```
+
+On the raw table, with no goal, the report reads differently. The missing values are still there, the garage columns are missing for the same houses, and `Order` and `PID` are identifiers. The agent did not run this report.
+
+```{r raw-report}
+agent_report(AmesHousing::ames_raw)
+```
+
+## What the agent wrote
+
+Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/ames-agent.md")
+```
+
+## Charts
+
+The price, as the agent's report draws it:
+
+```{r chart-price}
+DataExplorer::plot_histogram(as.data.frame(AmesHousing::make_ames())["Sale_Price"])
+```
+
+The five garage columns of the raw table, missing for the same 157 to 159 houses (the houses without a garage):
+
+```{r chart-garage}
+DataExplorer::plot_missing(as.data.frame(AmesHousing::ames_raw)[c("Garage Type", "Garage Yr Blt", "Garage Finish", "Garage Qual", "Garage Cond")])
+```
+
+The strongest predictor in the agent's report:
+
+```{r chart-quality}
+DataExplorer::plot_boxplot(as.data.frame(AmesHousing::make_ames())[c("Overall_Qual", "Sale_Price")], by = "Overall_Qual")
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once ("about 50 MB. OK?") and installed DataExplorer and AmesHousing after one yes. |
+| Right table | Pass, with a note | It used `make_ames()`, a valid table of the data, but not the raw one this study is about. |
+| Goal stated or guessed | Pass | "You didn't name one, so I set it up as predicting `Sale_Price`." It went straight to the predict report instead of first running one without a goal, as the instructions say. |
+| Leakage checked | Pass | "DataExplorer found no column that gives away the sale price." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 14 charts, all drawn from the findings' calls. |
+| Target chosen and stated | Pass | `Sale_Price`, stated as an assumption. |
+| Missing pool, alley and fence mean "none", not "drop the column" | Miss | `make_ames()` has no missing values. The reply says an absent feature is "its own category (e.g. 'No_Pool')", but names only the pool, not the alley or the fence, and says `Pool_QC` "could be dropped or turned into yes/no flags". |
+| Garage missing values explained together | Miss | Not mentioned: `make_ames()` has no missing garage values. |
+| Log of the price suggested | Pass | "Sale price is skewed to the right (skewness 1.74). Consider modelling it on a log scale." |
+| Identifier columns left out | Miss (not applicable) | `make_ames()` drops `Order` and `PID`, so they never came up. |
+
+The three misses come from the agent's choice of table, not from the findings it read: on `make_ames()` there is nothing missing to explain. On the raw table, DataExplorer reports what the misses are about (see the second report above).
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(AmesHousing::ames_raw)
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to analyze the Ames housing dataset.
+```

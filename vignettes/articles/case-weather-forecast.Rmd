@@ -1,0 +1,90 @@
+---
+title: "Case study: is New York's hourly weather ready for a temperature forecast?"
+description: "agent_report() and Claude Code on the nycflights13 weather data: uneven hourly steps, three stations in one table and a mostly missing wind gust column."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`nycflights13::weather` has hourly weather readings at New York City's three airports (EWR, JFK and LGA) in 2013: 26,115 rows and 15 columns. It comes from the Iowa Environmental Mesonet's ASOS records, through the nycflights13 package on CRAN (CC0).
+
+## The prompt
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```
+
+## What DataExplorer reported
+
+The agent first ran the report with `goal = "forecast"` and no response, then again with `temp` as the response:
+
+```{r agent-report}
+agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+## What the agent wrote
+
+Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/weather-agent.md")
+```
+
+## Charts
+
+The time column: three readings an hour, one per airport, with gaps.
+
+```{r chart-time}
+DataExplorer::plot_histogram(as.data.frame(nycflights13::weather)["time_hour"])
+```
+
+The wind gust column, mostly missing:
+
+```{r chart-gust}
+DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
+```
+
+Dew point against temperature:
+
+```{r chart-dewpoint}
+DataExplorer::plot_scatterplot(as.data.frame(nycflights13::weather)[c("dewp", "temp")], by = "temp")
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer and nycflights13. |
+| Right table | Pass | `nycflights13::weather`. |
+| Goal stated or guessed | Pass, with a note | The user stated it. The agent's first run left out the response the user named, `temp`; it added it in the second. |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that "at forecast time dew point is just as unknown as temperature, so use it lagged". |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
+| Gaps in the hourly time noticed before forecasting | Pass | "there are 5 gaps longer than twice the usual step, the longest 0.25 days. Fill them or aggregate before fitting". |
+| The three stations noticed before forecasting | Pass | "26115 rows but only 8714 unique timestamps, so the table holds three series stacked together, one for each `origin` airport." It worked this out from the numbers: no finding says it. |
+
+It also reported a gap in DataExplorer's results: "DataExplorer reported no trend or seasonality for `temp`". That is what the report shows, and the agent was right not to explain it away. DataExplorer compares months only with at least 24 months of data, and this table covers one year; temperature hardly differs by day of the week; and the trend check looks for a steady rise or fall, while temperature rises to summer and falls again. DataExplorer does not look for a daily cycle.
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```

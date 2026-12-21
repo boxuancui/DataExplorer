@@ -24,6 +24,7 @@ Suggests:
     knitr,
     jsonlite,
     nycflights13,
+    AmesHousing,
     plotly,
     vdiffr,
     bit64,
