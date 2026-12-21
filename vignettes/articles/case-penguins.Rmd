@@ -27,17 +27,15 @@ Use DataExplorer to find natural groups in the raw Palmer penguins data.
 
 ## What DataExplorer reported
 
-The agent's first report, on the whole table:
+The agent ran the report on the whole table:
 
 ```{r agent-report}
 agent_report(datasets::penguins_raw, goal = "cluster")
 ```
 
-It then ran the report again on the six measurement columns only:
+### Cluster structure
 
-```{r agent-report-measurements}
-agent_report(datasets::penguins_raw[c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")], goal = "cluster")
-```
+With the goal `cluster`, the report also checks whether the data has cluster structure at all: it scales the numeric columns, runs k-means for k from 2 to 6 and gives the best k with its mean silhouette. Here the best split is k = 3 with a mean silhouette of 0.406, which the finding calls "weak". Its call is a `stats::kmeans` on the scaled columns with that k; it includes `Sample Number`, a numeric row identifier, because the call does not leave it out.
 
 ## What the agent wrote
 
@@ -55,26 +53,29 @@ The `Comments` column, which leaves 34 complete rows in the whole table:
 DataExplorer::plot_missing(as.data.frame(datasets::penguins_raw)["Comments"])
 ```
 
-The principal components of the six measurements, which the agent proposed clustering on:
+Flipper length and body mass, which are strongly correlated:
 
-```{r chart-pca}
-DataExplorer::plot_prcomp(stats::na.omit(datasets::penguins_raw[c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")]))
+```{r chart-correlation}
+DataExplorer::plot_correlation(as.data.frame(datasets::penguins_raw)[c("Flipper Length (mm)", "Body Mass (g)")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))
 ```
 
 ## How it did
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once to install DataExplorer, and saw that the data comes with R. |
-| Right table | Pass | `datasets::penguins_raw`, the raw table the user asked for. |
+| Asked once before installing | Pass | It asked once to install DataExplorer and palmerpenguins, then installed them. |
+| Right table | Pass | The raw table, `palmerpenguins::penguins_raw` (the same data as `datasets::penguins_raw`), as the user asked: "I profiled the raw one because cleaning hides these problems." |
 | Goal stated or guessed | Pass | "Find natural groups" became `goal = "cluster"`. |
-| Leakage flagged | Not applicable | There is no response. It kept `Species`, `Island` and `Sex` out of the clustering, to "use them afterwards to label the groups". |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 5 charts, all drawn from the findings' calls. |
-| Scale differences handled before clustering | Pass | "Body mass has 1450 times the spread of δ15N, so without scaling it would decide the groups on its own", and "standardise the six measurements". |
-| Identifier columns handled before clustering | Pass | "`Individual ID` has 190 different values, so it's an identifier." Keeping only the measurements also leaves out `Sample Number`, which it did not name. |
-| Free-text `Comments` handled before clustering | Pass, with a note | "`Comments` is 84.3% missing, so only 34 of the 344 rows are complete." It treated the column as a missing-value problem and left it out; it did not say it is free text, and DataExplorer has no finding that says so either. |
+| Leakage flagged | Not applicable | There is no response. |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 5 charts, all drawn from the findings' calls. The k-means and scaling findings have no chart, as it says. |
+| Scale differences handled before clustering | Pass | "The columns need scaling first. Body Mass varies 1450 times as much as Delta 15 N." |
+| Identifier columns handled before clustering | Pass | "Sample Number, which is just a row ID", and a next step that drops "Sample Number, Individual ID, Comments, Region and Stage". |
+| Free-text `Comments` handled before clustering | Pass, with a note | "Comments is 84.3% missing" and it drops it. It treated the column as a missing-value problem; it did not say it is free text, and DataExplorer has no finding that says so either. |
+| Reports the cluster structure: the best k and its silhouette | Pass | "The best k-means split is 3 groups, with a mean silhouette of 0.406 ... k = 2 scores 0.403, almost the same." |
 
-It also read the first report's principal components correctly as weak evidence ("With only 34 rows and the IDs counted as data, this result doesn't mean much") and said plainly that it ran no clustering, so it could not say how many groups there are. Choosing the six measurement columns was its own decision, and it said so. The row it passed on as duplicating another ("One row duplicates another on these six columns") is one of two penguins, rows 4 and 272, with no measurement at all: their six values are all missing, so they are equal.
+The agent said so plainly: "the raw data does split into groups, but only weakly". It then ran the finding's own `stats::kmeans` call, reported the group sizes and found that two of the groups differ a lot on `Sample Number`. It drew that conclusion itself, and advised dropping the identifier and clustering again.
+
+It also read the principal components as resting on only 34 of the 344 rows (the rows without a missing value), and its summary of what drives them is its own.
 
 ## Reproduce it
 

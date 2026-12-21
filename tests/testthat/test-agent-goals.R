@@ -258,7 +258,8 @@ test_that("scale_spread fires when standard deviations differ 100-fold", {
 	expect_equal(f$score, 0.7 * 1.5)
 	expect_equal(f$evidence[[1]]$ratio, stats::sd(d$b) / stats::sd(d$a))
 	expect_match(f$statement, "scale")
-	expect_identical(r$findings$rule[1], "scale_spread")
+	## It ties with cluster_tendency on rank, and the column order breaks the tie
+	expect_true("scale_spread" %in% r$findings$rule[1:2])
 	expect_identical(nrow(goal_findings(data.frame(a = rnorm(50), b = rnorm(50, sd = 10)), "scale_spread", goal = "cluster")), 0L)
 	expect_false("scale_spread" %in% agent_report(d)$findings$rule)
 })

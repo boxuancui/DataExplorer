@@ -142,6 +142,7 @@ reference:
   contents:
   - '`agent_report`'
   - '`agent_section`'
+  - '`agent_baseline`'
   - '`agent_tools`'
   - '`agent_skill`'
 

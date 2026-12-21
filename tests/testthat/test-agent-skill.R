@@ -63,6 +63,8 @@ test_that("the chart snippet in the instructions saves every finding's chart", {
 	report <- agent_report(df, response = "Ozone")
 	lines <- format(report)
 	calls <- sub("^\\s*Call: ", "", grep("^\\s*Call: ", lines, value = TRUE))
+	## The baseline's and the cluster tendency's calls draw no chart
+	calls <- grep("^DataExplorer::plot_", calls, value = TRUE)
 	expect_gt(length(calls), 3L)
 	dir <- withr::local_tempdir()
 	for (i in seq_along(calls)) {

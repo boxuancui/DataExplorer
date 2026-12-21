@@ -33,6 +33,16 @@ The agent ran the same report as here:
 agent_report(nycflights13::flights, goal = "predict", response = "arr_delay")
 ```
 
+### The baseline model
+
+With a response, the report also fits a plain baseline model on automatically cleaned columns and scores it on held-out rows. Here a linear regression explains R² = 0.85 of the arrival delay (RMSE 17.5, against 45.1 for guessing the average), and the top of its importance table is the leakage warning in numbers:
+
+```{r baseline-importance}
+head(agent_baseline(nycflights13::flights, "arr_delay")$importance, 5)
+```
+
+`dep_delay` carries 96.8% of the importance, which is the report's `baseline_dominant` finding: check that it is known at prediction time. The recipe in `agent_section(report, "baseline")` shows what the baseline dropped before fitting: `year` (constant), `tailnum` (every level rare) and the near-duplicates `hour`, `air_time` and `sched_dep_time`, each named with the column it was kept for and the correlation. The report's note says the split is random, and that a split by date is more honest when rows are ordered in time.
+
 ## What the agent wrote
 
 Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
@@ -65,14 +75,15 @@ DataExplorer::plot_correlation(as.data.frame(nycflights13::flights)[c("air_time"
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once to install DataExplorer and nycflights13, then installed them and checked the version. |
-| Right table | Pass | `nycflights13::flights`, and it named the tables that join to it. |
-| Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "predict", response = "arr_delay"`. |
-| Leakage flagged | Pass | "One column gives away the answer. `dep_delay` almost determines `arr_delay` (r = 0.915) ... Leave it out unless you're predicting arrival delay after takeoff." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
-| `dep_delay` leakage called out before any modelling advice | Pass | It is the first finding of the reply, ahead of the next steps. |
+| Asked once before installing | Pass | It asked once to install DataExplorer and nycflights13, then installed them. |
+| Right table | Pass | `nycflights13::flights`, and it named the tables to join. |
+| Goal stated or guessed | Pass | The user stated it; the agent used `arr_delay` as the target. |
+| Leakage flagged | Pass | "`dep_delay` gives the answer away. It correlates with `arr_delay` at 0.915 and carries 96.8% of the baseline model's importance." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 6 charts, all drawn from the findings' calls. |
+| `dep_delay` leakage called out before any modelling advice | Pass | It is the first of the main findings, ahead of the next steps. |
+| Reports the baseline's metric and its top feature | Pass | "It scores R² = 0.85, with an error (RMSE) of 17.5 against 45.1 for just guessing the average", and the top feature is `dep_delay` (96.8%). |
 
-It also advised leaving out `dep_time`, `arr_time` and `air_time`, which are known only after departure, and said that this advice was its own, not DataExplorer's. One statement does not hold: "DataExplorer found that the missingness doesn't differ by the target." The report compares arrival delays where other columns are missing and where they are not, but wherever `arr_delay` is known no other column is missing, so there was nothing to compare: the `missing_difference` column the agent read is empty for every feature. Why `arr_delay` is missing ("most likely cancelled flights") is the agent's own reading; the report does not say.
+The agent quoted the 96.8% and took the note on the split: "a split by date would be a fairer test". Some of its statements are its own. Leaving out `dep_time`, `arr_time` and `air_time` is its reading ("DataExplorer only flagged `dep_delay`; I added the other three based on what the columns mean"), and so is "Flights later in the day tend to arrive later".
 
 ## Reproduce it
 

@@ -1,0 +1,884 @@
+#' Baseline model
+#'
+#' Fit a plain model on automatically cleaned features and say how well it predicts \code{response} on held-out
+#' rows: a yardstick for what the features carry, before any modelling. A numeric response gets a linear regression,
+#' a binary one a logistic regression, and one with 3 to 10 classes one-vs-rest logistic regressions. Only base R's
+#' \code{stats} is used. \code{agent_report} gives the same baseline, for the predict goal.
+#'
+#' The data is cleaned in this order, with every statistic learned on the training rows only:
+#' \itemize{
+#'   \item{Rows whose response is missing are dropped. Columns that are identifier-like (a different value in every
+#'   row), constant or all missing are dropped.}
+#'   \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part;
+#'   a part with one value is left out.}
+#'   \item{Numeric columns: one whose most common value (missing values counted as the median) covers 99\% of the
+#'   rows is dropped as near-constant. Missing values are replaced by the median, with a \code{<column>_missing} 0/1
+#'   flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
+#'   absolute value; the column is then standardised.}
+#'   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
+#'   flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other";
+#'   a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
+#'   as near-constant.}
+#'   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
+#'   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
+#'   decreasing correlation, and the recipe names the one kept. A model column (a level's dummy, a missing flag) whose
+#'   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
+#'   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
+#'   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
+#' }
+#' Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
+#' 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
+#' that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
+#'
+#' Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
+#' and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
+#' its share of the total rise, columns whose loss fell counting as 0.
+#' @param data input data, as \link{create_report} takes it.
+#' @param response name (or position) of the response column.
+#' @param seed an integer seed for the sample, the split and the shuffles.
+#' @param max_rows most rows to use; more are sampled.
+#' @return an object of class \code{de_agent_baseline}, a list with
+#' \itemize{
+#'   \item{type: "regression", "binary" or "multiclass".}
+#'   \item{model: the fitted \code{lm} or \code{glm}; for "multiclass" a list of \code{glm}s, one per class.}
+#'   \item{metrics: a one-row data.frame, on the test rows. Regression: \code{r2}, \code{rmse}, and \code{rmse_mean}
+#'   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
+#'   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
+#'   \code{accuracy_majority}. All have \code{n_train} and \code{n_test}.}
+#'   \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
+#'   are shares and sum to 1.}
+#'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
+#'   \item{rows_dropped: rows without a response.}
+#'   \item{seed, split: the seed, and "random 80/20".}
+#'   \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
+#'   to clean each of them (for the model's use, on the training rows); the less frequent
+#'   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
+#'   \code{NULL}; and whether the data has a date column.}
+#' }
+#' @export
+#' @seealso \link{agent_report}, whose predict goal reports the baseline.
+#' @examples
+#' agent_baseline(mtcars, "mpg")
+agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5) {
+	.check_count(max_rows, "max_rows")
+	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
+	dt <- .plottable(.as_dt(data)$dt)
+	if (is.null(response)) stop("`response` must be one column name.", call. = FALSE)
+	response <- .check_column(dt, response, "response")
+	.baseline_run(dt, response, as.integer(seed), max_rows)
+}
+
+## Cleaning
+
+#' Is a column identifier-like?
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @return a logical vector, one element per column: text, factor, logical or integer columns with a different
+#' value in every row, in data with at least \code{.agent_thresholds$id_min_rows} rows.
+#' @noRd
+.id_like <- function(dt, meta) {
+	is_integer <- vapply(dt, is.integer, TRUE)
+	(meta$kind == "discrete" | (meta$kind == "continuous" & is_integer)) & meta$n_unique %in% nrow(dt) &
+		nrow(dt) >= .agent_thresholds$id_min_rows
+}
+
+#' Is a column a date or a date-time?
+#' @noRd
+.is_date <- function(x) inherits(x, "Date") || inherits(x, "POSIXt")
+
+#' Skewness (g1) of the values
+#' @noRd
+.skew <- function(x) {
+	m2 <- mean((x - mean(x))^2)
+	if (!is.finite(m2) || m2 <= 0) return(0)
+	mean((x - mean(x))^3) / m2^1.5
+}
+
+#' Order the levels of a categorical column
+#' @param x a character vector.
+#' @return the distinct non-missing values, most frequent first, ties by name.
+#' @noRd
+.levels_by_count <- function(x) {
+	tab <- table(x[!is.na(x)])
+	names(tab)[order(-as.integer(tab), names(tab), method = "radix")]
+}
+
+#' Learn the cleaning of the features
+#'
+#' The statistics every cleaning step needs, from the training rows only.
+#' @param train the training rows, a data.table.
+#' @param features the columns to clean (not the response).
+#' @param meta output of \code{.col_meta(train)}.
+#' @return a list with \code{specs}, a named list with each kept column's recipe (see \code{.baseline_encode}), and
+#' \code{recipe}, the data.frame of \code{column} and \code{action}.
+#' @noRd
+.baseline_learn <- function(train, features, meta) {
+	max_levels <- .agent_thresholds$baseline_levels
+	id_like <- stats::setNames(.id_like(train, meta), meta$name)
+	actions <- list()
+	act <- function(column, action) actions[[length(actions) + 1L]] <<- data.frame(column = column, action = action)
+	specs <- list()
+	for (f in features) {
+		x <- train[[f]]
+		i <- match(f, meta$name)
+		if (meta$kind[i] == "all_missing") {
+			act(f, "dropped: all missing")
+			next
+		}
+		if (id_like[[f]]) {
+			act(f, "dropped: id-like")
+			next
+		}
+		if (meta$constant[i] %in% TRUE) {
+			act(f, "dropped: constant")
+			next
+		}
+		flag <- any(is.na(x))
+		if (.is_date(x)) {
+			parts <- .date_parts(x)
+			spec <- list(type = "date", flag = flag, parts = list(
+				year = .learn_numeric(parts$year, FALSE),
+				month = .learn_categorical(parts$month, Inf),
+				weekday = .learn_categorical(parts$weekday, Inf)
+			))
+			if (!is.null(parts$hour)) spec$parts$hour <- .learn_numeric(parts$hour, FALSE)
+			## A part with a single value (such as the year of a single year of data) says nothing
+			varies <- vapply(names(spec$parts), function(p) {
+				v <- parts[[p]]
+				length(unique(v[!is.na(v)])) > 1L
+			}, TRUE)
+			spec$parts <- spec$parts[varies]
+			act(f, paste0("date split into year, month, weekday", if (!is.null(parts$hour)) ", hour" else ""))
+			if (!length(spec$parts)) {
+				act(f, "dropped: constant")
+				next
+			}
+		} else if (is.numeric(x)) {
+			x <- as.numeric(x)
+			x[!is.finite(x)] <- NA_real_
+			flag <- any(is.na(x))
+			## The most common value, with missing values counted as the median that replaces them
+			z <- ifelse(is.na(x), stats::median(x, na.rm = TRUE), x)
+			if (max(tabulate(match(z, unique(z)))) / length(z) >= .agent_thresholds$baseline_near_constant) {
+				act(f, "dropped: near-constant")
+				next
+			}
+			spec <- .learn_numeric(x, TRUE)
+			spec$flag <- flag
+			if (flag) act(f, "imputed median + missing flag")
+			if (spec$log) act(f, "log1p")
+		} else {
+			x <- as.character(x)
+			spec <- .learn_categorical(x, max_levels, .agent_thresholds$baseline_rare_share)
+			if (spec$n_kept == 0L) {
+				act(f, "dropped: all levels rare")
+				next
+			}
+			if (length(spec$levels) < 2L) {
+				act(f, "dropped: near-constant")
+				next
+			}
+			spec$flag <- flag
+			if (flag) act(f, "imputed mode + missing flag")
+			if (spec$lumped) {
+				act(f, paste0("rare levels lumped (top ", max_levels, " and >= ", .pct(.agent_thresholds$baseline_rare_share), " kept)"))
+			}
+		}
+		specs[[f]] <- spec
+	}
+	recipe <- if (length(actions)) do.call(rbind, actions) else data.frame(column = character(), action = character())
+	list(specs = specs, recipe = recipe)
+}
+
+#' Share missing flags between columns missing in the same rows
+#'
+#' Such columns would give identical flags: the first column still in the model keeps its flag for the group, the
+#' others' recipe rows say so. Run after the near-duplicates are dropped, so the flag stays with a column that is
+#' in the model.
+#' @param specs the cleaning of each feature.
+#' @param recipe the recipe so far.
+#' @param train the training rows.
+#' @return a list with \code{specs} and \code{recipe}.
+#' @noRd
+.share_missing_flags <- function(specs, recipe, train) {
+	flagged <- names(specs)[vapply(specs, function(sp) isTRUE(sp$flag), TRUE)]
+	if (length(flagged) < 2L) return(list(specs = specs, recipe = recipe))
+	key <- vapply(flagged, function(f) {
+		x <- train[[f]]
+		miss <- if (is.numeric(x)) is.na(x) | !is.finite(x) else is.na(x)
+		paste(which(miss), collapse = ",")
+	}, "")
+	for (k in unique(key)) {
+		members <- flagged[key == k]
+		for (m in members[-1L]) {
+			specs[[m]]$flag <- FALSE
+			idx <- recipe$column == m & grepl(" \\+ missing flag$", recipe$action)
+			recipe$action[idx] <- sub(" \\+ missing flag$", paste0(" (missing flag shared with ", members[1L], ")"), recipe$action[idx])
+		}
+	}
+	list(specs = specs, recipe = recipe)
+}
+
+#' Year, month, weekday and hour of dates
+#' @param x a Date or POSIXt vector.
+#' @param hour give the hour? \code{NULL} gives it when a date-time has a time part.
+#' @return a list with \code{year} (numeric), \code{month} and \code{weekday} (character), and \code{hour} (numeric)
+#' when a date-time has a time part.
+#' @noRd
+.date_parts <- function(x, hour = NULL) {
+	out <- list(
+		year = as.numeric(format(x, "%Y")), month = format(x, "%m"), weekday = format(x, "%u")
+	)
+	if (is.null(hour)) hour <- inherits(x, "POSIXt") && any(format(x[!is.na(x)], "%H%M%S") != "000000")
+	if (hour) out$hour <- as.numeric(format(x, "%H"))
+	out
+}
+
+#' Learn how to clean a numeric column
+#' @param x numeric, with non-finite values already missing.
+#' @param log may \code{log1p} be applied?
+#' @return a list: \code{median}, \code{log}, \code{center} and \code{scale} (of the transformed, imputed values).
+#' @noRd
+.learn_numeric <- function(x, log) {
+	x <- as.numeric(x)
+	med <- stats::median(x, na.rm = TRUE)
+	v <- x[!is.na(x)]
+	log <- log && length(v) > 0L && min(v) >= 0 && abs(.skew(v)) >= .agent_thresholds$skewed
+	z <- ifelse(is.na(x), med, x)
+	if (log) z <- log1p(z)
+	sdz <- stats::sd(z)
+	list(type = "numeric", median = med, log = log, center = mean(z), scale = if (is.finite(sdz) && sdz > 0) sdz else 1, flag = FALSE)
+}
+
+#' Learn how to clean a categorical column
+#' @param x a character vector.
+#' @param max_levels most levels kept; the others are lumped into "Other".
+#' @param min_share least share of the training rows (missing ones included) a level needs to be kept.
+#' @return a list: \code{mode}, \code{levels} (the model's levels, most frequent first; "Other" last when lumped)
+#' \code{lumped} and \code{n_kept}, the number of levels kept.
+#' @noRd
+.learn_categorical <- function(x, max_levels, min_share = 0) {
+	lv <- .levels_by_count(x)
+	share <- vapply(lv, function(l) sum(x == l, na.rm = TRUE), 0) / length(x)
+	keep <- seq_along(lv) <= max_levels & share >= min_share
+	lumped <- !all(keep)
+	lv <- if (lumped) c(lv[keep], "Other") else lv
+	list(type = "categorical", mode = lv[1L], levels = lv, lumped = lumped, flag = FALSE, n_kept = sum(keep))
+}
+
+#' Apply the cleaning to rows
+#'
+#' @param specs the \code{specs} of \code{.baseline_learn}.
+#' @param dt rows with the features' columns, a data.table.
+#' @return a data.frame of numbers: for a numeric column the standardised value (and its \code{_missing} flag),
+#' for a categorical column a 0/1 column for each level but the first, for a date its parts the same ways; with
+#' the attribute \code{owner}, the column each model column comes from.
+#' @noRd
+.baseline_encode <- function(specs, dt) {
+	cols <- list()
+	owner <- character()
+	for (f in names(specs)) {
+		spec <- specs[[f]]
+		x <- dt[[f]]
+		fc <- list()
+		if (spec$type == "date") {
+			parts <- .date_parts(x, hour = !is.null(spec$parts$hour))
+			for (p in names(spec$parts)) fc <- c(fc, .encode_one(paste0(f, "_", p), spec$parts[[p]], parts[[p]]))
+			missing <- is.na(x)
+		} else {
+			if (spec$type == "numeric") {
+				x <- as.numeric(x)
+				x[!is.finite(x)] <- NA_real_
+			} else {
+				x <- as.character(x)
+			}
+			fc <- .encode_one(f, spec, x)
+			missing <- is.na(x)
+		}
+		if (spec$flag) fc[[paste0(f, "_missing")]] <- as.numeric(missing)
+		## Design columns the fit found aliased are left out
+		if (length(spec$exclude)) fc <- fc[setdiff(names(fc), spec$exclude)]
+		cols <- c(cols, fc)
+		owner <- c(owner, rep(f, length(fc)))
+	}
+	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+	attr(out, "owner") <- owner
+	out
+}
+
+#' Encode a column
+#' @return a named list of numeric vectors.
+#' @noRd
+.encode_one <- function(name, spec, x) {
+	if (spec$type == "numeric") {
+		z <- ifelse(is.na(x), spec$median, x)
+		if (spec$log) z <- log1p(pmax(z, 0))
+		return(stats::setNames(list((z - spec$center) / spec$scale), name))
+	}
+	x[is.na(x)] <- spec$mode
+	## A level not seen in training is "Other" when it was lumped, else the mode
+	x[!(x %in% spec$levels)] <- if (spec$lumped) "Other" else spec$mode
+	lv <- spec$levels[-1L]
+	if (!length(lv)) return(list())
+	out <- lapply(lv, function(l) as.numeric(x == l))
+	stats::setNames(out, paste0(name, "=", lv))
+}
+
+## Metrics
+
+#' Area under the ROC curve, by the Mann-Whitney rank formula
+#' @param p predicted probabilities.
+#' @param y logical: positive?
+#' @return a number, \code{NA} when a class is missing.
+#' @noRd
+.auc <- function(p, y) {
+	n1 <- sum(y)
+	n0 <- sum(!y)
+	if (n1 == 0L || n0 == 0L) return(NA_real_)
+	(sum(rank(p)[y]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+
+#' Log loss
+#' @param p probabilities of the true classes.
+#' @noRd
+.log_loss <- function(p) -mean(log(pmin(pmax(p, 1e-15), 1 - 1e-15)))
+
+#' Predict with a fitted lm or glm
+#'
+#' By hand, so that a column the fit could not estimate (aliased, with a missing coefficient) counts for nothing
+#' instead of making \code{predict} warn.
+#' @param model an \code{lm} or \code{glm}.
+#' @param X the data.frame of model columns, named as in the fit.
+#' @return the predictions of an lm, and the probabilities of a glm.
+#' @noRd
+.model_predict <- function(model, X) {
+	beta <- stats::coef(model)
+	beta[is.na(beta)] <- 0
+	eta <- as.vector(cbind(1, as.matrix(X[names(beta)[-1L]])) %*% beta)
+	if (inherits(model, "glm")) model$family$linkinv(eta) else eta
+}
+
+#' Fit a glm, noting perfect separation
+#' @return the fit, with attribute \code{separated}.
+#' @noRd
+.fit_glm <- function(y, X) {
+	separated <- FALSE
+	fit <- withCallingHandlers(
+		stats::glm(.response ~ ., data = cbind(.response = y, X), family = stats::binomial(), control = stats::glm.control(maxit = 50L)),
+		warning = function(w) {
+			if (grepl("fitted probabilities numerically 0 or 1|did not converge", conditionMessage(w))) {
+				separated <<- TRUE
+				invokeRestart("muffleWarning")
+			}
+		}
+	)
+	attr(fit, "separated") <- separated
+	fit
+}
+
+## Fit
+
+#' Recipe action for an aliased design column
+#' @param column the model column's name: \code{<feature>=<level>}, \code{<feature>_<part>=<level>} of a date,
+#' \code{<feature>_missing}, or the feature's name.
+#' @param feature the feature it belongs to.
+#' @noRd
+.alias_action <- function(column, feature) {
+	if (column == paste0(feature, "_missing")) return("missing flag aliased, left out")
+	rest <- substring(column, nchar(feature) + 1L)
+	if (startsWith(rest, "=")) return(paste0("level ", substring(rest, 2L), " aliased, left out"))
+	if (startsWith(rest, "_") && grepl("=", rest, fixed = TRUE)) {
+		return(paste0("level ", sub("^[^=]*=", "", rest), " aliased, left out"))
+	}
+	"column aliased, left out"
+}
+
+#' Drop near-duplicate numeric features
+#'
+#' Of each pair of numeric features whose training columns correlate at least \code{baseline_duplicate_r} in
+#' absolute value, the one less related to the response goes, taking pairs in decreasing correlation.
+#' @param specs the cleaning of each feature (see \code{.baseline_learn}).
+#' @param X the encoded training rows.
+#' @param targets a list of numeric vectors the features are compared with: the response, or the 0/1 indicator of
+#' each class (the largest absolute correlation counts).
+#' @return a list with \code{specs} (without the duplicates), \code{recipe} (the \code{column} and \code{action} of
+#' each) and \code{dropped} (their names).
+#' @noRd
+.drop_near_duplicates <- function(specs, X, targets) {
+	none <- list(specs = specs, recipe = data.frame(column = character(), action = character()), dropped = character())
+	nums <- names(specs)[vapply(specs, function(sp) sp$type == "numeric", TRUE)]
+	if (length(nums) < 2L) return(none)
+	cm <- suppressWarnings(stats::cor(X[nums]))
+	relevance <- vapply(nums, function(f) {
+		r <- vapply(targets, function(t) suppressWarnings(abs(stats::cor(X[[f]], t))), 0)
+		max(c(0, r), na.rm = TRUE)
+	}, 0)
+	pairs <- which(upper.tri(cm) & is.finite(cm) & abs(cm) >= .agent_thresholds$baseline_duplicate_r, arr.ind = TRUE)
+	if (!nrow(pairs)) return(none)
+	pairs <- pairs[order(-abs(cm[pairs]), pairs[, 1L], pairs[, 2L]), , drop = FALSE]
+	alive <- stats::setNames(rep(TRUE, length(nums)), nums)
+	actions <- list()
+	for (k in seq_len(nrow(pairs))) {
+		a <- nums[pairs[k, 1L]]
+		b <- nums[pairs[k, 2L]]
+		if (!(alive[[a]] && alive[[b]])) next
+		keep <- if (relevance[[b]] > relevance[[a]]) b else a
+		drop <- if (keep == a) b else a
+		alive[[drop]] <- FALSE
+		actions[[length(actions) + 1L]] <- data.frame(
+			column = drop, action = paste0("dropped: near-duplicate of ", keep, " (r = ", signif(cm[a, b], 3), ")")
+		)
+	}
+	if (!length(actions)) return(none)
+	recipe <- do.call(rbind, actions)
+	list(specs = specs[setdiff(names(specs), recipe$column)], recipe = recipe, dropped = recipe$column)
+}
+
+#' Fit the model and score it
+#' @param type "regression", "binary" or "multiclass".
+#' @param specs the cleaning of each feature.
+#' @param train,test the rows.
+#' @param y_train,y_test the response of those rows.
+#' @param lv,positive,majority the classes, the positive class and the most frequent one (\code{NULL} for a
+#' regression).
+#' @return a list with \code{model}, \code{metrics} (without the row counts), \code{note}, \code{loss} (a function
+#' of encoded test rows), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
+#' \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
+#' @noRd
+.baseline_fit <- function(type, specs, train, test, y_train, y_test, lv, positive, majority) {
+	X_train <- .baseline_encode(specs, train)
+	## Syntactic names for the formula, apart from the response's own column
+	original <- names(X_train)
+	safe <- make.names(c(".response", original), unique = TRUE)[-1L]
+	owner <- stats::setNames(attr(X_train, "owner"), safe)
+	names(X_train) <- safe
+	prep <- function(d) {
+		X <- .baseline_encode(specs, d)
+		names(X) <- safe
+		X
+	}
+	X_test <- prep(test)
+	note <- NULL
+	if (type == "regression") {
+		model <- stats::lm(.response ~ ., data = cbind(.response = as.numeric(y_train), X_train))
+		predict_fun <- function(X) .model_predict(model, X)
+		pred <- predict_fun(X_test)
+		yt <- as.numeric(y_test)
+		sse <- sum((yt - pred)^2)
+		sst <- sum((yt - mean(as.numeric(y_train)))^2)
+		metrics <- data.frame(
+			r2 = if (sst > 0) 1 - sse / sst else NA_real_, rmse = sqrt(mean((yt - pred)^2)),
+			rmse_mean = sqrt(mean((yt - mean(as.numeric(y_train)))^2))
+		)
+		loss <- function(X) sqrt(mean((yt - predict_fun(X))^2))
+		models <- list(model)
+	} else if (type == "binary") {
+		model <- .fit_glm(y_train == positive, X_train)
+		if (isTRUE(attr(model, "separated"))) note <- "perfect separation"
+		predict_fun <- function(X) .model_predict(model, X)
+		p <- predict_fun(X_test)
+		pos <- y_test == positive
+		metrics <- data.frame(
+			auc = .auc(p, pos), accuracy = mean((p >= 0.5) == pos), accuracy_majority = mean(y_test == majority)
+		)
+		loss <- function(X) .log_loss(ifelse(pos, predict_fun(X), 1 - predict_fun(X)))
+		models <- list(model)
+	} else {
+		model <- stats::setNames(lapply(lv, function(l) .fit_glm(y_train == l, X_train)), lv)
+		if (any(vapply(model, function(m) isTRUE(attr(m, "separated")), TRUE))) note <- "perfect separation"
+		predict_fun <- function(X) {
+			p <- vapply(model, function(m) .model_predict(m, X), numeric(nrow(X)))
+			if (is.null(dim(p))) p <- matrix(p, nrow = nrow(X))
+			p / rowSums(p)
+		}
+		p <- predict_fun(X_test)
+		guess <- lv[max.col(p, ties.method = "first")]
+		recall <- vapply(lv[lv %in% y_test], function(l) mean(guess[y_test == l] == l), 0)
+		metrics <- data.frame(
+			accuracy = mean(guess == y_test), balanced_accuracy = mean(recall), accuracy_majority = mean(y_test == majority)
+		)
+		truth <- match(y_test, lv)
+		loss <- function(X) {
+			p <- predict_fun(X)
+			.log_loss(p[cbind(seq_len(nrow(p)), truth)])
+		}
+		models <- model
+	}
+	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
+	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
+	aliased <- design[safe %in% na_terms, , drop = FALSE]
+	list(model = model, metrics = metrics, note = note, loss = loss, prep = prep, X_test = X_test, aliased = aliased,
+	     design = design)
+}
+
+#' Fit the baseline on a data.table
+#' @param dt a plottable data.table.
+#' @param response the response's name.
+#' @param seed an integer seed.
+#' @param max_rows most rows to use.
+#' @return a \code{de_agent_baseline} (see \code{agent_baseline}).
+#' @noRd
+#' @import data.table
+.baseline_run <- function(dt, response, seed, max_rows) {
+	y_all <- dt[[response]]
+	meta <- .col_meta(dt[, response, with = FALSE])
+	n_unique <- meta$n_unique
+	type <- if (.is_date(y_all)) {
+		NA_character_
+	} else if (is.numeric(y_all) && n_unique > 10L) {
+		"regression"
+	} else if (n_unique == 2L) {
+		"binary"
+	} else if (n_unique >= 3L && n_unique <= 10L) {
+		"multiclass"
+	} else {
+		NA_character_
+	}
+	if (is.na(type)) stop("agent_baseline() needs a numeric response or one with 2-10 classes: ", response, call. = FALSE)
+	keep <- if (is.numeric(y_all)) is.finite(y_all) else !.is_na(y_all)
+	rows_dropped <- sum(!keep)
+	dt <- dt[keep]
+	if (nrow(dt) < 10L) stop("agent_baseline() needs at least 10 rows with a response.", call. = FALSE)
+	features <- setdiff(names(dt), response)
+	has_date <- any(vapply(dt[, features, with = FALSE], .is_date, TRUE))
+	dt <- .sample_rows(dt, max_rows, seed)$dt
+	n <- nrow(dt)
+	y <- dt[[response]]
+	if (type != "regression") y <- as.character(y)
+	perm <- .with_seed(seed, sample.int(n))
+	n_test <- max(1L, as.integer(round(0.2 * n)))
+	test_rows <- sort(perm[seq_len(n_test)])
+	train_rows <- sort(perm[-seq_len(n_test)])
+	train <- dt[train_rows]
+	test <- dt[test_rows]
+	y_train <- y[train_rows]
+	y_test <- y[test_rows]
+
+	lv <- positive <- majority <- NULL
+	if (type != "regression") {
+		counts <- table(y)
+		lv <- names(counts)[order(-as.integer(counts), names(counts), method = "radix")]
+		majority <- lv[1L]
+		if (type == "binary") positive <- lv[2L]
+	}
+	## What each numeric feature is compared with when two of them duplicate each other
+	targets <- if (type == "regression") {
+		list(as.numeric(y_train))
+	} else if (type == "binary") {
+		list(as.numeric(y_train == positive))
+	} else {
+		lapply(lv, function(l) as.numeric(y_train == l))
+	}
+
+	learned <- .baseline_learn(train, features, .col_meta(train))
+	specs <- learned$specs
+	recipe <- learned$recipe
+	## Features dropped after learning, reported with an importance of 0
+	zero <- character()
+	if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
+	dup <- .drop_near_duplicates(specs, .baseline_encode(specs, train), targets)
+	specs <- dup$specs
+	recipe <- rbind(recipe, dup$recipe)
+	zero <- c(zero, dup$dropped)
+	shared <- .share_missing_flags(specs, recipe, train)
+	specs <- shared$specs
+	recipe <- shared$recipe
+	repeat {
+		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
+		if (!nrow(fit$aliased)) break
+		## Only the aliased design columns go; a feature goes when every one of its columns is aliased
+		for (f in unique(fit$aliased$feature)) {
+			bad <- fit$aliased$column[fit$aliased$feature == f]
+			if (all(fit$design$column[fit$design$feature == f] %in% bad)) {
+				recipe <- rbind(recipe, data.frame(column = f, action = "dropped: aliased in the fit"))
+				zero <- c(zero, f)
+				specs[[f]] <- NULL
+			} else {
+				specs[[f]]$exclude <- c(specs[[f]]$exclude, bad)
+				recipe <- rbind(recipe, data.frame(column = f, action = vapply(bad, .alias_action, "", feature = f, USE.NAMES = FALSE)))
+			}
+		}
+		if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
+	}
+	model <- fit$model
+	metrics <- fit$metrics
+	note <- fit$note
+	metrics$n_train <- length(train_rows)
+	metrics$n_test <- length(test_rows)
+
+	## Permutation importance on the test rows, one shuffle of each original column
+	base <- fit$loss(fit$X_test)
+	used <- names(specs)
+	rise <- .with_seed(seed, vapply(used, function(f) {
+		shuffled <- copy(test)
+		set(shuffled, j = f, value = test[[f]][sample.int(nrow(test))])
+		fit$loss(fit$prep(shuffled)) - base
+	}, 0))
+	rise <- pmax(rise, 0)
+	share <- if (sum(rise) > 0) rise / sum(rise) else rise
+	importance <- data.frame(
+		feature = c(used, zero), importance = c(unname(share), rep(0, length(zero))), stringsAsFactors = FALSE
+	)
+	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
+	rownames(importance) <- NULL
+	rownames(recipe) <- NULL
+
+	structure(list(
+		type = type, model = model, metrics = metrics, importance = importance, recipe = recipe,
+		rows_dropped = as.integer(rows_dropped), seed = seed, split = "random 80/20", response = response,
+		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
+	), class = "de_agent_baseline")
+}
+
+#' @export
+print.de_agent_baseline <- function(x, ...) {
+	cat("Baseline ", switch(x$type, regression = "linear regression", binary = "logistic regression",
+	                        multiclass = "one-vs-rest logistic regressions"), " for ", x$response, " (",
+	    x$split, ", seed ", x$seed, ")\n\n", sep = "")
+	cat("Metrics on ", x$metrics$n_test, " held-out rows (", x$metrics$n_train, " to train)\n", sep = "")
+	m <- x$metrics[setdiff(names(x$metrics), c("n_train", "n_test"))]
+	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
+	if (!is.null(x$note)) cat("Note: ", x$note, "\n", sep = "")
+	cat("\nTop features by share of permutation importance\n")
+	top <- utils::head(x$importance, 10L)
+	top$importance <- signif(top$importance, 3)
+	print(top, row.names = FALSE)
+	cat("\nRecipe\n")
+	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
+	invisible(x)
+}
+
+## Rules
+
+#' Does the baseline run?
+#' @noRd
+.when_baseline <- function(ctx) {
+	if (!.when_predict(ctx) || is.null(ctx$response) || !is.null(.response_unusable(ctx$meta, ctx$response))) return(FALSE)
+	i <- match(ctx$response, ctx$meta$name)
+	nrow(ctx$dt) - ctx$meta$n_missing[i] >= .agent_thresholds$baseline_min_rows
+}
+
+#' The report's baseline
+#'
+#' Fitted once (see \code{agent_baseline}) on all the data, whatever \code{max_rows} the report was given, so that
+#' its call reproduces it. A failure marks the baseline section skipped, with the error's message.
+#' @param ctx the report's context.
+#' @return a \code{de_agent_baseline}, or \code{NULL} when the fit failed.
+#' @noRd
+.report_baseline <- function(ctx) {
+	b <- ctx$memo("baseline", function() {
+		tryCatch(
+			.baseline_run(ctx$dt, ctx$response, 1L, .agent_thresholds$baseline_max_rows),
+			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
+		)
+	})
+	if (inherits(b, "baseline_error")) {
+		ctx$skip("baseline", b$message)
+		return(NULL)
+	}
+	b
+}
+
+#' The baseline findings' call
+#' @noRd
+.baseline_call <- function(ctx) {
+	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", deparse1(ctx$response), ")")
+}
+
+.rule_baseline_fit <- function(ctx) {
+	b <- .report_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	y <- ctx$response
+	m <- b$metrics
+	k <- length(b$features)
+	values <- isTRUE(ctx$values)
+	guess <- if (values) b$majority else "the majority class"
+	evidence <- c(
+		list(type = b$type), as.list(m[setdiff(names(m), c("n_train", "n_test"))]),
+		list(features = k, n_train = m$n_train, n_test = m$n_test)
+	)
+	if (!is.null(b$note)) evidence$note <- b$note
+	statement <- switch(
+		b$type,
+		regression = paste0(
+			"A linear regression on ", k, " cleaned features explains R\u00b2 = ", .num(m$r2), " of ", y,
+			" on held-out rows (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
+		),
+		binary = {
+			evidence$positive <- if (values) b$positive
+			paste0(
+				"A logistic regression on ", k, " cleaned features reaches AUC ", .num(m$auc), " for ",
+				if (values) paste0(y, " = ", b$positive) else paste0("the less frequent class of ", y),
+				" on held-out rows (accuracy ", .num(m$accuracy), " vs ", .num(m$accuracy_majority), " always guessing ",
+				guess, ")."
+			)
+		},
+		multiclass = paste0(
+			"One-vs-rest logistic regressions on ", k, " cleaned features reach accuracy ", .num(m$accuracy), " for ", y,
+			" (balanced ", .num(m$balanced_accuracy), "; ", .num(m$accuracy_majority), " always guessing ", guess, ")."
+		)
+	)
+	if (b$has_date) {
+		statement <- paste0(statement, " The split is random; if rows are ordered in time, a time-based split is more honest.")
+	}
+	.finding("baseline", "baseline_fit", 0.9, statement, evidence, y, call = .baseline_call(ctx))
+}
+
+.rule_baseline_importance <- function(ctx) {
+	b <- .report_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	t <- utils::head(b$importance, .agent_thresholds$predictors_top)
+	t <- t[t$importance >= .agent_thresholds$baseline_share, , drop = FALSE]
+	.per_row(t, function(i) {
+		.finding(
+			"baseline", "baseline_importance", 0.5 + 0.4 * t$importance[i],
+			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of the baseline's importance."),
+			list(importance = t$importance[i]), c(t$feature[i], ctx$response), call = .baseline_call(ctx)
+		)
+	})
+}
+
+.rule_baseline_dominant <- function(ctx) {
+	b <- .report_baseline(ctx)
+	if (is.null(b) || !nrow(b$importance) || b$importance$importance[1L] < .agent_thresholds$baseline_dominant ||
+	    .baseline_weak(b)) {
+		return(.no_findings())
+	}
+	f <- b$importance$feature[1L]
+	share <- b$importance$importance[1L]
+	.finding(
+		"baseline", "baseline_dominant", 0.95,
+		paste0(f, " alone carries ", .pct(share), " of the baseline's importance: check that it is known at prediction ",
+		       "time, or it leaks the answer."),
+		list(importance = share), c(f, ctx$response), call = .baseline_call(ctx)
+	)
+}
+
+#' Does the baseline barely beat a trivial guess?
+#' @param b a \code{de_agent_baseline}.
+#' @return \code{TRUE} for a regression with R-squared under \code{baseline_weak_r2}, a binary baseline with an AUC
+#' under \code{baseline_weak_auc}, or a multiclass one with an accuracy at most \code{baseline_weak_accuracy} above
+#' always guessing the majority class.
+#' @noRd
+.baseline_weak <- function(b) {
+	m <- b$metrics
+	th <- .agent_thresholds
+	switch(
+		b$type,
+		regression = isTRUE(m$r2 < th$baseline_weak_r2),
+		binary = isTRUE(m$auc < th$baseline_weak_auc),
+		multiclass = isTRUE(m$accuracy <= m$accuracy_majority + th$baseline_weak_accuracy)
+	)
+}
+
+.rule_baseline_weak <- function(ctx) {
+	b <- .report_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	m <- b$metrics
+	if (!.baseline_weak(b)) return(.no_findings())
+	.finding(
+		"baseline", "baseline_weak", 0.7,
+		paste0("The baseline barely beats a trivial guess: the features as given carry little linear signal for ",
+		       ctx$response, "; try interactions, a non-linear model, or more data."),
+		as.list(m[setdiff(names(m), c("n_train", "n_test"))]), ctx$response, call = .baseline_call(ctx)
+	)
+}
+
+.numbers_baseline <- function(ctx) {
+	b <- .report_baseline(ctx)
+	if (is.null(b)) return(data.frame())
+	m <- b$metrics
+	## Level names are values
+	if (!isTRUE(ctx$values)) b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
+	part <- function(part, name, value, detail) {
+		data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
+	}
+	rbind(
+		part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
+		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
+		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
+	)
+}
+
+## Cluster tendency
+
+#' Mean silhouette of a clustering
+#' @param d a distance matrix.
+#' @param cluster integer cluster of each row.
+#' @return the mean silhouette width; rows alone in a cluster count 0.
+#' @noRd
+.silhouette <- function(d, cluster) {
+	k <- max(cluster)
+	M <- vapply(seq_len(k), function(j) as.numeric(cluster == j), numeric(length(cluster)))
+	size <- colSums(M)
+	means <- sweep(d %*% M, 2, size, "/")
+	own <- cbind(seq_along(cluster), cluster)
+	a <- (means[own] * size[cluster]) / pmax(size[cluster] - 1, 1)
+	means[own] <- Inf
+	b <- apply(means, 1L, min)
+	s <- (b - a) / pmax(a, b)
+	s[size[cluster] < 2 | !is.finite(s)] <- 0
+	mean(s)
+}
+
+#' Cluster tendency
+#'
+#' The numeric columns with a standard deviation above 0 (the response left out), scaled on their complete rows,
+#' are sampled to \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6.
+#' @param ctx the report's context.
+#' @return \code{NULL} when too few columns or rows, else a list with \code{k} (the best), \code{silhouette} (that
+#' k's mean silhouette), \code{by_k} (the mean silhouette of each k tried, named by k) and \code{columns}.
+#' @noRd
+.cluster_tendency <- function(ctx) {
+	ctx$memo("cluster_tendency", function() {
+		th <- .agent_thresholds
+		spread <- .cluster_spread(ctx)
+		if (is.null(spread) || nrow(spread) < 2L) return(NULL)
+		cols <- spread$feature
+		x <- ctx$sample[, cols, with = FALSE][, lapply(.SD, as.numeric)]
+		x <- x[Reduce(`&`, lapply(x, is.finite))]
+		if (nrow(x) < th$cluster_min_rows) return(NULL)
+		sds <- vapply(x, stats::sd, 0)
+		cols <- cols[sds > 0]
+		if (length(cols) < 2L) return(NULL)
+		x <- .sample_rows(x[, cols, with = FALSE], th$cluster_rows, 1L)$dt
+		m <- scale(as.matrix(x))
+		d <- as.matrix(stats::dist(m))
+		by_k <- stats::setNames(rep(NA_real_, length(th$cluster_k)), th$cluster_k)
+		.with_seed(1L, for (k in th$cluster_k) {
+			fit <- tryCatch(suppressWarnings(stats::kmeans(m, centers = k, nstart = 5L)), error = function(e) NULL)
+			if (!is.null(fit) && length(unique(fit$cluster)) == k) by_k[[as.character(k)]] <- .silhouette(d, fit$cluster)
+		})
+		if (all(is.na(by_k))) return(NULL)
+		best <- which.max(by_k)
+		list(k = as.integer(names(by_k)[best]), silhouette = by_k[[best]], by_k = by_k, columns = cols)
+	})
+}
+
+.when_cluster_tendency <- function(ctx) .when_cluster(ctx) && !is.null(.cluster_tendency(ctx))
+
+.rule_cluster_tendency <- function(ctx) {
+	r <- .cluster_tendency(ctx)
+	if (is.null(r)) return(.no_findings())
+	th <- .agent_thresholds
+	s <- r$silhouette
+	words <- if (s >= th$cluster_strong) "strong" else if (s >= th$cluster_weak) "weak" else "no clear"
+	cols <- r$columns
+	drawn <- NULL
+	if (length(cols) > th$call_columns) {
+		drawn <- c(th$call_columns, length(cols))
+		cols <- cols[seq_len(th$call_columns)]
+	}
+	data <- if (isFALSE(ctx$select)) {
+		paste0("Filter(is.numeric, as.data.frame(", ctx$data_expr, "))")
+	} else {
+		paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(cols), "]")
+	}
+	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
+	if (!is.null(drawn)) attr(call, "columns_drawn") <- as.integer(drawn)
+	.finding(
+		"cluster", "cluster_tendency", 0.7,
+		paste0("The best k-means split is k = ", r$k, " with mean silhouette ", .num(s), ": ", words, " cluster structure."),
+		list(k = r$k, silhouette = s, silhouette_by_k = r$by_k), r$columns, call = call
+	)
+}

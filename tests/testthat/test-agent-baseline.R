@@ -1,0 +1,373 @@
+## agent_baseline() and the baseline and cluster tendency findings
+
+baseline_flights <- function() {
+	skip_if_not_installed("nycflights13")
+	skip_on_cran()
+	## Every 7th flight: the same relations, in a seventh of the time
+	f <- as.data.frame(nycflights13::flights)
+	f[seq(1, nrow(f), by = 7), c("arr_delay", "dep_delay", "distance", "carrier", "month", "hour")]
+}
+
+test_that("a regression baseline explains arr_delay and flags dep_delay as dominant", {
+	d <- baseline_flights()
+	r <- agent_report(d, response = "arr_delay", max_findings = 100L, data_expr = "d")
+	f <- r$findings
+	fit <- f[f$rule == "baseline_fit"]
+	expect_identical(nrow(fit), 1L)
+	expect_gt(fit$evidence[[1]]$r2, 0.7)
+	expect_match(fit$statement, "^A linear regression on 5 cleaned features explains R² = ")
+	expect_identical(fit$call, 'DataExplorer::agent_baseline(d, "arr_delay")')
+	dom <- f[f$rule == "baseline_dominant"]
+	expect_identical(dom$columns[[1]][1], "dep_delay")
+	expect_match(dom$statement, "^dep_delay alone carries .*% of the baseline's importance: check that it is known at prediction time")
+	expect_true("dep_delay" %in% unlist(f$columns[f$rule == "baseline_importance"]))
+	expect_equal(f$score[f$rule == "baseline_fit"], 0.9 * 1.4)
+	expect_true("baseline" %in% names(r$sections))
+	n <- agent_section(r, "baseline")
+	expect_true(all(c("metric", "importance", "recipe") %in% n$part))
+})
+
+test_that("binary and multiclass responses are typed and fitted", {
+	b <- agent_baseline(mtcars, "am")
+	expect_s3_class(b, "de_agent_baseline")
+	expect_identical(b$type, "binary")
+	expect_true(b$metrics$auc >= 0 && b$metrics$auc <= 1)
+	expect_named(b$metrics, c("auc", "accuracy", "accuracy_majority", "n_train", "n_test"))
+	expect_identical(b$split, "random 80/20")
+	expect_s3_class(b$model, "glm")
+	m <- agent_baseline(iris, "Species")
+	expect_identical(m$type, "multiclass")
+	expect_gt(m$metrics$accuracy, 0.8)
+	expect_named(m$metrics, c("accuracy", "balanced_accuracy", "accuracy_majority", "n_train", "n_test"))
+	expect_length(m$model, 3L)
+	r <- agent_baseline(mtcars, "mpg")
+	expect_identical(r$type, "regression")
+	expect_s3_class(r$model, "lm")
+	expect_named(r$metrics, c("r2", "rmse", "rmse_mean", "n_train", "n_test"))
+	expect_equal(sum(r$importance$importance), 1)
+	expect_false(is.unsorted(rev(r$importance$importance)))
+	expect_output(print(r), "r2")
+	## A positive class is the less frequent one
+	d <- data.frame(x = rep(1:5, 20), y = rep(c("a", "b"), c(80, 20)))
+	expect_identical(agent_baseline(d, "y")$positive, "b")
+})
+
+test_that("the report words the binary and multiclass statements, and hides class names without values", {
+	r <- agent_report(infert, response = "case", max_findings = 100L)
+	s <- r$findings$statement[r$findings$rule == "baseline_fit"]
+	expect_match(s, "^A logistic regression on [0-9]+ cleaned features reaches AUC [0-9.]+ for case = 1 on held-out rows \\(accuracy [0-9.]+ vs [0-9.]+ always guessing 0\\)\\.$")
+	r <- agent_report(infert, response = "case", max_findings = 100L, values = FALSE)
+	s <- r$findings$statement[r$findings$rule == "baseline_fit"]
+	expect_match(s, "for the less frequent class of case on held-out rows \\(accuracy [0-9.]+ vs [0-9.]+ always guessing the majority class\\)")
+	expect_false(grepl("case = ", s))
+	r <- agent_report(iris, response = "Species", max_findings = 100L)
+	s <- r$findings$statement[r$findings$rule == "baseline_fit"]
+	expect_match(s, "^One-vs-rest logistic regressions on [0-9]+ cleaned features reach accuracy [0-9.]+ for Species \\(balanced [0-9.]+; [0-9.]+ always guessing ")
+	r <- agent_report(iris, response = "Species", max_findings = 100L, values = FALSE)
+	s <- r$findings$statement[r$findings$rule == "baseline_fit"]
+	expect_match(s, "always guessing the majority class\\)")
+	expect_false(any(grepl("setosa|versicolor|virginica", format(r))))
+})
+
+test_that("a date column adds the time-split note", {
+	set.seed(1)
+	d <- data.frame(x = rnorm(200), when = as.Date("2020-01-01") + 0:199)
+	d$y <- d$x * 2 + rnorm(200)
+	s <- agent_report(d, response = "y", max_findings = 100L)$findings$statement
+	expect_true(any(grepl("The split is random; if rows are ordered in time, a time-based split is more honest.", s, fixed = TRUE)))
+})
+
+test_that("pure noise fires baseline_weak", {
+	set.seed(1)
+	d <- as.data.frame(matrix(rnorm(500 * 5), 500))
+	d$y <- rnorm(500)
+	f <- agent_report(d, response = "y", max_findings = 100L)$findings
+	expect_true("baseline_weak" %in% f$rule)
+	expect_match(f$statement[f$rule == "baseline_weak"], "^The baseline barely beats a trivial guess: ")
+	expect_false("baseline_dominant" %in% f$rule)
+})
+
+test_that("the baseline is deterministic and leaves the random state alone", {
+	set.seed(5)
+	before <- .Random.seed
+	a <- agent_baseline(mtcars, "mpg", seed = 3L)
+	expect_identical(.Random.seed, before)
+	b <- agent_baseline(mtcars, "mpg", seed = 3L)
+	expect_identical(a$metrics, b$metrics)
+	expect_identical(a$importance, b$importance)
+	expect_false(identical(a$metrics, agent_baseline(mtcars, "mpg", seed = 4L)$metrics))
+})
+
+test_that("messy columns are cleaned and recorded in the recipe", {
+	set.seed(2)
+	n <- 300
+	d <- data.frame(
+		id = seq_len(n), const = "a", empty = NA_real_, x = rexp(n), g = sample(letters, n, TRUE),
+		when = as.POSIXct("2020-01-01 00:00:00", tz = "UTC") + 3600 * seq_len(n), stringsAsFactors = FALSE
+	)
+	d$y <- 2 * d$x + rnorm(n)
+	d$x[seq(5, 150, by = 10)] <- NA
+	d$g[seq(7, 150, by = 10)] <- NA
+	b <- agent_baseline(d, "y")
+	act <- function(col) b$recipe$action[b$recipe$column == col]
+	expect_identical(act("id"), "dropped: id-like")
+	expect_identical(act("const"), "dropped: constant")
+	expect_identical(act("empty"), "dropped: all missing")
+	expect_true(all(c("imputed median + missing flag", "log1p") %in% act("x")))
+	expect_true(all(c("imputed mode + missing flag", "rare levels lumped (top 10 and >= 1% kept)") %in% act("g")))
+	expect_identical(act("when"), "date split into year, month, weekday, hour")
+	expect_setequal(b$importance$feature, c("x", "g", "when"))
+	expect_true("x_missing" %in% names(b$model$coefficients))
+	## A response with missing values loses those rows
+	d$y[1:3] <- NA
+	expect_identical(agent_baseline(d, "y")$rows_dropped, 3L)
+})
+
+test_that("near-constant columns are dropped or lumped, and the recipe says so", {
+	set.seed(3)
+	n <- 1000
+	d <- data.frame(
+		x = rnorm(n), z = c(rep(0, 995), rnorm(5)), g = sample(c("a", "b"), n, TRUE),
+		h = c(rep(NA, 996), "r1", "r2", "r3", "r4"), stringsAsFactors = FALSE
+	)
+	d$k <- sample(c(letters[1:3], "tiny"), n, TRUE, prob = c(0.5, 0.3, 0.195, 0.005))
+	d$y <- d$x + rnorm(n)
+	b <- agent_baseline(d, "y")
+	act <- function(col) b$recipe$action[b$recipe$column == col]
+	expect_identical(act("z"), "dropped: near-constant")
+	## Every level of h is under 1%: no level is kept
+	expect_identical(act("h"), "dropped: all levels rare")
+	expect_true("rare levels lumped (top 10 and >= 1% kept)" %in% act("k"))
+	expect_false("z" %in% b$features)
+	expect_true(all(c("x", "g", "k") %in% b$features))
+})
+
+test_that("of two near-duplicate columns only the one more related to the response is kept", {
+	set.seed(4)
+	n <- 500
+	a <- rnorm(n)
+	d <- data.frame(a = a, b = a + rnorm(n, sd = 0.1), c = rnorm(n))
+	d$y <- d$a * 2 + d$c + rnorm(n)
+	b <- agent_baseline(d, "y")
+	expect_gt(abs(cor(d$a, d$b)), 0.95)
+	dropped <- b$recipe[grepl("^dropped: near-duplicate", b$recipe$action), ]
+	expect_identical(nrow(dropped), 1L)
+	expect_match(dropped$action, "^dropped: near-duplicate of [ab] \\(r = 0\\.99[0-9]*\\)$")
+	kept <- setdiff(c("a", "b"), dropped$column)
+	expect_length(kept, 1L)
+	expect_true(kept %in% b$features)
+	expect_false(dropped$column %in% b$features)
+	expect_identical(b$importance$importance[b$importance$feature == dropped$column], 0)
+	expect_equal(sum(b$importance$importance), 1)
+	expect_true(grepl(kept, dropped$action))
+})
+
+test_that("a column the fit cannot estimate is dropped as aliased", {
+	set.seed(5)
+	n <- 200
+	d <- data.frame(a = rnorm(n), g = sample(c("p", "q", "r"), n, TRUE), stringsAsFactors = FALSE)
+	d$b <- ifelse(d$g == "p", 1, 0) + rnorm(n, sd = 0)
+	d$y <- d$a + rnorm(n)
+	## b is the indicator of level p: aliased with g's dummy, and not a near-duplicate of a numeric column
+	b <- agent_baseline(d, "y")
+	expect_true(any(b$recipe$action == "dropped: aliased in the fit"))
+	expect_false(anyNA(stats::coef(b$model)))
+})
+
+test_that("columns missing in the same rows share one missing flag", {
+	set.seed(6)
+	n <- 400
+	d <- data.frame(a = rnorm(n), b = rnorm(n), c = rnorm(n), g = sample(c("u", "v"), n, TRUE), stringsAsFactors = FALSE)
+	d$y <- d$c + rnorm(n)
+	d$a[1:60] <- NA
+	d$b[1:60] <- NA
+	d$g[1:60] <- NA
+	d$c[100:130] <- NA
+	b <- agent_baseline(d, "y")
+	act <- function(col) b$recipe$action[b$recipe$column == col]
+	expect_true("imputed median + missing flag" %in% act("a"))
+	expect_true("imputed median (missing flag shared with a)" %in% act("b"))
+	expect_true("imputed mode (missing flag shared with a)" %in% act("g"))
+	expect_true("imputed median + missing flag" %in% act("c"))
+	nm <- names(b$model$coefficients)
+	expect_true(all(c("a_missing", "c_missing") %in% nm))
+	expect_false(any(c("b_missing", "g_missing") %in% nm))
+})
+
+test_that("a shared missing flag stays with a column in the model when the first column is a duplicate", {
+	set.seed(8)
+	n <- 400
+	b0 <- rnorm(n)
+	d <- data.frame(a = b0 + rnorm(n, sd = 0.3), b = b0, c = rnorm(n))
+	expect_gt(abs(cor(d$a, d$b)), 0.95)
+	d$y <- d$c + d$b + rnorm(n)
+	d[1:60, c("a", "b", "c")] <- NA
+	b <- agent_baseline(d, "y")
+	r <- b$recipe
+	expect_match(r$action[r$column == "a"][2], "^dropped: near-duplicate of b")
+	nm <- names(b$model$coefficients)
+	flags <- grep("_missing$", nm, value = TRUE)
+	expect_length(flags, 1L)
+	shared <- r$action[grepl("missing flag shared with", r$action)]
+	expect_length(shared, 1L)
+	named <- sub(".*shared with ([a-z]+)\\)$", "\\1", shared)
+	expect_true(named %in% b$features)
+	expect_identical(flags, paste0(named, "_missing"))
+	expect_false(any(grepl("shared with a", r$action)))
+})
+
+test_that("one aliased dummy is left out and the rest of its feature stays", {
+	set.seed(5)
+	n <- 300
+	g <- sample(c("p", "q", "r"), n, TRUE)
+	## b comes first and is the indicator of p, so the fit cannot estimate one of g's dummies
+	d <- data.frame(b = as.numeric(g == "p"), g = g, a = rnorm(n), stringsAsFactors = FALSE)
+	d$y <- d$a + rnorm(n)
+	b <- agent_baseline(d, "y")
+	act <- b$recipe$action[b$recipe$column == "g"]
+	expect_match(act, "^level [pqr] aliased, left out$")
+	expect_false("dropped: aliased in the fit" %in% act)
+	expect_true(all(c("b", "g", "a") %in% b$features))
+	expect_false(anyNA(stats::coef(b$model)))
+	r <- agent_report(d, response = "y", max_findings = 100L, values = FALSE)
+	detail <- agent_section(r, "baseline")$detail
+	expect_true("a level aliased, left out" %in% detail)
+	expect_false(any(grepl("^level ", detail), na.rm = TRUE))
+})
+
+test_that("a date's parts are permuted together", {
+	set.seed(2)
+	n <- 400
+	d <- data.frame(when = as.Date("2020-01-01") + sample(0:700, n, TRUE), z = rnorm(n))
+	d$y <- as.numeric(format(d$when, "%m")) * 3 + rnorm(n, sd = 0.1)
+	b <- agent_baseline(d, "y")
+	expect_identical(b$importance$feature[1], "when")
+	expect_identical(nrow(b$importance), 2L)
+})
+
+test_that("cleaning statistics come from the training rows only", {
+	set.seed(1)
+	n <- 200
+	d <- data.frame(x = rnorm(n), g = sample(c("a", "b"), n, TRUE), stringsAsFactors = FALSE)
+	d$y <- d$x + rnorm(n)
+	## The rows the seeded split puts in test (as .baseline_run draws them)
+	perm <- .with_seed(1L, sample.int(n))
+	test_rows <- sort(perm[seq_len(round(0.2 * n))])
+	train_rows <- setdiff(seq_len(n), test_rows)
+	d$x[train_rows[1:20]] <- NA
+	d$x[test_rows] <- 1e9
+	## A level that only the test rows have
+	d$g[test_rows[1:3]] <- "zzz"
+	b <- agent_baseline(d, "y", seed = 1L)
+	expect_identical(b$cleaning$x$median, stats::median(d$x[train_rows], na.rm = TRUE))
+	expect_lt(b$cleaning$x$median, 10)
+	expect_false("zzz" %in% b$cleaning$g$levels)
+	## and the same encoding maps such a level to the mode
+	enc <- .baseline_encode(b$cleaning, data.table::as.data.table(d[test_rows[1:3], ]))
+	expect_true(all(is.finite(enc$x)))
+})
+
+test_that("unusable responses and small data", {
+	r <- agent_report(transform(iris, y = 1), response = "y")
+	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], "Response y has no variation.")
+	expect_false("baseline" %in% r$checked)
+	set.seed(1)
+	d <- data.frame(a = rnorm(500), y = sample(letters[1:12], 500, TRUE), stringsAsFactors = FALSE)
+	expect_error(agent_baseline(d, "y"), "agent_baseline() needs a numeric response or one with 2-10 classes: y", fixed = TRUE)
+	r <- agent_report(d, response = "y", max_findings = 100L)
+	expect_match(r$skipped$reason[r$skipped$section == "baseline"], "needs a numeric response or one with 2-10 classes: y", fixed = TRUE)
+	expect_false(any(r$findings$section == "baseline"))
+	expect_output(print(r), "baseline: ")
+	r <- agent_report(iris[c(1:20, 51:70, 101:109), ], response = "Species", max_findings = 100L)
+	expect_false(any(r$findings$section == "baseline"))
+	expect_false("baseline" %in% c(r$checked, r$skipped$section))
+	expect_error(agent_baseline(iris, "nope"), "not a column")
+})
+
+test_that("a perfectly separated response is noted, not warned about", {
+	set.seed(1)
+	d <- data.frame(x = rnorm(200))
+	d$y <- as.integer(d$x > 0)
+	expect_no_warning(b <- agent_baseline(d, "y"))
+	expect_identical(b$note, "perfect separation")
+})
+
+test_that("baseline weights, section and thresholds are registered", {
+	expect_identical(.goal_weight("predict", "baseline"), 1.4)
+	expect_identical(.goal_weight("explore", "baseline"), 1)
+	expect_identical(match("baseline", .agent_sections), match("predict", .agent_sections) + 1L)
+	th <- .agent_thresholds
+	expect_identical(th$baseline_min_rows, 50L)
+	expect_identical(th$baseline_dominant, 0.8)
+	expect_identical(th$baseline_share, 0.05)
+	expect_identical(th$cluster_strong, 0.5)
+	expect_identical(th$cluster_weak, 0.25)
+})
+
+test_that("every baseline and cluster tendency call runs", {
+	## Only the calls of the new findings are run here (the plots' calls are run by the other tests)
+	run_calls <- function(d, pattern, ...) {
+		calls <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings$call
+		calls <- grep(pattern, calls, value = TRUE)
+		for (call in calls) expect_no_error(suppressWarnings(eval(parse(text = call), list(d = d))))
+		length(calls)
+	}
+	expect_gt(run_calls(ChickWeight[1:150, ], "^DataExplorer::agent_baseline", response = "weight"), 0L)
+	expect_gt(run_calls(iris, "^DataExplorer::agent_baseline", response = "Species"), 0L)
+	expect_gt(run_calls(iris[1:4], "^stats::kmeans", goal = "cluster"), 0L)
+	expect_gt(run_calls(mtcars, "^stats::kmeans", goal = "cluster", response = "mpg"), 0L)
+})
+
+## Cluster tendency
+
+test_that("three blobs give strong structure at k = 3, and noise gives none", {
+	set.seed(1)
+	blob <- function(cx, cy) data.frame(a = rnorm(100, cx, 0.5), b = rnorm(100, cy, 0.5))
+	d <- rbind(blob(0, 0), blob(6, 0), blob(3, 6))
+	f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
+	t <- f[f$rule == "cluster_tendency"]
+	expect_match(t$statement, "^The best k-means split is k = 3 with mean silhouette [0-9.]+: strong cluster structure\\.$")
+	expect_identical(t$evidence[[1]]$k, 3L)
+	expect_match(t$call, "^stats::kmeans\\(scale\\(na.omit\\(as.data.frame\\(d\\)\\[c\\(\"a\", \"b\"\\)\\]\\)\\), centers = 3, nstart = 5\\)$")
+	expect_equal(t$score, 0.7 * 1.5)
+	set.seed(1)
+	u <- as.data.frame(matrix(runif(300 * 8), 300))
+	t <- agent_report(u, goal = "cluster", max_findings = 100L)$findings
+	expect_match(t$statement[t$rule == "cluster_tendency"], "no clear cluster structure")
+	expect_false("cluster_tendency" %in% agent_report(d, goal = "explore", max_findings = 100L)$findings$rule)
+	expect_false("cluster_tendency" %in% agent_report(d[1:20, ], goal = "cluster", max_findings = 100L)$findings$rule)
+	expect_false("cluster_tendency" %in% agent_report(d["a"], goal = "cluster", max_findings = 100L)$findings$rule)
+})
+
+test_that("a cluster tendency call over more than 10 columns says how many it draws", {
+	set.seed(1)
+	d <- as.data.frame(matrix(rnorm(100 * 12), 100))
+	t <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	t <- t[t$rule == "cluster_tendency"]
+	expect_identical(t$evidence[[1]]$call_draws, "10 of 12 columns")
+})
+
+test_that("cluster tendency is deterministic and leaves the random state alone", {
+	set.seed(1)
+	d <- data.frame(a = rnorm(100), b = rnorm(100))
+	set.seed(9)
+	before <- .Random.seed
+	a <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	expect_identical(.Random.seed, before)
+	b <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	expect_identical(a$statement, b$statement)
+})
+
+test_that("dep_delay carries the most importance in the flights, and is dominant", {
+	skip_if_not_installed("nycflights13")
+	skip_on_cran()
+	fl <- as.data.frame(nycflights13::flights)
+	fl <- fl[seq(1, nrow(fl), by = 7), ]
+	b <- agent_baseline(fl, "arr_delay")
+	expect_identical(b$importance$feature[1], "dep_delay")
+	expect_gt(b$importance$importance[1], 0.8)
+	r <- b$recipe
+	expect_true(any(grepl("^dropped: near-duplicate of distance", r$action[r$column == "air_time"])))
+	f <- agent_report(fl, response = "arr_delay", max_findings = 100L)$findings
+	expect_true("baseline_dominant" %in% f$rule)
+})

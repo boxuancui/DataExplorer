@@ -10,7 +10,7 @@ agent_section(x, section, ...)
 \item{x}{a report from \link{agent_report}, or data to build one from.}
 
 \item{section}{one of overview, structure, missing, distribution, categories, correlation, pca, response,
-targets, predict, cluster and forecast.}
+targets, predict, baseline, cluster and forecast.}
 
 \item{\dots}{arguments to \link{agent_report} when \code{x} is data.}
 }
@@ -44,6 +44,9 @@ table).
   \code{reason}, the terms that applied, by \code{score}.}
   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
   \code{leakage} (suspected) and \code{missing_difference} (as missing_by_target measures it, or \code{NA}).}
+  \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
+  rows of part "metric" are its metrics (\code{name} and \code{value}), those of "importance" each feature's share
+  of the importance, by share, and those of "recipe" what was done to each column (\code{detail}).}
   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
   \code{NA}) and \code{id_like}.}

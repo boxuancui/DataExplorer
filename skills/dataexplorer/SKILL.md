@@ -105,8 +105,8 @@ If the report fails, read the error. A wrong column name or a data expression th
 Read all the findings, then decide what matters for the goal.
 
 - `explore`: the shape of the data, missing values, skew and outliers, strong correlations, dominant or rare categories.
-- `predict`: the response's balance or skew first. Then columns that may leak it (they almost determine it, for example `dep_delay` for `arr_delay`), which you advise leaving out. Then the strongest predictors, and missing values that differ by the response.
-- `cluster`: differences of scale (advise scaling), groups of correlated columns, identifiers to leave out, and how many principal components carry the variance.
+- `predict`: the response's balance or skew first. Then columns that may leak it (they almost determine it, for example `dep_delay` for `arr_delay`), which you advise leaving out. Then the strongest predictors, and missing values that differ by the response. The baseline section fits a plain model on cleaned features (`DataExplorer::agent_baseline(data, "response")` reproduces it): quote its held-out score against the trivial guess and its top feature, and if one feature carries almost all the importance, advise checking that it is known at prediction time.
+- `cluster`: differences of scale (advise scaling), groups of correlated columns, identifiers to leave out, how many principal components carry the variance, and whether k-means finds cluster structure at all (the silhouette).
 - `forecast`: the date column and its span, gaps and uneven steps, and trend and seasonality.
 
 Use only the numbers the report gives. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
@@ -122,7 +122,7 @@ Make one HTML file in the working folder, for example `report.html`.
 Rscript -e 'pdf(NULL); p <- <call>; if (!inherits(p, "ggplot")) p <- p[[1]]; ggplot2::ggsave("F1.png", p, width = 7, height = 5)'
 ```
 
-   Use `F1.png`, `F2.png` and so on, one file per finding. Some plot functions return one plot and some a list of plot pages, which is why the snippet checks. The call needs the data expression to run in the same place as the report did, so put the same setup before it if there is any.
+   Use `F1.png`, `F2.png` and so on, one file per finding. Some plot functions return one plot and some a list of plot pages, which is why the snippet checks. The Call lines of the baseline findings (`agent_baseline`) and of `cluster_tendency` (`stats::kmeans`) draw no chart: run them to print the model summary, and do not chart them. The call needs the data expression to run in the same place as the report did, so put the same setup before it if there is any.
 3. Use a skeleton like this, and embed the charts as files next to the HTML or as base64 `data:` URIs:
 
 ```

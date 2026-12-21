@@ -45,10 +45,10 @@
 #' and seasonality, and which sections run, read the sample. Calls are written against the whole data.
 #' @section Sections:
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
-#' correlation, pca, response, targets, predict, cluster and forecast. The first eight follow the sections of
-#' \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
-#' its rules do not run. The last four are about the goal: targets has the likely targets, and predict, cluster
-#' and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
+#' correlation, pca, response, targets, predict, baseline, cluster and forecast. The first eight follow the sections
+#' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
+#' its rules do not run. The last five are about the goal: targets has the likely targets, and predict, baseline,
+#' cluster and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
 #' text altogether.
 #' @section Goals:
 #' \describe{
@@ -57,9 +57,13 @@
 #'   \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features
 #'   predicting it best and missing values that differ by it. \code{response_strongest} does not run, as
 #'   \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value
-#'   cannot be predicted: the predict and response sections are skipped, saying so.}
-#'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out and the principal
-#'   components, all without the response.}
+#'   cannot be predicted: the predict, baseline and response sections are skipped, saying so.
+#'   The baseline section fits a baseline model on automatically cleaned features (see \link{agent_baseline}, which
+#'   reproduces it): how much the features explain of the response on held-out rows, which ones matter, and whether
+#'   one carries nearly all of it, which suggests it leaks the answer. A response that is neither numeric nor has
+#'   2 to 10 classes cannot be fitted: the baseline section is then skipped, with the error's message as its reason.}
+#'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out, the principal
+#'   components and whether k-means finds cluster structure at all, all without the response.}
 #'   \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
 #'   uneven steps, repeated times and the column telling them apart (several series in one table), and with a numeric
 #'   response its trend and seasonality, by month, weekday or hour of the day. Without a date column the forecast section
@@ -85,7 +89,7 @@
 #' Each rule scores its findings in [0, 1]. The goal weighs the sections it is about, and a finding's rank score
 #' is its score times its section's weight:
 #' \itemize{
-#'   \item{predict: predict 1.5, response 1.3, missing 1.1;}
+#'   \item{predict: predict 1.5, baseline 1.4, response 1.3, missing 1.1;}
 #'   \item{cluster: cluster 1.5, correlation 1.3, pca 1.3, distribution 1.1;}
 #'   \item{forecast: forecast 1.5, distribution 1.1;}
 #'   \item{every other weight is 1.}
@@ -160,6 +164,22 @@
 #'   \item{missing_by_target (predict, score 0.6)}{Features where the response differs between rows with the feature
 #'   missing and present, by at least 0.2: the difference of its means over its standard deviation for a numeric
 #'   response, the total variation distance of its classes for a discrete one. Features at least 1\% missing.}
+#'   \item{baseline_fit (baseline, score 0.9)}{Under the predict goal, with a usable response and at least 50 rows
+#'   where it is not missing: a baseline on the cleaned features (up to 100,000 rows, sampled with seed 1) and its
+#'   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)
+#'   for a numeric response with more than 10 values, a logistic regression (AUC, and accuracy against always guessing
+#'   the more frequent class) for 2 classes, and one-vs-rest logistic regressions (accuracy, balanced accuracy and the
+#'   majority class's accuracy) for 3 to 10. With \code{values = FALSE} classes are not named. When the data has a date
+#'   column, the statement says that a time-based split is more honest. Before the fit, near-constant columns (one value
+#'   in 99\% of rows, or all levels under 1\%), near-duplicates (|r| of 0.95 or more: the one less related to the
+#'   response goes) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
+#'   Call: \code{agent_baseline}.}
+#'   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
+#'   importance on the held-out rows, each with a share of at least 5\% of the total.}
+#'   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance: check
+#'   that it is known at prediction time. Not when the baseline is weak, as shares of nothing say nothing.}
+#'   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
+#'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class.}
 #'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns is at least 100
 #'   times the smallest above 0.}
 #'   \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
@@ -167,6 +187,11 @@
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
 #'   \code{plot_prcomp}.}
+#'   \item{cluster_tendency (cluster, score 0.7)}{With at least 2 numeric columns (the response aside) with a
+#'   standard deviation above 0 and at least 30 complete rows: the columns scaled, sampled to 2,000 rows with seed 1,
+#'   and k-means (\code{nstart} = 5) for k from 2 to 6. The best k has the highest mean silhouette, which says whether
+#'   the cluster structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). Call: a
+#'   \code{stats::kmeans} on the scaled columns with that k.}
 #'   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
 #'   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
 #'   \code{plot_histogram}.}
@@ -223,7 +248,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed, sample$dt)
 	status <- .agent_section_status(plan)
 	unusable <- .response_unusable(meta, response)
-	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") "predict", "response"), unusable)
+	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") c("predict", "baseline"), "response"), unusable)
 	result <- .run_rules(ctx, status$run)
 	findings <- result$findings
 	kept <- seq_len(min(nrow(findings), max_findings))
@@ -256,7 +281,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' The numbers behind the findings of one section of \link{agent_report}, for every column.
 #' @param x a report from \link{agent_report}, or data to build one from.
 #' @param section one of overview, structure, missing, distribution, categories, correlation, pca, response,
-#' targets, predict, cluster and forecast.
+#' targets, predict, baseline, cluster and forecast.
 #' @param \dots arguments to \link{agent_report} when \code{x} is data.
 #' @return a data.frame; with no rows or columns when the section has no numbers (it was skipped, or has no
 #' table).
@@ -287,6 +312,9 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{reason}, the terms that applied, by \code{score}.}
 #'   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
 #'   \code{leakage} (suspected) and \code{missing_difference} (as missing_by_target measures it, or \code{NA}).}
+#'   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
+#'   rows of part "metric" are its metrics (\code{name} and \code{value}), those of "importance" each feature's share
+#'   of the importance, by share, and those of "recipe" what was done to each column (\code{detail}).}
 #'   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
 #'   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
 #'   \code{NA}) and \code{id_like}.}

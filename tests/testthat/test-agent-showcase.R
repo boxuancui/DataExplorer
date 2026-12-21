@@ -19,6 +19,7 @@ test_that("Ames: the likely target, missing values, the garage columns, skew and
 	## response, as the likely target suggests, its skew comes first
 	expect_true(has_finding(f, "skewed", "SalePrice"))
 	p <- agent_report(AmesHousing::ames_raw, response = "SalePrice")$findings
+	p <- p[p$section == "predict"]
 	expect_identical(p$rule[1L], "target_balance")
 	expect_match(p$statement[1L], "SalePrice is skewed to the right", fixed = TRUE)
 	expect_true(has_finding(f, "id_like", "Order"))
