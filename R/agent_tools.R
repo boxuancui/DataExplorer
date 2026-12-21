@@ -72,6 +72,9 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		if (is.null(values) || is.na(values)) values <- TRUE
 		numbers <- agent_section(d$data, sections, response = response, goal = goal, values = values, data_expr = d$data_expr)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
+		## Every row: print() stops at getOption("max.print") entries
+		op <- options(max.print = .Machine$integer.max)
+		on.exit(options(op), add = TRUE)
 		table <- function(s) {
 			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))
 			utils::capture.output(print(numbers[[s]], row.names = FALSE))

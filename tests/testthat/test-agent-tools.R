@@ -213,3 +213,12 @@ test_that("profile_section gives several sections, with the goal and values pass
 	expect_true(grepl("top_level", tools[[2]](data = "d", section = "categories"), fixed = TRUE))
 	expect_error(tools[[2]](data = "d", section = "overview, nope"), "Unknown section: nope")
 })
+
+test_that("profile_section prints every row, whatever max.print is", {
+	d <- data.frame(a = seq_len(300), b = stats::rnorm(300))
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	withr::local_options(max.print = 10)
+	lines <- strsplit(tools[[2]](data = "d", section = "structure, distribution"), "\n", fixed = TRUE)[[1]]
+	expect_false(any(grepl("max.print", lines, fixed = TRUE)))
+	expect_equal(getOption("max.print"), 10)
+})

@@ -87,8 +87,9 @@ text altogether.
 \section{Full numbers}{
 
 The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
-expression with the report's \code{goal} (unless it was assumed), \code{response}, \code{values = FALSE} and
-\code{max_rows} (when given), that returns the full numbers behind the findings. It names the goal's sections
+expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
+\code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
+the full numbers behind the findings. It names the goal's sections
 first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
 baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
 keeping those with numbers. When findings were left out, the next line counts them, and says their sections are

@@ -92,7 +92,7 @@ The report starts with a note, a header (rows, columns, types, any sampling) and
 Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))' > de_full_numbers.txt
 ```
 
-Then read all of `de_full_numbers.txt`, in parts if it is longer than your tools show at once. It holds a table per section with every row the findings summarise: each column's numbers where the findings name only the top few, and for `predict` and `forecast` the baseline's scores, every column's importance and its cleaning recipe.
+Then read all of `de_full_numbers.txt`, in parts if it is longer than your tools show at once. It holds a table per section with every row the findings summarise: each column's numbers where the findings name only the top few, for `predict` the baseline's scores, every column's importance and its cleaning recipe, and for `forecast` the baseline's errors against each yardstick, what each part of the model adds and how it was set up.
 
 MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full numbers of the sections you name). After `profile_data`, call `profile_section` with the sections its Full numbers line names, and the same response, goal and values. To add it (other MCP clients take the same command):
 
@@ -117,7 +117,7 @@ Read all the findings, then decide what matters for the goal.
 
 Use only the numbers the report and its full numbers give. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
 
-Then go through the full numbers and build your next steps from them, not from the findings alone. For `predict` and `forecast`: the score to beat (the baseline's scores and the yardsticks it beat), the columns that carry the model and those that add nothing, and each step of the cleaning recipe (columns dropped and why, transforms, lumped levels, split dates) as a step the user can repeat or improve. For `cluster`: which columns to scale, which to leave out (identifiers, near-duplicates) and the cluster tendency. Say which details came from the full numbers.
+Then go through the full numbers and build your next steps from them, not from the findings alone. For `predict`: the score to beat (the baseline's scores against the plain average), the columns that carry the model and those that add nothing, and each step of the cleaning recipe (columns dropped and why, transforms, lumped levels, split dates) as a step the user can repeat or improve. For `forecast`: the error to beat against each yardstick, per series when there are several, and which parts of the model (trend, season) earn their place. For `cluster`: which columns to scale, which to leave out (identifiers, near-duplicates) and the cluster tendency. Say which details came from the full numbers.
 
 ## 6. Build the HTML report
 
