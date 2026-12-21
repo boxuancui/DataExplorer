@@ -10,7 +10,7 @@ expect_calls_run <- function(d) {
 	calls <- r$findings$call[!is.na(r$findings$call)]
 	grDevices::pdf(NULL)
 	on.exit(grDevices::dev.off())
-	for (call in calls) expect_no_error(eval(parse(text = call), list(d = d)))
+	for (call in calls) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 	invisible(calls)
 }
 
@@ -358,4 +358,180 @@ test_that("numeric columns with at most two distinct values give no distribution
 	expect_calls_run(d)
 	expect_identical(nrow(rule_findings(d, "many_zeros")), 0L)
 	expect_identical(nrow(rule_findings(d, "outliers")), 0L)
+})
+
+## Correlation, principal components and response
+
+test_that("near_duplicate fires on a column and its copy, not strong_correlation", {
+	set.seed(11)
+	x <- rnorm(60)
+	d <- data.frame(a = x, b = x + 1e-6 * rnorm(60))
+	f <- rule_findings(d, "near_duplicate")
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$section, "correlation")
+	expect_identical(f$score, 0.85)
+	expect_identical(f$columns[[1]], c("a", "b"))
+	expect_match(f$statement, "^a and b ")
+	expect_identical(f$call, 'DataExplorer::plot_correlation(as.data.frame(d)[c("a", "b")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))')
+	expect_identical(nrow(rule_findings(d, "strong_correlation")), 0L)
+	expect_calls_run(d)
+})
+
+test_that("strong_correlation fires at r near 0.8 and scores |r| x 0.7", {
+	set.seed(12)
+	x <- rnorm(200)
+	d <- data.frame(a = x, b = 0.8 * x + 0.6 * rnorm(200), c = rnorm(200))
+	r <- stats::cor(d$a, d$b)
+	f <- rule_findings(d, "strong_correlation")
+	expect_identical(nrow(f), 1L)
+	expect_identical(nrow(rule_findings(d, "near_duplicate")), 0L)
+	expect_equal(f$score, abs(r) * 0.7)
+	expect_equal(f$evidence[[1]]$r, r)
+	expect_identical(f$statement, paste0("a and b are strongly correlated (r = ", signif(r, 3), ")."))
+	## A negative pair, with missing values: the call shows the same r
+	d2 <- data.frame(a = x, b = -x + 0.3 * rnorm(200))
+	d2$b[1:10] <- NA
+	f2 <- rule_findings(d2, "strong_correlation")
+	expect_lt(f2$evidence[[1]]$r, 0)
+	shown <- DataExplorer:::.stats_correlation(data.table::as.data.table(d2), DataExplorer:::.col_meta(data.table::as.data.table(d2)),
+	                                           "continuous", 20L, list(use = "pairwise.complete.obs"))$tables$matrix["a", "b"]
+	expect_equal(f2$evidence[[1]]$r, shown)
+	expect_calls_run(d2)
+	## r is a statistic: kept with values = FALSE
+	expect_identical(nrow(rule_findings(d, "strong_correlation", values = FALSE)), 1L)
+	expect_identical(nrow(agent_section(d, "correlation")), 3L)
+	expect_named(agent_section(d, "correlation"), c("feature_1", "feature_2", "r"))
+})
+
+test_that("pca_compact states the components kept, computed from prcomp on the dummified data", {
+	f <- rule_findings(iris, "pca_compact")
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$section, "pca")
+	expect_identical(f$score, 0.3)
+	expect_identical(f$call, "DataExplorer::plot_prcomp(d)")
+	p <- stats::prcomp(DataExplorer::dummify(iris), scale. = TRUE)
+	cum <- cumsum(p$sdev^2) / sum(p$sdev^2)
+	k <- max(1L, sum(cum <= 0.8))
+	expect_identical(f$statement, paste0(k, " of 7 components explain ", signif(100 * cum[k], 3), "% of the variance."))
+	expect_calls_run(iris)
+	pn <- agent_section(iris, "pca")
+	expect_named(pn, c("component", "feature", "loading", "variance_share", "cumulative_share"))
+	expect_identical(nrow(pn), 7L * k)
+})
+
+test_that("pca_drivers names the top 3 loadings of PC1 and PC2, with na.omit and the response left out of the call", {
+	f <- rule_findings(iris, "pca_drivers")
+	expect_identical(nrow(f), 2L)
+	p <- stats::prcomp(DataExplorer::dummify(iris), scale. = TRUE)
+	top <- names(sort(abs(p$rotation[, 1]), decreasing = TRUE))[1:3]
+	pc1 <- f[grepl("^PC1", f$statement)]
+	expect_true(all(vapply(top, grepl, TRUE, x = pc1$statement, fixed = TRUE)))
+	expect_length(pc1$evidence[[1]]$loadings, 3L)
+	## With missing values and a response, the call omits them and runs
+	d <- airquality
+	f <- rule_findings(d, "pca_compact", response = "Ozone")
+	expect_identical(f$call, 'DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(d)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))')
+	expect_calls_run(airquality)
+	r <- agent_report(d, response = "Ozone", max_findings = 100L, data_expr = "d")
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	for (call in r$findings$call[!is.na(r$findings$call)]) {
+		expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
+	}
+})
+
+test_that("values = FALSE hides dummy level names in the pca findings and numbers", {
+	txt <- function(r) paste(c(format(r), unlist(lapply(r$sections, function(s) unlist(lapply(s, as.character))))), collapse = "\n")
+	hidden <- agent_report(iris, values = FALSE, data_expr = "d")
+	shown <- agent_report(iris, data_expr = "d")
+	expect_true(grepl("Species_setosa", txt(shown), fixed = TRUE) || grepl("Species_versicolor", txt(shown), fixed = TRUE))
+	for (v in c("setosa", "versicolor", "virginica")) expect_false(grepl(v, txt(hidden), fixed = TRUE))
+	expect_true(grepl("Species [level 1]", txt(hidden), fixed = TRUE))
+	expect_true(all(c("Species [level 1]", "Species [level 3]") %in% agent_section(hidden, "pca")$feature))
+	expect_true("Species" %in% unlist(hidden$findings$columns[hidden$findings$rule == "pca_drivers"]))
+})
+
+test_that("pca skips with its reason when prcomp cannot run", {
+	d <- data.frame(a = c(1, Inf, 3, 4, 5, 6), b = c(2, 1, 4, 3, 6, 5))
+	r <- agent_report(d, data_expr = "d")
+	expect_true("pca" %in% r$skipped$section)
+	expect_false("pca" %in% r$checked)
+	expect_identical(nrow(agent_section(r, "pca")), 0L)
+	expect_false("pca" %in% r$findings$section)
+})
+
+test_that("response_strongest ranks features by association with a call of the right kind", {
+	f <- rule_findings(iris, "response_strongest", response = "Species")
+	expect_identical(f$section[1], "response")
+	expect_match(f$columns[[1]][1], "^Petal")
+	expect_identical(f$evidence[[1]]$measure, "eta")
+	expect_match(f$call[1], "^DataExplorer::plot_boxplot\\(")
+	expect_match(f$call[1], 'by = "Species"', fixed = FALSE)
+	expect_identical(nrow(f), 4L)
+	expect_equal(f$score[1], f$evidence[[1]]$value * 0.8)
+	expect_identical(nrow(agent_section(iris, "response", response = "Species")), 4L)
+	expect_named(agent_section(iris, "response", response = "Species"), c("feature", "measure", "value", "n", "sign"))
+	## No response: no response section at all
+	expect_identical(nrow(rule_findings(iris, "response_strongest")), 0L)
+})
+
+test_that("each kind of response_strongest call runs", {
+	set.seed(21)
+	n <- 120
+	y <- rnorm(n)
+	g <- factor(sample(c("p", "q", "r"), n, replace = TRUE))
+	d <- data.frame(
+		y = y, num = y + 0.3 * rnorm(n), disc = factor(ifelse(y > 0, "hi", "lo")), grp = g,
+		many = factor(sample(paste0("l", 1:60), n, replace = TRUE))
+	)
+	call_of <- function(f, col) f$call[vapply(f$columns, function(x) x[1L] == col, TRUE)]
+	run <- function(d, response) {
+		r <- agent_report(d, response = response, max_findings = 100L, data_expr = "d")
+		f <- r$findings[r$findings$rule == "response_strongest"]
+		grDevices::pdf(NULL)
+		on.exit(grDevices::dev.off())
+		for (call in f$call[!is.na(f$call)]) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
+		f
+	}
+	## numeric y: scatter for a number, boxplot by the feature for a discrete one
+	f <- run(d, "y")
+	expect_match(call_of(f, "num"), "^DataExplorer::plot_scatterplot\\(.*by = \"y\"\\)$")
+	expect_match(call_of(f, "disc"), "^DataExplorer::plot_boxplot\\(.*by = \"disc\"\\)$")
+	## discrete y: boxplot by y for a number, bar for a discrete feature
+	d$yd <- factor(ifelse(d$y > 0, "a", "b"))
+	d$disc2 <- factor(ifelse(d$y + rnorm(n, sd = 0.5) > 0, "a", "b"))
+	f <- run(d[c("yd", "num", "disc2")], "yd")
+	expect_match(call_of(f, "num"), "^DataExplorer::plot_boxplot\\(.*by = \"yd\"\\)$")
+	expect_match(call_of(f, "disc2"), "^DataExplorer::plot_bar\\(.*by = \"yd\"\\)$")
+	## A discrete feature with more than 50 levels is not associated at all (plot_bar would drop it)
+	f <- run(d[c("y", "many", "num")], "y")
+	expect_false("many" %in% unlist(f$columns))
+	## A date response: a number draws a scatterplot; a discrete feature has no call (a boxplot cannot draw a date)
+	set.seed(22)
+	dd <- data.frame(when = as.Date("2020-01-01") + 0:99, num = 1:100 + rnorm(100, sd = 5), g = factor(rep(c("a", "b", "c", "d"), each = 25)))
+	f <- run(dd, "when")
+	expect_match(call_of(f, "num"), "plot_scatterplot")
+	expect_true(is.na(call_of(f, "g")))
+})
+
+test_that("response_time_trend fires for a numeric feature trending with a date response", {
+	set.seed(31)
+	n <- 100
+	when <- as.Date("2020-01-01") + 0:(n - 1)
+	d <- data.frame(when = when, up = seq_len(n) + rnorm(n, sd = 5), flat = rnorm(n))
+	f <- rule_findings(d, "response_time_trend", response = "when")
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$columns[[1]], c("up", "when"))
+	expect_identical(f$score, 0.5)
+	expect_match(f$call, "^DataExplorer::plot_scatterplot\\(.*by = \"when\"\\)$")
+	rho <- stats::cor(d$up, as.numeric(d$when), method = "spearman")
+	expect_equal(f$evidence[[1]]$rho, rho)
+	d$t <- as.POSIXct(d$when)
+	d$when <- NULL
+	expect_identical(nrow(rule_findings(d, "response_time_trend", response = "t")), 1L)
+	expect_identical(nrow(rule_findings(d, "response_time_trend", response = "flat")), 0L)
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	r <- agent_report(d, response = "t", max_findings = 100L, data_expr = "d")
+	for (call in r$findings$call[!is.na(r$findings$call)]) expect_no_error(eval(parse(text = call), list(d = d)))
 })

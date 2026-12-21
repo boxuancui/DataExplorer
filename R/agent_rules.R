@@ -16,6 +16,10 @@
 #'   \item{dominant_level: least share of the most common level.}
 #'   \item{rare_share, rare_levels: least share of rows in rare levels (under 1\% each), and least number of rare levels.}
 #'   \item{bar_maxcat: most levels \code{plot_bar} draws (its default \code{maxcat}); calls are left out beyond it.}
+#'   \item{strong_correlation, near_duplicate: least absolute correlation of a pair of numeric columns for each rule.}
+#'   \item{pca_components, pca_features: components \code{pca_drivers} describes, and features it names for each.}
+#'   \item{response_strongest, response_top: least association with the response, and most features listed.}
+#'   \item{response_time_trend: least absolute Spearman correlation with a date response.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -34,7 +38,14 @@
 	dominant_level = 0.9,
 	rare_share = 0.05,
 	rare_levels = 10L,
-	bar_maxcat = 50L
+	bar_maxcat = 50L,
+	strong_correlation = 0.7,
+	near_duplicate = 0.98,
+	pca_components = 2L,
+	pca_features = 3L,
+	response_strongest = 0.3,
+	response_top = 5L,
+	response_time_trend = 0.3
 )
 
 #' Date formats \code{text_date} reads
@@ -243,7 +254,13 @@
 	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
 	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
 	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
-	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels")
+	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
+	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated pairs"),
+	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near-duplicate pairs"),
+	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_),
+	list(id = "pca_drivers", section = "pca", fun = ".rule_pca_drivers", summary = NA_character_),
+	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response"),
+	list(id = "response_time_trend", section = "response", fun = ".rule_response_time_trend", summary = "trending with the response")
 )
 
 #' Full numbers of each section
@@ -260,5 +277,8 @@
 	structure = function(ctx) as.data.frame(.agent_structure(ctx)),
 	missing = function(ctx) .numbers_missing(ctx),
 	distribution = function(ctx) .numbers_distribution(ctx),
-	categories = function(ctx) .numbers_categories(ctx)
+	categories = function(ctx) .numbers_categories(ctx),
+	correlation = function(ctx) .numbers_correlation(ctx),
+	pca = function(ctx) .numbers_pca(ctx),
+	response = function(ctx) .numbers_response(ctx)
 )

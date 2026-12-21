@@ -32,6 +32,14 @@ table).
   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share} and \code{high_cardinality}.}
+  \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2} and \code{r}
+  (pairwise complete rows).}
+  \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
+  \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
+  are named by source column and level index.}
+  \item{response: the association of each feature with the response: \code{feature}, \code{measure}
+  (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson), \code{n} and \code{sign} (for
+  pearson), by \code{value}.}
 }
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
 \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
