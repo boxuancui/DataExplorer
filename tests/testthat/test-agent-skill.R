@@ -8,9 +8,13 @@ test_that(".agent_note() is a short plain-text note printed first in the report"
 	expect_true(any(grepl("AI-written", note, fixed = TRUE)))
 })
 
-test_that("the instructions have every step and no note markers", {
+test_that("the instructions have every step and no note block", {
 	text <- DataExplorer:::.agent_instructions()
 	expect_false(any(grepl("note:(start|end)", text)))
+	expect_false(any(text %in% DataExplorer:::.agent_note()))
+	expect_false(any(grepl("\\n\\n\\n", paste(text, collapse = "\n"))))
+	expect_true(any(grepl("de_run.R", text, fixed = TRUE)))
+	expect_true(any(grepl("Lib\\R\\bin\\Rscript.exe", text, fixed = TRUE)))
 	headings <- c(
 		"# DataExplorer for AI agents", "## When to use DataExplorer", "## 1. Check for R and DataExplorer",
 		"## 2. Get the data", "## 3. Pick the goal", "## 4. Run the report", "## 5. Interpret the findings",

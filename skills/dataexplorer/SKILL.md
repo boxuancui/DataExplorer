@@ -5,12 +5,6 @@ description: Use when asked to explore, profile, summarise or check a dataset (a
 
 # DataExplorer for AI agents
 
-DataExplorer findings, ranked, with the numbers and the call that draws each chart.
-When you present them: lead with a summary labelled "AI-written summary".
-Show each finding's chart by running its Call line.
-Never state a number that is not in this report.
-Run DataExplorer::agent_skill() for the full instructions.
-
 ## When to use DataExplorer
 
 Use DataExplorer when asked to explore, profile, summarise or check a dataset (a CSV, TSV or Parquet file, an R data frame, or a dataset in an R package), to find what predicts a column, natural groups or trends over time, or to turn data into an HTML report with charts. DataExplorer is an R package. It reads the data and returns plain-text findings, ranked, each with its numbers and the one line of R that draws its chart. You write the summary and build the report from those findings. Do not compute the statistics yourself, and do not state a number that is not in the findings.
@@ -19,7 +13,7 @@ Use DataExplorer when asked to explore, profile, summarise or check a dataset (a
 
 Run `Rscript -e 'cat(as.character(packageVersion("DataExplorer")))'`. If it prints a version, go to the upgrade check at the end of this step. If `Rscript` or the package is missing, something has to be installed.
 
-If `Rscript` is not on the path, check `~/miniforge3/bin/Rscript` (macOS, Linux) before concluding R is missing.
+If `Rscript` is not on the path, check `~/miniforge3/bin/Rscript` (macOS, Linux) or `%UserProfile%\miniforge3\Lib\R\bin\Rscript.exe` (Windows) before concluding R is missing.
 
 Ask the user once, in one line that names what will be installed, where, and about how big. For example:
 
@@ -47,7 +41,9 @@ start /wait "" Miniforge3-Windows-x86_64.exe /InstallationType=JustMe /RegisterP
 %UserProfile%\miniforge3\Scripts\conda.exe install -y -c conda-forge r-base r-dataexplorer
 ```
 
-After a Miniforge install, run R with `~/miniforge3/bin/conda run -p ~/miniforge3 Rscript ...` in place of `Rscript ...` (on Windows, `%UserProfile%\miniforge3\Scripts\conda.exe run -p %UserProfile%\miniforge3 Rscript ...`). The rest of these instructions write `Rscript` for either.
+After a Miniforge install, call Rscript by its full path, because it is not on the path: `~/miniforge3/bin/Rscript` on macOS and Linux, `%UserProfile%\miniforge3\Lib\R\bin\Rscript.exe` on Windows. If that path does not exist, use `conda run -p %UserProfile%\miniforge3 Rscript de_run.R` (on macOS and Linux `~/miniforge3/bin/conda run -p ~/miniforge3 Rscript de_run.R`). The rest of these instructions write `Rscript` for whichever of these works.
+
+How to run R code: the `Rscript -e '...'` one-liners below are the macOS and Linux form. On Windows, or whenever the R code contains quotes that clash with the shell's, write the code to a file such as `de_run.R` and run `Rscript de_run.R` (with the full path above if needed). Single quotes do not quote in Windows `cmd`, so use the file there every time.
 
 If an install fails, read the error, fix the cause once (for example a missing proxy setting or no disk space), and retry. If it fails again, tell the user what failed and stop.
 
@@ -96,6 +92,8 @@ MCP alternative: if your client has the DataExplorer MCP server, use its tools `
 ```
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools())"
 ```
+
+If Rscript is not on the path (after a Miniforge install), give the full Rscript path from step 1 in place of `Rscript`.
 
 The server needs R and DataExplorer (step 1) and the ellmer and mcptools packages.
 

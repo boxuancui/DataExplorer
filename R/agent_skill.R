@@ -50,11 +50,19 @@ agent_skill <- function(dir = NULL) {
 }
 
 #' The instructions for AI agents
-#' @return a character vector, one element per line, with the note's markers removed.
+#' The note is for readers of a report, so it is left out here.
+#' @return a character vector, one element per line, without the note block (markers and lines between them).
 #' @noRd
 .agent_instructions <- function() {
 	lines <- .agent_file()
-	lines[!grepl("^<!-- note:(start|end) -->$", lines)]
+	start <- which(lines == "<!-- note:start -->")
+	end <- which(lines == "<!-- note:end -->")
+	if (length(start) != 1L || length(end) != 1L || end <= start) stop("The instructions have no note.")
+	lines <- lines[-(start:end)]
+	if (start > 1L && start <= length(lines) + 1L && !nzchar(lines[start - 1L]) && start <= length(lines) && !nzchar(lines[start])) {
+		lines <- lines[-start]
+	}
+	lines
 }
 
 #' How to present the findings
