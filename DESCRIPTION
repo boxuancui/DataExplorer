@@ -31,7 +31,8 @@ Suggests:
     tibble,
     ellmer (>= 0.3.0),
     mcptools (>= 0.2.0),
-    nanoparquet
+    nanoparquet,
+    S7
 SystemRequirements: pandoc (>= 1.12.3) - https://pandoc.org
 License: MIT + file LICENSE
 Language: en-US
