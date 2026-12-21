@@ -39,6 +39,15 @@
 #'   within a day between hours of the day.}
 #'   \item{series_key_levels, series_key_unique: most levels of a column tried as the key of repeated times, and least
 #'   share of rows it makes distinct.}
+#'   \item{baseline_min_rows, baseline_max_rows, baseline_levels: least rows with a response for the baseline, most
+#'   rows it fits (the rest are sampled) and most levels it keeps in a categorical column (the rest are lumped).}
+#'   \item{baseline_share, baseline_dominant: least share of the baseline's importance for \code{baseline_importance},
+#'   and for \code{baseline_dominant}.}
+#'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
+#'   baseline, and how far above always guessing the majority class a multiclass accuracy may be.}
+#'   \item{cluster_min_rows, cluster_rows, cluster_k: least complete rows for \code{cluster_tendency}, most rows
+#'   clustered (the rest are sampled) and the numbers of clusters tried.}
+#'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -85,7 +94,20 @@
 	seasonality_days = 14L,
 	seasonality_hour = 0.2,
 	series_key_levels = 50L,
-	series_key_unique = 0.99
+	series_key_unique = 0.99,
+	baseline_min_rows = 50L,
+	baseline_max_rows = 1e5,
+	baseline_levels = 10L,
+	baseline_share = 0.05,
+	baseline_dominant = 0.8,
+	baseline_weak_r2 = 0.05,
+	baseline_weak_auc = 0.6,
+	baseline_weak_accuracy = 0.02,
+	cluster_min_rows = 30L,
+	cluster_rows = 2000L,
+	cluster_k = 2:6,
+	cluster_strong = 0.5,
+	cluster_weak = 0.25
 )
 
 #' Date formats \code{text_date} reads
@@ -160,7 +182,6 @@
 			Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u, format = f))))
 		})
 		above <- function(x) !is.na(x) & x >= th$text_share
-		is_integer <- vapply(dt, is.integer, TRUE)
 		data.table(
 			name = meta$name,
 			kind = meta$kind,
@@ -173,8 +194,7 @@
 			text_date = above(date_share),
 			date_share = date_share,
 			## Dates stored as integers (IDate) are time, not identifiers
-			id_like = (meta$kind == "discrete" | (meta$kind == "continuous" & is_integer)) & meta$n_unique %in% nrow(dt) &
-				nrow(dt) >= th$id_min_rows
+			id_like = .id_like(dt, meta)
 		)
 	})
 }
@@ -312,11 +332,20 @@
 	list(id = "top_predictors", section = "predict", fun = ".rule_top_predictors", summary = NA_character_, when = ".when_predict"),
 	list(id = "missing_by_target", section = "predict", fun = ".rule_missing_by_target",
 	     summary = "missing where the response differs", when = ".when_predict"),
+	## The baseline fits a model once; a failure skips the section (.report_baseline)
+	list(id = "baseline_fit", section = "baseline", fun = ".rule_baseline_fit", summary = NA_character_, when = ".when_baseline"),
+	list(id = "baseline_importance", section = "baseline", fun = ".rule_baseline_importance", summary = NA_character_,
+	     when = ".when_baseline"),
+	list(id = "baseline_dominant", section = "baseline", fun = ".rule_baseline_dominant", summary = NA_character_,
+	     when = ".when_baseline"),
+	list(id = "baseline_weak", section = "baseline", fun = ".rule_baseline_weak", summary = NA_character_, when = ".when_baseline"),
 	list(id = "scale_spread", section = "cluster", fun = ".rule_scale_spread", summary = NA_character_, when = ".when_cluster"),
 	list(id = "correlated_groups", section = "cluster", fun = ".rule_correlated_groups", summary = "in groups of correlated columns",
 	     when = ".when_cluster"),
 	list(id = "ids_to_drop", section = "cluster", fun = ".rule_ids_to_drop", summary = NA_character_, when = ".when_cluster"),
 	list(id = "pca_structure", section = "cluster", fun = ".rule_pca_structure", summary = NA_character_, when = ".when_cluster"),
+	list(id = "cluster_tendency", section = "cluster", fun = ".rule_cluster_tendency", summary = NA_character_,
+	     when = ".when_cluster_tendency"),
 	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
 	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
 	list(id = "series_key", section = "forecast", fun = ".rule_series_key", summary = NA_character_, when = ".when_forecast"),
@@ -344,6 +373,7 @@
 	response = function(ctx) .numbers_response(ctx),
 	targets = function(ctx) .numbers_targets(ctx),
 	predict = function(ctx) .numbers_predict(ctx),
+	baseline = function(ctx) .numbers_baseline(ctx),
 	cluster = function(ctx) .numbers_cluster(ctx),
 	forecast = function(ctx) .numbers_forecast(ctx)
 )

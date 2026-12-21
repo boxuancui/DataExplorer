@@ -1,11 +1,11 @@
 #' Sections of the agent report
 #'
 #' The sections findings belong to, in the order ties are broken. The first eight follow the report's sections;
-#' the last four are about likely targets and goals.
+#' the last five are about likely targets and goals.
 #' @noRd
 .agent_sections <- c(
 	"overview", "structure", "missing", "distribution", "categories", "correlation", "pca", "response",
-	"targets", "predict", "cluster", "forecast"
+	"targets", "predict", "baseline", "cluster", "forecast"
 )
 
 #' Report sections behind each agent section
@@ -45,7 +45,7 @@
 	w <- sapply(.agent_goals, function(goal) {
 		stats::setNames(as.list(rep(1, length(.agent_sections))), .agent_sections)
 	}, simplify = FALSE)
-	w$predict[c("predict", "response", "missing")] <- list(1.5, 1.3, 1.1)
+	w$predict[c("predict", "baseline", "response", "missing")] <- list(1.5, 1.4, 1.3, 1.1)
 	w$cluster[c("cluster", "correlation", "pca", "distribution")] <- list(1.5, 1.3, 1.3, 1.1)
 	w$forecast[c("forecast", "distribution")] <- list(1.5, 1.1)
 	w
