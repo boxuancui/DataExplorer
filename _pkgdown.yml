@@ -23,7 +23,7 @@ template:
   opengraph:
     image:
       src: man/figures/card.png
-      alt: "DataExplorer logo and the line: Profile a dataset in one line of R."
+      alt: "DataExplorer, Agentic EDA. Give your data to an AI assistant. Get insights, not code. No R knowledge needed. Or one line of R, if you like."
   includes:
     in_header: |
       <meta name="twitter:card" content="summary_large_image">
@@ -32,13 +32,13 @@ template:
         "@context": "https://schema.org",
         "@type": "SoftwareSourceCode",
         "name": "DataExplorer",
-        "description": "Automated data exploration process for analytic tasks and predictive modeling, so that users could focus on understanding data and extracting insights. The package scans and analyzes each variable, and visualizes them with typical graphical techniques.",
+        "description": "Automates exploratory data analysis so that anyone can go from raw data to clear insights quickly. Hand a dataset to an AI assistant and get back prioritized findings about its quality, structure and relationships, with concrete next steps for whatever you want to learn from it, including a first model to beat when there is something to predict. No knowledge of R is needed: the assistant runs the analysis in the background and explains the results in plain language. R users get the same exploration, with reports, charts and data treatment, in one line of code.",
         "url": "https://boxuancui.github.io/DataExplorer/",
         "codeRepository": "https://github.com/boxuancui/DataExplorer",
         "programmingLanguage": "R",
         "license": "https://opensource.org/licenses/MIT",
         "author": {"@type": "Person", "name": "Boxuan Cui"},
-        "keywords": ["R", "exploratory data analysis", "data profiling", "data visualization", "missing values", "correlation", "principal component analysis", "AI agents"]
+        "keywords": ["agentic EDA", "exploratory data analysis", "AI assistants", "R", "data profiling", "data visualization", "missing values", "correlation", "principal component analysis", "AI agents"]
       }
       </script>
       <!-- Google tag (gtag.js) -->
