@@ -93,4 +93,11 @@ reference:
   contents:
   - '`configure_report`'
   - '`create_report`'
+- title: AI agents
+  desc: >
+    Give AI agents the findings in plain text, ranked, with the numbers behind
+    each one and the call that draws its chart.
+  contents:
+  - '`agent_report`'
+  - '`agent_section`'
 

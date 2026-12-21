@@ -1,0 +1,54 @@
+# the agent report snapshot is stable
+
+    Code
+      print(agent_report(airquality))
+    Output
+      DataExplorer findings for AI agents.
+      
+      Data: airquality
+      153 rows x 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing
+      Response: none
+      Goal: explore (assumed)
+      
+      Findings (1 of 1, most important first):
+      1. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
+         Evidence: rows=153; columns=6; complete_rows=111; missing_values=44
+         Call: DataExplorer::plot_intro(airquality)
+      
+      Checked, nothing notable: structure
+
+---
+
+    Code
+      print(agent_report(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01",
+      k = 1, e = NA)))
+    Output
+      DataExplorer findings for AI agents.
+      
+      Data: data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)
+      25 rows x 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing
+      Response: none
+      Goal: explore (assumed)
+      
+      Findings (7 of 7, most important first):
+      1. [overview] 1 columns have no values: e.
+         Evidence: columns=1; share=0.2
+         Call: DataExplorer::plot_missing(as.data.frame(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))["e"])
+      2. [overview] 2 columns have a single value: d, k.
+         Evidence: columns=2
+      3. [structure] n is text but 100% of its values are numbers.
+         Evidence: share=1; values=25
+      4. [structure] d is text but holds dates.
+         Evidence: share=1; values=25
+      5. [structure] id is unique per row, likely an identifier.
+         Evidence: unique_values=25; rows=25
+      6. [structure] n is unique per row, likely an identifier.
+         Evidence: unique_values=25; rows=25
+      7. [overview] 25 rows and 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing.
+         Evidence: rows=25; columns=5; complete_rows=0; missing_values=25
+         Call: DataExplorer::plot_intro(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))
+      
+      Skipped sections:
+      - correlation: Insufficient complete rows! Skipping correlation analysis.
+      - pca: Insufficient complete rows! Skipping principal component analysis.
+
