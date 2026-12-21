@@ -206,7 +206,7 @@
 	for (rule in .agent_rules) {
 		if (!(rule$section %in% run)) next
 		ran <- union(ran, rule$section)
-		f <- .cap_rule(rule$fun(ctx), rule, ctx)
+		f <- .cap_rule(get(rule$fun, mode = "function")(ctx), rule, ctx)
 		if (nrow(f)) found[[length(found) + 1L]] <- f
 	}
 	findings <- if (length(found)) rbindlist(found) else .cap_rule(.no_findings(), NULL, ctx)

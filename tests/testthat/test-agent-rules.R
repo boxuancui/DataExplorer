@@ -149,6 +149,17 @@ test_that("findings carry the documented columns and are sorted by score, sectio
 	expect_identical(r$findings$columns[[6]], "n")
 })
 
+test_that("every rule in the registry names a function that resolves", {
+	ns <- asNamespace("DataExplorer")
+	for (rule in .agent_rules) {
+		expect_true(is.character(rule$fun) && length(rule$fun) == 1L, info = rule$id)
+		expect_true(is.function(get0(rule$fun, envir = ns, mode = "function")), info = rule$id)
+		expect_true(rule$section %in% .agent_sections, info = rule$id)
+	}
+	ids <- vapply(.agent_rules, function(rule) rule$id, "")
+	expect_false(anyDuplicated(ids) > 0L)
+})
+
 test_that(".finding checks its arguments", {
 	f <- .finding("overview", "x", 0.5, "A statement.", list(n = 1L), "a")
 	expect_identical(nrow(f), 1L)

@@ -196,19 +196,22 @@
 
 #' Rules of the agent report
 #'
-#' Each rule is a list with \code{id}, \code{section} (one of \code{.agent_sections}), \code{fun} (a function of
-#' the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing is found)
-#' and \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for rules
-#' giving one finding per column). Rules run in this order, only for sections the plan keeps.
+#' Each rule is a list with \code{id}, \code{section} (one of \code{.agent_sections}), \code{fun} (the name of a
+#' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
+#' is found) and \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
+#' rules giving one finding per column). Rules run in this order, only for sections the plan keeps.
 #' @noRd
+## To add a rule, append an entry here naming its function as a string; the function may live in any R/ file.
+## Names are looked up when the report runs (.run_rules), not when this file is sourced, so files that sort after
+## this one (such as agent_rules_sections.R) can define them. A test checks every name resolves.
 .agent_rules <- list(
-	list(id = "shape", section = "overview", fun = .rule_shape, summary = NA_character_),
-	list(id = "all_missing", section = "overview", fun = .rule_all_missing, summary = NA_character_),
-	list(id = "constant", section = "overview", fun = .rule_constant, summary = NA_character_),
-	list(id = "duplicate_rows", section = "overview", fun = .rule_duplicate_rows, summary = NA_character_),
-	list(id = "text_number", section = "structure", fun = .rule_text_number, summary = "text holding numbers"),
-	list(id = "text_date", section = "structure", fun = .rule_text_date, summary = "text holding dates"),
-	list(id = "id_like", section = "structure", fun = .rule_id_like, summary = "unique per row, likely identifiers")
+	list(id = "shape", section = "overview", fun = ".rule_shape", summary = NA_character_),
+	list(id = "all_missing", section = "overview", fun = ".rule_all_missing", summary = NA_character_),
+	list(id = "constant", section = "overview", fun = ".rule_constant", summary = NA_character_),
+	list(id = "duplicate_rows", section = "overview", fun = ".rule_duplicate_rows", summary = NA_character_),
+	list(id = "text_number", section = "structure", fun = ".rule_text_number", summary = "text holding numbers"),
+	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
+	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers")
 )
 
 #' Full numbers of each section
