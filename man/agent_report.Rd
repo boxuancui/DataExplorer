@@ -17,10 +17,10 @@ agent_report(
 \arguments{
 \item{data}{input data, as \link{create_report} takes it.}
 
-\item{response}{name of the response (target) column, or \code{NULL}.}
+\item{response}{name (or position) of the response (target) column, or \code{NULL}.}
 
-\item{goal}{what the data is for: "explore", "predict", "cluster" or "forecast". \code{NULL} assumes
-"explore", and the header says it was assumed.}
+\item{goal}{what the data is for: "explore", "predict", "cluster" or "forecast" (see "Goals"). \code{NULL}
+assumes "predict" when there is a response and "explore" otherwise, and the header says it was assumed.}
 
 \item{values}{may findings quote values from the data? \code{FALSE} leaves only column names, counts, shares
 and statistics, for sensitive data.}
@@ -61,14 +61,59 @@ always give the same text: there is no model inside.
 Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 correlation, pca, response, targets, predict, cluster and forecast. The first eight follow the sections of
 \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
-its rules do not run.
+its rules do not run. The last four are about the goal: targets has the likely targets, and predict, cluster
+and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
+text altogether.
+}
+
+\section{Goals}{
+
+\describe{
+  \item{explore}{The findings of the report's sections only. With neither \code{goal} nor \code{response}
+  given, the likely targets too, so an agent can guess the goal.}
+  \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features
+  predicting it best and missing values that differ by it. \code{response_strongest} does not run, as
+  \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value
+  cannot be predicted: the predict and response sections are skipped, saying so.}
+  \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out and the principal
+  components, all without the response.}
+  \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
+  uneven steps, and with a numeric response its trend and seasonality. Without a date column the forecast section
+  is skipped.}
+}
+}
+
+\section{Likely targets}{
+
+A column's candidate score is the sum of these terms, capped at 1:
+\itemize{
+  \item{+0.5 when a word of its name is an outcome word or starts with one of 4 or more letters, or the name ends
+  in "_target", "_label" or "_flag". Names are split into words at underscores, dots, spaces, hyphens,
+  parentheses and changes from lower to upper case, in lower case: "SalePrice" gives "sale" and "price",
+  "is_churned" gives "is" and "churned" (starting with "churn"), "isFraud" gives "is" and "fraud". The outcome
+  words are y, target, label, class, outcome, response, result, churn, default, survived, status, price, sales,
+  revenue, score, delay and fraud; "y" matches only the whole word "y", not "year".}
+  \item{+0.2 for the last column.}
+  \item{+0.2 for a binary column (of any type), a discrete one with 3 to 10 levels, or a numeric one with more than
+  10 distinct values.}
+  \item{-1 for an identifier-like column, a date, a column with a single value or one without values.}
+}
+The 3 highest-scoring columns with a score of at least 0.4 are likely targets, each with the terms that
+applied; \code{agent_section(report, "targets")} gives every column's score.
 }
 
 \section{Ranking}{
 
-Each rule scores its findings in [0, 1]. Findings are sorted by score, then by section in the order above,
-then by the position of their first column. A rule finding more than 5 columns gives the 5 most important and
-one finding summing up the rest.
+Each rule scores its findings in [0, 1]. The goal weighs the sections it is about, and a finding's rank score
+is its score times its section's weight:
+\itemize{
+  \item{predict: predict 1.5, response 1.3, missing 1.1;}
+  \item{cluster: cluster 1.5, correlation 1.3, pca 1.3, distribution 1.1;}
+  \item{forecast: forecast 1.5, distribution 1.1;}
+  \item{every other weight is 1.}
+}
+Findings are sorted by rank score, then by section in the order above, then by the position of their first
+column. A rule finding more than 5 columns gives the 5 most important and one finding summing up the rest.
 }
 
 \section{Rules}{
@@ -119,13 +164,43 @@ one finding summing up the rest.
   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}
-  \item{response_strongest (response, score 0.8 x association)}{The 5 features most associated with the response,
-  with an association of at least 0.3: the absolute correlation, the correlation ratio or Cramer's V, as in the
+  \item{response_strongest (response, score 0.8 x association)}{Unless the goal is predict: the 5 features most
+  associated with the response, with an association of at least 0.3: the absolute correlation, the correlation ratio or Cramer's V, as in the
   section's numbers. Call: \code{plot_boxplot} (a number against a discrete response, or a discrete feature
   against a number), \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when
   the plot cannot draw the pair (a discrete feature with more than 50 levels, or against a date).}
   \item{response_time_trend (response, score 0.5)}{When the response is a date or a date-time: each numeric column
   with a Spearman correlation of at least 0.3 in absolute value with it. Call: \code{plot_scatterplot}.}
+  \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
+  highest as likely targets, with a score of at least 0.4 (see "Likely targets").}
+  \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
+  (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
+  \code{plot_bar} or \code{plot_histogram}.}
+  \item{leakage (predict, score 0.95)}{Features with an association of at least 0.9 with the response (as in
+  response_strongest): they may only be known after the outcome. Call as for response_strongest.}
+  \item{top_predictors (predict, score 0.8 x association)}{The 5 features most associated with the response, with
+  an association of at least 0.2, leakage suspects aside. Call as for response_strongest.}
+  \item{missing_by_target (predict, score 0.6)}{Features where the response differs between rows with the feature
+  missing and present, by at least 0.2: the difference of its means over its standard deviation for a numeric
+  response, the total variation distance of its classes for a discrete one. Features at least 1\% missing.}
+  \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns is at least 100
+  times the smallest above 0.}
+  \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
+  absolute correlation of at least 0.8 (connected components). Call: \code{plot_correlation} on the group.}
+  \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
+  \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
+  \code{plot_prcomp}.}
+  \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
+  column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
+  \code{plot_histogram}.}
+  \item{irregular_time (forecast, score 0.7)}{The time column has gaps over twice its usual step, or steps that
+  vary (calendar months, quarters and years count as even, and steps of a day or more may vary by an hour, as
+  date-times do across daylight saving time). Call: \code{plot_histogram}.}
+  \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
+  value with the time column. Call: \code{plot_scatterplot}.}
+  \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
+  the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
+  under a week).}
 }
 }
 

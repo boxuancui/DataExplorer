@@ -10,23 +10,25 @@
       Response: none
       Goal: explore (assumed)
       
-      Findings (6 of 6, most important first):
-      1. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
+      Findings (7 of 7, most important first):
+      1. [targets] Day looks like an outcome (last column; numeric with many values).
+         Evidence: score=0.4
+      2. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
          Evidence: rows=153; columns=6; complete_rows=111; missing_values=44
          Call: DataExplorer::plot_intro(airquality)
-      2. [pca] 3 of 6 components explain 76.3% of the variance.
+      3. [pca] 3 of 6 components explain 76.3% of the variance.
          Evidence: components=3; total=6; variance_share=0.763
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
-      3. [pca] PC1 (41.1% of the variance) is driven by Temp, Ozone, Wind.
+      4. [pca] PC1 (41.1% of the variance) is driven by Temp, Ozone, Wind.
          Evidence: variance_share=0.411; features=Temp, Ozone, Wind; loadings=0.558, 0.557, -0.481
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
-      4. [pca] PC2 (18.6% of the variance) is driven by Month, Solar.R, Day.
+      5. [pca] PC2 (18.6% of the variance) is driven by Month, Solar.R, Day.
          Evidence: variance_share=0.186; features=Month, Solar.R, Day; loadings=0.71, -0.657, 0.17
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
-      5. [missing] Ozone is 24.2% missing.
+      6. [missing] Ozone is 24.2% missing.
          Evidence: missing=37; pct_missing=0.242
          Call: DataExplorer::plot_missing(as.data.frame(airquality)["Ozone"])
-      6. [distribution] Ozone is skewed to the right (skewness 1.23).
+      7. [distribution] Ozone is skewed to the right (skewness 1.23).
          Evidence: skewness=1.23; unique_values=67
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
@@ -67,5 +69,5 @@
       - correlation: Insufficient complete rows! Skipping correlation analysis.
       - pca: Insufficient complete rows! Skipping principal component analysis.
       
-      Checked, nothing notable: missing, distribution, categories
+      Checked, nothing notable: missing, distribution, categories, targets
 

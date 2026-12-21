@@ -155,6 +155,7 @@ test_that("every rule in the registry names a function that resolves", {
 		expect_true(is.character(rule$fun) && length(rule$fun) == 1L, info = rule$id)
 		expect_true(is.function(get0(rule$fun, envir = ns, mode = "function")), info = rule$id)
 		expect_true(rule$section %in% .agent_sections, info = rule$id)
+		if (!is.null(rule$when)) expect_true(is.function(get0(rule$when, envir = ns, mode = "function")), info = rule$id)
 	}
 	ids <- vapply(.agent_rules, function(rule) rule$id, "")
 	expect_false(anyDuplicated(ids) > 0L)
@@ -461,7 +462,7 @@ test_that("pca skips with its reason when prcomp cannot run", {
 })
 
 test_that("response_strongest ranks features by association with a call of the right kind", {
-	f <- rule_findings(iris, "response_strongest", response = "Species")
+	f <- rule_findings(iris, "response_strongest", response = "Species", goal = "explore")
 	expect_identical(f$section[1], "response")
 	expect_match(f$columns[[1]][1], "^Petal")
 	expect_identical(f$evidence[[1]]$measure, "eta")
@@ -469,8 +470,8 @@ test_that("response_strongest ranks features by association with a call of the r
 	expect_match(f$call[1], 'by = "Species"', fixed = FALSE)
 	expect_identical(nrow(f), 4L)
 	expect_equal(f$score[1], f$evidence[[1]]$value * 0.8)
-	expect_identical(nrow(agent_section(iris, "response", response = "Species")), 4L)
-	expect_named(agent_section(iris, "response", response = "Species"), c("feature", "measure", "value", "n", "sign"))
+	expect_identical(nrow(agent_section(iris, "response", response = "Species", goal = "explore")), 4L)
+	expect_named(agent_section(iris, "response", response = "Species", goal = "explore"), c("feature", "measure", "value", "n", "sign"))
 	## No response: no response section at all
 	expect_identical(nrow(rule_findings(iris, "response_strongest")), 0L)
 })
@@ -486,7 +487,7 @@ test_that("each kind of response_strongest call runs", {
 	)
 	call_of <- function(f, col) f$call[vapply(f$columns, function(x) x[1L] == col, TRUE)]
 	run <- function(d, response) {
-		r <- agent_report(d, response = response, max_findings = 100L, data_expr = "d")
+		r <- agent_report(d, response = response, goal = "explore", max_findings = 100L, data_expr = "d")
 		f <- r$findings[r$findings$rule == "response_strongest"]
 		grDevices::pdf(NULL)
 		on.exit(grDevices::dev.off())
@@ -519,7 +520,7 @@ test_that("response_time_trend fires for a numeric feature trending with a date 
 	n <- 100
 	when <- as.Date("2020-01-01") + 0:(n - 1)
 	d <- data.frame(when = when, up = seq_len(n) + rnorm(n, sd = 5), flat = rnorm(n))
-	f <- rule_findings(d, "response_time_trend", response = "when")
+	f <- rule_findings(d, "response_time_trend", response = "when", goal = "explore")
 	expect_identical(nrow(f), 1L)
 	expect_identical(f$columns[[1]], c("up", "when"))
 	expect_identical(f$score, 0.5)

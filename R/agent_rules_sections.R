@@ -505,7 +505,6 @@
 	th <- .agent_thresholds
 	t <- t[t$value >= th$response_strongest]
 	t <- t[seq_len(min(nrow(t), th$response_top))]
-	words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
 	.per_row(t, function(i) {
 		f <- t$feature[i]
 		r <- t$value[i] * if (t$measure[i] == "pearson") t$sign[i] else 1
@@ -513,7 +512,7 @@
 		if (t$measure[i] == "pearson") evidence$sign <- t$sign[i]
 		.finding(
 			"response", "response_strongest", t$value[i] * 0.8,
-			paste0(f, " goes with ", ctx$response, " (", words[[t$measure[i]]], " ", .num(r), ")."),
+			paste0(f, " goes with ", ctx$response, " (", .agent_measure_words[[t$measure[i]]], " ", .num(r), ")."),
 			evidence, c(f, ctx$response),
 			call = .response_call(ctx, f)
 		)
