@@ -1,20 +1,21 @@
 skip_if_not_installed("ellmer")
+skip_if_not_installed("S7")
 
 fixture_dir <- test_path("fixtures")
 
-tool_names <- function(tools) vapply(tools, function(t) t@name, "")
+tool_names <- function(tools) vapply(tools, function(t) S7::prop(t, "name"), "")
 
 test_that("agent_tools() gives profile_data and profile_section, in that order", {
 	tools <- agent_tools()
 	expect_equal(tool_names(tools), c("profile_data", "profile_section"))
 	expect_true(all(vapply(tools, inherits, NA, "ellmer::ToolDef")))
-	expect_match(tools[[1]]@description, "first", ignore.case = TRUE)
-	args <- tools[[1]]@arguments@properties
-	expect_match(args$data@description, "CSV, TSV or Parquet")
-	expect_match(args$goal@description, "cluster: group the rows")
-	expect_equal(args$goal@values, c("explore", "predict", "cluster", "forecast"))
-	expect_false(args$goal@required)
-	expect_equal(tools[[2]]@arguments@properties$section@values, .agent_sections)
+	expect_match(S7::prop(tools[[1]], "description"), "first", ignore.case = TRUE)
+	args <- S7::prop(S7::prop(tools[[1]], "arguments"), "properties")
+	expect_match(S7::prop(args$data, "description"), "CSV, TSV or Parquet")
+	expect_match(S7::prop(args$goal, "description"), "cluster: group the rows")
+	expect_equal(S7::prop(args$goal, "values"), c("explore", "predict", "cluster", "forecast"))
+	expect_false(S7::prop(args$goal, "required"))
+	expect_equal(S7::prop(S7::prop(S7::prop(tools[[2]], "arguments"), "properties")$section, "values"), .agent_sections)
 })
 
 test_that("tools can be called directly, with paths resolved against root", {
