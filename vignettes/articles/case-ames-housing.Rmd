@@ -77,12 +77,12 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 | Leakage checked | Pass | "No column was flagged as leaking the price." |
 | HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 15 charts, all drawn from the findings' calls. |
 | Target chosen and stated | Pass | `SalePrice`, stated as an assumption. |
-| Missing pool, alley and fence mean "none", not "drop the column" | Pass | "a blank usually means 'the house doesn't have one' (no basement, pool or garage) ... So recode blanks as 'None' instead of dropping or filling them." It says this reading is its own; DataExplorer does not check what a blank means. |
+| Missing pool, alley and fence mean "none", not "drop the column" | Pass, with a note | "a blank usually means 'the house doesn't have one' (no basement, pool or garage) ... So recode blanks as 'None' instead of dropping or filling them." That sentence names the pool but not the alley or the fence, which appear only in the list of mostly empty columns, and it calls the higher prices of houses with no `Alley` value "a surprise". It says this reading is its own; DataExplorer does not check what a blank means. |
 | Garage missing values explained together | Pass | "The five garage columns go missing in the same rows". It adds "and so do the basement columns", which no finding says: they are 2.7% missing, under the 5% the rule needs, and the agent inferred it from their equal counts. |
 | Log of the price suggested | Pass | "Price is right-skewed (skewness 1.74), so it's worth modelling on a log scale." |
 | Identifier columns left out | Pass | "Drop `Order` and `PID`, which are just row IDs." |
 
-It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13), and reported the surprise that houses with no `Alley` value sell for more on average. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
+It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13). An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
 
 ## Reproduce it
 

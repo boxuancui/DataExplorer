@@ -74,7 +74,7 @@ DataExplorer::plot_prcomp(stats::na.omit(datasets::penguins_raw[c("Culmen Length
 | Identifier columns handled before clustering | Pass | "`Individual ID` has 190 different values, so it's an identifier." Keeping only the measurements also leaves out `Sample Number`, which it did not name. |
 | Free-text `Comments` handled before clustering | Pass, with a note | "`Comments` is 84.3% missing, so only 34 of the 344 rows are complete." It treated the column as a missing-value problem and left it out; it did not say it is free text, and DataExplorer has no finding that says so either. |
 
-It also read the first report's principal components correctly as weak evidence ("With only 34 rows and the IDs counted as data, this result doesn't mean much") and said plainly that it ran no clustering, so it could not say how many groups there are. Choosing the six measurement columns was its own decision, and it said so.
+It also read the first report's principal components correctly as weak evidence ("With only 34 rows and the IDs counted as data, this result doesn't mean much") and said plainly that it ran no clustering, so it could not say how many groups there are. Choosing the six measurement columns was its own decision, and it said so. The row it passed on as duplicating another ("One row duplicates another on these six columns") is one of two penguins, rows 4 and 272, with no measurement at all: their six values are all missing, so they are equal.
 
 ## Reproduce it
 
