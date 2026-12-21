@@ -1,0 +1,36 @@
+#' Time statistics
+#'
+#' Summarise the range, step and gaps of each date and date-time column in one row.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @return a \code{de_stats} object with table \code{dates}: one row per date or date-time column with
+#' \code{feature}, \code{n} (non-missing values), \code{n_missing}, \code{min} and \code{max} (ISO formatted
+#' character), \code{span_days}, \code{n_unique}, \code{step_days} (median difference between sorted unique values,
+#' \code{NA} with fewer than two), \code{n_gaps} (differences greater than twice the step), \code{longest_gap_days}
+#' and \code{regular} (no gaps). Date-times are measured in days too. Skips when there are no date columns.
+#' @noRd
+#' @import data.table
+.stats_time <- function(dt, meta) {
+	features <- .cols(meta, c("date", "datetime"))
+	if (!length(features)) .stats_skip("No date features!", section = "time")
+	rows <- lapply(features, function(f) {
+		x <- dt[[f]]
+		x <- x[!is.na(x)]
+		is_datetime <- inherits(x, "POSIXt")
+		fmt <- function(v) if (is_datetime) format(v, "%Y-%m-%d %H:%M:%S") else format(v)
+		days <- sort(unique(as.numeric(x))) / (if (is_datetime) 86400 else 1)
+		steps <- diff(days)
+		step <- if (length(steps)) stats::median(steps) else NA_real_
+		n_gaps <- if (length(steps)) sum(steps > 2 * step) else 0L
+		list(
+			feature = f, n = length(x), n_missing = meta$n_missing[match(f, meta$name)],
+			min = fmt(min(x)), max = fmt(max(x)), span_days = max(days) - min(days),
+			n_unique = length(days), step_days = step, n_gaps = as.integer(n_gaps),
+			longest_gap_days = if (length(steps)) max(steps) else NA_real_, regular = n_gaps == 0L
+		)
+	})
+	tbl <- rbindlist(rows)
+	set(tbl, j = "n", value = as.integer(tbl$n))
+	set(tbl, j = "n_unique", value = as.integer(tbl$n_unique))
+	new_de_stats("time", tables = list(dates = tbl))
+}
