@@ -363,7 +363,9 @@
 
 #' Steps of a date column
 #'
-#' Calendar months (28 to 31 days), quarters (89 to 92) and years (365 or 366) count as constant steps.
+#' Calendar months (28 to 31 days), quarters (89 to 92) and years (365 or 366) count as constant steps. Steps are
+#' measured in absolute time, so a date-time on a wall clock that changes for daylight saving time moves by an hour:
+#' steps of a day or more may differ from the usual step by an hour, and the calendar windows are an hour wider.
 #' @param ctx the report's context.
 #' @param col a date or date-time column.
 #' @return a list with \code{min} and \code{max} step in days, and \code{constant}.
@@ -374,8 +376,11 @@
 		days <- sort(unique(as.numeric(x[!is.na(x)]))) / (if (inherits(x, "POSIXt")) 86400 else 1)
 		steps <- diff(days)
 		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
-		within <- function(lo, hi) all(steps >= lo & steps <= hi)
-		constant <- diff(range(steps)) <= 1e-8 * max(1, abs(steps[1L])) || within(28, 31) || within(89, 92) || within(365, 366)
+		step <- stats::median(steps)
+		hour <- 1 / 24 + 1e-8
+		tolerance <- if (step >= 1) hour else 1e-8 * max(1, step)
+		within <- function(lo, hi) all(steps >= lo - hour & steps <= hi + hour)
+		constant <- all(abs(steps - step) <= tolerance) || within(28, 31) || within(89, 92) || within(365, 366)
 		list(min = min(steps), max = max(steps), constant = constant)
 	})
 }

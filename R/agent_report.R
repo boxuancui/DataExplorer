@@ -153,7 +153,8 @@
 #'   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
 #'   \code{plot_histogram}.}
 #'   \item{irregular_time (forecast, score 0.7)}{The time column has gaps over twice its usual step, or steps that
-#'   vary (calendar months, quarters and years count as even). Call: \code{plot_histogram}.}
+#'   vary (calendar months, quarters and years count as even, and steps of a day or more may vary by an hour, as
+#'   date-times do across daylight saving time). Call: \code{plot_histogram}.}
 #'   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
 #'   value with the time column. Call: \code{plot_scatterplot}.}
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of

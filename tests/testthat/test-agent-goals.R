@@ -337,6 +337,22 @@ test_that("seasonality fires by weekday over 4 weeks or more", {
 	expect_identical(nrow(goal_findings(d[1:20, ], "seasonality", goal = "forecast", response = "visits")), 0L)
 })
 
+test_that("date-times in daylight-saving time zones are evenly spaced; a real gap is not", {
+	when <- seq(as.POSIXct("2020-01-01", tz = "America/New_York"), by = "DSTday", length.out = 400)
+	d <- data.frame(when = when, x = seq_along(when))
+	r <- agent_report(d, goal = "forecast", max_findings = 100L, data_expr = "d")
+	expect_false("irregular_time" %in% r$findings$rule)
+	expect_true(agent_section(r, "forecast")$regular)
+	when <- seq(as.POSIXct("2018-01-01", tz = "Europe/London"), by = "month", length.out = 36)
+	r <- agent_report(data.frame(when = when, x = seq_along(when)), goal = "forecast")
+	expect_false("irregular_time" %in% r$findings$rule)
+	## Hourly in UTC with 10 hours missing
+	when <- as.POSIXct("2021-01-01", tz = "UTC") + 3600 * c(0:299, 310:400)
+	f <- goal_findings(data.frame(when = when, x = seq_along(when)), "irregular_time", goal = "forecast")
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$evidence[[1]]$gaps, 1L)
+})
+
 ## Snapshots
 
 test_that("the goal snapshots are stable", {
