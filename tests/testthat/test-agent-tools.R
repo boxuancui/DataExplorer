@@ -160,7 +160,7 @@ test_that("paths are resolved as the operating system does", {
 	skip_if_not(file.symlink(root, file.path(base, "rootlink")))
 	tools <- agent_tools(root = root)
 	outside <- "outside the allowed folder"
-	for (p in c("flink.csv", "sub/zzz/../../flink.csv", "dlink/secret.csv")) {
+	for (p in c("flink.csv", "sub/../flink.csv", "dlink/secret.csv")) {
 		expect_error(tools[[1]](data = p), outside, fixed = TRUE, label = p)
 	}
 	# nothing is learnt about what lies outside
@@ -168,7 +168,7 @@ test_that("paths are resolved as the operating system does", {
 		expect_error(tools[[1]](data = p), outside, fixed = TRUE, label = p)
 	}
 	# a ".." over a missing folder is a missing file, as the operating system sees it, and is never read
-	for (p in c("zzz/../flink.csv", "zzz/../dlink/secret.csv")) {
+	for (p in c("zzz/../flink.csv", "sub/zzz/../../flink.csv", "zzz/../dlink/secret.csv")) {
 		expect_error(tools[[1]](data = p), "File not found", fixed = TRUE, label = p)
 	}
 	expect_error(tools[[2]](data = "nope/../flink.csv", section = "overview"), "File not found", fixed = TRUE)
