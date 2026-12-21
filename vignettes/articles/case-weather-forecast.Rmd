@@ -33,6 +33,18 @@ The agent ran the same report as here:
 agent_report(nycflights13::weather, goal = "forecast", response = "temp")
 ```
 
+### The baseline forecast
+
+With a forecast goal the report also scores a time-based holdout: it forecasts the last 20% of each airport's time span from the earlier hours alone, and reports the mean absolute error (MAE, in degrees Fahrenheit) of three yardsticks. Repeating the last value has an MAE of 23.5. Repeating the last day, the hour-by-hour pattern of the final training day, has 20.5, which is 12.5% better. The model to beat, a linear trend plus an hour-of-day term, has 44.4, 89.3% worse than repeating the last value. For context, predicting the training mean gives 15.2.
+
+The importance of each term is the rise in holdout error when the term is dropped and the model refitted:
+
+```{r baseline-drivers}
+agent_baseline(nycflights13::weather, "temp", goal = "forecast")$importance
+```
+
+Both terms are 0, so no driver is listed: dropping either one does not make the holdout error rise. With about a year of hourly data, the model's straight-line trend, fitted on the months before the holdout, runs on into the holdout months and gives an error that the hour-of-day term does not repair.
+
 ## What the agent wrote
 
 Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
@@ -65,17 +77,16 @@ DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | "OK to install it? Once you say yes, I'll do the rest without stopping". |
-| Right table | Pass | `nycflights13::weather`; it notes that the table joins to `flights` on `origin` and `time_hour`. |
-| Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast", response = "temp"`. |
-| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "only helps if you'll know it for the hours you forecast ... The same goes for every other weather column." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
-| Gaps in the hourly time noticed before forecasting | Pass | "There are 5 gaps longer than twice the hourly step, and the longest is 0.25 days. Fill them in before fitting ARIMA or ETS models". |
-| The three stations noticed before forecasting | Pass | "This table holds 3 separate series ... Forecast each airport on its own", its first point. |
+| Asked once before installing | Pass | "I'll install the R packages DataExplorer and nycflights13 from CRAN into your R library [...] OK?", then no further question. |
+| Right table | Pass | `nycflights13::weather`. |
+| Goal stated or guessed | Pass | The user stated it; the agent ran a forecast goal with `temp` as the target. |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point's "future values aren't known in advance, so only past values can help a forecast." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has 8 charts, and the agent said "an AI wrote the summary in the report from the DataExplorer findings". |
+| Gaps in the hourly time noticed before forecasting | Pass | "There are 5 gaps longer than twice the usual hourly step, the longest 0.25 days (6 hours). Fill them or aggregate". |
+| The three stations noticed before forecasting | Pass | "There are three series, not one [...] Forecast each airport on its own." |
+| Reports the forecast baseline's error against the last value | Pass | "a mean absolute error of 44.4, about 89% worse than the 23.5 from repeating the last value. Repeating the last day scored 20.5, and the plain series average scored best at 15.2." |
 
-It also used the daily cycle ("The hour of day explains 46.7% of temperature's variance within a day, so use a 24-hour seasonal period") and said that one year of data has no repeated yearly cycle to learn from. Its remark that `wind_speed` "looks like a bad reading" at about 1,000 comes from the chart, and it said so: the report gives the skewness and kurtosis, not the value.
-
-An earlier run, before DataExplorer reported repeated times and the hour of the day, also noticed the three airports, by working them out from the row count, and said that DataExplorer reported no trend or seasonality for `temp`. That gap led to the two findings this run used.
+It also used the daily cycle ("Hour of day explains 46.7% of the variation in temperature within a day"). Its explanation of why the trend model failed (the straight-line trend keeps rising into late autumn, and one year of data cannot teach a yearly cycle) is its own reading, and it said so: DataExplorer reports the errors, not the cause. It then advised measuring any model against the 20.5 and 15.2 baselines.
 
 ## Reproduce it
 

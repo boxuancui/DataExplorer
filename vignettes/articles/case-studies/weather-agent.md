@@ -1,20 +1,24 @@
-I installed DataExplorer 1.0.0 and ran its `forecast` report on `nycflights13::weather` with `temp` as the series. The report is at `report.html` in the working folder, with 8 charts saved next to it as `F1.png`–`F9.png` (F3 reuses F1's chart).
+I profiled `nycflights13::weather` with DataExplorer, using a forecast goal with `temp` as the target. The report is at `report.html` in the working folder, with 8 charts.
 
-**The data:** 26,115 rows and 15 columns of hourly weather. It covers 2013-01-01 01:00 to 2013-12-30 18:00, which is 364 days, at a step of one hour.
+**The data:** 26,115 hourly rows and 15 columns, from 2013-01-01 01:00 to 2013-12-30 18:00 (364 days).
 
 **What matters for forecasting temperature:**
-1. **This table holds 3 separate series.** There are only 8,714 distinct times across the 26,115 rows, because each hour appears once per airport (the `origin` column). Forecast each airport on its own, or use a model built for grouped series.
-2. **The hourly grid has gaps.** There are 5 gaps longer than twice the hourly step, and the longest is 0.25 days. Fill them in before fitting ARIMA or ETS models, which expect regular steps.
-3. **Temperature has a strong daily cycle.** The hour of day explains 46.7% of temperature's variance within a day, so use a 24-hour seasonal period. With only one year of data, there is no repeated yearly cycle to learn from; the yearly swing has to be modelled as a trend or with outside information.
-4. **Dew point moves closely with temperature** (correlation 0.894). It only helps if you'll know it for the hours you forecast, so use past values of it or forecast it as well. The same goes for every other weather column.
-5. **Data quality:**
-   - `wind_gust` is 79.6% missing.
-   - `year` has the same value in every row.
-   - `precip` is 93.3% zeros.
-   - `wind_speed` has a skewness of 68.9 and an excess kurtosis of 8,350. Its histogram axis stretches to about 1,000, which looks like a bad reading. The report doesn't give the actual maximum, so that figure is my reading of the chart.
 
-**Notes:**
-- The summary at the top of the report was written by an AI from the DataExplorer findings. All its numbers come from the report.
-- `weather` joins to `flights` on `origin` and `time_hour` if you ever want the two together.
-- All charts rendered without errors.
-- I didn't fit a forecasting model; this was exploration only.
+1. **There are three series, not one.** The 26,115 rows cover only 8,714 distinct times, because `origin` (the three airports) splits them. Forecast each airport on its own.
+2. **There is a strong daily cycle.** Hour of day explains 46.7% of the variation in temperature within a day.
+3. **The timestamps have a few gaps.** There are 5 gaps longer than twice the usual hourly step, the longest 0.25 days (6 hours). Fill them or aggregate before using a model that expects regular steps.
+4. **The simple trend model did badly, which is surprising.** On the last 20% of each series (73.1 days), a trend + hour-of-day model had a mean absolute error of 44.4, about 89% worse than the 23.5 from repeating the last value. Repeating the last day scored 20.5, and the plain series average scored best at 15.2.
+   - My guess at the cause: the training period ends around October, so a straight-line trend fitted on the warming months keeps rising into late autumn. With only one year of data, the yearly cycle can't be learned as a repeating season.
+   - What to do: model the yearly cycle directly (for example, sine and cosine terms on the day of the year) and add recent temperatures as inputs. Measure any model against the 20.5 and 15.2 baselines, not only the last value.
+5. **Other columns:**
+   - **Dew point** tracks temperature closely (correlation 0.894). Its future values aren't known in advance, so only past values can help a forecast.
+   - **Wind gust** is 79.6% missing.
+   - **Wind speed** is extremely skewed (skewness 68.9), and its histogram runs past 900, which suggests at least one impossible reading to remove.
+   - **Year** has only one value and can be dropped. Only 4,980 rows have no missing values.
+
+To be clear about the limits: an AI wrote the summary in the report from the DataExplorer findings. The yearly-cycle explanation is my reading of the results, not something DataExplorer reported. Two charts weren't drawn: the baseline comparison only prints a table, and the gaps finding uses the same time histogram as the date-range finding.
+
+Files are in `/private/var/folders/bc/5q46hvl12c34zscj59mwpmbr0000gn/T/tmp.2ch536FQRT/work/`:
+- `report.html`
+- F*.png
+- charts.R
