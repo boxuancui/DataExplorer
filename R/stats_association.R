@@ -73,6 +73,7 @@
 #' @noRd
 #' @import data.table
 .stats_association <- function(dt, meta, target, maxcat = 50L) {
+	value <- NULL
 	.check_target(dt, target)
 	row <- match(target, meta$name)
 	if (meta$kind[row] %in% c("all_missing")) {

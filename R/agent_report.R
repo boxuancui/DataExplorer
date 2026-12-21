@@ -1,0 +1,279 @@
+#' Findings for AI agents
+#'
+#' Profile a dataset and give AI agents its findings as plain text: what is notable, ranked by importance, with
+#' the numbers behind each finding and the DataExplorer call that draws its chart. The same data and arguments
+#' always give the same text: there is no model inside.
+#' @param data input data, as \link{create_report} takes it.
+#' @param response name of the response (target) column, or \code{NULL}.
+#' @param goal what the data is for: "explore", "predict", "cluster" or "forecast". \code{NULL} assumes
+#' "explore", and the header says it was assumed.
+#' @param values may findings quote values from the data? \code{FALSE} leaves only column names, counts, shares
+#' and statistics, for sensitive data.
+#' @param max_findings most findings to print; the header of the findings says how many there are in all.
+#' @param max_rows most rows to profile.
+#' @param data_expr the R expression the findings' calls are written against, as a string; by default the
+#' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
+#' so that the calls run as they are.
+#' @return an object of class \code{de_agent_report}, printed as text for agents: a list with
+#' \itemize{
+#'   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
+#'   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
+#'   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal} and \code{goal_assumed}.}
+#'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
+#'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
+#'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
+#'   \code{call} (one line of R drawing the finding's chart, or \code{NA}).}
+#'   \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
+#'   \item{skipped: a data.table of the sections skipped, with \code{section} and \code{reason}.}
+#'   \item{omitted: the number of findings beyond \code{max_findings}.}
+#'   \item{note: how to present the findings, printed first.}
+#'   \item{checked: the sections whose rules ran and found nothing.}
+#'   \item{omitted_sections: the sections of the findings beyond \code{max_findings}.}
+#' }
+#' @section Sections:
+#' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
+#' correlation, pca, response, targets, predict, cluster and forecast. The first eight follow the sections of
+#' \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
+#' its rules do not run.
+#' @section Ranking:
+#' Each rule scores its findings in [0, 1]. Findings are sorted by score, then by section in the order above,
+#' then by the position of their first column. A rule finding more than 5 columns gives the 5 most important and
+#' one finding summing up the rest.
+#' @section Rules:
+#' \describe{
+#'   \item{shape (overview, score 0.3)}{Always: rows, columns and their kinds. Call: \code{plot_intro}.}
+#'   \item{all_missing (overview, score 0.9)}{Columns without any value. Call: \code{plot_missing} on them.}
+#'   \item{constant (overview, score 0.7)}{Columns with a single value (missing values aside).}
+#'   \item{duplicate_rows (overview, score 0.4 to 0.9)}{Rows repeating an earlier row. The score is
+#'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
+#'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
+#'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
+#'   "2020-01-31" or "2020/01/31".}
+#'   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
+#'   every row, in data with at least 20 rows.}
+#' }
+#' @export
+#' @seealso \link{agent_section} for a section's full numbers.
+#' @examples
+#' report <- agent_report(airquality)
+#' report
+#' agent_section(report, "structure")
+agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e5,
+                         data_expr = NULL) {
+	if (is.null(data_expr)) data_expr <- .data_expr(substitute(data))
+	.check_not_null(data)
+	goal_assumed <- is.null(goal)
+	goal <- if (goal_assumed) "explore" else match.arg(goal, .agent_goals)
+	if (!(is.logical(values) && length(values) == 1L && !is.na(values))) stop("`values` must be TRUE or FALSE.", call. = FALSE)
+	.check_count(max_findings, "max_findings")
+	.check_count(max_rows, "max_rows")
+	if (!(is.character(data_expr) && length(data_expr) == 1L && !is.na(data_expr))) {
+		stop("`data_expr` must be a string.", call. = FALSE)
+	}
+
+	dt <- .as_dt(data, plottable = TRUE)$dt
+	meta <- .col_meta(dt)
+	plan <- .plan_sections(data, response, configure_report())
+	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
+	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))
+	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select)
+	status <- .agent_section_status(plan)
+	result <- .run_rules(ctx, status$run)
+	findings <- result$findings
+	kept <- seq_len(min(nrow(findings), max_findings))
+	omitted_sections <- intersect(.agent_sections, findings$section[setdiff(seq_len(nrow(findings)), kept)])
+	findings <- findings[kept]
+	findings <- cbind(data.table(id = paste0("F", seq_len(nrow(findings)))), findings)
+	sections <- list()
+	for (section in intersect(status$run, names(.agent_numbers))) sections[[section]] <- .agent_numbers[[section]](ctx)
+
+	header <- list(
+		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = NULL,
+		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed
+	)
+	new_de_agent_report(
+		header, findings, sections, status$skipped, nrow(result$findings) - length(kept), .agent_note(),
+		checked = result$quiet, omitted_sections = omitted_sections
+	)
+}
+
+#' A section's full numbers
+#'
+#' The numbers behind the findings of one section of \link{agent_report}, for every column.
+#' @param x a report from \link{agent_report}, or data to build one from.
+#' @param section one of overview, structure, missing, distribution, categories, correlation, pca, response,
+#' targets, predict, cluster and forecast.
+#' @param \dots arguments to \link{agent_report} when \code{x} is data.
+#' @return a data.frame; with no rows or columns when the section has no numbers (it was skipped, or has no
+#' table).
+#' \itemize{
+#'   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
+#'   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
+#'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
+#'   of values that are numbers and dates.}
+#' }
+#' @export
+#' @examples
+#' agent_section(airquality, "overview")
+agent_section <- function(x, section, ...) {
+	if (!(is.character(section) && length(section) == 1L && !is.na(section))) {
+		stop("`section` must be one section name.", call. = FALSE)
+	}
+	if (!(section %in% .agent_sections)) {
+		stop("Unknown section: ", section, ". Sections: ", paste(.agent_sections, collapse = ", "), call. = FALSE)
+	}
+	if (!inherits(x, "de_agent_report")) {
+		args <- list(...)
+		if (is.null(args[["data_expr"]])) args[["data_expr"]] <- .data_expr(substitute(x))
+		x <- do.call(agent_report, c(list(x), args))
+	}
+	numbers <- x$sections[[section]]
+	if (is.null(numbers)) data.frame() else numbers
+}
+
+#' The data expression of a report
+#'
+#' The code the data was given as. Data that did not come as code (a symbol or a call), such as a data frame
+#' passed through \code{do.call}, is called "data" rather than deparsed whole.
+#' @param expr \code{substitute()} of the data argument.
+#' @return a string.
+#' @noRd
+.data_expr <- function(expr) if (is.language(expr)) deparse1(expr, backtick = TRUE) else "data"
+
+#' Check a count argument
+#' @param x value of the argument.
+#' @param arg its name.
+#' @noRd
+.check_count <- function(x, arg) {
+	if (!(is.numeric(x) && length(x) == 1L && !is.na(x) && x >= 1)) {
+		stop("`", arg, "` must be a positive number.", call. = FALSE)
+	}
+	invisible(x)
+}
+
+#' How to present the findings
+#'
+#' The note printed first in the agent report.
+#' @return a character vector, one element per line.
+#' @noRd
+.agent_note <- function() "DataExplorer findings for AI agents."
+
+#' Create an agent report
+#'
+#' @param header,findings,sections,skipped,omitted,note,checked,omitted_sections see the value of
+#' \link{agent_report}.
+#' @return an object of class \code{de_agent_report}. Stops, with \code{validate_de_agent_report}'s error, when
+#' the object would be malformed.
+#' @noRd
+new_de_agent_report <- function(header, findings, sections, skipped, omitted, note, checked = character(),
+                                omitted_sections = character()) {
+	x <- structure(
+		list(header = header, findings = findings, sections = sections, skipped = skipped, omitted = as.integer(omitted),
+		     note = note, checked = checked, omitted_sections = omitted_sections),
+		class = "de_agent_report"
+	)
+	validate_de_agent_report(x)
+	x
+}
+
+#' Validate an agent report
+#' @param x object to check.
+#' @return \code{x}, invisibly; stops if \code{x} is not a well-formed \code{de_agent_report}.
+#' @noRd
+validate_de_agent_report <- function(x) {
+	if (!inherits(x, "de_agent_report")) stop("`x` must be a de_agent_report object.")
+	h <- x$header
+	fields <- c("rows", "columns", "kinds", "sampled", "data_expr", "response", "goal", "goal_assumed")
+	if (!is.list(h) || !all(fields %in% names(h))) stop("`header` must be a list with ", paste(fields, collapse = ", "), ".")
+	if (!identical(names(h$kinds), c("continuous", "discrete", "date", "all_missing"))) {
+		stop("`header$kinds` must count continuous, discrete, date and all_missing columns.")
+	}
+	if (!(h$goal %in% .agent_goals)) stop("`header$goal` must be one of ", paste(.agent_goals, collapse = ", "), ".")
+	f <- x$findings
+	columns <- c("id", "section", "rule", "score", "statement", "evidence", "columns", "call")
+	if (!is.data.table(f) || !identical(names(f), columns)) {
+		stop("`findings` must be a data.table with columns ", paste(columns, collapse = ", "), ".")
+	}
+	if (!identical(f$id, paste0("F", seq_len(nrow(f))))) stop("`findings$id` must be F1, F2, ...")
+	if (!all(f$section %in% .agent_sections)) stop("`findings$section` must be among .agent_sections.")
+	if (is.unsorted(rev(f$score))) stop("`findings` must be sorted by score.")
+	if (!is.list(x$sections) || (length(x$sections) && !all(vapply(x$sections, is.data.frame, TRUE)))) {
+		stop("`sections` must be a list of data.frames.")
+	}
+	if (length(x$sections) && !all(names(x$sections) %in% .agent_sections)) stop("`sections` must be named by section.")
+	if (!is.data.table(x$skipped) || !identical(names(x$skipped), c("section", "reason"))) {
+		stop("`skipped` must be a data.table with columns section and reason.")
+	}
+	if (!(is.integer(x$omitted) && length(x$omitted) == 1L && !is.na(x$omitted) && x$omitted >= 0L)) {
+		stop("`omitted` must be a count.")
+	}
+	if (!is.character(x$note)) stop("`note` must be a character vector.")
+	if (!(is.character(x$checked) && all(x$checked %in% .agent_sections))) stop("`checked` must name sections.")
+	if (!(is.character(x$omitted_sections) && all(x$omitted_sections %in% .agent_sections))) {
+		stop("`omitted_sections` must name sections.")
+	}
+	if ((x$omitted > 0L) != (length(x$omitted_sections) > 0L)) stop("`omitted_sections` must name the sections of omitted findings.")
+	invisible(x)
+}
+
+#' Format and print an agent report
+#'
+#' The text agents read: the note, the header, the findings, the skipped sections, the sections with nothing
+#' notable and how many findings were left out.
+#' @param x a \code{de_agent_report} object.
+#' @param \dots ignored.
+#' @return \code{format} returns a character vector, one element per line; \code{print} returns \code{x}
+#' invisibly.
+#' @noRd
+#' @export
+format.de_agent_report <- function(x, ...) {
+	h <- x$header
+	f <- x$findings
+	header <- c(
+		paste0("Data: ", h$data_expr),
+		paste0(.count(h$rows), " rows x ", .count(h$columns), " columns: ", .format_kinds(h$kinds)),
+		paste0("Response: ", if (is.null(h$response)) "none" else h$response),
+		paste0("Goal: ", h$goal, if (h$goal_assumed) " (assumed)"),
+		if (!is.null(h$sampled)) {
+			paste0("Sampled: ", .count(h$sampled$rows_used), " of ", .count(h$sampled$rows_total), " rows (seed ",
+			       h$sampled$seed, ")")
+		}
+	)
+	findings <- unlist(lapply(seq_len(nrow(f)), function(i) {
+		c(
+			paste0(i, ". [", f$section[i], "] ", f$statement[i]),
+			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]])),
+			if (!is.na(f$call[i])) paste0("   Call: ", f$call[i])
+		)
+	}))
+	findings <- c(
+		paste0("Findings (", nrow(f), " of ", nrow(f) + x$omitted, ", most important first):"),
+		findings
+	)
+	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
+	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))
+	omitted <- if (x$omitted > 0L) .format_omitted(x)
+	blocks <- list(x$note, header, findings, skipped, quiet, omitted)
+	blocks <- blocks[lengths(blocks) > 0L]
+	unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
+}
+
+#' Say where the findings left out are
+#' @param x a \code{de_agent_report} object.
+#' @return a string.
+#' @noRd
+.format_omitted <- function(x) {
+	calls <- paste0("agent_section(report, \"", x$omitted_sections, "\")")
+	paste0(
+		.count(x$omitted), " more findings: ", paste(calls, collapse = " and "),
+		if (length(calls) > 1L) " have them." else " has them."
+	)
+}
+
+#' Print an agent report
+#' @noRd
+#' @export
+print.de_agent_report <- function(x, ...) {
+	cat(format(x, ...), sep = "\n")
+	invisible(x)
+}

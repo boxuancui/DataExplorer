@@ -1,0 +1,229 @@
+#' Thresholds of the agent report's rules
+#'
+#' Every threshold a rule uses, documented in \code{?agent_report} under "Rules".
+#' \itemize{
+#'   \item{per_rule: most findings one rule gives; the rest are summed up in one more finding.}
+#'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
+#'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
+#'   (\code{text_date}).}
+#'   \item{id_min_rows: least rows for \code{id_like}.}
+#' }
+#' @noRd
+.agent_thresholds <- list(
+	per_rule = 5L,
+	duplicate_share = 0.05,
+	text_share = 0.95,
+	id_min_rows = 20L
+)
+
+#' Date formats \code{text_date} reads
+#' @noRd
+.agent_date_formats <- c("%Y-%m-%d", "%Y/%m/%d")
+
+#' Count kinds of columns
+#' @param meta output of \code{.col_meta}.
+#' @return a named integer vector: continuous, discrete, date (dates and date-times) and all_missing.
+#' @noRd
+.agent_kinds <- function(meta) {
+	c(
+		continuous = sum(meta$kind == "continuous"),
+		discrete = sum(meta$kind == "discrete"),
+		date = sum(meta$kind %in% c("date", "datetime")),
+		all_missing = sum(meta$kind == "all_missing")
+	)
+}
+
+#' Describe kinds of columns
+#' @param kinds output of \code{.agent_kinds}.
+#' @return e.g. "6 continuous, 0 discrete, 0 date, 0 all-missing".
+#' @noRd
+.format_kinds <- function(kinds) {
+	paste0(.count(kinds[["continuous"]]), " continuous, ", .count(kinds[["discrete"]]), " discrete, ",
+	       .count(kinds[["date"]]), " date, ", .count(kinds[["all_missing"]]), " all-missing")
+}
+
+#' Count duplicated rows
+#' @param ctx the report's context.
+#' @return the number of rows that repeat an earlier row.
+#' @noRd
+.agent_duplicates <- function(ctx) {
+	ctx$memo("duplicates", function() {
+		if (nrow(ctx$dt) == 0L || ncol(ctx$dt) == 0L) return(0L)
+		sum(duplicated(ctx$dt))
+	})
+}
+
+#' Share of a text column's values that a parser reads
+#' @param x a character vector.
+#' @param reads a function of distinct values, telling which it reads.
+#' @return the share of non-missing values read, or \code{NA} when there are none.
+#' @noRd
+.parsed_share <- function(x, reads) {
+	x <- x[!is.na(x)]
+	if (!length(x)) return(NA_real_)
+	u <- unique(x)
+	mean(reads(u)[match(x, u)])
+}
+
+#' Check each column's structure
+#'
+#' The per-column checks behind the overview and structure rules, computed once.
+#' @param ctx the report's context.
+#' @return a data.table with one row per column: name, kind, n_missing, n_unique, and the flags all_missing,
+#' constant, text_number, text_date and id_like, with number_share and date_share for text columns.
+#' @noRd
+#' @import data.table
+.agent_structure <- function(ctx) {
+	ctx$memo("structure", function() {
+		dt <- ctx$dt
+		meta <- ctx$meta
+		th <- .agent_thresholds
+		is_text <- vapply(dt, is.character, TRUE)
+		share <- function(reads) {
+			vapply(seq_along(dt), function(j) if (is_text[j]) .parsed_share(dt[[j]], reads) else NA_real_, 0)
+		}
+		number_share <- share(function(u) !is.na(suppressWarnings(as.numeric(u))))
+		## Each format is tried on every value, so a first value that is not a date does not hide the others
+		date_share <- share(function(u) {
+			Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u, format = f))))
+		})
+		above <- function(x) !is.na(x) & x >= th$text_share
+		is_integer <- vapply(dt, is.integer, TRUE)
+		data.table(
+			name = meta$name,
+			kind = meta$kind,
+			n_missing = meta$n_missing,
+			n_unique = meta$n_unique,
+			all_missing = meta$kind == "all_missing",
+			constant = meta$constant %in% TRUE,
+			text_number = above(number_share),
+			number_share = number_share,
+			text_date = above(date_share),
+			date_share = date_share,
+			## Dates stored as integers (IDate) are time, not identifiers
+			id_like = (meta$kind == "discrete" | (meta$kind == "continuous" & is_integer)) & meta$n_unique %in% nrow(dt) &
+				nrow(dt) >= th$id_min_rows
+		)
+	})
+}
+
+## Overview rules
+
+.rule_shape <- function(ctx) {
+	intro <- ctx$stats("intro")$tables$intro
+	kinds <- .agent_kinds(ctx$meta)
+	.finding(
+		"overview", "shape", 0.3,
+		paste0(.count(intro$rows), " rows and ", .count(intro$columns), " columns: ", .format_kinds(kinds), "."),
+		list(rows = intro$rows, columns = intro$columns, complete_rows = intro$complete_rows,
+		     missing_values = intro$total_missing_values),
+		call = .finding_call("plot_intro", ctx)
+	)
+}
+
+.rule_all_missing <- function(ctx) {
+	cols <- .cols(ctx$meta, "all_missing")
+	if (!length(cols)) return(.no_findings())
+	.finding(
+		"overview", "all_missing", 0.9,
+		paste0(.count(length(cols)), " columns have no values: ", .name_list(cols), "."),
+		list(columns = length(cols), share = length(cols) / ncol(ctx$dt)), cols,
+		call = .finding_call("plot_missing", ctx, cols)
+	)
+}
+
+.rule_constant <- function(ctx) {
+	cols <- ctx$meta$name[ctx$meta$constant %in% TRUE]
+	if (!length(cols)) return(.no_findings())
+	.finding(
+		"overview", "constant", 0.7,
+		paste0(.count(length(cols)), " columns have a single value: ", .name_list(cols), "."),
+		list(columns = length(cols)), cols
+	)
+}
+
+.rule_duplicate_rows <- function(ctx) {
+	k <- .agent_duplicates(ctx)
+	if (k < 1L) return(.no_findings())
+	share <- k / nrow(ctx$dt)
+	.finding(
+		"overview", "duplicate_rows", 0.4 + 0.5 * min(1, share / .agent_thresholds$duplicate_share),
+		paste0(.count(k), " rows (", .pct(share), ") duplicate another row."),
+		list(duplicate_rows = k, share = share)
+	)
+}
+
+## Structure rules: one finding per column
+
+.rule_text_number <- function(ctx) {
+	s <- .agent_structure(ctx)
+	s <- s[s$text_number]
+	if (!nrow(s)) return(.no_findings())
+	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+		.finding(
+			"structure", "text_number", 0.6,
+			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers."),
+			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
+		)
+	}))
+}
+
+.rule_text_date <- function(ctx) {
+	s <- .agent_structure(ctx)
+	s <- s[s$text_date]
+	if (!nrow(s)) return(.no_findings())
+	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+		.finding(
+			"structure", "text_date", 0.6,
+			paste0(s$name[i], " is text but holds dates."),
+			list(share = s$date_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
+		)
+	}))
+}
+
+.rule_id_like <- function(ctx) {
+	s <- .agent_structure(ctx)
+	s <- s[s$id_like]
+	if (!nrow(s)) return(.no_findings())
+	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+		.finding(
+			"structure", "id_like", 0.5,
+			paste0(s$name[i], " is unique per row, likely an identifier."),
+			list(unique_values = s$n_unique[i], rows = nrow(ctx$dt)), s$name[i]
+		)
+	}))
+}
+
+#' Rules of the agent report
+#'
+#' Each rule is a list with \code{id}, \code{section} (one of \code{.agent_sections}), \code{fun} (the name of a
+#' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
+#' is found) and \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
+#' rules giving one finding per column). Rules run in this order, only for sections the plan keeps.
+#' @noRd
+## To add a rule, append an entry here naming its function as a string; the function may live in any R/ file.
+## Names are looked up when the report runs (.run_rules), not when this file is sourced, so files that sort after
+## this one (such as agent_rules_sections.R) can define them. A test checks every name resolves.
+.agent_rules <- list(
+	list(id = "shape", section = "overview", fun = ".rule_shape", summary = NA_character_),
+	list(id = "all_missing", section = "overview", fun = ".rule_all_missing", summary = NA_character_),
+	list(id = "constant", section = "overview", fun = ".rule_constant", summary = NA_character_),
+	list(id = "duplicate_rows", section = "overview", fun = ".rule_duplicate_rows", summary = NA_character_),
+	list(id = "text_number", section = "structure", fun = ".rule_text_number", summary = "text holding numbers"),
+	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
+	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers")
+)
+
+#' Full numbers of each section
+#'
+#' A function of the report's context for each section with numbers, giving a data.frame; \code{agent_section}
+#' returns it.
+#' @noRd
+.agent_numbers <- list(
+	overview = function(ctx) {
+		intro <- as.data.frame(ctx$stats("intro")$tables$intro)
+		intro$duplicate_rows <- .agent_duplicates(ctx)
+		intro
+	},
+	structure = function(ctx) as.data.frame(.agent_structure(ctx))
+)

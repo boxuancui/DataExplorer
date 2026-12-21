@@ -15,6 +15,7 @@
 #' @noRd
 #' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
+	jaccard <- NULL
 	if (!is.null(target)) .check_target(dt, target)
 	n_rows <- nrow(dt)
 	share <- meta$n_missing / n_rows
