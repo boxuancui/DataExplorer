@@ -98,6 +98,25 @@ if [ "$fresh" = 0 ]; then
 		echo "Isolation check failed: .libPaths()[1] is '$first_lib', expected '$lib'." >&2
 		exit 1
 	fi
+	# The OS sandbox replaces an allow-list: Bash runs unprompted but confined to
+	# the working folder, the temp library and one network host. Install commands
+	# are not auto-approved by the sandbox alone under dontAsk, hence the Rscript rule; file tools are confined to the working folder by --restricted.
+	settings="$out/eval-settings.json"
+	jq -n --arg lib "$real_lib" '{
+		sandbox: {enabled: true, autoAllowBashIfSandboxed: true,
+			allowUnsandboxedCommands: false, failIfUnavailable: true,
+			filesystem: {allowWrite: [$lib]},
+			network: {allowedDomains: ["cloud.r-project.org"], strictAllowlist: true}},
+		permissions: {allow: ["Bash(Rscript *)", "Write", "Edit"], deny: ["Read(~/.ssh/**)"]},
+		disableAllHooks: true}' > "$settings"
+	# --restricted loads only --settings (no user settings, plugins or hooks).
+	iso_flags=(--restricted --tools "Bash,Read,Glob,Grep,Edit,Write,Skill"
+		--settings "$settings" --plugin-dir "$repo_root"
+		--strict-mcp-config --mcp-config '{"mcpServers":{}}')
+	export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+	# Non-model check that only dataexplorer is loaded.
+	claude --restricted --settings "$settings" --plugin-dir "$repo_root" plugin list </dev/null > "$out/plugin-list.txt" 2>&1
+	cat "$out/plugin-list.txt"
 	preexisting_version="$(ver_in env "${envvars[@]}")"
 	outside_before="$(snapshot_outside env "${envvars[@]}")"
 	echo "Isolation ok: .libPaths()[1] = $first_lib; DataExplorer already visible: $preexisting_version"
@@ -127,11 +146,9 @@ run_claude() {
 	else
 		(cd "$work" && env -u CLAUDECODE -u CLAUDE_CODE_CHILD_SESSION \
 			-u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN "${envvars[@]}" \
-			claude -p "$p" --plugin-dir "$repo_root" \
+			claude "${iso_flags[@]}" -p "$p" \
 			--output-format stream-json --verbose \
-			--permission-mode dontAsk \
-			--allowedTools "Bash(Rscript *)" "Bash(R *)" "Bash(~/miniforge3/bin/Rscript *)" "Bash(*/miniforge3/bin/Rscript *)" "Bash(ls *)" "Bash(which *)" "Bash(command -v *)" "Bash(test *)" "Bash(echo *)" Read Write Edit Glob Grep "Skill(dataexplorer:dataexplorer)" \
-			--max-turns 60 "$@" </dev/null)
+			--permission-mode dontAsk --max-turns 60 "$@" </dev/null)
 	fi
 }
 files_dir() { if [ "$fresh" = 1 ]; then echo "$out/files"; else echo "$work"; fi; }
@@ -173,6 +190,12 @@ wall=$((SECONDS - start))
 init="$(jq -c 'select(.type=="system" and .subtype=="init")' "$transcript" | head -1)"
 model="$(jq -r '.model // "unknown"' <<<"$init" 2>/dev/null)"
 plugins="$(jq -r '[.plugins[]? | .name] | join(",")' <<<"$init" 2>/dev/null)"
+# Built-in cc-plugin-* plugins (some required by the org) always load; anything else is the maintainer's setup leaking in.
+extra="$(tr ',' '\n' <<<"$plugins" | grep -v '^dataexplorer$' | grep -v '^cc-plugin-' | paste -sd, -)"
+if [ -n "$extra" ]; then
+	echo "WARNING: unexpected plugins loaded ($extra): this run is invalid." >&2
+	plugins="$plugins (INVALID RUN: unexpected $extra)"
+fi
 results="$(jq -c 'select(.type=="result")' "$transcript")"
 num_turns="$(jq -s 'map(.num_turns // 0) | add // 0' <<<"$results")"
 cost="$(jq -s 'map(.total_cost_usd // 0) | add // 0' <<<"$results")"

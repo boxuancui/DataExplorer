@@ -7,8 +7,11 @@ Runs use your own Claude Code login, never an API key, so they count against you
 ## Modes
 
 **Local (default).** R is on this machine, DataExplorer is not in the agent's library.
-The agent works in a fresh temporary folder with `R_LIBS_USER` set to an empty temporary library and `R_PROFILE_USER` set to a copy of `Rprofile.site` pointing at a local CRAN-like repo holding the release candidate (version 1.0.0). Your own libraries are never written to; the run checks this and records it in `meta.txt`.
-Permissions are `dontAsk` plus an allow-list: `Rscript`, `R`, file tools and the `dataexplorer:dataexplorer` skill. Nothing else runs.
+The agent works in a fresh temporary folder with `R_LIBS_USER` set to an empty temporary library and `R_PROFILE_USER` set to a generated copy of `Rprofile.site`. That file points at a local CRAN-like repo holding the release candidate (version 1.0.0) and wraps `install.packages()` so the local repo is always searched too, even though the published instructions name the CRAN URL. The highest version wins, so DataExplorer comes from the local repo and its dependencies from CRAN. Your own libraries are never written to; the run checks this and records it in `meta.txt`.
+
+Permissions use Claude Code's OS sandbox instead of an allow-list. `run.sh` writes `eval-settings.json` into the output folder: sandbox on, no unsandboxed commands, writes only to the working folder, `$TMPDIR` and the temporary library, network only to `cloud.r-project.org`, `~/.ssh` unreadable, hooks off. Claude Code runs with `--permission-mode dontAsk`, plus allow rules for `Rscript`, `Write` and `Edit` (dontAsk alone refuses package installs and file writes; the sandbox and `--restricted` still confine them).
+
+Isolation from your setup: `--restricted` loads only `--settings`, so your user settings, plugins and hooks stay out. `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` keep your CLAUDE.md files and memory out, and `--strict-mcp-config` with an empty config drops MCP servers. Claude Code's built-in `cc-plugin-*` plugins still load (one is required by an org policy). `run.sh` prints `plugin list` before the run and warns, and marks the run invalid in `meta.txt`, if any other plugin loads.
 
 **Fresh (`--fresh`).** A Docker container with no R at all, to test the install steps. The container is the sandbox, so Claude Code runs with `bypassPermissions` as a non-root user. `--cran` (fresh only) leaves the local repo out of `Rprofile.site`, for the run after release.
 

@@ -1,3 +1,23 @@
-# Template. run.sh replaces @REPO@ with the local repo's path (and drops the
-# local entry with --cran). The published install steps then run unchanged.
-options(repos = c(local = "file://@REPO@", CRAN = "https://cloud.r-project.org"))
+# Template. run.sh replaces @REPO@ with the local repo's path (the line below is
+# dropped with --cran). The published install steps then run unchanged.
+local({
+	repo <- "file://@REPO@"
+	options(repos = c(local = repo, CRAN = "https://cloud.r-project.org"))
+	# The instructions pass repos = "https://cloud.r-project.org" explicitly, which
+	# would bypass the option above. Prepend the local repo to whatever is passed;
+	# the highest version wins, so DataExplorer comes from the local repo and its
+	# dependencies from CRAN.
+	orig <- utils::install.packages
+	wrapper <- function(pkgs, lib, repos = getOption("repos"), ...) {
+		repos <- c(local = repo, repos[names(repos) != "local"])
+		if (missing(lib)) orig(pkgs, repos = repos, ...) else orig(pkgs, lib, repos = repos, ...)
+	}
+	patch <- function(env) {
+		unlockBinding("install.packages", env)
+		assign("install.packages", wrapper, envir = env)
+		lockBinding("install.packages", env)
+	}
+	patch(asNamespace("utils"))
+	# The attached copy on the search path appears later.
+	setHook(packageEvent("utils", "attach"), function(...) patch(as.environment("package:utils")))
+})
