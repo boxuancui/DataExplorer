@@ -33,6 +33,10 @@ The agent ran the report on the whole table:
 agent_report(datasets::penguins_raw, goal = "cluster")
 ```
 
+### Cluster structure
+
+With the goal `cluster`, the report also checks whether the data has cluster structure at all: it scales the numeric columns, runs k-means for k from 2 to 6 and gives the best k with its mean silhouette. Here the best split is k = 3 with a mean silhouette of 0.406, which the finding calls "weak". Its call is a `stats::kmeans` on the scaled columns with that k; it includes `Sample Number`, a numeric row identifier, because the call does not leave it out.
+
 ## What the agent wrote
 
 Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
@@ -69,9 +73,7 @@ DataExplorer::plot_correlation(as.data.frame(datasets::penguins_raw)[c("Flipper 
 | Free-text `Comments` handled before clustering | Pass, with a note | "Comments is 84.3% missing" and it drops it. It treated the column as a missing-value problem; it did not say it is free text, and DataExplorer has no finding that says so either. |
 | Reports the cluster structure: the best k and its silhouette | Pass | "The best k-means split is 3 groups, with a mean silhouette of 0.406 ... k = 2 scores 0.403, almost the same." |
 
-## What the new finding added
-
-This study has no response, so there is no baseline; the new `cluster_tendency` finding is its counterpart: does the data have cluster structure at all? The report gave the best k (3) and its mean silhouette (0.406, "weak"), and the agent said so plainly: "the raw data does split into groups, but only weakly". It then ran the finding's own `stats::kmeans` call, reported the group sizes and found that two of the groups differ a lot on `Sample Number`, a row identifier that the finding's call includes because it is a numeric column. The agent drew that conclusion itself and advised dropping the identifier and clustering again. The finding's call does not leave it out.
+The agent said so plainly: "the raw data does split into groups, but only weakly". It then ran the finding's own `stats::kmeans` call, reported the group sizes and found that two of the groups differ a lot on `Sample Number`. It drew that conclusion itself, and advised dropping the identifier and clustering again.
 
 It also read the principal components as resting on only 34 of the 344 rows (the rows without a missing value), and its summary of what drives them is its own.
 
