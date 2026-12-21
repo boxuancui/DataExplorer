@@ -356,13 +356,22 @@
 		(!is.null(.report_forecast_baseline(ctx)) || !is.null(ctx$skipped()[["baseline"]]))
 }
 
+#' The forecast model's form, for a statement
+#' @param features the model's terms ("trend", "hour of day", "weekday", "month").
+#' @return e.g. "an hour-of-day", "a trend + weekday" or "a level-only", with its article.
+#' @noRd
+.model_form <- function(features) {
+	words <- c(trend = "trend", `hour of day` = "hour-of-day", weekday = "weekday", month = "month-of-year")
+	name <- if (length(features)) paste(words[features], collapse = " + ") else "level-only"
+	paste(if (grepl("^[aeiou]|^hour", name)) "an" else "a", name)
+}
+
 .rule_forecast_baseline <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
 	y <- ctx$response
-	terms <- if (length(b$features)) paste(b$features, collapse = " + ") else NA_character_
-	form <- if (is.na(terms)) "a level-only" else paste0("a ", terms)
+	form <- .model_form(b$features)
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(

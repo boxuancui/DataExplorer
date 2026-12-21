@@ -53,7 +53,7 @@ test_that("a seasonal series gets an hour-of-day season and a model that beats t
 	expect_true(any(grepl("^hour of day carries", f$statement[f$rule == "forecast_drivers"])))
 	expect_false("forecast_weak" %in% f$rule)
 	s <- f$statement[f$rule == "forecast_baseline"]
-	expect_match(s, "^Over the last 20% of the time span \\(12 days\\), a trend \\+ hour of day model forecasts y with mean absolute error ")
+	expect_match(s, "^Over the last 20% of the time span \\(12 days\\), a trend \\+ hour-of-day model forecasts y with mean absolute error ")
 	expect_match(s, "repeating the last day: .*% better than the last value\\.$")
 	expect_equal(f$score[f$rule == "forecast_baseline"], 0.9 * 1.4)
 	## Counts in the evidence are exact (the baseline run alone gives the same), the errors are rounded
@@ -76,7 +76,7 @@ test_that("the trend is kept when validation on the training part prefers it", {
 	b <- agent_baseline(hourly_data(), "y", goal = "forecast")
 	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: trend \\+ hour of day \\(trend kept: validation MAE [0-9.]+ with it vs [0-9.]+ without\\)$")
 	expect_true("trend" %in% b$importance$feature)
-	expect_match(fc_findings(hourly_data())$statement[1], "a trend + hour of day model forecasts", fixed = TRUE)
+	expect_match(fc_findings(hourly_data())$statement[1], "a trend + hour-of-day model forecasts", fixed = TRUE)
 })
 
 test_that("a level that turns around late in training leaves the trend out", {
@@ -86,7 +86,7 @@ test_that("a level that turns around late in training leaves the trend out", {
 	expect_identical(b$importance$feature, "hour of day")
 	expect_identical(b$importance$importance, 1)
 	f <- fc_findings(d)
-	expect_match(f$statement[f$rule == "forecast_baseline"], "a hour of day model forecasts", fixed = TRUE)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "an hour-of-day model forecasts", fixed = TRUE)
 	expect_false(grepl("trend", f$statement[f$rule == "forecast_baseline"]))
 })
 
@@ -254,4 +254,23 @@ test_that("nycflights13::weather: hourly temperature by origin", {
 	b <- agent_baseline(w, "temp", goal = "forecast")
 	expect_identical(b$metrics$n_series, 3L)
 	expect_identical(b$metrics$season, "hour of day")
+})
+
+test_that("the statement names each model form with the right article", {
+	expect_identical(.model_form("hour of day"), "an hour-of-day")
+	expect_identical(.model_form(c("trend", "hour of day")), "a trend + hour-of-day")
+	expect_identical(.model_form("weekday"), "a weekday")
+	expect_identical(.model_form("month"), "a month-of-year")
+	expect_identical(.model_form(c("trend", "weekday", "month")), "a trend + weekday + month-of-year")
+	expect_identical(.model_form("trend"), "a trend")
+	expect_identical(.model_form(character()), "a level-only")
+	## Through the findings
+	set.seed(4)
+	day <- as.Date("2023-01-01") + 0:199
+	wd <- data.frame(day = day, y = 3 * as.POSIXlt(day)$wday + stats::rnorm(200))
+	expect_match(fc_findings(wd)$statement[1], "), a weekday model forecasts y", fixed = TRUE)
+	expect_match(fc_findings(monthly_data())$statement[1], "), a (trend \\+ )?month-of-year model forecasts y")
+	b <- agent_baseline(monthly_data(), "y", goal = "forecast")
+	expect_identical(b$metrics$season, "month")
+	expect_true("month" %in% b$importance$feature)
 })
