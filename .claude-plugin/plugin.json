@@ -1,0 +1,13 @@
+{
+  "name": "dataexplorer",
+  "description": "Lets Claude profile a CSV, TSV, Parquet file or R data frame with DataExplorer and write up what it finds, with charts.",
+  "version": "0.10.0.9000",
+  "author": {
+    "name": "Boxuan Cui",
+    "url": "https://github.com/boxuancui"
+  },
+  "homepage": "https://boxuancui.github.io/DataExplorer/",
+  "repository": "https://github.com/boxuancui/DataExplorer",
+  "license": "MIT",
+  "keywords": ["data-exploration", "eda", "r", "data-profiling", "reports"]
+}

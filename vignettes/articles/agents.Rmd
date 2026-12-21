@@ -1,0 +1,108 @@
+---
+title: "Using DataExplorer with AI agents"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(DataExplorer)
+```
+
+DataExplorer can hand a dataset to an AI agent as plain text. `agent_report()` profiles the data and prints findings, ranked, each with the numbers behind it and the one line of R that draws its chart. DataExplorer itself runs no model: it does not call any AI service, needs no API key and, for the same data and arguments, prints the same text. The agent reads the findings, writes the summary and builds the report.
+
+This page is for the people who set that up. The text written for the agents is on [For AI agents](for-ai-agents.html).
+
+## What an agent gets
+
+- **`agent_report(data, response, goal)`** prints the profile: the shape of the data, problems such as empty, constant or identifier-like columns, missing values, skewed or outlying numbers, strong correlations, principal components, and what predicts the `response`. Sections the report would skip are listed with the reason. The text is at most 8,000 characters however wide the data.
+- **`agent_section(data, section)`** gives the full numbers behind one section.
+- **`agent_tools()`** gives the same two functions as tools, `profile_data` and `profile_section`, for an ellmer chat or an MCP server.
+- **`agent_skill()`** prints the instructions that tell an agent how to use all of this, from checking that R is installed to the finished HTML report.
+
+## An example
+
+```{r example}
+agent_report(airquality, response = "Ozone")
+```
+
+## The shell route
+
+Any agent that can run commands can run R:
+
+```sh
+Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"), response = "price")'
+```
+
+`agent_report()` takes a data frame, so read the file first. Nothing else is needed: the agent gets the text on its standard output.
+
+## The MCP route
+
+`agent_tools()` works as a [Model Context Protocol](https://modelcontextprotocol.io/) server through the mcptools package (`install.packages("mcptools")`). The agent names a CSV, TSV or Parquet file, and the server returns the same text.
+
+Claude Code:
+
+```sh
+claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools())"
+```
+
+Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`) use the same entry:
+
+```json
+{
+  "mcpServers": {
+    "dataexplorer": {
+      "command": "Rscript",
+      "args": ["-e", "mcptools::mcp_server(tools = DataExplorer::agent_tools())"]
+    }
+  }
+}
+```
+
+The server reads files only under the folder it starts in. That folder is the tools' `root`, which is the working directory by default; set `options(DataExplorer.agent_root = "path/to/folder")` to use another. URLs and paths that lead out of the folder are refused.
+
+In an ellmer chat, register the tools directly: `chat$register_tools(DataExplorer::agent_tools())`.
+
+## The Claude Code plugin
+
+The DataExplorer repository is also a Claude Code plugin marketplace. The plugin carries the skill only, not an MCP server, so it works on machines without R: the skill's first step is to check for R and, after asking once, install it.
+
+```
+/plugin marketplace add boxuancui/DataExplorer
+/plugin install dataexplorer@dataexplorer
+```
+
+Then run the skill with `/dataexplorer:dataexplorer`, or let Claude pick it up when you ask it to explore a dataset.
+
+## The skill for other agents
+
+Codex and other coding agents read the same `SKILL.md` format. Save it into the skills folder your agent reads, which must already exist:
+
+```r
+agent_skill("path/to/skills")
+```
+
+This writes `path/to/skills/dataexplorer/SKILL.md`. `agent_skill()` writes only into a folder you name; called without one, it prints the instructions.
+
+## Python
+
+Python agents do not need an R package of their own. Call the shell command from a subprocess:
+
+```python
+import subprocess
+
+report = subprocess.run(
+    ["Rscript", "-e", 'DataExplorer::agent_report(read.csv("data.csv"))'],
+    capture_output=True, text=True, check=True,
+).stdout
+```
+
+or connect to the MCP server above with any MCP client library.
+
+## Sensitive data
+
+DataExplorer does not send data anywhere. What leaves your machine is whatever the agent reads, and the agent sees only what the report prints. To keep values out of that text, pass `values = FALSE`:
+
+```r
+agent_report(airquality, response = "Ozone", values = FALSE)
+```
+
+The report then shows column names, counts, shares and statistics such as means and correlations, but no level names, sample strings, minimums, maximums, dates or outlier values.

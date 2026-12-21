@@ -45,12 +45,22 @@ navbar:
   bg: light
   type: light
   structure:
-    left: [intro, reference, news]
+    left: [intro, reference, articles, news]
     right: [search, github]
   components:
     intro:
       text: Get started
       href: articles/dataexplorer-intro.html
+
+articles:
+- title: AI agents
+  navbar: AI agents
+  contents:
+  - articles/for-ai-agents
+  - articles/agents
+- title: Introduction
+  contents:
+  - dataexplorer-intro
 
 reference:
 - title: Package

@@ -1,0 +1,14 @@
+{
+  "name": "dataexplorer",
+  "description": "The DataExplorer skill for Claude Code: profile a dataset and write up what it finds.",
+  "owner": {
+    "name": "Boxuan Cui"
+  },
+  "plugins": [
+    {
+      "name": "dataexplorer",
+      "source": "./",
+      "description": "Lets Claude profile a CSV, TSV, Parquet file or R data frame with DataExplorer and write up what it finds, with charts."
+    }
+  ]
+}

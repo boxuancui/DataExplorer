@@ -1,0 +1,11 @@
+---
+title: "For AI agents"
+---
+
+This page is written for AI agents. It is the same text as the DataExplorer skill (`agent_skill()`).
+
+```{r, echo = FALSE, results = "asis"}
+# One source: inst/agent/instructions.md. Drop its title line (the page has its own)
+# and, through .agent_instructions(), the note that only belongs at the top of a report.
+cat(DataExplorer:::.agent_instructions()[-1L], sep = "\n")
+```
