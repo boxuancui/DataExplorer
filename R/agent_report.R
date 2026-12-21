@@ -12,7 +12,7 @@
 #' @param max_findings most findings to print; the header of the findings says how many there are in all.
 #' @param max_rows most rows to profile.
 #' @param data_expr the R expression the findings' calls are written against, as a string; by default the
-#' expression given as \code{data}. Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
+#' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
 #' so that the calls run as they are.
 #' @return an object of class \code{de_agent_report}, printed as text for agents: a list with
 #' \itemize{
@@ -60,7 +60,7 @@
 #' agent_section(report, "structure")
 agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e5,
                          data_expr = NULL) {
-	if (is.null(data_expr)) data_expr <- deparse1(substitute(data))
+	if (is.null(data_expr)) data_expr <- .data_expr(substitute(data))
 	.check_not_null(data)
 	goal_assumed <- is.null(goal)
 	goal <- if (goal_assumed) "explore" else match.arg(goal, .agent_goals)
@@ -124,12 +124,21 @@ agent_section <- function(x, section, ...) {
 	}
 	if (!inherits(x, "de_agent_report")) {
 		args <- list(...)
-		if (is.null(args[["data_expr"]])) args[["data_expr"]] <- deparse1(substitute(x))
+		if (is.null(args[["data_expr"]])) args[["data_expr"]] <- .data_expr(substitute(x))
 		x <- do.call(agent_report, c(list(x), args))
 	}
 	numbers <- x$sections[[section]]
 	if (is.null(numbers)) data.frame() else numbers
 }
+
+#' The data expression of a report
+#'
+#' The code the data was given as. Data that did not come as code (a symbol or a call), such as a data frame
+#' passed through \code{do.call}, is called "data" rather than deparsed whole.
+#' @param expr \code{substitute()} of the data argument.
+#' @return a string.
+#' @noRd
+.data_expr <- function(expr) if (is.language(expr)) deparse1(expr) else "data"
 
 #' Check a count argument
 #' @param x value of the argument.

@@ -31,6 +31,20 @@ test_that("calls use the data expression as given (Review Focus 5)", {
 	expect_true(all(grepl('data.table::fread("x.csv")', calls, fixed = TRUE)))
 })
 
+test_that("the data expression is \"data\" when the data did not come as code", {
+	r <- do.call(agent_report, list(iris))
+	out <- format(r)
+	expect_true("Data: data" %in% out)
+	expect_identical(r$header$data_expr, "data")
+	expect_true(all(grepl("^DataExplorer::[a-z_]+\\(data[,)]", stats::na.omit(r$findings$call))))
+	expect_lt(sum(nchar(out)), 2000)
+	expect_identical(.data_expr(quote(iris)), "iris")
+	expect_identical(.data_expr(iris), "data")
+	expect_identical(.data_expr(1:3), "data")
+	expect_identical(agent_report(iris)$header$data_expr, "iris")
+	expect_identical(agent_report(datasets::iris)$header$data_expr, "datasets::iris")
+})
+
 test_that("agent_section returns a section's full numbers", {
 	r <- agent_report(iris)
 	expect_s3_class(agent_section(r, "overview"), "data.frame")

@@ -30,7 +30,7 @@ and statistics, for sensitive data.}
 \item{max_rows}{most rows to profile.}
 
 \item{data_expr}{the R expression the findings' calls are written against, as a string; by default the
-expression given as \code{data}. Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
+expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
 so that the calls run as they are.}
 }
 \value{
