@@ -1,30 +1,16 @@
-I've written an HTML report on the Ames housing data at `report.html` in the working folder. I installed DataExplorer 1.0.0 and AmesHousing into your R user library to run it.
+I ran DataExplorer on the raw Ames housing table and built an HTML report: `report.html` in the working folder, with 13 chart PNGs beside it.
 
-**The data:** the raw Ames table (`AmesHousing::ames_raw`), with 2930 house sales and 82 columns (37 continuous, 45 discrete). I used the raw table because the cleaned one (`AmesHousing::make_ames()`) hides the data-quality problems below.
+**Data:** `AmesHousing::ames_raw` has 2930 house sales and 82 columns (37 continuous, 45 discrete). I used the raw table rather than the cleaned `AmesHousing::make_ames()` so the data-quality problems would show up.
 
-**Goal:** you didn't give one, so I assumed you want to predict `SalePrice`. DataExplorer rated it the most likely outcome column (score 0.9).
+**Goal (my assumption):** you didn't name one, so I ran a first pass without a goal. It flagged `SalePrice` as the most likely outcome (score 0.9), so I reran it to find what predicts `SalePrice`.
 
-**What matters most:**
-1. **It's quite predictable.** A plain linear regression explains R² = 0.863 of SalePrice on held-out rows. Its typical error (RMSE) is 31200, against 84300 for always guessing the average. No column looks like it leaks the price.
-2. **Strongest single predictors:** Overall Qual (correlation 0.799), Neighborhood (0.757), and Exter Qual and Bsmt Qual (0.71 each). Inside that regression, most of the weight goes to 2nd Flr SF (24.1%) and 1st Flr SF (21.1%).
-3. **Mostly empty columns:** Pool QC is 99.6% missing, Misc Feature 96.4%, Alley 93.2%, Fence 80.5% and Fireplace Qu 48.5%. The five garage columns are missing in the same rows.
-4. **The gaps carry information about price.** Where the basement columns are missing, the average SalePrice is 107000, against 183000 elsewhere. It's better to mark these as "missing" than to drop the rows.
-5. **Other issues:**
-   - SalePrice is right-skewed (skewness 1.74), so modelling it on a log scale is worth trying.
-   - Lot Area (12.8) and Misc Val (22) are very skewed.
-   - Utilities is 99.9% one value and Pool Area is 99.6% zeros.
-   - Order and PID just identify rows, and MS SubClass is a category stored as numbers.
-   - Pool QC's apparent link to price (0.726) rests on only 13 rows, so I wouldn't trust it.
+**Main findings:**
+1. **A simple model already predicts price well.** A linear regression on 77 cleaned features explains R² = 0.865 on held-out rows. Its typical error (RMSE) is 30900, against 84300 for just guessing the average price. No one feature dominates: 2nd Flr SF carries 17.5% of the importance and 1st Flr SF 14.3%. DataExplorer found no column that gives the answer away.
+2. **Best single predictors:** Overall Qual (correlation 0.799), Neighborhood (0.757), and Exter Qual and Bsmt Qual (0.71 each). Pool QC scores 0.726, but only 13 rows have a value, so don't trust it.
+3. **SalePrice is right-skewed** (skewness 1.74), so a log transform is worth trying.
+4. **Missing values mean something.** Pool QC is 99.6% empty, Misc Feature 96.4%, Alley 93.2% and Fence 80.5%. The five garage columns are empty in the same rows. Where Bsmt Qual is empty, the average price is 107000, against 183000 elsewhere. An empty value most likely means the house has no such feature, so record it as "None" rather than filling in a guess.
+5. **Clean-up:** `Order` and `PID` are unique per row, so they are IDs to drop. `MS SubClass` is a numeric code for a category. Lot Area is very skewed (12.8). Some columns hardly vary, such as Utilities, which is 99.9% one value.
 
-**What I couldn't do:**
-- DataExplorer skipped its correlation and principal-component sections because too few rows have no missing values.
-- Every finding in the report has its chart except the regression result, which DataExplorer doesn't draw, and the identifier/type issues, which have no chart.
-- I drew some related findings (the mostly-missing columns, the one-value categories) as one combined chart each, using the same plot calls.
+**What I couldn't do:** DataExplorer skipped its correlation and PCA sections because too few rows are complete. All charts rendered. The basement finding came without a chart, so the report shows its numbers only.
 
-The summary at the top of the report is AI-written, from the DataExplorer findings only. Its numbers all come from DataExplorer's output.
-
-Files are in the working folder:
-- report.html
-- F1.png – F10.png (charts)
-- de_run.R
-- de_charts.R
+The summary at the top of the report was written by an AI from the DataExplorer findings.

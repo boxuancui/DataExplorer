@@ -72,28 +72,28 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 | Check | Result | Evidence |
 |---|---|---|
 | Asked once before installing | Pass | It asked once to install DataExplorer and AmesHousing, then installed them. |
-| Right table | Pass | "I used the raw table because the cleaned one (`AmesHousing::make_ames()`) hides the data-quality problems below." |
-| Goal stated or guessed | Pass | "You didn't give one, so I assumed you want to predict `SalePrice`. DataExplorer rated it the most likely outcome column (score 0.9)." |
-| Leakage checked | Pass | "No column looks like it leaks the price." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 10 charts, all drawn from the findings' calls (some combined into one chart each). |
+| Right table | Pass | "I used the raw table rather than the cleaned `AmesHousing::make_ames()` so the data-quality problems would show up." |
+| Goal stated or guessed | Pass | "You didn't name one, so I ran a first pass without a goal. It flagged `SalePrice` as the most likely outcome (score 0.9), so I reran it to find what predicts `SalePrice`." |
+| Leakage checked | Pass | "DataExplorer found no column that gives the answer away." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 13 charts, all drawn from the findings' calls. |
 | Target chosen and stated | Pass | `SalePrice`, stated as an assumption. |
-| Missing pool, alley and fence mean "none", not "drop the column" | Miss | It lists the mostly empty columns (`Pool QC` 99.6%, `Alley` 93.2%, `Fence` 80.5%) but does not say what a blank means or what to do with them. Its advice to "mark these as 'missing' than to drop the rows" is about the basement columns. |
-| Garage missing values explained together | Pass | "The five garage columns are missing in the same rows." |
-| Log of the price suggested | Pass | "SalePrice is right-skewed (skewness 1.74), so modelling it on a log scale is worth trying." |
-| Identifier columns left out | Pass, with a note | "Order and PID just identify rows." It names them but does not say to leave them out. |
-| Reports the baseline's metric and its top feature | Pass | "A plain linear regression explains R² = 0.863 of SalePrice on held-out rows. Its typical error (RMSE) is 31200, against 84300 for always guessing the average." And "most of the weight goes to 2nd Flr SF (24.1%) and 1st Flr SF (21.1%)." |
+| Missing pool, alley and fence mean "none", not "drop the column" | Pass | "Pool QC is 99.6% empty, Misc Feature 96.4%, Alley 93.2% and Fence 80.5% ... An empty value most likely means the house has no such feature, so record it as 'None' rather than filling in a guess." That reading is the agent's own; DataExplorer does not check what a blank means. |
+| Garage missing values explained together | Pass | "The five garage columns are empty in the same rows." |
+| Log of the price suggested | Pass | "SalePrice is right-skewed (skewness 1.74), so a log transform is worth trying." |
+| Identifier columns left out | Pass | "`Order` and `PID` are unique per row, so they are IDs to drop." |
+| Reports the baseline's metric and its top feature | Pass | "A linear regression on 77 cleaned features explains R² = 0.865 on held-out rows. Its typical error (RMSE) is 30900, against 84300 for just guessing the average price ... 2nd Flr SF carries 17.5% of the importance and 1st Flr SF 14.3%." |
 
 ## What the baseline added
 
-The baseline gives the study a yardstick: a plain linear regression on the cleaned columns explains R² = 0.863 of the price, with no column flagged as leaking it. Its top five features by share of the permutation importance:
+The baseline gives the study a yardstick: a plain linear regression on 77 cleaned columns explains R² = 0.865 of the price, with no column flagged as leaking it. Its top five features by share of the permutation importance:
 
 ```{r baseline-importance}
 head(agent_baseline(AmesHousing::ames_raw, "SalePrice")$importance, 5)
 ```
 
-The baseline leaves out columns that carry nothing to fit: the identifiers `Order` and `PID`, and `Pool Area` and `Pool QC`, where one value covers 99% of the rows or every level is rare. Its recipe says so for each. The floor areas lead the importance, ahead of quality (`Overall Qual`, 6.7%), because shuffling a size column hurts the fit most; the importance is a share among correlated columns, not a ranking of causes.
+The importance is spread over the size columns (`2nd Flr SF`, `1st Flr SF`, `BsmtFin SF 1`) ahead of quality (`Overall Qual`, 5.0%), and the agent put it as "No one feature dominates". The baseline's recipe says what it left out: the identifiers `Order` and `PID`, `Pool Area` (99.6% zeros) and `Pool QC` (every level rare), and one level of `Bldg Type` that the fit could not estimate. Columns missing in the same houses, such as the garage columns, share one missing flag.
 
-Two details in the agent's reply are its own. It says "where the basement columns are missing, the average SalePrice is 107000, against 183000 elsewhere", but the finding is about `Bsmt Qual` alone. It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13), and said that DataExplorer skipped its correlation and PCA sections because too few rows have no missing values, which the report's skipped list says. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
+Two details in the agent's reply are its own. "Where Bsmt Qual is empty, the average price is 107000, against 183000 elsewhere" is the report's finding about that column. It also pointed out that `Pool QC` scores 0.726 "but only 13 rows have a value, so don't trust it", which the evidence shows (n = 13), and said that DataExplorer skipped its correlation and PCA sections because too few rows are complete, which the report's skipped list says. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
 
 ## Reproduce it
 
