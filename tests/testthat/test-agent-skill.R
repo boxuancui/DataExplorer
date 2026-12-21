@@ -46,7 +46,7 @@ test_that("the frontmatter is valid YAML with a short description", {
 test_that("agent_skill(dir) writes one file and refuses a missing dir", {
 	dir <- withr::local_tempdir()
 	path <- agent_skill(dir)
-	expect_identical(path, file.path(normalizePath(dir), "dataexplorer", "SKILL.md"))
+	expect_identical(path, file.path(normalizePath(dir, winslash = "/"), "dataexplorer", "SKILL.md"))
 	expect_true(file.exists(path))
 	expect_identical(list.files(dir, recursive = TRUE), "dataexplorer/SKILL.md")
 	expect_identical(readLines(path, encoding = "UTF-8"), capture.output(agent_skill()))
