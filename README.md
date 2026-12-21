@@ -284,7 +284,8 @@ Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"))'
 ```
 
 For an MCP client, run
-`mcptools::mcp_server(tools = DataExplorer::agent_tools())`. See [For AI
+`mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)`.
+See [For AI
 agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html)
 for the agent’s instructions and [Using DataExplorer with AI
 agents](https://boxuancui.github.io/DataExplorer/articles/agents.html)

@@ -14,7 +14,7 @@ This page is for the people who set that up. The text written for the agents is 
 ## What an agent gets
 
 - **`agent_report(data, response, goal)`** prints the profile: the shape of the data, problems such as empty, constant or identifier-like columns, missing values, skewed or outlying numbers, strong correlations, principal components, and what predicts the `response`. Sections the report would skip are listed with the reason. The text is at most 8,000 characters however wide the data.
-- **`agent_section(data, section)`** gives the full numbers behind one section.
+- **`agent_section(data, section)`** gives the full numbers behind one section: `overview`, `structure`, `missing`, `distribution`, `categories`, `correlation`, `pca`, `response`, `targets`, `predict`, `cluster`, `forecast`.
 - **`agent_tools()`** gives the same two functions as tools, `profile_data` and `profile_section`, for an ellmer chat or an MCP server.
 - **`agent_skill()`** prints the instructions that tell an agent how to use all of this, from checking that R is installed to the finished HTML report.
 
@@ -41,7 +41,7 @@ Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"), response = "price")
 Claude Code:
 
 ```sh
-claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools())"
+claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"
 ```
 
 Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`) use the same entry:
@@ -51,7 +51,7 @@ Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`) us
   "mcpServers": {
     "dataexplorer": {
       "command": "Rscript",
-      "args": ["-e", "mcptools::mcp_server(tools = DataExplorer::agent_tools())"]
+      "args": ["-e", "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"]
     }
   }
 }
