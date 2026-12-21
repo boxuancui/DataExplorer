@@ -411,7 +411,12 @@
 #' @noRd
 .prcomp_call <- function(ctx) {
 	cols <- if (isFALSE(ctx$select)) NULL else setdiff(names(ctx$dt), ctx$response)
-	call <- .finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
+	## The analysis needs every column but the response: past the columns a call names, it drops the response instead
+	call <- if (!is.null(ctx$response) && length(cols) > .agent_thresholds$call_columns) {
+		.finding_call("plot_prcomp", ctx, drop = ctx$response)
+	} else {
+		.finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
+	}
 	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
 	sub("plot_prcomp\\((.*)\\)$", "plot_prcomp(stats::na.omit(\\1))", call)
 }
@@ -526,9 +531,10 @@
 	}
 	meta <- ctx$meta
 	features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
-	when <- as.numeric(ctx$dt[[y]])
+	## A correlation: from the sample
+	when <- as.numeric(ctx$sample[[y]])
 	rows <- lapply(features, function(f) {
-		x <- as.numeric(ctx$dt[[f]])
+		x <- as.numeric(ctx$sample[[f]])
 		ok <- is.finite(x) & is.finite(when)
 		rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
 		list(feature = f, rho = rho, n = sum(ok))

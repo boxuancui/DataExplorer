@@ -9,8 +9,10 @@
 #' assumes "predict" when there is a response and "explore" otherwise, and the header says it was assumed.
 #' @param values may findings quote values from the data? \code{FALSE} leaves only column names, counts, shares
 #' and statistics, for sensitive data.
-#' @param max_findings most findings to print; the header of the findings says how many there are in all.
-#' @param max_rows most rows to profile.
+#' @param max_findings most findings to print; the header of the findings says how many there are in all. The
+#' printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
+#' findings in rank order as long as each still fits, and counts those left out with the others.
+#' @param max_rows most rows to sample for correlations, distributions and models (see "Sampling").
 #' @param data_expr the R expression the findings' calls are written against, as a string; by default the
 #' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
 #' so that the calls run as they are.
@@ -22,14 +24,25 @@
 #'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
 #'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
 #'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
-#'   \code{call} (one line of R drawing the finding's chart, or \code{NA}).}
+#'   \code{call} (one line of R drawing the finding's chart, or \code{NA}). A call draws at most 10 of a finding's
+#'   columns, the first; a finding about more has \code{call_draws} in its evidence, such as "10 of 300 columns".
+#'   Printed evidence shows at most 10 values of a vector, then how many more.}
 #'   \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
 #'   \item{skipped: a data.table of the sections skipped, with \code{section} and \code{reason}.}
-#'   \item{omitted: the number of findings beyond \code{max_findings}.}
+#'   \item{omitted: the number of findings beyond \code{max_findings} (printing may leave out more, to stay within
+#'   8,000 characters).}
 #'   \item{note: how to present the findings, printed first.}
 #'   \item{checked: the sections whose rules ran and found nothing.}
 #'   \item{omitted_sections: the sections of the findings beyond \code{max_findings}.}
 #' }
+#' @section Sampling:
+#' Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
+#' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
+#' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
+#' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
+#' holding numbers or dates, duplicated rows, the levels of discrete columns and the steps, gaps and months of date
+#' columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend
+#' and seasonality, and which sections run, read the sample. Calls are written against the whole data.
 #' @section Sections:
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 #' correlation, pca, response, targets, predict, cluster and forecast. The first eight follow the sections of
@@ -183,13 +196,17 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
 
-	dt <- .as_dt(data, plottable = TRUE)$dt
+	input <- .as_dt(data)$dt
+	dt <- .plottable(input)
 	response <- .check_column(dt, response, "response")
 	meta <- .col_meta(dt)
-	plan <- .plan_sections(data, response, configure_report())
+	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. Both
+	## samples are the same rows: they draw as many from as many rows with the same seed.
+	sample <- .sample_rows(dt, max_rows)
+	plan <- .plan_sections(if (is.null(sample$sampled)) data else .sample_rows(input, max_rows)$dt, response, configure_report())
 	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
 	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))
-	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed)
+	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed, sample$dt)
 	status <- .agent_section_status(plan)
 	unusable <- .response_unusable(meta, response)
 	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") "predict", "response"), unusable)
@@ -211,7 +228,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	}
 
 	header <- list(
-		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = NULL,
+		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = sample$sampled,
 		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed
 	)
 	new_de_agent_report(
@@ -372,10 +389,18 @@ validate_de_agent_report <- function(x) {
 	invisible(x)
 }
 
+#' Most characters of the printed report
+#'
+#' Lines and their newlines: the text fits an agent's context however wide the data.
+#' @noRd
+.agent_max_chars <- 8000L
+
 #' Format and print an agent report
 #'
 #' The text agents read: the note, the header, the findings, the skipped sections, the sections with nothing
-#' notable and how many findings were left out.
+#' notable and how many findings were left out. When the text would be longer than \code{.agent_max_chars}
+#' characters (counting a newline per line), findings are kept in rank order as long as each still fits, and those
+#' left out are counted with those beyond \code{max_findings}. Findings keep their rank's number.
 #' @param x a \code{de_agent_report} object.
 #' @param \dots ignored.
 #' @return \code{format} returns a character vector, one element per line; \code{print} returns \code{x}
@@ -385,6 +410,7 @@ validate_de_agent_report <- function(x) {
 format.de_agent_report <- function(x, ...) {
 	h <- x$header
 	f <- x$findings
+	n <- nrow(f)
 	header <- c(
 		paste0("Data: ", h$data_expr),
 		paste0(.count(h$rows), " rows x ", .count(h$columns), " columns: ", .format_kinds(h$kinds)),
@@ -395,23 +421,41 @@ format.de_agent_report <- function(x, ...) {
 			       h$sampled$seed, ")")
 		}
 	)
-	findings <- unlist(lapply(seq_len(nrow(f)), function(i) {
+	finding_lines <- lapply(seq_len(n), function(i) {
 		c(
 			paste0(i, ". [", f$section[i], "] ", f$statement[i]),
 			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]])),
 			if (!is.na(f$call[i])) paste0("   Call: ", f$call[i])
 		)
-	}))
-	findings <- c(
-		paste0("Findings (", nrow(f), " of ", nrow(f) + x$omitted, ", most important first):"),
-		findings
-	)
+	})
 	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
 	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))
-	omitted <- if (x$omitted > 0L) .format_omitted(x)
-	blocks <- list(x$note, header, findings, skipped, quiet, omitted)
-	blocks <- blocks[lengths(blocks) > 0L]
-	unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
+	## The text with the findings `kept` (by rank), the others counted as omitted
+	text <- function(kept) {
+		cut <- x
+		cut$omitted <- x$omitted + n - length(kept)
+		cut$omitted_sections <- intersect(.agent_sections, c(x$omitted_sections, f$section[setdiff(seq_len(n), kept)]))
+		findings <- c(paste0("Findings (", length(kept), " of ", n + x$omitted, ", most important first):"), unlist(finding_lines[kept]))
+		omitted <- if (cut$omitted > 0L) .format_omitted(cut)
+		blocks <- list(x$note, header, findings, skipped, quiet, omitted)
+		blocks <- blocks[lengths(blocks) > 0L]
+		unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
+	}
+	fits <- function(lines) sum(nchar(lines)) + length(lines) <= .agent_max_chars
+	out <- text(seq_len(n))
+	if (fits(out)) return(out)
+	## In rank order, keep each finding that still fits; the text of the last one kept is the text. Rules cap their
+	## findings, so there are at most a few hundred to try.
+	kept <- integer()
+	out <- text(kept)
+	for (i in seq_len(n)) {
+		candidate <- text(c(kept, i))
+		if (fits(candidate)) {
+			kept <- c(kept, i)
+			out <- candidate
+		}
+	}
+	out
 }
 
 #' Say where the findings left out are

@@ -458,8 +458,9 @@
 		y <- .forecast_response(ctx)
 		t <- .time_columns(ctx)
 		if (is.null(y) || is.null(t)) return(NULL)
-		yv <- as.numeric(ctx$dt[[y]])
-		tv <- as.numeric(ctx$dt[[t$feature[1L]]])
+		## A correlation: from the sample
+		yv <- as.numeric(ctx$sample[[y]])
+		tv <- as.numeric(ctx$sample[[t$feature[1L]]])
 		ok <- is.finite(yv) & is.finite(tv)
 		rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(yv[ok], tv[ok], method = "spearman")) else NA_real_
 		list(rho = rho, n = sum(ok))
@@ -493,8 +494,10 @@
 		t <- .time_columns(ctx)
 		if (is.null(y) || is.null(t)) return(NULL)
 		th <- .agent_thresholds
-		x <- ctx$dt[[t$feature[1L]]]
-		yv <- as.numeric(ctx$dt[[y]])
+		## The months of data are counted in all of it, the shares of variance read the sample
+		month_of <- function(lt) lt$year * 12L + lt$mon
+		x <- ctx$sample[[t$feature[1L]]]
+		yv <- as.numeric(ctx$sample[[y]])
 		ok <- !is.na(x) & is.finite(yv)
 		lt <- as.POSIXlt(x[ok])
 		yv <- yv[ok]
@@ -502,7 +505,13 @@
 			eta <- if (length(yv) >= 2L) .eta(yv, g) else NA_real_
 			if (is.na(eta)) NA_real_ else eta^2
 		}
-		months <- length(unique(lt$year * 12L + lt$mon))
+		months <- if (nrow(ctx$sample) < nrow(ctx$dt)) {
+			full <- ctx$dt[[t$feature[1L]]]
+			full <- full[!is.na(full) & is.finite(as.numeric(ctx$dt[[y]]))]
+			length(unique(month_of(as.POSIXlt(unique(full)))))
+		} else {
+			length(unique(month_of(lt)))
+		}
 		weeks <- t$span_days[1L] / 7
 		out <- data.frame(period = character(), share = numeric(), units = numeric(), stringsAsFactors = FALSE)
 		if (months >= th$seasonality_months) {

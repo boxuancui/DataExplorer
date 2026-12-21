@@ -25,9 +25,11 @@ assumes "predict" when there is a response and "explore" otherwise, and the head
 \item{values}{may findings quote values from the data? \code{FALSE} leaves only column names, counts, shares
 and statistics, for sensitive data.}
 
-\item{max_findings}{most findings to print; the header of the findings says how many there are in all.}
+\item{max_findings}{most findings to print; the header of the findings says how many there are in all. The
+printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
+findings in rank order as long as each still fits, and counts those left out with the others.}
 
-\item{max_rows}{most rows to profile.}
+\item{max_rows}{most rows to sample for correlations, distributions and models (see "Sampling").}
 
 \item{data_expr}{the R expression the findings' calls are written against, as a string; by default the
 expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
@@ -42,10 +44,13 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
-  \code{call} (one line of R drawing the finding's chart, or \code{NA}).}
+  \code{call} (one line of R drawing the finding's chart, or \code{NA}). A call draws at most 10 of a finding's
+  columns, the first; a finding about more has \code{call_draws} in its evidence, such as "10 of 300 columns".
+  Printed evidence shows at most 10 values of a vector, then how many more.}
   \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
   \item{skipped: a data.table of the sections skipped, with \code{section} and \code{reason}.}
-  \item{omitted: the number of findings beyond \code{max_findings}.}
+  \item{omitted: the number of findings beyond \code{max_findings} (printing may leave out more, to stay within
+  8,000 characters).}
   \item{note: how to present the findings, printed first.}
   \item{checked: the sections whose rules ran and found nothing.}
   \item{omitted_sections: the sections of the findings beyond \code{max_findings}.}
@@ -56,6 +61,17 @@ Profile a dataset and give AI agents its findings as plain text: what is notable
 the numbers behind each finding and the DataExplorer call that draws its chart. The same data and arguments
 always give the same text: there is no model inside.
 }
+\section{Sampling}{
+
+Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
+leaving the session's random numbers as they were, so the same data always gives the same text. The header says
+"Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
+read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
+holding numbers or dates, duplicated rows, the levels of discrete columns and the steps, gaps and months of date
+columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend
+and seasonality, and which sections run, read the sample. Calls are written against the whole data.
+}
+
 \section{Sections}{
 
 Findings belong to one of these sections: overview, structure, missing, distribution, categories,

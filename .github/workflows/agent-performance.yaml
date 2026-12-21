@@ -1,0 +1,39 @@
+# Time budgets of agent_report() on 1e6 rows x 30 columns (tests/testthat/test-agent-performance.R), weekly and on demand.
+# Setup steps as in check-standard.yaml, derived from https://github.com/r-lib/actions/tree/v2/examples
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+name: agent-performance
+
+jobs:
+  agent-performance:
+    runs-on: ubuntu-latest
+
+    name: ubuntu-latest (release)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      DATAEXPLORER_PERF: true
+      NOT_CRAN: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::devtools
+          needs: check
+
+      - name: Run the performance test
+        run: devtools::test(filter = "agent-performance", stop_on_failure = TRUE)
+        shell: Rscript {0}
