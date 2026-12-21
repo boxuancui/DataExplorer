@@ -4,11 +4,11 @@
 \name{DataExplorer-package}
 \alias{DataExplorer}
 \alias{DataExplorer-package}
-\title{DataExplorer: Automate Data Exploration and Treatment}
+\title{DataExplorer: Agentic and Automated Exploratory Data Analysis}
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Automated data exploration process for analytic tasks and predictive modeling, so that users could focus on understanding data and extracting insights. The package scans and analyzes each variable, and visualizes them with typical graphical techniques. Common data processing methods are also available to treat and format data.
+Automates exploratory data analysis so that anyone can go from raw data to clear insights quickly. Hand a dataset to an AI assistant and get back prioritized findings about its quality, structure and relationships, with concrete next steps for whatever you want to learn from it, including a first model to beat when there is something to predict. No knowledge of R is needed: the assistant runs the analysis in the background and explains the results in plain language. R users get the same exploration, with reports, charts and data treatment, in one line of code.
 }
 \seealso{
 Useful links:
