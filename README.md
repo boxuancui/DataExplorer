@@ -15,6 +15,10 @@ Practices](https://bestpractices.coreinfrastructure.org/projects/2053/badge)](ht
 [![Contributor
 Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](https://boxuancui.github.io/DataExplorer/code_of_conduct.html)
 
+AI agents: read [For AI
+agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html)
+first.
+
 ## Background
 
 [Exploratory Data Analysis
@@ -268,6 +272,24 @@ update_columns(airquality, 1L, function(x) x^2)
 drop_columns(diamonds, 8:10)
 drop_columns(diamonds, "clarity")
 ```
+
+## With AI agents
+
+`agent_report()` profiles a dataset and prints the findings as plain
+text for an AI agent: ranked, each with its numbers and the DataExplorer
+call that draws its chart. DataExplorer runs no model itself.
+
+``` sh
+Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"))'
+```
+
+For an MCP client, run
+`mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)`.
+See [For AI
+agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html)
+for the agent’s instructions and [Using DataExplorer with AI
+agents](https://boxuancui.github.io/DataExplorer/articles/agents.html)
+for setup.
 
 ## Articles
 

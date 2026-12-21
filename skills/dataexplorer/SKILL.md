@@ -90,7 +90,7 @@ Rscript -e 'DataExplorer::agent_section(DataExplorer::agent_report(nycflights13:
 MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (one section's full numbers). To add it (other MCP clients take the same command):
 
 ```
-claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools())"
+claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"
 ```
 
 If Rscript is not on the path (after a Miniforge install), give the full Rscript path from step 1 in place of `Rscript`.
