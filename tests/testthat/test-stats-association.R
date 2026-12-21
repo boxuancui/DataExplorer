@@ -62,3 +62,12 @@ test_that(".stats_missing_pattern returns empty tables and handles a discrete ta
 	expect_equal(c(b$pct_missing, b$target_when_missing, b$target_when_present, b$difference), c(0.2, 1, 0.5, 0.5))
 	expect_error(.stats_missing_pattern(dt, .col_meta(dt), "z"), "`target` is not a column: z", fixed = TRUE)
 })
+
+test_that(".eta pairs group sums with counts when codes first appear out of order", {
+	x <- c(1, 2, 3, 11, 12, 13)
+	g <- c(2L, 2L, 2L, 1L, 1L, 3L)
+	expect_equal(.eta(x, g), sqrt(summary(stats::lm(x ~ factor(g)))$r.squared))
+	dt <- data.table::data.table(t = c(NA, 1, 2, 3, 11, 12, 13), f = c("z", "b", "b", "b", "a", "a", "c"))
+	a <- .stats_association(dt, .col_meta(dt), "t")$tables$association
+	expect_equal(a$value, sqrt(summary(stats::lm(t ~ f, dt))$r.squared))
+})

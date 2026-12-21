@@ -38,9 +38,8 @@
 	x <- x - mean(x)
 	total <- sum(x^2)
 	if (!is.finite(total) || total <= 0) return(NA_real_)
-	s <- rowsum(x, g, reorder = FALSE)[, 1L]
-	n <- tabulate(g)
-	n <- n[n > 0L]
+	s <- rowsum(x, g)[, 1L]
+	n <- rowsum(rep(1, length(x)), g)[, 1L]
 	between <- sum(s^2 / n)
 	sqrt(min(1, max(0, between / total)))
 }
