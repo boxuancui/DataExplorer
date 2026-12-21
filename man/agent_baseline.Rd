@@ -45,12 +45,19 @@ The data is cleaned in this order, with every statistic learned on the training 
 \itemize{
   \item{Rows whose response is missing are dropped. Columns that are identifier-like (a different value in every
   row), constant or all missing are dropped.}
-  \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part.}
-  \item{Numeric columns: missing values are replaced by the median, with a \code{<column>_missing} 0/1 flag when
-  any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in absolute
-  value; the column is then standardised.}
+  \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part;
+  a part with one value is left out.}
+  \item{Numeric columns: one whose most common value (missing values counted as the median) covers 99\% of the
+  rows is dropped as near-constant. Missing values are replaced by the median, with a \code{<column>_missing} 0/1
+  flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
+  absolute value; the column is then standardised.}
   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
-  flag as above, and levels outside the 10 most frequent are lumped into "Other".}
+  flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other";
+  a column left with one level is dropped as near-constant.}
+  \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
+  response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
+  decreasing correlation, and the recipe names the one kept. A column whose coefficient the fit cannot estimate
+  (aliased with others) is dropped too, and the model refitted. Such columns are listed with an importance of 0.}
 }
 Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings

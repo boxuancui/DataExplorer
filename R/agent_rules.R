@@ -41,6 +41,10 @@
 #'   share of rows it makes distinct.}
 #'   \item{baseline_min_rows, baseline_max_rows, baseline_levels: least rows with a response for the baseline, most
 #'   rows it fits (the rest are sampled) and most levels it keeps in a categorical column (the rest are lumped).}
+#'   \item{baseline_near_constant, baseline_rare_share, baseline_duplicate_r: least share of the training rows held by
+#'   the most common value of a numeric column for the baseline to drop it, least share of the training rows a
+#'   level of a categorical column needs to be kept (and, under 2 levels left, the column goes), and least absolute
+#'   correlation of two numeric columns for the baseline to drop one.}
 #'   \item{baseline_share, baseline_dominant: least share of the baseline's importance for \code{baseline_importance},
 #'   and for \code{baseline_dominant}.}
 #'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
@@ -98,6 +102,9 @@
 	baseline_min_rows = 50L,
 	baseline_max_rows = 1e5,
 	baseline_levels = 10L,
+	baseline_near_constant = 0.99,
+	baseline_rare_share = 0.01,
+	baseline_duplicate_r = 0.95,
 	baseline_share = 0.05,
 	baseline_dominant = 0.8,
 	baseline_weak_r2 = 0.05,
