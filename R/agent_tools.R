@@ -150,18 +150,25 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	}
 	if (grepl("^[A-Za-z][A-Za-z0-9+.-]*://", data)) stop("URLs are not supported; download the file first.", call. = FALSE)
 	full <- if (grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", data)) data else file.path(root, data)
-	path <- .agent_path(full)
-	if (!startsWith(path, paste0(sub("/$", "", root), "/"))) {
+	inside <- function(x, self = FALSE) startsWith(x, paste0(sub("/$", "", root), "/")) || (self && x == root)
+	outside <- function() {
 		stop(
 			"Path is outside the allowed folder ", root, ". Set options(DataExplorer.agent_root = ...) to widen it.",
 			call. = FALSE
 		)
 	}
-	if (!file.exists(path)) stop("File not found: ", data, call. = FALSE)
+	# Judge where the path points by its deepest existing ancestor, as the operating system resolves it, so that
+	# nothing is learnt about what lies outside root and ".." over a missing folder cannot reach a link.
+	ancestor <- full
+	while (!file.exists(ancestor) && dirname(ancestor) != ancestor) ancestor <- dirname(ancestor)
+	if (!inside(normalizePath(ancestor, winslash = "/", mustWork = TRUE), self = TRUE)) outside()
+	if (!file.exists(full)) stop("File not found: ", data, call. = FALSE)
+	path <- normalizePath(full, winslash = "/", mustWork = TRUE)
+	if (!inside(path)) outside()
 	ext <- tolower(tools::file_ext(path))
 	quoted <- encodeString(path, quote = "\"")
 	if (ext %in% c("csv", "tsv", "txt")) {
-		list(data = data.table::fread(path), data_expr = paste0("data.table::fread(", quoted, ")"))
+		list(data = data.table::fread(file = path), data_expr = paste0("data.table::fread(file = ", quoted, ")"))
 	} else if (ext == "parquet") {
 		if (!.has_package("nanoparquet")) {
 			stop("Reading Parquet needs the nanoparquet package: install.packages(\"nanoparquet\")", call. = FALSE)
@@ -176,23 +183,3 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 #' @param pkg a package name.
 #' @noRd
 .has_package <- function(pkg) requireNamespace(pkg, quietly = TRUE)
-
-#' Normalise a path, whether or not it exists
-#'
-#' Symbolic links are resolved for what exists. A path that does not exist has its "." and ".." collapsed and its
-#' folder resolved, so that where it points can be judged before saying whether it exists.
-#' @param path an absolute path.
-#' @return a path with forward slashes.
-#' @noRd
-.agent_path <- function(path) {
-	if (file.exists(path)) return(normalizePath(path, winslash = "/", mustWork = TRUE))
-	path <- normalizePath(path, winslash = "/", mustWork = FALSE)
-	parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
-	out <- character()
-	for (part in parts[-1L]) {
-		if (part == "..") out <- out[-length(out)] else if (!(part %in% c("", "."))) out <- c(out, part)
-	}
-	collapsed <- paste0(parts[1L], "/", paste(out, collapse = "/"))
-	if (length(out) < 2L) return(collapsed)
-	file.path(normalizePath(dirname(collapsed), winslash = "/", mustWork = FALSE), basename(collapsed))
-}

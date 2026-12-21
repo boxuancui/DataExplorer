@@ -23,7 +23,7 @@ test_that("tools can be called directly, with paths resolved against root", {
 	out <- tools[[1]](data = "sales.csv")
 	expect_type(out, "character")
 	expect_length(out, 1L)
-	expect_match(out, "Data: data.table::fread(\"", fixed = TRUE)
+	expect_match(out, "Data: data.table::fread(file = \"", fixed = TRUE)
 	sec <- tools[[2]](data = "sales.csv", section = "missing")
 	expect_type(sec, "character")
 	expect_length(sec, 1L)
@@ -33,7 +33,7 @@ test_that("a relative path is resolved against root, not the working directory",
 	root <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
 	tools <- agent_tools(root = root)
 	withr::local_dir(tempdir())
-	expect_match(tools[[1]](data = "sales.csv"), "Data: data.table::fread(\"", fixed = TRUE)
+	expect_match(tools[[1]](data = "sales.csv"), "Data: data.table::fread(file = \"", fixed = TRUE)
 })
 
 test_that("profile_section says so when a section has no numbers", {
@@ -114,7 +114,7 @@ test_that("the root comes from the option and is fixed when agent_tools() is cal
 
 test_that("outside paths are refused before existence is reported", {
 	root <- file.path(tempdir(), "de-probe-root")
-	dir.create(root, showWarnings = FALSE)
+	dir.create(file.path(root, "sub"), recursive = TRUE, showWarnings = FALSE)
 	tools <- agent_tools(root = root)
 	expect_error(tools[[1]](data = file.path(tempdir(), "no-such-file.csv")), "outside the allowed folder", fixed = TRUE)
 	expect_error(tools[[1]](data = "../no-such-file.csv"), "outside the allowed folder", fixed = TRUE)
@@ -143,4 +143,45 @@ test_that("a missing nanoparquet package is named", {
 		"Reading Parquet needs the nanoparquet package: install.packages(\"nanoparquet\")",
 		fixed = TRUE
 	)
+})
+
+test_that("paths are resolved as the operating system does", {
+	skip_on_os("windows")
+	base <- file.path(tempdir(), "de-os")
+	unlink(base, recursive = TRUE)
+	root <- file.path(base, "root")
+	outdir <- file.path(base, "outside")
+	dir.create(file.path(root, "sub", "x"), recursive = TRUE)
+	dir.create(outdir)
+	file.copy(file.path(fixture_dir, "sales.csv"), file.path(outdir, "secret.csv"))
+	file.copy(file.path(fixture_dir, "sales.csv"), file.path(root, "my sales.csv"))
+	skip_if_not(file.symlink(file.path(outdir, "secret.csv"), file.path(root, "flink.csv")))
+	skip_if_not(file.symlink(outdir, file.path(root, "dlink")))
+	skip_if_not(file.symlink(root, file.path(base, "rootlink")))
+	tools <- agent_tools(root = root)
+	outside <- "outside the allowed folder"
+	for (p in c("flink.csv", "sub/zzz/../../flink.csv", "dlink/secret.csv")) {
+		expect_error(tools[[1]](data = p), outside, fixed = TRUE, label = p)
+	}
+	# nothing is learnt about what lies outside
+	for (p in c("../x", "sub/../../x", "dlink/nodir/x.csv", "dlink/odir/missing.csv", "dlink/missing.csv")) {
+		expect_error(tools[[1]](data = p), outside, fixed = TRUE, label = p)
+	}
+	# a ".." over a missing folder is a missing file, as the operating system sees it, and is never read
+	for (p in c("zzz/../flink.csv", "zzz/../dlink/secret.csv")) {
+		expect_error(tools[[1]](data = p), "File not found", fixed = TRUE, label = p)
+	}
+	expect_error(tools[[2]](data = "nope/../flink.csv", section = "overview"), "File not found", fixed = TRUE)
+	# missing under root, or reached over a missing folder that stays inside
+	expect_error(tools[[1]](data = "zzz/../nothing.csv"), "File not found", fixed = TRUE)
+	expect_error(tools[[1]](data = "sub/x/missing.csv"), "File not found", fixed = TRUE)
+	# root given through a symlink
+	linked <- agent_tools(root = file.path(base, "rootlink"))
+	expect_error(linked[[1]](data = "sub/x/missing.csv"), "File not found", fixed = TRUE)
+	expect_error(linked[[1]](data = "dlink/nodir/x.csv"), outside, fixed = TRUE)
+	# the path printed is the path read, and a name with a space is only ever a file
+	out <- linked[[1]](data = "my sales.csv")
+	expect_match(out, paste0("Data: data.table::fread(file = \"", normalizePath(root, winslash = "/"), "/my sales.csv\")"), fixed = TRUE)
+	out <- tools[[1]](data = "sub/../my sales.csv")
+	expect_match(out, "/root/my sales.csv\")", fixed = TRUE)
 })
