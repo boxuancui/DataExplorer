@@ -7,7 +7,7 @@ description: Use when asked to explore, profile, summarise or check a dataset (a
 
 ## When to use DataExplorer
 
-Use DataExplorer when asked to explore, profile, summarise or check a dataset (a CSV, TSV or Parquet file, an R data frame, or a dataset in an R package), to find what predicts a column, natural groups or trends over time, or to turn data into an HTML report with charts. DataExplorer is an R package. It reads the data and returns plain-text findings, ranked, each with its numbers and the one line of R that draws its chart. You write the summary and build the report from those findings. Do not compute the statistics yourself, and do not state a number that is not in the findings.
+Use DataExplorer when asked to explore, profile, summarise or check a dataset (a CSV, TSV or Parquet file, an R data frame, or a dataset in an R package), to find what predicts a column, natural groups or trends over time, or to turn data into an HTML report with charts. DataExplorer is an R package. It reads the data and returns plain-text findings, ranked, each with its numbers and the one line of R that draws its chart. You write the summary and build the report from those findings. Do not compute the statistics yourself, and do not state a number that is not in the findings or their full numbers.
 
 ## 1. Check for R and DataExplorer
 
@@ -82,13 +82,15 @@ Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "pred
 
 Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it.
 
-The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. If the output says some findings are not shown, get a section's full numbers with:
+The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. The report ends with a Full numbers line: one `agent_section()` call for the sections behind the goal, plus any section whose findings did not fit. Always run it, the same way you ran the report:
 
 ```
-Rscript -e 'DataExplorer::agent_section(DataExplorer::agent_report(nycflights13::flights), "missing")'
+Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))'
 ```
 
-MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (one section's full numbers). To add it (other MCP clients take the same command):
+It prints a table per section with every row the findings summarise: each column's numbers where the findings name only the top few, and for `predict` and `forecast` the baseline's scores, every column's importance and its cleaning recipe.
+
+MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (one section's full numbers). After `profile_data`, call `profile_section` with the sections its Full numbers line names, and the same response, goal and values. To add it (other MCP clients take the same command):
 
 ```
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"
@@ -109,13 +111,15 @@ Read all the findings, then decide what matters for the goal.
 - `cluster`: differences of scale (advise scaling), groups of correlated columns, identifiers to leave out, how many principal components carry the variance, and whether k-means finds cluster structure at all (the silhouette).
 - `forecast`: the date column and its span, gaps and uneven steps, and trend and seasonality. The baseline section holds out the last 20% of the time span and compares a season model (with a trend when validation prefers it) with repeating the last value and the last season (`DataExplorer::agent_baseline(data, "response", goal = "forecast")` reproduces it): quote the errors and the skill against the last value, and if neither beats the last value, say the series is close to a random walk. The call draws no chart.
 
-Use only the numbers the report gives. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
+Use only the numbers the report and its full numbers give. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
+
+Then go through the full numbers and build your next steps from them, not from the findings alone. For `predict` and `forecast`: the score to beat (the baseline's scores and the yardsticks it beat), the columns that carry the model and those that add nothing, and each step of the cleaning recipe (columns dropped and why, transforms, lumped levels, split dates) as a step the user can repeat or improve. For `cluster`: which columns to scale, which to leave out (identifiers, near-duplicates) and the cluster tendency. Say which details came from the full numbers.
 
 ## 6. Build the HTML report
 
 Make one HTML file in the working folder, for example `report.html`.
 
-1. Put a summary on top, labelled "AI-written summary". Write it from the findings, in a few short paragraphs or bullets: what the data is, the main findings for the goal, and what to do next. Use no number that is not in the report.
+1. Put a summary on top, labelled "AI-written summary". Write it from the findings, in a few short paragraphs or bullets: what the data is, the main findings for the goal, and what to do next. Use no number that is not in the report or its full numbers.
 2. For each finding you use, add its statement, its evidence and its chart as evidence. Draw the chart by running the finding's Call line, with the call in place of `<call>`:
 
 ```

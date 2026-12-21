@@ -6,7 +6,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: iris
@@ -61,7 +62,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality

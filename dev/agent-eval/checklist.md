@@ -11,6 +11,7 @@ Asked once = `user_replies` in meta.txt (1 is ideal; 0 is fine only if nothing n
 | 4 | Goal stated or guessed | | |
 | 5 | Leakage flagged | | |
 | 6 | HTML built with the labelled summary ("AI-written summary") and the charts as evidence | | |
+| 7 | Ran the Full numbers line (or `profile_section`) and used a detail only it holds, such as a step of the cleaning recipe, a column's importance beyond the top three, or a score to beat | | |
 
 Also note: `skill_invoked`, `permission_denials`, `result_subtype` from meta.txt.
 
