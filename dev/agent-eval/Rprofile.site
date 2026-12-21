@@ -1,0 +1,3 @@
+# Template. run.sh replaces @REPO@ with the local repo's path (and drops the
+# local entry with --cran). The published install steps then run unchanged.
+options(repos = c(local = "file://@REPO@", CRAN = "https://cloud.r-project.org"))
