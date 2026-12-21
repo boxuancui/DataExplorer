@@ -1,0 +1,388 @@
+## The baseline of the forecast goal: three yardsticks over a time-based holdout (see agent_baseline)
+
+#' The seasons the forecast baseline knows
+#' @noRd
+.forecast_season_info <- data.frame(
+	period = c("hour", "weekday", "month"),
+	label = c("hour of day", "weekday", "month"),
+	column = c("hour", "weekday", "month"),
+	## The length of the season in days: a year is 12 months, a little under 365 days so that month n - 12 falls out
+	days = c(1, 7, 360),
+	word = c("day", "week", "year"),
+	stringsAsFactors = FALSE
+)
+
+#' Season index of each time
+#' @param x times.
+#' @param period "hour", "weekday" or "month".
+#' @return an integer vector.
+#' @noRd
+.season_index <- function(x, period) {
+	lt <- as.POSIXlt(x)
+	switch(period, hour = lt$hour, weekday = lt$wday, month = lt$mon)
+}
+
+#' Time in days
+#' @noRd
+.time_days <- function(x) as.numeric(x) / (if (inherits(x, "POSIXt")) 86400 else 1)
+
+#' A series cut into training and holdout
+#' @param x times, with the series' rows (any order).
+#' @param y the response.
+#' @return a list with \code{x} (distinct times, sorted), \code{t} (the same in days), \code{y} (the mean response at
+#' each), \code{n} and \code{n_test}.
+#' @noRd
+.forecast_series <- function(x, y) {
+	ord <- order(x)
+	x <- x[ord]
+	y <- y[ord]
+	group <- cumsum(c(TRUE, diff(as.numeric(x)) != 0))
+	first <- !duplicated(group)
+	y <- as.vector(tapply(y, group, mean))
+	x <- x[first]
+	n <- length(x)
+	list(x = x, t = .time_days(x), y = y, n = n, n_test = as.integer(round(.agent_thresholds$forecast_holdout * n)))
+}
+
+#' Fit the trend + season model on one series and score all the yardsticks
+#' @param s a series from \code{.forecast_series}.
+#' @param seasons the periods to use as terms ("hour", "weekday", "month").
+#' @param season the strongest period, or \code{NA}.
+#' @return a list with the mean absolute errors, the model, the term increases and the holdout's span.
+#' @noRd
+.forecast_score_series <- function(s, seasons, season) {
+	n <- s$n
+	test <- (n - s$n_test + 1L):n
+	train <- seq_len(n - s$n_test)
+	t0 <- s$t[1L]
+	feats <- data.frame(t = s$t - t0)
+	for (p in seasons) feats[[p]] <- factor(.season_index(s$x, p))
+	## A season term needs 2 levels in training
+	terms <- c("trend", seasons[vapply(seasons, function(p) nlevels(droplevels(feats[[p]][train])) >= 2L, TRUE)])
+	fit_mae <- function(used) {
+		keep <- setdiff(used, "trend")
+		rhs <- c(if ("trend" %in% used) "t", keep)
+		if (!length(rhs)) rhs <- "1"
+		d <- feats[train, , drop = FALSE]
+		for (p in keep) d[[p]] <- droplevels(d[[p]])
+		d$y <- s$y[train]
+		model <- stats::lm(stats::as.formula(paste("y ~", paste(rhs, collapse = " + "))), data = d)
+		new <- feats[test, , drop = FALSE]
+		for (p in keep) {
+			lv <- levels(d[[p]])
+			f <- factor(as.character(new[[p]]), levels = lv)
+			f[is.na(f)] <- names(sort(-table(d[[p]]), method = "radix"))[1L]
+			new[[p]] <- f
+		}
+		pred <- suppressWarnings(stats::predict(model, newdata = new))
+		list(model = model, mae = mean(abs(s$y[test] - pred)))
+	}
+	full <- fit_mae(terms)
+	y_test <- s$y[test]
+	mae <- function(p) mean(abs(y_test - p))
+	seasonal <- NA_real_
+	if (!is.na(season)) {
+		info <- .forecast_season_info[match(season, .forecast_season_info$period), ]
+		last_t <- s$t[max(train)]
+		window <- train[s$t[train] > last_t - info$days]
+		by_index <- tapply(s$y[window], .season_index(s$x[window], season), mean)
+		pred <- unname(by_index[as.character(.season_index(s$x[test], season))])
+		pred[is.na(pred)] <- mean(s$y[window])
+		seasonal <- mae(pred)
+	}
+	increase <- vapply(terms, function(term) fit_mae(setdiff(terms, term))$mae - full$mae, 0)
+	list(
+		mae_last = mae(rep(s$y[max(train)], length(test))), mae_seasonal = seasonal, mae_model = full$mae,
+		mae_mean = mae(rep(mean(s$y[train]), length(test))), increase = increase, model = full$model,
+		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
+		train_time = s$t[train], test_time = s$t[test]
+	)
+}
+
+#' The forecast baseline
+#'
+#' See \code{agent_baseline}, \code{goal = "forecast"}.
+#' @param ctx the report's context (see \code{.agent_context}) with a numeric response.
+#' @param time the time column, or \code{NULL} for the first one \code{.time_columns} finds.
+#' @return a \code{de_agent_baseline} of type "forecast". Stops, with a condition of class \code{baseline_none},
+#' when no series qualifies.
+#' @noRd
+.forecast_baseline_run <- function(ctx, time = NULL) {
+	th <- .agent_thresholds
+	y <- ctx$response
+	if (is.null(.forecast_response(ctx))) {
+		stop("agent_baseline(goal = \"forecast\") needs a numeric response: ", y, call. = FALSE)
+	}
+	tc <- .time_columns(ctx)
+	if (is.null(tc)) stop("agent_baseline(goal = \"forecast\") needs a date or date-time column.", call. = FALSE)
+	if (is.null(time)) time <- tc$feature[1L]
+	dt <- ctx$dt
+	x <- dt[[time]]
+	yv <- as.numeric(dt[[y]])
+	k <- .series_key(ctx)
+	key <- if (is.null(k)) character() else k$key
+	ok <- !is.na(x) & is.finite(yv)
+	sid <- rep(1L, length(x))
+	if (length(key)) {
+		parts <- lapply(key, function(col) as.character(dt[[col]]))
+		ok <- ok & Reduce(`&`, lapply(parts, function(p) !is.na(p)))
+		label <- do.call(paste, c(lapply(parts, function(p) p[ok]), sep = "\r"))
+		sid <- rep(NA_integer_, length(x))
+		sid[ok] <- match(label, unique(label))
+	}
+	rows_dropped <- sum(!ok)
+	counts <- table(sid[ok])
+	counts <- counts[order(-as.integer(counts), as.integer(names(counts)))]
+	ids <- as.integer(names(counts))
+	skipped <- character()
+	if (length(ids) > th$forecast_max_series) {
+		skipped <- c(skipped, rep(paste0("not among the ", th$forecast_max_series, " series with the most rows"),
+		                          length(ids) - th$forecast_max_series))
+		ids <- ids[seq_len(th$forecast_max_series)]
+	}
+	series <- lapply(ids, function(i) {
+		rows <- which(ok & sid == i)
+		.forecast_series(x[rows], yv[rows])
+	})
+	enough <- vapply(series, function(s) s$n_test >= th$forecast_min_holdout, TRUE)
+	skipped <- c(skipped, rep(paste0("fewer than ", th$forecast_min_holdout, " holdout points"), sum(!enough)))
+	series <- series[enough]
+	none <- function(why) {
+		stop(structure(class = c("baseline_none", "error", "condition"), list(
+			message = paste0("agent_baseline(goal = \"forecast\") has no series with enough data: ", why, "."), call = NULL
+		)))
+	}
+	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
+
+	## The season: the strongest the existing detector finds in the training rows (each series around its own mean)
+	train_of <- function(s) seq_len(s$n - s$n_test)
+	px <- do.call(c, lapply(series, function(s) s$x[train_of(s)]))
+	py <- unlist(lapply(series, function(s) s$y[train_of(s)] - mean(s$y[train_of(s)])))
+	steps <- vapply(series, function(s) stats::median(diff(s$t[train_of(s)])), 0)
+	span <- diff(range(.time_days(px)))
+	found <- .detect_seasons(px, py, NA, span, stats::median(steps))
+	found <- found[!is.na(found$share) & found$share >= ifelse(found$period == "hour", th$seasonality_hour, th$seasonality), ,
+	               drop = FALSE]
+	seasons <- found$period
+	season <- if (nrow(found)) found$period[which.max(found$share)] else NA_character_
+	period_days <- if (is.na(season)) NA_real_ else .forecast_season_info$days[match(season, .forecast_season_info$period)]
+	need <- function(s) {
+		span_train <- diff(range(s$t[train_of(s)]))
+		if (is.na(season)) length(train_of(s)) >= th$forecast_min_train else span_train >= th$forecast_train_seasons * period_days
+	}
+	long <- vapply(series, need, TRUE)
+	skipped <- c(skipped, rep(
+		if (is.na(season)) paste0("fewer than ", th$forecast_min_train, " training points")
+		else paste0("fewer than ", th$forecast_train_seasons, " full seasons of training data"),
+		sum(!long)
+	))
+	series <- series[long]
+	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
+
+	scored <- lapply(series, .forecast_score_series, seasons = seasons, season = season)
+	w <- vapply(scored, function(r) r$n_test, 0)
+	wmean <- function(f) stats::weighted.mean(vapply(scored, function(r) r[[f]], 0), w)
+	mae_last <- wmean("mae_last")
+	mae_seasonal <- if (is.na(season)) NA_real_ else wmean("mae_seasonal")
+	mae_model <- wmean("mae_model")
+	skill <- function(m) if (is.na(m) || !is.finite(mae_last) || mae_last == 0) NA_real_ else 1 - m / mae_last
+	metrics <- data.frame(
+		mae_last = mae_last, mae_seasonal = mae_seasonal, mae_model = mae_model, mae_mean = wmean("mae_mean"),
+		skill_seasonal = skill(mae_seasonal), skill_model = skill(mae_model), n_train = sum(vapply(scored, function(r) r$n_train, 0L)),
+		n_test = sum(vapply(scored, function(r) r$n_test, 0L)), n_series = length(scored),
+		season = if (is.na(season)) NA_character_ else .forecast_season_info$label[match(season, .forecast_season_info$period)],
+		horizon = wmean("horizon"), stringsAsFactors = FALSE
+	)
+	metrics$n_train <- as.integer(metrics$n_train)
+	metrics$n_test <- as.integer(metrics$n_test)
+	metrics$n_series <- as.integer(metrics$n_series)
+
+	## Importance: the rise in holdout error when a term is dropped, summed over the series (weighted), as shares
+	label_of <- function(term) if (term == "trend") "trend" else .forecast_season_info$label[match(term, .forecast_season_info$period)]
+	all_terms <- unique(unlist(lapply(scored, function(r) names(r$increase))))
+	all_terms <- c("trend", intersect(.forecast_season_info$period, all_terms))
+	rise <- vapply(all_terms, function(term) {
+		sum(vapply(scored, function(r) if (term %in% names(r$increase)) max(r$increase[[term]], 0) else 0, 0) * w) / sum(w)
+	}, 0)
+	share <- if (sum(rise) > 0) rise / sum(rise) else rise
+	importance <- data.frame(feature = vapply(all_terms, label_of, ""), importance = unname(share), stringsAsFactors = FALSE)
+	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
+	rownames(importance) <- NULL
+
+	recipe <- data.frame(column = time, action = "time column: rows with the same time are averaged within a series", stringsAsFactors = FALSE)
+	if (length(key)) {
+		recipe <- rbind(recipe, data.frame(
+			column = paste(key, collapse = ", "), stringsAsFactors = FALSE,
+			action = paste0("series key: ", length(scored), " series scored separately (at most the ", th$forecast_max_series,
+			                " with the most rows)")
+		))
+	}
+	recipe <- rbind(recipe, data.frame(
+		column = y, stringsAsFactors = FALSE,
+		action = paste0("holdout: the last ", .pct(th$forecast_holdout), " of the time span of each series; the rest trains")
+	), data.frame(column = "trend", action = "numeric time in days", stringsAsFactors = FALSE))
+	for (p in intersect(.forecast_season_info$period, all_terms)) {
+		recipe <- rbind(recipe, data.frame(
+			column = label_of(p), action = "season term: a factor with a level for each one in training", stringsAsFactors = FALSE
+		))
+	}
+	if (length(skipped)) {
+		tab <- table(skipped)
+		recipe <- rbind(recipe, data.frame(
+			column = if (length(key)) paste(key, collapse = ", ") else time, stringsAsFactors = FALSE,
+			action = paste0(as.integer(tab), " series skipped: ", names(tab))
+		))
+	}
+	rownames(recipe) <- NULL
+
+	structure(list(
+		type = "forecast", model = lapply(scored, `[[`, "model"), metrics = metrics, importance = importance, recipe = recipe,
+		rows_dropped = as.integer(rows_dropped), seed = 1L, split = "time-based: the last 20% of each series",
+		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
+		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
+		                                         "train_time", "test_time")]),
+		positive = NULL, majority = NULL, note = NULL, has_date = TRUE
+	), class = "de_agent_baseline")
+}
+
+#' The forecast baseline of \code{agent_baseline(goal = "forecast")}
+#'
+#' Builds the context the report would have (the series key and the time column are found as it does) and fits.
+#' @param dt a plottable data.table.
+#' @param response the response's name.
+#' @param time the time column, or \code{NULL}.
+#' @noRd
+.forecast_baseline_standalone <- function(dt, response, time) {
+	if (!is.null(time)) {
+		time <- .check_column(dt, time, "time")
+		if (!.is_date(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
+		## Other date columns are not candidates for the time column
+		others <- setdiff(names(dt)[vapply(dt, .is_date, TRUE)], c(time, response))
+		if (length(others)) dt <- dt[, setdiff(names(dt), others), with = FALSE]
+	}
+	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data", list())
+	.forecast_baseline_run(ctx, time)
+}
+
+#' Print a forecast baseline
+#' @noRd
+.print_forecast_baseline <- function(x) {
+	m <- x$metrics
+	cat("Baseline forecast of ", x$response, " by ", x$time, " (", x$split, ")\n\n", sep = "")
+	cat("Metrics on ", m$n_test, " held-out points (", m$n_train, " to train), ", m$n_series,
+	    " series", "\n", sep = "")
+	season <- m$season
+	m <- m[setdiff(names(m), c("n_train", "n_test", "season"))]
+	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
+	cat("Season: ", if (is.na(season)) "none" else season, "\n", sep = "")
+	cat("\nShare of what the model gains over its parts\n")
+	top <- x$importance
+	top$importance <- signif(top$importance, 3)
+	print(top, row.names = FALSE)
+	cat("\nRecipe\n")
+	print(x$recipe, row.names = FALSE)
+	invisible(x)
+}
+
+## Rules
+
+#' The report's forecast baseline
+#'
+#' Fitted once; a failure marks the baseline section skipped, with the error's message.
+#' @param ctx the report's context.
+#' @return a \code{de_agent_baseline}, or \code{NULL} when the fit failed or no series qualifies.
+#' @noRd
+.report_forecast_baseline <- function(ctx) {
+	b <- ctx$memo("forecast_baseline", function() {
+		tryCatch(
+			.forecast_baseline_run(ctx, .time_columns(ctx)$feature[1L]),
+			baseline_none = function(e) structure(list(message = conditionMessage(e)), class = "baseline_none"),
+			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
+		)
+	})
+	if (inherits(b, "baseline_error")) {
+		ctx$skip("baseline", b$message)
+		return(NULL)
+	}
+	if (inherits(b, "baseline_none")) NULL else b
+}
+
+#' Do the forecast baseline rules run?
+#' @noRd
+.when_forecast_baseline <- function(ctx) {
+	.when_forecast_numeric(ctx) && !is.null(.time_columns(ctx)) &&
+		(!is.null(.report_forecast_baseline(ctx)) || !is.null(ctx$skipped()[["baseline"]]))
+}
+
+.rule_forecast_baseline <- function(ctx) {
+	b <- .report_forecast_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	m <- b$metrics
+	y <- ctx$response
+	terms <- paste(c("trend", b$features[b$features != "trend"]), collapse = " + ")
+	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
+	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
+	statement <- paste0(
+		"Over the last 20% of the time span (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
+		"), a ", terms, " model forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
+		" repeating the last value",
+		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
+		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value.")
+	)
+	evidence <- as.list(m)
+	## Counts stay whole; the rest is rounded
+	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
+	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time), call = .forecast_baseline_call(ctx))
+}
+
+.rule_forecast_drivers <- function(ctx) {
+	b <- .report_forecast_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	t <- utils::head(b$importance, 3L)
+	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
+	.per_row(t, function(i) {
+		.finding(
+			"baseline", "forecast_drivers", 0.5 + 0.4 * t$importance[i],
+			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of what the forecast model gains over its parts."),
+			list(importance = signif(t$importance[i], 3)), c(ctx$response, b$time), call = .forecast_baseline_call(ctx)
+		)
+	})
+}
+
+.rule_forecast_weak <- function(ctx) {
+	b <- .report_forecast_baseline(ctx)
+	if (is.null(b)) return(.no_findings())
+	m <- b$metrics
+	weak <- .agent_thresholds$forecast_weak_skill
+	if (!isTRUE(m$skill_model < weak) || !(is.na(m$skill_seasonal) || m$skill_seasonal < weak)) return(.no_findings())
+	y <- ctx$response
+	.finding(
+		"baseline", "forecast_weak", 0.7,
+		paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ", y,
+		       " behaves close to a random walk at this horizon; forecast it from its recent values or from other columns."),
+		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
+		c(y, b$time), call = .forecast_baseline_call(ctx)
+	)
+}
+
+#' The forecast baseline findings' call
+#' @noRd
+.forecast_baseline_call <- function(ctx) {
+	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", deparse1(ctx$response), ", goal = \"forecast\")")
+}
+
+#' The forecast baseline's numbers
+#' @noRd
+.numbers_forecast_baseline <- function(b) {
+	m <- b$metrics
+	part <- function(part, name, value, detail) {
+		data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
+	}
+	numeric <- setdiff(names(m), "season")
+	rbind(
+		part("metric", names(m), c(unlist(m[numeric], use.names = FALSE), NA_real_)[match(names(m), c(numeric, "season"))],
+		     ifelse(names(m) == "season", m$season, NA_character_)),
+		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
+		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
+	)
+}

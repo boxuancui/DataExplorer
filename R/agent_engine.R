@@ -47,7 +47,7 @@
 	}, simplify = FALSE)
 	w$predict[c("predict", "baseline", "response", "missing")] <- list(1.5, 1.4, 1.3, 1.1)
 	w$cluster[c("cluster", "correlation", "pca", "distribution")] <- list(1.5, 1.3, 1.3, 1.1)
-	w$forecast[c("forecast", "distribution")] <- list(1.5, 1.1)
+	w$forecast[c("forecast", "baseline", "distribution")] <- list(1.5, 1.4, 1.1)
 	w
 })
 

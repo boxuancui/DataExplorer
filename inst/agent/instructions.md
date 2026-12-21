@@ -110,7 +110,7 @@ Read all the findings, then decide what matters for the goal.
 - `explore`: the shape of the data, missing values, skew and outliers, strong correlations, dominant or rare categories.
 - `predict`: the response's balance or skew first. Then columns that may leak it (they almost determine it, for example `dep_delay` for `arr_delay`), which you advise leaving out. Then the strongest predictors, and missing values that differ by the response. The baseline section fits a plain model on cleaned features (`DataExplorer::agent_baseline(data, "response")` reproduces it): quote its held-out score against the trivial guess and its top feature, and if one feature carries almost all the importance, advise checking that it is known at prediction time.
 - `cluster`: differences of scale (advise scaling), groups of correlated columns, identifiers to leave out, how many principal components carry the variance, and whether k-means finds cluster structure at all (the silhouette).
-- `forecast`: the date column and its span, gaps and uneven steps, and trend and seasonality.
+- `forecast`: the date column and its span, gaps and uneven steps, and trend and seasonality. The baseline section holds out the last 20% of the time span and compares a trend + season model with repeating the last value and the last season (`DataExplorer::agent_baseline(data, "response", goal = "forecast")` reproduces it): quote the errors and the skill against the last value, and if neither beats the last value, say the series is close to a random walk. The call draws no chart.
 
 Use only the numbers the report gives. Quote them as printed. If a finding looks wrong or surprising, say so and do not explain it away.
 

@@ -496,43 +496,58 @@
 		y <- .forecast_response(ctx)
 		t <- .time_columns(ctx)
 		if (is.null(y) || is.null(t)) return(NULL)
-		th <- .agent_thresholds
 		## The months of data are counted in all of it, the shares of variance read the sample
-		month_of <- function(lt) lt$year * 12L + lt$mon
 		x <- ctx$sample[[t$feature[1L]]]
 		yv <- as.numeric(ctx$sample[[y]])
 		ok <- !is.na(x) & is.finite(yv)
-		lt <- as.POSIXlt(x[ok])
-		yv <- yv[ok]
-		share <- function(g) {
-			eta <- if (length(yv) >= 2L) .eta(yv, g) else NA_real_
-			if (is.na(eta)) NA_real_ else eta^2
-		}
 		months <- if (nrow(ctx$sample) < nrow(ctx$dt)) {
 			full <- ctx$dt[[t$feature[1L]]]
 			full <- full[!is.na(full) & is.finite(as.numeric(ctx$dt[[y]]))]
-			length(unique(month_of(as.POSIXlt(unique(full)))))
+			length(unique(.month_of(as.POSIXlt(unique(full)))))
 		} else {
-			length(unique(month_of(lt)))
+			NA_integer_
 		}
-		weeks <- t$span_days[1L] / 7
-		out <- data.frame(period = character(), share = numeric(), units = numeric(), stringsAsFactors = FALSE)
-		if (months >= th$seasonality_months) {
-			out <- rbind(out, data.frame(period = "month", share = share(lt$mon + 1L), units = months, stringsAsFactors = FALSE))
-		}
-		if (weeks >= th$seasonality_weeks && isTRUE(t$step_days[1L] < 7)) {
-			out <- rbind(out, data.frame(period = "weekday", share = share(lt$wday + 1L), units = weeks, stringsAsFactors = FALSE))
-		}
-		days <- t$span_days[1L]
-		if (inherits(x, "POSIXt") && isTRUE(t$step_days[1L] < 1) && days >= th$seasonality_days) {
-			## Within each calendar day, so the days' own levels (weather, trend) do not count as a daily cycle
-			within_day <- yv - stats::ave(yv, lt$year * 1000L + lt$yday)
-			eta <- if (length(within_day) >= 2L) .eta(within_day, lt$hour) else NA_real_
-			out <- rbind(out, data.frame(period = "hour", share = if (is.na(eta)) NA_real_ else eta^2, units = days,
-			                             stringsAsFactors = FALSE))
-		}
-		out
+		.detect_seasons(x[ok], yv[ok], months, t$span_days[1L], t$step_days[1L])
 	})
+}
+
+#' The month of a date-time, counted from year 0
+#' @noRd
+.month_of <- function(lt) lt$year * 12L + lt$mon
+
+#' Seasons in a response
+#'
+#' The computation behind \code{.forecast_seasons}, for any rows (the forecast baseline reads training rows).
+#' @param x the times, without missing values.
+#' @param yv the response at those times.
+#' @param months months of data, or \code{NA} to count them in \code{x}.
+#' @param span_days,step_days the span and usual step of the times, in days.
+#' @return as \code{.forecast_seasons}.
+#' @noRd
+.detect_seasons <- function(x, yv, months, span_days, step_days) {
+	th <- .agent_thresholds
+	lt <- as.POSIXlt(x)
+	share <- function(g) {
+		eta <- if (length(yv) >= 2L) .eta(yv, g) else NA_real_
+		if (is.na(eta)) NA_real_ else eta^2
+	}
+	if (is.na(months)) months <- length(unique(.month_of(lt)))
+	weeks <- span_days / 7
+	out <- data.frame(period = character(), share = numeric(), units = numeric(), stringsAsFactors = FALSE)
+	if (months >= th$seasonality_months) {
+		out <- rbind(out, data.frame(period = "month", share = share(lt$mon + 1L), units = months, stringsAsFactors = FALSE))
+	}
+	if (weeks >= th$seasonality_weeks && isTRUE(step_days < 7)) {
+		out <- rbind(out, data.frame(period = "weekday", share = share(lt$wday + 1L), units = weeks, stringsAsFactors = FALSE))
+	}
+	if (inherits(x, "POSIXt") && isTRUE(step_days < 1) && span_days >= th$seasonality_days) {
+		## Within each calendar day, so the days' own levels (weather, trend) do not count as a daily cycle
+		within_day <- yv - stats::ave(yv, lt$year * 1000L + lt$yday)
+		eta <- if (length(within_day) >= 2L) .eta(within_day, lt$hour) else NA_real_
+		out <- rbind(out, data.frame(period = "hour", share = if (is.na(eta)) NA_real_ else eta^2, units = span_days,
+		                             stringsAsFactors = FALSE))
+	}
+	out
 }
 
 .rule_seasonality <- function(ctx) {
