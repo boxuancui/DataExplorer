@@ -40,7 +40,20 @@ table).
   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson), \code{n} and \code{sign} (for
   pearson), by \code{value}.}
+  \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
+  \code{reason}, the terms that applied, by \code{score}.}
+  \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
+  \code{leakage} (suspected) and \code{missing_difference} (as missing_by_target measures it, or \code{NA}).}
+  \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
+  \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
+  \code{NA}) and \code{id_like}.}
+  \item{forecast: one row per date column other than the response, the time column first: \code{feature},
+  \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
+  \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
+  \code{trend_rho}, \code{month_share} and \code{weekday_share} (the shares of the response's variance between
+  months and weekdays, when there is enough data).}
 }
+A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
 \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
 }

@@ -38,12 +38,18 @@
 
 #' Weight of each section for each goal
 #'
-#' A finding's rank score is its score times the weight of its section for the report's goal, so a goal can
-#' bring its sections forward. Every weight is 1 until goals set them.
+#' A finding's rank score is its score times the weight of its section for the report's goal, so a goal brings
+#' its sections forward. Weights not set here are 1.
 #' @noRd
-.agent_goal_weight <- sapply(.agent_goals, function(goal) {
-	stats::setNames(as.list(rep(1, length(.agent_sections))), .agent_sections)
-}, simplify = FALSE)
+.agent_goal_weight <- local({
+	w <- sapply(.agent_goals, function(goal) {
+		stats::setNames(as.list(rep(1, length(.agent_sections))), .agent_sections)
+	}, simplify = FALSE)
+	w$predict[c("predict", "response", "missing")] <- list(1.5, 1.3, 1.1)
+	w$cluster[c("cluster", "correlation", "pca", "distribution")] <- list(1.5, 1.3, 1.3, 1.1)
+	w$forecast[c("forecast", "distribution")] <- list(1.5, 1.1)
+	w
+})
 
 #' Weight of a section for a goal
 #' @param goal one of \code{.agent_goals}.
@@ -118,6 +124,8 @@
 #' @param data_expr the data expression calls are written against.
 #' @param plan output of \code{.plan_sections}.
 #' @param select can calls select columns of the data by name? See \code{.finding_call}.
+#' @param goal_assumed was the goal assumed (not given)? Likely targets are looked for only when it was, and there
+#' is no response.
 #' @return an environment with those fields and two functions:
 #' \itemize{
 #'   \item{\code{memo(key, fun)}: \code{fun()}, computed once per key.}
@@ -128,7 +136,7 @@
 #'   kept it; \code{skipped()} gives those reasons, named by section.}
 #' }
 #' @noRd
-.agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE) {
+.agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE, goal_assumed = FALSE) {
 	ctx <- new.env(parent = emptyenv())
 	ctx$dt <- dt
 	ctx$meta <- meta
@@ -138,6 +146,7 @@
 	ctx$data_expr <- data_expr
 	ctx$plan <- plan
 	ctx$select <- select
+	ctx$goal_assumed <- goal_assumed
 	cache <- new.env(parent = emptyenv())
 	skipped <- new.env(parent = emptyenv())
 	ctx$skip <- function(section, reason) assign(section, reason, envir = skipped)
@@ -207,11 +216,13 @@
 #' Run the rules
 #'
 #' Run the rules of the sections that run, cap each rule's findings (see \code{.cap_rule}), weigh them by goal and
-#' sort them.
+#' sort them. A rule with a \code{when} runs only when that function of the context gives \code{TRUE}: a section
+#' none of whose rules ran is neither checked nor skipped (the goal sections of other goals).
 #' @param ctx the report's context.
 #' @param run sections that run.
 #' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
-#' found nothing, and \code{skipped}, the reasons (named by section) of sections whose statistics skipped.
+#' found nothing, \code{skipped}, the reasons (named by section) of sections whose statistics skipped, and
+#' \code{ran}, the sections that ran rules.
 #' @noRd
 #' @import data.table
 .run_rules <- function(ctx, run) {
@@ -219,6 +230,7 @@
 	ran <- character()
 	for (rule in .agent_rules) {
 		if (!(rule$section %in% run)) next
+		if (!is.null(rule$when) && !isTRUE(get(rule$when, mode = "function")(ctx))) next
 		ran <- union(ran, rule$section)
 		f <- .cap_rule(get(rule$fun, mode = "function")(ctx), rule, ctx)
 		if (nrow(f)) found[[length(found) + 1L]] <- f
@@ -233,7 +245,24 @@
 	findings$summary <- NULL
 	skipped <- ctx$skipped()
 	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped))))
-	list(findings = findings, quiet = quiet, skipped = skipped)
+	list(findings = findings, quiet = quiet, skipped = skipped, ran = intersect(.agent_sections, ran))
+}
+
+#' Skip sections
+#'
+#' Skip sections whatever the plan says, such as the predict and response sections for a response without values.
+#' @param status output of \code{.agent_section_status}.
+#' @param sections the sections to skip.
+#' @param reason why.
+#' @return \code{status}, without \code{sections} in \code{run} and with them in \code{skipped}, in section order.
+#' @noRd
+#' @import data.table
+.skip_sections <- function(status, sections, reason) {
+	status$run <- setdiff(status$run, sections)
+	skipped <- status$skipped[!(status$skipped$section %in% sections)]
+	skipped <- rbind(skipped, data.table(section = sections, reason = rep(reason, length(sections))))
+	status$skipped <- skipped[order(match(skipped$section, .agent_sections))]
+	status
 }
 
 #' Cap a rule's findings

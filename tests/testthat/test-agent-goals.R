@@ -1,0 +1,345 @@
+## Findings of one rule, from a report on `d`
+goal_findings <- function(d, rule_id, ...) {
+	f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
+	f[which(f$rule == rule_id)]
+}
+
+## Run every call of a report on `d` (written against the expression "d"), with no graphics file
+expect_goal_calls_run <- function(d, ...) {
+	r <- agent_report(d, max_findings = 100L, data_expr = "d", ...)
+	calls <- r$findings$call[!is.na(r$findings$call)]
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	for (call in calls) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
+	invisible(calls)
+}
+
+## The brief's tests
+
+test_that("a response without a goal means predict, and leakage is flagged (nycflights)", {
+	skip_if_not_installed("nycflights13")
+	f <- as.data.frame(nycflights13::flights)[c("dep_delay", "arr_delay", "distance", "carrier", "month")]
+	r <- agent_report(f, response = "arr_delay", data_expr = "nycflights13::flights")
+	expect_identical(r$header$goal, "predict")
+	expect_true(r$header$goal_assumed)
+	leak <- r$findings[r$findings$rule == "leakage", ]
+	expect_true("dep_delay" %in% unlist(leak$columns))
+	expect_identical(r$findings$rule[1], "leakage")
+})
+
+test_that("likely targets are offered when no goal or response is given", {
+	set.seed(1)
+	d <- data.frame(id = 1:100, age = sample(20:60, 100, TRUE), churn = rep(0:1, 50))
+	r <- agent_report(d)
+	t <- r$findings[r$findings$rule == "likely_targets", ]
+	expect_identical(unlist(t$columns)[1], "churn")
+	expect_match(t$statement[1], "name looks like an outcome")
+})
+
+test_that("outcome words inside a name count (SalePrice)", {
+	set.seed(1)
+	d <- data.frame(Order = 1:100, `MS SubClass` = sample(c(20L, 60L, 120L), 100, TRUE),
+	                `Lot Area` = rexp(100) * 1e4, SalePrice = rexp(100) * 1e5, check.names = FALSE)
+	t <- agent_report(d)$findings
+	t <- t[t$rule == "likely_targets", ]
+	expect_identical(unlist(t$columns)[1], "SalePrice")
+	expect_false("Order" %in% unlist(t$columns))
+})
+
+test_that("bad responses fail clearly or skip (Review Focus 4)", {
+	expect_error(agent_report(iris, response = "nope"), "`response` is not a column: nope")
+	expect_error(agent_report(iris, goal = "predict"), "needs a response column")
+	r <- agent_report(transform(iris, y = NA_real_), response = "y")
+	expect_true(any(grepl("has no values", r$skipped$reason)))
+})
+
+## Goal resolution
+
+test_that("the goal is resolved from the response, and responses are checked as columns", {
+	r <- agent_report(iris)
+	expect_identical(r$header$goal, "explore")
+	expect_true(r$header$goal_assumed)
+	r <- agent_report(iris, response = "Species", goal = "cluster")
+	expect_identical(r$header$goal, "cluster")
+	expect_false(r$header$goal_assumed)
+	## A position is the column's name
+	r <- agent_report(iris, response = 5)
+	expect_identical(r$header$response, "Species")
+	expect_identical(r$header$goal, "predict")
+	expect_error(agent_report(iris, response = 9), "`response` is not a column: 9")
+	expect_error(agent_report(iris, goal = "predict"), 'goal = "predict" needs a response column.', fixed = TRUE)
+})
+
+test_that("an all-missing or constant response skips the predict and response sections", {
+	r <- agent_report(transform(iris, y = NA_real_), response = "y")
+	expect_identical(r$skipped$reason[r$skipped$section == "predict"], "Response y has no values.")
+	expect_identical(r$skipped$reason[r$skipped$section == "response"], "Response y has no values.")
+	r <- agent_report(transform(iris, y = 1), response = "y")
+	expect_identical(r$skipped$reason[r$skipped$section == "predict"], "Response y has no variation.")
+	expect_identical(r$skipped$reason[r$skipped$section == "response"], "Response y has no variation.")
+	expect_false(any(c("predict", "response") %in% r$findings$section))
+	expect_false(any(c("predict", "response") %in% r$checked))
+	expect_identical(agent_section(r, "predict"), data.frame())
+	expect_true("- predict: Response y has no variation." %in% format(r))
+})
+
+test_that("a goal section with nothing applicable is absent from Checked and Skipped", {
+	r <- agent_report(airquality, goal = "explore")
+	expect_false(any(c("targets", "predict", "cluster", "forecast") %in% c(r$checked, r$skipped$section)))
+	expect_false(any(c("targets", "predict", "cluster", "forecast") %in% r$findings$section))
+	expect_false(any(c("targets", "predict", "cluster", "forecast") %in% names(r$sections)))
+	r <- agent_report(iris, response = "Species")
+	expect_false(any(c("targets", "cluster", "forecast") %in% c(r$checked, r$skipped$section)))
+	## A goal whose rules ran and found nothing is checked
+	set.seed(3)
+	r <- agent_report(data.frame(a = c(rnorm(15), rep(NA, 15)), b = c(rep(NA, 15), rnorm(15))), goal = "cluster")
+	expect_true("cluster" %in% r$checked)
+})
+
+test_that("goals weigh their sections", {
+	expect_identical(.goal_weight("predict", "predict"), 1.5)
+	expect_identical(.goal_weight("predict", "response"), 1.3)
+	expect_identical(.goal_weight("predict", "missing"), 1.1)
+	expect_identical(.goal_weight("cluster", "cluster"), 1.5)
+	expect_identical(.goal_weight("cluster", "correlation"), 1.3)
+	expect_identical(.goal_weight("cluster", "pca"), 1.3)
+	expect_identical(.goal_weight("cluster", "distribution"), 1.1)
+	expect_identical(.goal_weight("forecast", "forecast"), 1.5)
+	expect_identical(.goal_weight("forecast", "distribution"), 1.1)
+	expect_identical(.goal_weight("explore", "pca"), 1)
+	expect_identical(.goal_weight("predict", "overview"), 1)
+	f <- agent_report(iris, goal = "cluster")$findings
+	expect_equal(f$score[f$rule == "pca_compact"], 0.3 * 1.3)
+})
+
+## Likely targets
+
+test_that("likely-target words split at separators and case changes", {
+	expect_identical(.name_words("SalePrice"), c("sale", "price"))
+	expect_identical(.name_words("arr_delay"), c("arr", "delay"))
+	expect_identical(.name_words("MS SubClass"), c("ms", "sub", "class"))
+	expect_identical(.name_words("a.b-c(d)"), c("a", "b", "c", "d"))
+})
+
+test_that("likely-target scores add their terms, cap at 1 and list every candidate in the numbers", {
+	set.seed(1)
+	d <- data.frame(id = 1:100, age = sample(20:60, 100, TRUE), when = as.Date("2020-01-01") + 0:99,
+	                k = 1, is_flag = rep(c("a", "b", "c", "d"), 25), churn = rep(0:1, 50))
+	r <- agent_report(d, data_expr = "d")
+	t <- agent_section(r, "targets")
+	expect_identical(names(t), c("column", "score", "reason"))
+	expect_setequal(t$column, names(d))
+	expect_identical(t$column[1], "churn")
+	expect_equal(t$score[t$column == "churn"], 0.9)
+	expect_identical(t$reason[t$column == "churn"], "name looks like an outcome; last column; binary")
+	expect_equal(t$score[t$column == "is_flag"], 0.7)
+	expect_equal(t$score[t$column == "age"], 0.2)
+	expect_true(all(t$score[t$column %in% c("id", "when", "k")] < 0))
+	f <- r$findings[r$findings$rule == "likely_targets"]
+	expect_identical(unlist(f$columns), c("churn", "is_flag"))
+	expect_identical(f$statement[1], "churn looks like an outcome (name looks like an outcome; last column; binary).")
+	expect_identical(f$section, c("targets", "targets"))
+	expect_equal(f$score, c(0.9, 0.7))
+	## Explicit goals and responses leave likely targets out
+	expect_false("likely_targets" %in% agent_report(d, goal = "explore")$findings$rule)
+	expect_false("likely_targets" %in% agent_report(d, response = "churn")$findings$rule)
+	expect_identical(agent_section(d, "targets", goal = "explore"), data.frame())
+})
+
+test_that("likely targets are at most 3, scoring 0.4 or more", {
+	d <- data.frame(price = rnorm(30), score = rnorm(30), sales = rnorm(30), revenue = rnorm(30), x = rnorm(30))
+	f <- goal_findings(d, "likely_targets")
+	expect_identical(nrow(f), 3L)
+	expect_true(all(f$score >= 0.4))
+	expect_identical(nrow(goal_findings(data.frame(a = rnorm(30), b = rep(1:3, 10)), "likely_targets")), 0L)
+})
+
+## Predict
+
+test_that("predict does not repeat response_strongest; top_predictors and leakage replace it", {
+	r <- agent_report(iris, response = "Species", max_findings = 100L, data_expr = "d")
+	expect_false("response_strongest" %in% r$findings$rule)
+	leak <- r$findings[r$findings$rule == "leakage"]
+	expect_true(all(c("Petal.Length", "Petal.Width") %in% vapply(leak$columns, `[`, "", 1L)))
+	expect_identical(leak$columns[[1]][2], "Species")
+	expect_match(leak$statement[1], "may only be known after the outcome")
+	expect_match(leak$statement[1], "correlation ratio 0.9")
+	top <- r$findings[r$findings$rule == "top_predictors"]
+	expect_false(any(vapply(top$columns, `[`, "", 1L) %in% vapply(leak$columns, `[`, "", 1L)))
+	expect_true(all(top$score <= 0.8 * 1.5))
+	## Under another goal response_strongest runs as before
+	expect_true("response_strongest" %in% agent_report(iris, response = "Species", goal = "explore")$findings$rule)
+	expect_goal_calls_run(iris, response = "Species")
+})
+
+test_that("leakage scores 0.95 and top_predictors value x 0.8, weighted for predict", {
+	set.seed(5)
+	n <- 200
+	y <- rnorm(n)
+	d <- data.frame(y = y, leak = y + rnorm(n, sd = 0.05), some = y + rnorm(n, sd = 2), none = rnorm(n))
+	r <- agent_report(d, response = "y", max_findings = 100L, data_expr = "d")
+	leak <- r$findings[r$findings$rule == "leakage"]
+	expect_identical(leak$columns, list(c("leak", "y")))
+	expect_equal(leak$score, 0.95 * 1.5)
+	expect_identical(leak$evidence[[1]]$measure, "pearson")
+	top <- r$findings[r$findings$rule == "top_predictors"]
+	expect_identical(top$columns, list(c("some", "y")))
+	expect_equal(top$score, top$evidence[[1]]$value * 0.8 * 1.5)
+	expect_equal(top$evidence[[1]]$value, abs(stats::cor(d$some, d$y)))
+	expect_match(top$call, "^DataExplorer::plot_scatterplot\\(.*by = \"y\"\\)$")
+	expect_identical(r$findings$rule[1], "leakage")
+	p <- agent_section(r, "predict")
+	expect_identical(names(p), c("feature", "measure", "value", "leakage", "missing_difference"))
+	expect_identical(p$leakage[p$feature == "leak"], TRUE)
+	expect_goal_calls_run(d, response = "y")
+})
+
+test_that("target_balance fires for a rare class or a skewed number", {
+	d <- data.frame(x = 1:100, y = c(rep("a", 95), rep("b", 5)))
+	f <- goal_findings(d, "target_balance", response = "y")
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$section, "predict")
+	expect_equal(f$score, 0.8 * 1.5)
+	expect_identical(f$statement, "y is imbalanced: its smallest class, 'b', holds 5% of rows.")
+	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["y"])')
+	f <- goal_findings(d, "target_balance", response = "y", values = FALSE)
+	expect_identical(f$statement, "y is imbalanced: its smallest class holds 5% of rows.")
+	expect_identical(nrow(goal_findings(data.frame(x = 1:100, y = rep(c("a", "b"), 50)), "target_balance", response = "y")), 0L)
+	set.seed(6)
+	d <- data.frame(x = rnorm(200), y = rexp(200))
+	f <- goal_findings(d, "target_balance", response = "y")
+	expect_match(f$statement, "^y is skewed to the right \\(skewness [0-9.]+\\)\\.$")
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["y"])')
+	expect_identical(nrow(goal_findings(data.frame(x = rnorm(200), y = rnorm(200)), "target_balance", response = "y")), 0L)
+	expect_goal_calls_run(d, response = "y")
+})
+
+test_that("missing_by_target fires when the response differs where a feature is missing", {
+	set.seed(7)
+	n <- 200
+	y <- rnorm(n)
+	m <- rnorm(n)
+	m[y > 0.5] <- NA
+	d <- data.frame(y = y, m = m, x = rnorm(n))
+	f <- goal_findings(d, "missing_by_target", response = "y")
+	expect_identical(f$columns, list(c("m", "y")))
+	expect_equal(f$score, 0.6 * 1.5)
+	expect_match(f$statement, "^y differs where m is missing")
+	expect_true(f$evidence[[1]]$difference >= 0.2)
+	## Missing where the response has its usual mean: no finding
+	d <- data.frame(y = rep(1:10, 20), m = c(rep(NA, 20), rnorm(180)), x = rnorm(200))
+	expect_identical(nrow(goal_findings(d, "missing_by_target", response = "y")), 0L)
+})
+
+## Cluster
+
+test_that("scale_spread fires when standard deviations differ 100-fold", {
+	set.seed(1)
+	d <- data.frame(a = rnorm(50), b = rnorm(50, sd = 1000))
+	r <- agent_report(d, goal = "cluster", data_expr = "d")
+	f <- r$findings[r$findings$rule == "scale_spread"]
+	expect_identical(nrow(f), 1L)
+	expect_identical(f$section, "cluster")
+	expect_identical(f$columns[[1]], c("b", "a"))
+	expect_equal(f$score, 0.7 * 1.5)
+	expect_equal(f$evidence[[1]]$ratio, stats::sd(d$b) / stats::sd(d$a))
+	expect_match(f$statement, "scale")
+	expect_identical(r$findings$rule[1], "scale_spread")
+	expect_identical(nrow(goal_findings(data.frame(a = rnorm(50), b = rnorm(50, sd = 10)), "scale_spread", goal = "cluster")), 0L)
+	expect_false("scale_spread" %in% agent_report(d)$findings$rule)
+})
+
+test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering", {
+	d <- cbind(id = as.character(seq_len(nrow(iris))), iris, stringsAsFactors = FALSE)
+	r <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")
+	g <- r$findings[r$findings$rule == "correlated_groups"]
+	expect_identical(g$columns, list(c("Sepal.Length", "Petal.Length", "Petal.Width")))
+	expect_equal(g$score, 0.6 * 1.5)
+	ids <- r$findings[r$findings$rule == "ids_to_drop"]
+	expect_identical(ids$columns, list("id"))
+	expect_equal(ids$score, 0.7 * 1.5)
+	expect_identical(ids$statement, "id looks like an identifier (unique per row); leave it out of the clustering.")
+	p <- r$findings[r$findings$rule == "pca_structure"]
+	pc <- r$findings[r$findings$rule == "pca_compact"]
+	expect_identical(p$evidence, pc$evidence)
+	expect_identical(p$call, pc$call)
+	expect_equal(p$score, 0.5 * 1.5)
+	n <- agent_section(r, "cluster")
+	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like"))
+	expect_identical(n$id_like[n$feature == "id"], TRUE)
+	expect_identical(sum(!is.na(n$correlated_group)), 3L)
+	expect_goal_calls_run(d, goal = "cluster")
+})
+
+## Forecast
+
+test_that("forecast finds the time column, its gaps and a trend", {
+	set.seed(8)
+	day <- as.Date("2020-01-01") + c(0:49, 60:99)
+	d <- data.frame(day = day, sales = seq_along(day) + rnorm(length(day), sd = 3))
+	r <- agent_report(d, goal = "forecast", response = "sales", max_findings = 100L, data_expr = "d")
+	expect_identical(r$header$goal, "forecast")
+	tc <- r$findings[r$findings$rule == "time_column"]
+	expect_identical(tc$columns, list("day"))
+	expect_equal(tc$score, 0.8 * 1.5)
+	expect_identical(tc$statement, "day is the time column: it runs from 2020-01-01 to 2020-04-09 (99 days), with a usual step of 1 day.")
+	ir <- r$findings[r$findings$rule == "irregular_time"]
+	expect_identical(ir$columns, list("day"))
+	expect_identical(ir$evidence[[1]]$gaps, 1L)
+	expect_equal(ir$score, 0.7 * 1.5)
+	tr <- r$findings[r$findings$rule == "trend"]
+	expect_identical(tr$columns, list(c("sales", "day")))
+	expect_equal(tr$evidence[[1]]$rho, stats::cor(d$sales, as.numeric(d$day), method = "spearman"))
+	expect_match(tr$statement, "^sales trends upward over day")
+	expect_equal(tr$score, 0.6 * 1.5)
+	expect_identical(nrow(agent_section(r, "forecast")), 1L)
+	expect_goal_calls_run(d, goal = "forecast", response = "sales")
+	## values = FALSE: no dates
+	r <- agent_report(d, goal = "forecast", response = "sales", values = FALSE)
+	expect_false(any(grepl("2020", format(r))))
+	## Without a numeric response, no trend or seasonality
+	r <- agent_report(d, goal = "forecast")
+	expect_false(any(c("trend", "seasonality") %in% r$findings$rule))
+	expect_true("time_column" %in% r$findings$rule)
+})
+
+test_that("forecast without a date column is skipped with the reason", {
+	r <- agent_report(iris, goal = "forecast")
+	expect_identical(r$skipped$reason[r$skipped$section == "forecast"], "No date or date-time column to forecast with.")
+	expect_false("forecast" %in% r$checked)
+	expect_false("forecast" %in% r$findings$section)
+	expect_identical(agent_section(r, "forecast"), data.frame())
+	r <- agent_report(data.frame(when = as.Date("2020-01-01") + 0:9, x = 1:10), response = "when", goal = "forecast")
+	expect_true("forecast" %in% r$skipped$section)
+})
+
+test_that("seasonality fires by month over 2 years, and monthly steps are regular", {
+	month <- seq(as.Date("2018-01-01"), by = "month", length.out = 36)
+	d <- data.frame(month = month, sales = 10 + 5 * sin(2 * pi * (seq_along(month) - 1) / 12))
+	r <- agent_report(d, goal = "forecast", response = "sales", max_findings = 100L, data_expr = "d")
+	s <- r$findings[r$findings$rule == "seasonality"]
+	expect_identical(nrow(s), 1L)
+	expect_identical(s$evidence[[1]]$period, "month")
+	expect_equal(s$evidence[[1]]$share, 1)
+	expect_equal(s$score, 0.5 * 1.5)
+	expect_false("irregular_time" %in% r$findings$rule)
+	## Fewer than 24 months: no seasonality by month
+	expect_identical(nrow(goal_findings(d[1:20, ], "seasonality", goal = "forecast", response = "sales")), 0L)
+})
+
+test_that("seasonality fires by weekday over 4 weeks or more", {
+	day <- as.Date("2021-01-04") + 0:55
+	d <- data.frame(day = day, visits = ifelse(as.POSIXlt(day)$wday %in% c(0, 6), 20, 10))
+	s <- goal_findings(d, "seasonality", goal = "forecast", response = "visits")
+	expect_identical(nrow(s), 1L)
+	expect_identical(s$evidence[[1]]$period, "weekday")
+	expect_match(s$statement, "day of the week")
+	expect_identical(nrow(goal_findings(d[1:20, ], "seasonality", goal = "forecast", response = "visits")), 0L)
+})
+
+## Snapshots
+
+test_that("the goal snapshots are stable", {
+	expect_snapshot(print(agent_report(iris, goal = "cluster")))
+	expect_snapshot(print(agent_report(airquality, response = "Ozone")))
+})

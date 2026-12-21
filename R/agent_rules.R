@@ -20,6 +20,18 @@
 #'   \item{pca_components, pca_features: components \code{pca_drivers} describes, and features it names for each.}
 #'   \item{response_strongest, response_top: least association with the response, and most features listed.}
 #'   \item{response_time_trend: least absolute Spearman correlation with a date response.}
+#'   \item{likely_target, likely_targets_top: least candidate score of a likely target, and most listed.}
+#'   \item{target_balance, target_skew: largest share of the smallest class of a discrete response, and least absolute
+#'   skewness of a numeric one.}
+#'   \item{leakage: least association with the response of a feature suspected of leaking it.}
+#'   \item{top_predictors, predictors_top: least association of a predictor, and most listed.}
+#'   \item{missing_by_target: least difference of the response where a feature is missing.}
+#'   \item{scale_spread: least ratio of the largest to the smallest standard deviation of numeric columns.}
+#'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
+#'   least columns in a group.}
+#'   \item{trend: least absolute Spearman correlation of a numeric response with the time column.}
+#'   \item{seasonality, seasonality_months, seasonality_weeks: least share of the response's variance between months
+#'   (or weekdays), and least months (or weeks) of data.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -45,7 +57,22 @@
 	pca_features = 3L,
 	response_strongest = 0.3,
 	response_top = 5L,
-	response_time_trend = 0.3
+	response_time_trend = 0.3,
+	likely_target = 0.4,
+	likely_targets_top = 3L,
+	target_balance = 0.1,
+	target_skew = 1,
+	leakage = 0.9,
+	top_predictors = 0.2,
+	predictors_top = 5L,
+	missing_by_target = 0.2,
+	scale_spread = 100,
+	correlated_groups = 0.8,
+	correlated_group_size = 3L,
+	trend = 0.3,
+	seasonality = 0.1,
+	seasonality_months = 24L,
+	seasonality_weeks = 4L
 )
 
 #' Date formats \code{text_date} reads
@@ -230,8 +257,10 @@
 #'
 #' Each rule is a list with \code{id}, \code{section} (one of \code{.agent_sections}), \code{fun} (the name of a
 #' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
-#' is found) and \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
-#' rules giving one finding per column). Rules run in this order, only for sections the plan keeps.
+#' is found), \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
+#' rules giving one finding per column) and, optionally, \code{when} (the name of a function of the context: the
+#' rule runs only when it gives \code{TRUE}, such as the goal rules for their goal). Rules run in this order, only
+#' for sections the plan keeps.
 #' @noRd
 ## To add a rule, append an entry here naming its function as a string; the function may live in any R/ file.
 ## Names are looked up when the report runs (.run_rules), not when this file is sourced, so files that sort after
@@ -259,8 +288,26 @@
 	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near-duplicate pairs"),
 	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_),
 	list(id = "pca_drivers", section = "pca", fun = ".rule_pca_drivers", summary = NA_character_),
-	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response"),
-	list(id = "response_time_trend", section = "response", fun = ".rule_response_time_trend", summary = "trending with the response")
+	## Under the predict goal, top_predictors and leakage take its place
+	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response",
+	     when = ".when_not_predict"),
+	list(id = "response_time_trend", section = "response", fun = ".rule_response_time_trend", summary = "trending with the response"),
+	## Goal rules (agent_rules_goals.R), each for its goal
+	list(id = "likely_targets", section = "targets", fun = ".rule_likely_targets", summary = NA_character_, when = ".when_targets"),
+	list(id = "target_balance", section = "predict", fun = ".rule_target_balance", summary = NA_character_, when = ".when_predict"),
+	list(id = "leakage", section = "predict", fun = ".rule_leakage", summary = "that may leak the response", when = ".when_predict"),
+	list(id = "top_predictors", section = "predict", fun = ".rule_top_predictors", summary = NA_character_, when = ".when_predict"),
+	list(id = "missing_by_target", section = "predict", fun = ".rule_missing_by_target",
+	     summary = "missing where the response differs", when = ".when_predict"),
+	list(id = "scale_spread", section = "cluster", fun = ".rule_scale_spread", summary = NA_character_, when = ".when_cluster"),
+	list(id = "correlated_groups", section = "cluster", fun = ".rule_correlated_groups", summary = "in groups of correlated columns",
+	     when = ".when_cluster"),
+	list(id = "ids_to_drop", section = "cluster", fun = ".rule_ids_to_drop", summary = NA_character_, when = ".when_cluster"),
+	list(id = "pca_structure", section = "cluster", fun = ".rule_pca_structure", summary = NA_character_, when = ".when_cluster"),
+	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
+	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
+	list(id = "trend", section = "forecast", fun = ".rule_trend", summary = NA_character_, when = ".when_forecast_numeric"),
+	list(id = "seasonality", section = "forecast", fun = ".rule_seasonality", summary = NA_character_, when = ".when_forecast_numeric")
 )
 
 #' Full numbers of each section
@@ -280,5 +327,9 @@
 	categories = function(ctx) .numbers_categories(ctx),
 	correlation = function(ctx) .numbers_correlation(ctx),
 	pca = function(ctx) .numbers_pca(ctx),
-	response = function(ctx) .numbers_response(ctx)
+	response = function(ctx) .numbers_response(ctx),
+	targets = function(ctx) .numbers_targets(ctx),
+	predict = function(ctx) .numbers_predict(ctx),
+	cluster = function(ctx) .numbers_cluster(ctx),
+	forecast = function(ctx) .numbers_forecast(ctx)
 )

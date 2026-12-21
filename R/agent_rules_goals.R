@@ -1,0 +1,570 @@
+## Rules of the goal sections: likely targets (no goal or response given), predict, cluster and forecast. Each runs
+## only for its goal: the registry's `when` names one of the .when_* functions below.
+
+## When goal rules run
+
+.when_targets <- function(ctx) isTRUE(ctx$goal_assumed) && is.null(ctx$response)
+.when_predict <- function(ctx) identical(ctx$goal, "predict")
+.when_not_predict <- function(ctx) !identical(ctx$goal, "predict")
+.when_cluster <- function(ctx) identical(ctx$goal, "cluster")
+.when_forecast <- function(ctx) identical(ctx$goal, "forecast")
+.when_forecast_numeric <- function(ctx) .when_forecast(ctx) && !is.null(.forecast_response(ctx))
+
+#' Why a response cannot be predicted
+#' @param meta output of \code{.col_meta}.
+#' @param response name of the response, or \code{NULL}.
+#' @return "Response <y> has no values." or "Response <y> has no variation.", or \code{NULL} when it has both.
+#' @noRd
+.response_unusable <- function(meta, response) {
+	if (is.null(response)) return(NULL)
+	i <- match(response, meta$name)
+	if (meta$kind[i] == "all_missing") return(paste0("Response ", response, " has no values."))
+	if (meta$constant[i] %in% TRUE) return(paste0("Response ", response, " has no variation."))
+	NULL
+}
+
+#' Words naming the association measures
+#' @noRd
+.agent_measure_words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
+
+#' A number of days
+#' @param x a number of days.
+#' @return e.g. "1 day" or "2.5 days".
+#' @noRd
+.days <- function(x) paste0(.num(x), if (isTRUE(signif(x, 3) == 1)) " day" else " days")
+
+## Likely targets
+
+#' Words that name outcomes
+#' @noRd
+.agent_outcome_words <- c(
+	"y", "target", "label", "class", "outcome", "response", "result", "churn", "default", "survived", "status",
+	"price", "sales", "revenue", "score", "delay"
+)
+
+#' Words of a column name
+#'
+#' The name split at underscores, dots, spaces, hyphens, parentheses and lower-to-upper case changes, in lower case.
+#' @param name a column name.
+#' @return e.g. \code{c("sale", "price")} for "SalePrice".
+#' @noRd
+.name_words <- function(name) {
+	words <- strsplit(gsub("([a-z])([A-Z])", "\\1 \\2", name), "[-_.()[:space:]]+")[[1L]]
+	tolower(words[nzchar(words)])
+}
+
+#' Score each column as a likely target
+#'
+#' The sum of the terms that apply, capped at 1: +0.5 when a word of the name is an outcome word (or the name ends
+#' in _target, _label or _flag), +0.2 for the last column, +0.2 for a binary column, a discrete one with 3 to 10
+#' levels or a numeric one with more than 10 distinct values, and -1 for an identifier, a date, a constant or a
+#' column without values.
+#' @param ctx the report's context.
+#' @return a data.frame with \code{column}, \code{score} and \code{reason} (the terms that applied), one row per
+#' column, by score and then column position.
+#' @noRd
+.target_candidates <- function(ctx) {
+	ctx$memo("target_candidates", function() {
+		meta <- ctx$meta
+		if (!nrow(meta)) return(data.frame(column = character(), score = numeric(), reason = character()))
+		s <- .agent_structure(ctx)
+		p <- nrow(meta)
+		rows <- lapply(seq_len(p), function(j) {
+			name <- meta$name[j]
+			kind <- meta$kind[j]
+			k <- meta$n_unique[j]
+			terms <- c()
+			if (any(.name_words(name) %in% .agent_outcome_words) || grepl("_(target|label|flag)$", tolower(name))) {
+				terms <- c(terms, "name looks like an outcome" = 0.5)
+			}
+			if (j == p) terms <- c(terms, "last column" = 0.2)
+			if (kind != "all_missing" && k %in% 2L) {
+				terms <- c(terms, "binary" = 0.2)
+			} else if (kind == "discrete" && k >= 3L && k <= 10L) {
+				terms <- c(terms, stats::setNames(0.2, paste0("discrete with ", k, " levels")))
+			} else if (kind == "continuous" && k > 10L) {
+				terms <- c(terms, "numeric with many values" = 0.2)
+			}
+			against <- c(
+				"likely an identifier" = s$id_like[j], "a date" = kind %in% c("date", "datetime"),
+				"a single value" = meta$constant[j] %in% TRUE, "no values" = kind == "all_missing"
+			)
+			if (any(against)) terms <- c(terms, stats::setNames(-1, paste(names(against)[against], collapse = ", ")))
+			list(column = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
+		})
+		t <- data.frame(
+			column = vapply(rows, `[[`, "", "column"), score = vapply(rows, `[[`, 0, "score"),
+			reason = vapply(rows, `[[`, "", "reason"), stringsAsFactors = FALSE
+		)
+		t <- t[order(-t$score, seq_len(p)), , drop = FALSE]
+		rownames(t) <- NULL
+		t
+	})
+}
+
+.rule_likely_targets <- function(ctx) {
+	th <- .agent_thresholds
+	t <- .target_candidates(ctx)
+	t <- t[t$score >= th$likely_target, , drop = FALSE]
+	t <- t[seq_len(min(nrow(t), th$likely_targets_top)), , drop = FALSE]
+	.per_row(t, function(i) {
+		.finding(
+			"targets", "likely_targets", t$score[i],
+			paste0(t$column[i], " looks like an outcome (", t$reason[i], ")."),
+			list(score = t$score[i]), t$column[i]
+		)
+	})
+}
+
+## Predict
+
+.rule_target_balance <- function(ctx) {
+	y <- ctx$response
+	meta <- ctx$meta
+	i <- match(y, meta$name)
+	th <- .agent_thresholds
+	if (.assoc_discrete(meta, y)) {
+		a <- .assoc_column(ctx$dt[[y]], meta$kind[i], meta$n_unique[i])
+		counts <- tabulate(a$value[!a$na], a$levels)
+		if (length(counts) < 2L) return(.no_findings())
+		share <- counts / sum(counts)
+		j <- which.min(share)
+		if (share[j] >= th$target_balance) return(.no_findings())
+		evidence <- list(smallest_share = share[j], classes = length(counts))
+		statement <- if (isTRUE(ctx$values)) {
+			x <- ctx$dt[[y]]
+			level <- unique(x[!a$na])[j]
+			level <- if (is.list(level)) paste(format(level[[1L]]), collapse = ",") else as.character(level)
+			evidence$smallest_class <- level
+			paste0(y, " is imbalanced: its smallest class, '", level, "', holds ", .pct(share[j]), " of rows.")
+		} else {
+			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), " of rows.")
+		}
+		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y, length(counts))))
+	}
+	t <- .agent_table(ctx, "shape", "numeric")
+	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
+	skew <- t$skewness[match(y, t$feature)]
+	if (!is.finite(skew) || abs(skew) < th$target_skew) return(.no_findings())
+	.finding(
+		"predict", "target_balance", 0.8,
+		paste0(y, " is skewed to the ", if (skew > 0) "right" else "left", " (skewness ", .num(skew), ")."),
+		list(skewness = skew), y,
+		call = .finding_call("plot_histogram", ctx, y)
+	)
+}
+
+#' Findings naming features by their association with the response
+#' @param ctx the report's context.
+#' @param t rows of the association table.
+#' @param rule the rule's id.
+#' @param score a function of the association giving the score.
+#' @param describe a function of the feature and the measure's words with its value, giving the statement.
+#' @noRd
+.association_findings <- function(ctx, t, rule, score, describe) {
+	.per_row(t, function(i) {
+		f <- t$feature[i]
+		r <- t$value[i] * if (t$measure[i] == "pearson") t$sign[i] else 1
+		evidence <- list(measure = t$measure[i], value = t$value[i], n = t$n[i])
+		if (t$measure[i] == "pearson") evidence$sign <- t$sign[i]
+		.finding(
+			"predict", rule, score(t$value[i]),
+			describe(f, paste0(.agent_measure_words[[t$measure[i]]], " ", .num(r))),
+			evidence, c(f, ctx$response),
+			call = .response_call(ctx, f)
+		)
+	})
+}
+
+.rule_leakage <- function(ctx) {
+	t <- .response_table(ctx)
+	if (is.null(t)) return(.no_findings())
+	t <- t[t$value >= .agent_thresholds$leakage]
+	.association_findings(ctx, t, "leakage", function(v) 0.95, function(f, measure) {
+		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
+		       "check it before using it as a predictor.")
+	})
+}
+
+.rule_top_predictors <- function(ctx) {
+	t <- .response_table(ctx)
+	if (is.null(t)) return(.no_findings())
+	th <- .agent_thresholds
+	t <- t[t$value >= th$top_predictors & t$value < th$leakage]
+	t <- t[seq_len(min(nrow(t), th$predictors_top))]
+	.association_findings(ctx, t, "top_predictors", function(v) v * 0.8, function(f, measure) {
+		paste0(f, " helps predict ", ctx$response, " (", measure, ").")
+	})
+}
+
+#' Missingness against the response
+#' @param ctx the report's context.
+#' @return the \code{by_target} table of \code{.stats_missing_pattern}, or \code{NULL}.
+#' @noRd
+.missing_by_response <- function(ctx) {
+	if (is.null(ctx$response)) return(NULL)
+	.agent_table(ctx, "missing_pattern", "by_target")
+}
+
+.rule_missing_by_target <- function(ctx) {
+	t <- .missing_by_response(ctx)
+	if (is.null(t)) return(.no_findings())
+	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target]
+	y <- ctx$response
+	discrete <- .assoc_discrete(ctx$meta, y)
+	.per_row(t, function(i) {
+		f <- t$feature[i]
+		statement <- if (discrete) {
+			paste0(y, " differs where ", f, " is missing: its classes are mixed differently there (total variation ",
+			       "distance ", .num(t$difference[i]), ").")
+		} else {
+			paste0(y, " differs where ", f, " is missing: its mean is ", .num(t$target_when_missing[i]), " there and ",
+			       .num(t$target_when_present[i]), " elsewhere (", .num(t$difference[i]), " standard deviations apart).")
+		}
+		.finding(
+			"predict", "missing_by_target", 0.6, statement,
+			list(pct_missing = t$pct_missing[i], when_missing = t$target_when_missing[i],
+			     when_present = t$target_when_present[i], difference = t$difference[i]),
+			c(f, y)
+		)
+	})
+}
+
+## Cluster
+
+#' Numeric columns with spread, for clustering
+#' @param ctx the report's context.
+#' @return the shape table's rows for numeric columns other than the response with a standard deviation above 0,
+#' or \code{NULL}.
+#' @noRd
+.cluster_spread <- function(ctx) {
+	t <- .agent_table(ctx, "shape", "numeric")
+	if (is.null(t)) return(NULL)
+	t[!(t$feature %in% ctx$response) & is.finite(t$sd) & t$sd > 0]
+}
+
+.rule_scale_spread <- function(ctx) {
+	t <- .cluster_spread(ctx)
+	if (is.null(t) || nrow(t) < 2L) return(.no_findings())
+	hi <- which.max(t$sd)
+	lo <- which.min(t$sd)
+	ratio <- t$sd[hi] / t$sd[lo]
+	if (ratio < .agent_thresholds$scale_spread) return(.no_findings())
+	cols <- c(t$feature[hi], t$feature[lo])
+	.finding(
+		"cluster", "scale_spread", 0.7,
+		paste0(cols[1L], " has ", .num(ratio), " times the standard deviation of ", cols[2L], "; scale the columns ",
+		       "before clustering, or the widest will dominate the distances."),
+		list(ratio = ratio, sd_largest = t$sd[hi], sd_smallest = t$sd[lo]), cols
+	)
+}
+
+#' Groups of correlated columns
+#'
+#' Connected components of the graph linking numeric columns (the response aside) whose absolute correlation is at
+#' least \code{.agent_thresholds$correlated_groups}, with at least \code{correlated_group_size} columns.
+#' @param ctx the report's context.
+#' @return a list of groups, each a list with \code{columns} (in column order), \code{links} (the number of pairs
+#' linked) and \code{weakest} (the smallest absolute correlation of those pairs), by first column.
+#' @noRd
+.correlated_groups <- function(ctx) {
+	ctx$memo("correlated_groups", function() {
+		p <- .correlation_pairs(ctx)
+		if (is.null(p)) return(list())
+		th <- .agent_thresholds
+		p <- p[abs(p$r) >= th$correlated_groups & !(p$feature_1 %in% ctx$response) & !(p$feature_2 %in% ctx$response), , drop = FALSE]
+		if (!nrow(p)) return(list())
+		cols <- unique(c(p$feature_1, p$feature_2))
+		cols <- cols[order(match(cols, names(ctx$dt)))]
+		group <- stats::setNames(seq_along(cols), cols)
+		for (i in seq_len(nrow(p))) {
+			a <- group[[p$feature_1[i]]]
+			b <- group[[p$feature_2[i]]]
+			if (a != b) group[group == max(a, b)] <- min(a, b)
+		}
+		groups <- lapply(unique(group), function(g) {
+			members <- cols[group == g]
+			links <- p$feature_1 %in% members
+			list(columns = members, links = sum(links), weakest = min(abs(p$r[links])))
+		})
+		groups[vapply(groups, function(g) length(g$columns) >= th$correlated_group_size, TRUE)]
+	})
+}
+
+.rule_correlated_groups <- function(ctx) {
+	groups <- .correlated_groups(ctx)
+	if (!length(groups)) return(.no_findings())
+	rbindlist(lapply(groups, function(g) {
+		.finding(
+			"cluster", "correlated_groups", 0.6,
+			paste0(.name_list(g$columns), " form a group of correlated columns (each linked to another by |r| of ",
+			       .agent_thresholds$correlated_groups, " or more); they count several times in the distances, so keep one ",
+			       "or combine them."),
+			list(columns = length(g$columns), links = g$links, weakest_r = g$weakest), g$columns,
+			call = .finding_call("plot_correlation", ctx, g$columns,
+			                     list(type = "continuous", cor_args = list(use = "pairwise.complete.obs")))
+		)
+	}))
+}
+
+.rule_ids_to_drop <- function(ctx) {
+	s <- .agent_structure(ctx)
+	ids <- s$name[s$id_like & !(s$name %in% ctx$response)]
+	if (!length(ids)) return(.no_findings())
+	statement <- if (length(ids) == 1L) {
+		paste0(ids, " looks like an identifier (unique per row); leave it out of the clustering.")
+	} else {
+		paste0(.name_list(ids), " look like identifiers (unique per row); leave them out of the clustering.")
+	}
+	.finding("cluster", "ids_to_drop", 0.7, statement, list(columns = length(ids)), ids)
+}
+
+.rule_pca_structure <- function(ctx) {
+	## The principal components of the pca section, read without marking it skipped (the plan decides that)
+	s <- ctx$stats("prcomp")
+	if (is.character(s)) return(.no_findings())
+	v <- s$tables$variance
+	k <- .pca_kept(v)
+	tail <- if (k < nrow(v)) {
+		paste0("; clustering on them works in ", k, if (k == 1L) " dimension" else " dimensions", " instead of ", nrow(v), ".")
+	} else {
+		"; the components do not reduce the dimensions to cluster in."
+	}
+	.finding(
+		"cluster", "pca_structure", 0.5,
+		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance", tail),
+		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		call = .prcomp_call(ctx)
+	)
+}
+
+## Forecast
+
+#' The numeric response, for trend and seasonality
+#' @param ctx the report's context.
+#' @return the response's name when it is numeric, else \code{NULL}.
+#' @noRd
+.forecast_response <- function(ctx) {
+	y <- ctx$response
+	if (is.null(y) || ctx$meta$kind[match(y, ctx$meta$name)] != "continuous") NULL else y
+}
+
+#' Date columns to forecast with
+#' @param ctx the report's context.
+#' @return the \code{.stats_time} table without the response, or \code{NULL} when there is no other date column.
+#' The first row is the time column.
+#' @noRd
+.time_columns <- function(ctx) {
+	t <- .agent_table(ctx, "time", "dates")
+	if (is.null(t)) return(NULL)
+	t <- t[!(t$feature %in% ctx$response) & !is.na(t$span_days)]
+	if (nrow(t)) t else NULL
+}
+
+#' Steps of a date column
+#'
+#' Calendar months (28 to 31 days), quarters (89 to 92) and years (365 or 366) count as constant steps.
+#' @param ctx the report's context.
+#' @param col a date or date-time column.
+#' @return a list with \code{min} and \code{max} step in days, and \code{constant}.
+#' @noRd
+.time_steps <- function(ctx, col) {
+	ctx$memo(paste0("time_steps:", col), function() {
+		x <- ctx$dt[[col]]
+		days <- sort(unique(as.numeric(x[!is.na(x)]))) / (if (inherits(x, "POSIXt")) 86400 else 1)
+		steps <- diff(days)
+		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
+		within <- function(lo, hi) all(steps >= lo & steps <= hi)
+		constant <- diff(range(steps)) <= 1e-8 * max(1, abs(steps[1L])) || within(28, 31) || within(89, 92) || within(365, 366)
+		list(min = min(steps), max = max(steps), constant = constant)
+	})
+}
+
+.rule_time_column <- function(ctx) {
+	t <- .time_columns(ctx)
+	if (is.null(t)) {
+		ctx$skip("forecast", "No date or date-time column to forecast with.")
+		return(.no_findings())
+	}
+	.per_row(t, function(i) {
+		col <- t$feature[i]
+		evidence <- list(span_days = t$span_days[i], step_days = t$step_days[i], unique_values = t$n_unique[i])
+		span <- if (isTRUE(ctx$values)) {
+			evidence$min <- t$min[i]
+			evidence$max <- t$max[i]
+			paste0("it runs from ", t$min[i], " to ", t$max[i], " (", .days(t$span_days[i]), ")")
+		} else {
+			paste0("it spans ", .days(t$span_days[i]))
+		}
+		step <- if (is.na(t$step_days[i])) "" else paste0(", with a usual step of ", .days(t$step_days[i]))
+		.finding(
+			"forecast", "time_column", 0.8,
+			paste0(col, if (i == 1L) " is the time column: " else " is another date column: ", span, step, "."),
+			evidence, col,
+			call = .finding_call("plot_histogram", ctx, col)
+		)
+	})
+}
+
+.rule_irregular_time <- function(ctx) {
+	t <- .time_columns(ctx)
+	if (is.null(t)) return(.no_findings())
+	t <- t[1L]
+	col <- t$feature
+	steps <- .time_steps(ctx, col)
+	if (t$n_gaps == 0L && steps$constant) return(.no_findings())
+	what <- if (t$n_gaps > 0L) {
+		paste0(.count(t$n_gaps), if (t$n_gaps == 1L) " gap" else " gaps", " longer than twice its usual step of ",
+		       .days(t$step_days), ", the longest ", .days(t$longest_gap_days))
+	} else {
+		paste0("its steps vary from ", .days(steps$min), " to ", .days(steps$max))
+	}
+	.finding(
+		"forecast", "irregular_time", 0.7,
+		paste0(col, " is not evenly spaced: ", what, "; models expecting regular steps need it filled or aggregated."),
+		list(gaps = t$n_gaps, longest_gap_days = t$longest_gap_days, step_days = t$step_days, min_step_days = steps$min,
+		     max_step_days = steps$max),
+		col,
+		call = .finding_call("plot_histogram", ctx, col)
+	)
+}
+
+#' Trend of the response over the time column
+#' @param ctx the report's context.
+#' @return a list with \code{rho} (Spearman) and \code{n}, or \code{NULL} without a numeric response or a time column.
+#' @noRd
+.forecast_trend <- function(ctx) {
+	ctx$memo("forecast_trend", function() {
+		y <- .forecast_response(ctx)
+		t <- .time_columns(ctx)
+		if (is.null(y) || is.null(t)) return(NULL)
+		yv <- as.numeric(ctx$dt[[y]])
+		tv <- as.numeric(ctx$dt[[t$feature[1L]]])
+		ok <- is.finite(yv) & is.finite(tv)
+		rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(yv[ok], tv[ok], method = "spearman")) else NA_real_
+		list(rho = rho, n = sum(ok))
+	})
+}
+
+.rule_trend <- function(ctx) {
+	tr <- .forecast_trend(ctx)
+	if (is.null(tr) || is.na(tr$rho) || abs(tr$rho) < .agent_thresholds$trend) return(.no_findings())
+	y <- ctx$response
+	col <- .time_columns(ctx)$feature[1L]
+	.finding(
+		"forecast", "trend", 0.6,
+		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")."),
+		list(rho = tr$rho, n = tr$n), c(y, col),
+		call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
+	)
+}
+
+#' Seasonality of the response
+#'
+#' The share of the response's variance between months of the year (with at least 24 months of data) and between
+#' days of the week (with at least 4 weeks of data, and steps under a week).
+#' @param ctx the report's context.
+#' @return a data.frame with \code{period} ("month" or "weekday"), \code{share} and \code{units} (months, or weeks
+#' spanned), one row per period with enough data; \code{NULL} without a numeric response or a time column.
+#' @noRd
+.forecast_seasons <- function(ctx) {
+	ctx$memo("forecast_seasons", function() {
+		y <- .forecast_response(ctx)
+		t <- .time_columns(ctx)
+		if (is.null(y) || is.null(t)) return(NULL)
+		th <- .agent_thresholds
+		x <- ctx$dt[[t$feature[1L]]]
+		yv <- as.numeric(ctx$dt[[y]])
+		ok <- !is.na(x) & is.finite(yv)
+		lt <- as.POSIXlt(x[ok])
+		yv <- yv[ok]
+		share <- function(g) {
+			eta <- if (length(yv) >= 2L) .eta(yv, g) else NA_real_
+			if (is.na(eta)) NA_real_ else eta^2
+		}
+		months <- length(unique(lt$year * 12L + lt$mon))
+		weeks <- t$span_days[1L] / 7
+		out <- data.frame(period = character(), share = numeric(), units = numeric(), stringsAsFactors = FALSE)
+		if (months >= th$seasonality_months) {
+			out <- rbind(out, data.frame(period = "month", share = share(lt$mon + 1L), units = months, stringsAsFactors = FALSE))
+		}
+		if (weeks >= th$seasonality_weeks && isTRUE(t$step_days[1L] < 7)) {
+			out <- rbind(out, data.frame(period = "weekday", share = share(lt$wday + 1L), units = weeks, stringsAsFactors = FALSE))
+		}
+		out
+	})
+}
+
+.rule_seasonality <- function(ctx) {
+	s <- .forecast_seasons(ctx)
+	if (is.null(s)) return(.no_findings())
+	s <- s[!is.na(s$share) & s$share >= .agent_thresholds$seasonality, , drop = FALSE]
+	y <- ctx$response
+	col <- .time_columns(ctx)$feature[1L]
+	.per_row(s, function(i) {
+		month <- s$period[i] == "month"
+		.finding(
+			"forecast", "seasonality", 0.5,
+			paste0(y, " varies with the ", if (month) "month of the year" else "day of the week", ": ", .pct(s$share[i]),
+			       " of its variance lies between ", if (month) "months" else "weekdays", "."),
+			c(list(period = s$period[i], share = s$share[i]), stats::setNames(list(s$units[i]), if (month) "months" else "weeks")),
+			c(y, col)
+		)
+	})
+}
+
+## Section numbers
+
+.numbers_targets <- function(ctx) .target_candidates(ctx)
+
+.numbers_predict <- function(ctx) {
+	t <- .response_table(ctx)
+	if (is.null(t)) return(data.frame())
+	m <- .missing_by_response(ctx)
+	data.frame(
+		feature = t$feature, measure = t$measure, value = t$value, leakage = t$value >= .agent_thresholds$leakage,
+		missing_difference = if (is.null(m)) rep(NA_real_, nrow(t)) else m$difference[match(t$feature, m$feature)],
+		stringsAsFactors = FALSE
+	)
+}
+
+.numbers_cluster <- function(ctx) {
+	meta <- ctx$meta[!(ctx$meta$name %in% ctx$response)]
+	if (!nrow(meta)) return(data.frame())
+	shape <- .agent_table(ctx, "shape", "numeric")
+	sd <- if (is.null(shape)) rep(NA_real_, nrow(meta)) else shape$sd[match(meta$name, shape$feature)]
+	spread <- .cluster_spread(ctx)
+	smallest <- if (is.null(spread) || !nrow(spread)) NA_real_ else min(spread$sd)
+	group <- rep(NA_integer_, nrow(meta))
+	groups <- .correlated_groups(ctx)
+	for (g in seq_along(groups)) group[match(groups[[g]]$columns, meta$name)] <- g
+	s <- .agent_structure(ctx)
+	data.frame(
+		feature = meta$name, kind = meta$kind, sd = sd,
+		sd_ratio = ifelse(is.finite(sd) & sd > 0, sd / smallest, NA_real_),
+		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)],
+		stringsAsFactors = FALSE
+	)
+}
+
+.numbers_forecast <- function(ctx) {
+	t <- .time_columns(ctx)
+	if (is.null(t)) return(data.frame())
+	steps <- lapply(t$feature, function(col) .time_steps(ctx, col))
+	out <- data.frame(
+		feature = t$feature, time_column = seq_len(nrow(t)) == 1L, span_days = t$span_days, step_days = t$step_days,
+		min_step_days = vapply(steps, `[[`, 0, "min"), max_step_days = vapply(steps, `[[`, 0, "max"),
+		n_gaps = t$n_gaps, longest_gap_days = t$longest_gap_days,
+		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
+		trend_rho = NA_real_, month_share = NA_real_, weekday_share = NA_real_,
+		stringsAsFactors = FALSE
+	)
+	tr <- .forecast_trend(ctx)
+	if (!is.null(tr)) out$trend_rho[1L] <- tr$rho
+	s <- .forecast_seasons(ctx)
+	if (!is.null(s)) {
+		if ("month" %in% s$period) out$month_share[1L] <- s$share[s$period == "month"]
+		if ("weekday" %in% s$period) out$weekday_share[1L] <- s$share[s$period == "weekday"]
+	}
+	out
+}

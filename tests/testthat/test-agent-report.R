@@ -55,7 +55,7 @@ test_that("agent_section builds the report from data, and gives an empty data.fr
 	s <- agent_section(iris, "structure")
 	expect_s3_class(s, "data.frame")
 	expect_identical(s$name, names(iris))
-	expect_identical(agent_section(agent_report(iris), "targets"), data.frame())
+	expect_identical(agent_section(agent_report(iris), "forecast"), data.frame())
 	expect_identical(agent_section(data.frame(a = c(NA, NA), b = c(NA, NA)), "pca"), data.frame())
 	expect_error(agent_section(iris, c("overview", "structure")), "one section name")
 })
@@ -106,17 +106,17 @@ test_that("findings are cut to max_findings, and the rest are counted", {
 	d <- as.data.frame(stats::setNames(lapply(1:8, function(i) as.character(1:4 + i)), paste0("t", 1:8)))
 	r <- agent_report(d, max_findings = 2)
 	expect_identical(nrow(r$findings), 2L)
-	expect_identical(r$omitted, 8L)
+	expect_identical(r$omitted, 9L)
 	out <- format(r)
-	expect_true("Findings (2 of 10, most important first):" %in% out)
+	expect_true("Findings (2 of 11, most important first):" %in% out)
 	expect_identical(
 		out[length(out)],
-		'8 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") have them.'
+		'9 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") and agent_section(report, "targets") have them.'
 	)
 	r <- agent_report(d, max_findings = 4)
-	expect_identical(format(r)[length(format(r))], '6 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") have them.')
+	expect_identical(format(r)[length(format(r))], '7 more findings: agent_section(report, "overview") and agent_section(report, "structure") and agent_section(report, "pca") and agent_section(report, "targets") have them.')
 	r <- agent_report(d[1:3], max_findings = 3)
-	expect_identical(format(r)[length(format(r))], '4 more findings: agent_section(report, "overview") and agent_section(report, "pca") have them.')
+	expect_identical(format(r)[length(format(r))], '5 more findings: agent_section(report, "overview") and agent_section(report, "pca") and agent_section(report, "targets") have them.')
 })
 
 test_that("print shows the formatted lines and returns the report invisibly", {
