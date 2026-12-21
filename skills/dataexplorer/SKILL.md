@@ -61,6 +61,7 @@ Give DataExplorer a file path or an R expression that gives a data frame.
 - A URL: download it into the working folder with `curl -L -O <url>`, then use the file.
 - A dataset from an R package: install the package (`Rscript -e 'install.packages("nycflights13", repos = "https://cloud.r-project.org")'`) and use `package::dataset`, for example `nycflights13::flights`.
 - A dataset made of several tables: profile the main table and mention the joins the others offer. nycflights13 has five tables, and the main one is `flights`; `airlines`, `airports`, `planes` and `weather` join to it by `carrier`, `faa`, `tailnum` and `origin` with `time_hour`.
+- When a package offers a raw table and a cleaned one (for example `AmesHousing::ames_raw` and `AmesHousing::make_ames()`), profile the raw one: the cleaning hides the problems DataExplorer is meant to find. Mention the cleaned one in your reply.
 - Sensitive data: pass `values = FALSE` in step 4, so no value from the data (level names, samples, minimums, maximums, dates) is printed. Only column names, counts, shares and statistics remain.
 
 If the file cannot be read, say which file and why, and ask the user for another. Do not make up data.
