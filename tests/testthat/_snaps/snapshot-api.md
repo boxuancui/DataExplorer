@@ -6,6 +6,7 @@
     Output
       agent_report function (data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e+05, data_expr = NULL) NULL
       agent_section function (x, section, ...) NULL
+      agent_tools function (envir = NULL, root = getOption("DataExplorer.agent_root", getwd())) NULL
       configure_report function (add_introduce = TRUE, add_plot_intro = TRUE, add_plot_str = TRUE, add_plot_missing = TRUE, add_plot_histogram = TRUE, add_plot_density = FALSE, add_plot_qq = TRUE, add_plot_bar = TRUE, add_plot_correlation = TRUE, add_plot_prcomp = TRUE, add_plot_boxplot = TRUE, add_plot_scatterplot = TRUE, introduce_args = list(), plot_intro_args = list(), plot_str_args = list(type = "diagonal", fontSize = 35, width = 1000, margin = list(left = 350, right = 250)), plot_missing_args = list(), plot_histogram_args = list(), plot_density_args = list(), plot_qq_args = list(sampled_rows = 1000L), plot_bar_args = list(), plot_correlation_args = list(cor_args = list(use = "pairwise.complete.obs")), plot_prcomp_args = list(), plot_boxplot_args = list(), plot_scatterplot_args = list(sampled_rows = 1000L), global_ggtheme = quote(theme_gray()), global_theme_config = list()) NULL
       create_report function (data, output_format = html_document(toc = TRUE, toc_depth = 6, theme = "yeti"), output_file = "report.html", output_dir = getwd(), y = NULL, plotly = FALSE, config = configure_report(), report_title = "Data Profiling Report", ...) NULL
       drop_columns function (data, ind) NULL
