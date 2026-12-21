@@ -22,6 +22,10 @@ knitr::opts_chunk$set(
 
 # DataExplorer <img src="man/figures/logo.png" align="right" width="130" height="150"/>
 
+**Agentic EDA.** Hand a dataset to your AI assistant and get back prioritized findings about its quality, structure and relationships, with concrete next steps, including a first model to beat when there is something to predict. You don't need to know R: the assistant installs and runs DataExplorer in the background and explains the results in plain language. If you do use R, one line of code gives you the full report.
+
+AI agents: read [For AI agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html) first.
+
 [![CRAN Version](https://www.r-pkg.org/badges/version/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
 [![Downloads](https://cranlogs.r-pkg.org/badges/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
 [![Total Downloads](https://cranlogs.r-pkg.org/badges/grand-total/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
@@ -31,11 +35,35 @@ knitr::opts_chunk$set(
 [![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/2053/badge)](https://bestpractices.coreinfrastructure.org/projects/2053)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](https://boxuancui.github.io/DataExplorer/code_of_conduct.html)
 
-AI agents: read [For AI agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html) first.
+## Get started
+
+### With an AI assistant
+
+In [Claude Code](https://claude.com/claude-code), add the DataExplorer plugin:
+
+```sh
+/plugin marketplace add boxuancui/DataExplorer
+/plugin install dataexplorer@dataexplorer
+```
+
+Then ask in your own words, for example: *"Explore sales.csv and tell me what to look at first."* Your project can be in any language. The assistant asks once before installing R and DataExplorer, if they are missing.
+
+For other assistants, or to serve DataExplorer as an MCP tool, see [Using DataExplorer with AI agents](https://boxuancui.github.io/DataExplorer/articles/agents.html).
+
+### In R
+
+```{r get-started-r}
+install.packages("DataExplorer")
+DataExplorer::create_report(airquality)
+```
+
+### See it in action
+
+Four [case studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html) show a real AI agent exploring well-known data: [house prices in Ames](https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.html), [New York flight delays](https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.html), [Palmer penguins](https://boxuancui.github.io/DataExplorer/articles/case-penguins.html) and [hourly weather](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.html). [Common EDA questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.html) answers questions such as how to find missing values or likely targets.
 
 ## Background
 
-[Exploratory Data Analysis (EDA)](https://en.wikipedia.org/wiki/Exploratory_data_analysis) is the first, and an important, phase of data analysis and predictive modeling. During this process, analysts take a first look at the data, form hypotheses and decide what to do next. However, EDA can be a hassle. This [R](https://cran.r-project.org/) package automates most of the data handling and visualization, so that you can focus on studying the data and finding insights.
+[Exploratory Data Analysis (EDA)](https://en.wikipedia.org/wiki/Exploratory_data_analysis) is the first, and an important, phase of data analysis and predictive modeling. During this process, analysts take a first look at the data, form hypotheses and decide what to do next. However, EDA can be a hassle. DataExplorer automates most of the data handling and visualization, so that you, or your AI assistant, can focus on studying the data and finding insights.
 
 ## Installation
 
@@ -259,16 +287,14 @@ drop_columns(diamonds, 8:10)
 drop_columns(diamonds, "clarity")
 ```
 
-## With AI agents
+#### Agent report
 
-`agent_report()` profiles a dataset and prints the findings as plain text for an AI agent: ranked, each with its numbers and the DataExplorer call that draws its chart. DataExplorer runs no model itself.
+`agent_report()` profiles a dataset and prints the findings as plain text for an AI agent: ranked, each with its numbers and the DataExplorer call that draws its chart. DataExplorer runs no language model itself.
 
 ```sh
 Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"))'
 ```
 
-For an MCP client, run `mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)`. See [For AI agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html) for the agent's instructions and [Using DataExplorer with AI agents](https://boxuancui.github.io/DataExplorer/articles/agents.html) for setup.
-
 ## Articles
 
-See [article wiki page](https://github.com/boxuancui/DataExplorer/wiki/Articles).
+The [case studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html) and other articles are on the [package site](https://boxuancui.github.io/DataExplorer/). Older articles about DataExplorer are on the [wiki](https://github.com/boxuancui/DataExplorer/wiki/Articles).

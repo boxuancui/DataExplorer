@@ -55,10 +55,11 @@ development:
   mode: auto
 
 home:
-  title: "DataExplorer: Automate Data Exploration and Treatment"
+  title: "DataExplorer: Agentic and Automated Exploratory Data Analysis"
   description: >
-    Profile a dataset in one line of R: a full report, or individual charts
-    of distributions, missing values, correlations and principal components.
+    Agentic EDA: hand a dataset to your AI assistant and get prioritized findings
+    and next steps in plain language, with no R knowledge needed. Or explore it
+    yourself in one line of R.
 
 navbar:
   bg: light
