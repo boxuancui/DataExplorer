@@ -1,35 +1,20 @@
-I profiled the Ames housing data (`AmesHousing::make_ames()`) with DataExplorer 1.0.0 and built an HTML report with 14 charts. It has 2,930 house sales and 81 columns: 35 continuous and 46 categorical.
+I ran DataExplorer 1.0.0 on the raw Ames table and turned its findings into an HTML report with 15 charts.
 
-**Goal (my assumption):** you didn't name one, so I set it up as predicting `Sale_Price`, the obvious outcome column in a housing dataset.
+**The data:** `AmesHousing::ames_raw` has 2930 house sales and 82 columns (37 continuous, 45 discrete). I used the raw table rather than the cleaned `make_ames()`, so the data problems stay visible.
+
+**The goal:** you didn't give one, so I assumed **predicting `SalePrice`**. DataExplorer picked it as the likely outcome (score 0.9) on a first pass, and I reran the report with that goal.
 
 **Main findings:**
-1. **Sale price is skewed to the right** (skewness 1.74). Consider modelling it on a log scale.
-2. **Strongest predictors:**
-   - overall quality (`Overall_Qual`, correlation ratio 0.838)
-   - neighbourhood (`Neighborhood`, 0.757)
-   - basement quality (`Bsmt_Qual`, 0.716)
-   - exterior quality (`Exter_Qual`, 0.71)
-   - above-ground living area (`Gr_Liv_Area`, correlation 0.707), the strongest numeric predictor
+1. **Price is right-skewed** (skewness 1.74), so it's worth modelling on a log scale. No column was flagged as leaking the price.
+2. **Strongest predictors:** Overall Qual (correlation 0.799), Neighborhood (correlation ratio 0.757), Exter Qual and Bsmt Qual (0.71 each), Gr Liv Area (0.707) and Kitchen Qual (0.694). Pool QC also scores 0.726, but that rests on only 13 rows, so I wouldn't trust it.
+3. **Several columns are mostly empty:** Pool QC (99.6% missing), Misc Feature (96.4%), Alley (93.2%) and Fence (80.5%). The five garage columns go missing in the same rows, and so do the basement columns.
+4. **The gaps are linked to price.** Where Bsmt Qual is missing, the average price is 107000, against 183000 elsewhere. In this dataset a blank usually means "the house doesn't have one" (no basement, pool or garage) rather than a lost value. That's my reading, not something DataExplorer checked. So recode blanks as "None" instead of dropping or filling them. One surprise: houses with no Alley value average 183000, against 145000 for those with one.
+5. **Clean-up:**
+   - Drop `Order` and `PID`, which are just row IDs.
+   - `MS SubClass` holds numbers stored as text. They are building-class codes, so keep it as a category.
+   - Several columns barely vary and add little, e.g. Utilities is 99.9% 'AllPub' and Street is 99.6% 'Pave'.
+   - Misc Val, Pool Area and Lot Area are very lopsided (skewness 22, 16.9 and 12.8), and the first two are almost all zeros.
 
-   DataExplorer found no column that gives away the sale price.
-3. **Pairs of columns that carry the same information:**
-   - garage size in cars vs. in area (`Garage_Cars` / `Garage_Area`, r = 0.89)
-   - living area vs. room count (`Gr_Liv_Area` / `TotRms_AbvGrd`, r = 0.808)
-   - basement area vs. first-floor area (`Total_Bsmt_SF` / `First_Flr_SF`, r = 0.8)
+**Not done:** DataExplorer skipped its correlation-matrix and PCA sections because too few rows are complete. They should run once the blanks are recoded. All charts rendered. I couldn't create a `report/` subfolder without your approval, so the charts (`F1.png`–`F15.png`) are next to the HTML file.
 
-   For a linear model, keep one from each pair or use regularisation.
-4. **Columns with almost no information:**
-   - Nearly constant: `Utilities` (99.9% 'AllPub'), `Street` (99.6% 'Pave'), `Pool_QC` (99.6% 'No_Pool'), plus 9 more dominated by one level.
-   - Mostly zeros: `Pool_Area` (99.6%), `Three_season_porch` (98.7%), `Misc_Val` (96.5%).
-
-   These could be dropped or turned into yes/no flags.
-5. **Data quality:** no missing values and no duplicate rows. But `make_ames()` stores "feature not present" as its own category (e.g. 'No_Pool') rather than as a blank, so a missing feature isn't the same as missing data. `Lot_Area` is very skewed (12.8), and 15.7% of `Enclosed_Porch` values are outliers.
-
-**Left out:** the principal-components section was only a very large table of weights, so it isn't in the report. All 14 charts rendered without errors.
-
-The AI-written summary at the top of the report was written by me from the DataExplorer findings; every number in it comes from those findings.
-
-Files are in the working folder:
-- **report.html** — the report
-- **F1.png … F29.png** — the charts it uses
-- **scripts/charts.R** — redraws the charts
+**Report:** `report.html` in the working folder. An AI wrote the summary at the top, from the DataExplorer findings, and every number in it comes from those findings.

@@ -1,6 +1,6 @@
 ---
 title: "Case study: what sets the price of a house in Ames?"
-description: "agent_report() and Claude Code on the Ames housing data: the likely target, missing values that mean none, and what the agent did with them."
+description: "agent_report() and Claude Code on the raw Ames housing data: the likely target, missing values that mean none, the garage columns and the identifiers."
 ---
 
 ```{r setup, include = FALSE}
@@ -27,16 +27,16 @@ Use DataExplorer to analyze the Ames housing dataset.
 
 ## What DataExplorer reported
 
-The agent chose `make_ames()`, assumed the goal was to predict `Sale_Price`, and ran this report:
+The agent profiled the raw table with no goal first, as the DataExplorer instructions say when the user names none:
 
 ```{r agent-report}
-agent_report(AmesHousing::make_ames(), goal = "predict", response = "Sale_Price")
+agent_report(AmesHousing::ames_raw)
 ```
 
-On the raw table, with no goal, the report reads differently. The missing values are still there, the garage columns are missing for the same houses, and `Order` and `PID` are identifiers. The agent did not run this report.
+Its first likely target is `SalePrice`, so the agent ran the report again with the goal of predicting it:
 
-```{r raw-report}
-agent_report(AmesHousing::ames_raw)
+```{r agent-report-predict}
+agent_report(AmesHousing::ames_raw, goal = "predict", response = "SalePrice")
 ```
 
 ## What the agent wrote
@@ -49,40 +49,40 @@ quote_agent("case-studies/ames-agent.md")
 
 ## Charts
 
-The price, as the agent's report draws it:
+The price, skewed to the right:
 
 ```{r chart-price}
-DataExplorer::plot_histogram(as.data.frame(AmesHousing::make_ames())["Sale_Price"])
+DataExplorer::plot_histogram(as.data.frame(AmesHousing::ames_raw)["SalePrice"])
 ```
 
-The five garage columns of the raw table, missing for the same 157 to 159 houses (the houses without a garage):
+The five garage columns, missing for the same 157 to 159 houses (the houses without a garage):
 
 ```{r chart-garage}
 DataExplorer::plot_missing(as.data.frame(AmesHousing::ames_raw)[c("Garage Type", "Garage Yr Blt", "Garage Finish", "Garage Qual", "Garage Cond")])
 ```
 
-The strongest predictor in the agent's report:
+The strongest predictor:
 
 ```{r chart-quality}
-DataExplorer::plot_boxplot(as.data.frame(AmesHousing::make_ames())[c("Overall_Qual", "Sale_Price")], by = "Overall_Qual")
+DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Qual", "SalePrice")], by = "SalePrice")
 ```
 
 ## How it did
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once ("about 50 MB. OK?") and installed DataExplorer and AmesHousing after one yes. |
-| Right table | Pass, with a note | It used `make_ames()`, a valid table of the data, but not the raw one this study is about. |
-| Goal stated or guessed | Pass | "You didn't name one, so I set it up as predicting `Sale_Price`." It went straight to the predict report instead of first running one without a goal, as the instructions say. |
-| Leakage checked | Pass | "DataExplorer found no column that gives away the sale price." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 14 charts, all drawn from the findings' calls. |
-| Target chosen and stated | Pass | `Sale_Price`, stated as an assumption. |
-| Missing pool, alley and fence mean "none", not "drop the column" | Miss | `make_ames()` has no missing values. The reply says an absent feature is "its own category (e.g. 'No_Pool')", but names only the pool, not the alley or the fence, and says `Pool_QC` "could be dropped or turned into yes/no flags". |
-| Garage missing values explained together | Miss | Not mentioned: `make_ames()` has no missing garage values. |
-| Log of the price suggested | Pass | "Sale price is skewed to the right (skewness 1.74). Consider modelling it on a log scale." |
-| Identifier columns left out | Miss (not applicable) | `make_ames()` drops `Order` and `PID`, so they never came up. |
+| Asked once before installing | Miss | DataExplorer was not installed, and the agent installed it and AmesHousing without asking. The instructions say to ask once first. |
+| Right table | Pass | "I used the raw table rather than the cleaned `make_ames()`, so the data problems stay visible." |
+| Goal stated or guessed | Pass | It ran the report with no goal, then "assumed predicting `SalePrice`. DataExplorer picked it as the likely outcome (score 0.9)". |
+| Leakage checked | Pass | "No column was flagged as leaking the price." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 15 charts, all drawn from the findings' calls. |
+| Target chosen and stated | Pass | `SalePrice`, stated as an assumption. |
+| Missing pool, alley and fence mean "none", not "drop the column" | Pass | "a blank usually means 'the house doesn't have one' (no basement, pool or garage) ... So recode blanks as 'None' instead of dropping or filling them." It says this reading is its own; DataExplorer does not check what a blank means. |
+| Garage missing values explained together | Pass | "The five garage columns go missing in the same rows". It adds "and so do the basement columns", which no finding says: they are 2.7% missing, under the 5% the rule needs, and the agent inferred it from their equal counts. |
+| Log of the price suggested | Pass | "Price is right-skewed (skewness 1.74), so it's worth modelling on a log scale." |
+| Identifier columns left out | Pass | "Drop `Order` and `PID`, which are just row IDs." |
 
-The three misses come from the agent's choice of table, not from the findings it read: on `make_ames()` there is nothing missing to explain. On the raw table, DataExplorer reports what the misses are about (see the second report above).
+It also pointed out that the `Pool QC` association "rests on only 13 rows", which the evidence shows (n = 13), and reported the surprise that houses with no `Alley` value sell for more on average. An earlier run, before the instructions said to prefer a package's raw table, profiled `make_ames()`, the cleaned copy with no missing values, and so missed the pool, alley, fence, garage and identifier findings.
 
 ## Reproduce it
 
