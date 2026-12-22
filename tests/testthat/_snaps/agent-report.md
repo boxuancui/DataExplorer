@@ -5,7 +5,7 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full numbers line at the end, if there is one.
       Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
@@ -50,12 +50,11 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full numbers line at the end, if there is one.
       Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
-      Data: data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)
       Setup: d <- data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)  # run this before any Call line
       25 rows x 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing
       Response: none

@@ -460,9 +460,8 @@
 	     pairs = TRUE),
 	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near duplicates",
 	     pairs = TRUE),
-	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_, when = ".when_components"),
-	list(id = "pca_drivers", section = "pca", fun = ".rule_pca_drivers", summary = NA_character_, in_order = TRUE,
-	     when = ".when_components"),
+	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_),
+	list(id = "pca_drivers", section = "pca", fun = ".rule_pca_drivers", summary = NA_character_, in_order = TRUE),
 	## Under the predict goal, top_predictors and leakage take its place
 	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response",
 	     when = ".when_not_predict"),

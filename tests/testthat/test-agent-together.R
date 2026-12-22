@@ -17,9 +17,10 @@ test_that("a long data expression is given once, and every call is written again
 	for (goal in c("explore", "predict", "cluster")) {
 		r <- agent_report(d, response = if (goal == "predict") "y", goal = goal, data_expr = expr, max_findings = 100L)
 		out <- format(r)
-		i <- match(paste("Data:", expr), out)
-		expect_identical(out[i + 1L], paste0("Setup: d <- ", expr, "  # run this before any Call line"))
-		expect_identical(sum(grepl(expr, out, fixed = TRUE)), 2L)
+		## In the place of the Data line, after the note
+		expect_identical(out[length(r$note) + 2L], paste0("Setup: d <- ", expr, "  # run this before any Call line"))
+		expect_false(any(startsWith(out, "Data:")))
+		expect_identical(sum(grepl(expr, out, fixed = TRUE)), 1L)
 		calls <- stats::na.omit(r$findings$call)
 		expect_false(any(grepl(expr, calls, fixed = TRUE)))
 		expect_true(all(paste0("   Call: ", calls) %in% out))
@@ -47,6 +48,36 @@ test_that("a data expression of up to 60 characters prints as it did", {
 	out <- format(agent_report(iris, data_expr = sub("xx", "xxx", short)))
 	expect_true(any(startsWith(out, "Setup: d <- get(")))
 	expect_true("   Call: DataExplorer::plot_intro(d)" %in% out)
+})
+
+test_that("the setup line takes a name that the data expression does not use", {
+	name <- function(expr) {
+		r <- agent_report(iris, data_expr = expr)
+		assigned <- sub("^([^ ]+) <- .*", "\\1", r$header$setup)
+		expect_identical(r$header$call_data, assigned)
+		expect_identical(r$header$setup, paste(assigned, "<-", expr))
+		expect_true(any(startsWith(r$findings$call, paste0("DataExplorer::plot_intro(", assigned, ")")), na.rm = TRUE))
+		assigned
+	}
+	pad <- strrep("a", 60)
+	expect_identical(name(paste0("read(", pad, ", day)")), "d")
+	expect_identical(name(paste0("read(", pad, ", d = 1, \"d\", x$dd)")), "d")
+	expect_identical(name(paste0("d[d$", pad, " > 0, ]")), "d1")
+	expect_identical(name(paste0("d(", pad, ")")), "d1")
+	expect_identical(name(paste0("merge(d, d1, by = ", pad, ")")), "d2")
+	expect_identical(name(paste0("merge(d1, d2, by = ", pad, ")")), "d")
+	expect_identical(name(paste0("not code at all ", pad)), "d")
+	## So the line can be run before each call, and the calls work after it
+	set.seed(1)
+	d <- data.frame(x = stats::rexp(80), g = c("a", "b"))
+	r <- agent_report(d[d$x > 0 & !is.na(d$x) & d$g %in% c("a", "b", "a value that is not there"), ], max_findings = 100L)
+	env <- new.env()
+	env$d <- d
+	local_device()
+	for (call in stats::na.omit(r$findings$call)) {
+		expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = c(r$header$setup, call)), env))))
+	}
+	expect_identical(env$d, d)
 })
 
 test_that("a comment in the data expression is left out of the calls", {
@@ -202,6 +233,12 @@ test_that("a finding that stands for another says what a reader would miss", {
 		"dest has 76 levels (3.8% of its values are distinct); 16 of them are rare (under 1% of rows each) and hold 4% of rows: group_category() can pool them."
 	)
 	expect_identical(rule_of(r, "response_strongest")$statement, "x goes with y (correlation -1); they are near duplicates.")
+	## When every level is rare, pooling them all would leave one
+	d$dest <- sprintf("d%03d", rep(1:200, length.out = n))
+	expect_identical(
+		rule_of(agent_report(d, response = "y", goal = "explore", max_findings = 100L), "high_cardinality")$statement,
+		"dest has 200 levels (10% of its values are distinct); all of them are rare (under 1% of rows each): group_category() can pool the smallest."
+	)
 	## One rare level
 	d$dest <- c(sprintf("d%02d", rep(1:51, length.out = n - 1L)), "rare")
 	f <- .drop_repeats(rbind(.finding("categories", "high_cardinality", 0.45, "dest has 52 levels (2.6% of its values are distinct).", list(), "dest"),
@@ -450,14 +487,23 @@ test_that("counts of one read as one", {
 	expect_true(any(grepl("findings did not fit above|^Findings \\(", text)))
 })
 
-test_that("components need two columns besides the response", {
+test_that("components need two columns besides the response, and the report says so", {
 	set.seed(1)
 	d <- data.frame(a = stats::rnorm(80), y = stats::rnorm(80))
 	r <- agent_report(d, response = "y", max_findings = 100L)
-	expect_false("pca" %in% c(r$findings$section, r$checked, r$skipped$section))
+	reason <- "Only one column besides y has values that vary in the complete rows, and components need two or more. Skipping principal component analysis."
+	skipped <- function(r) r$skipped$reason[r$skipped$section == "pca"]
+	expect_identical(skipped(r), reason)
+	expect_false("pca" %in% c(r$findings$section, r$checked))
+	expect_true(paste("- pca:", reason) %in% format(r))
 	## One category is one column, however many levels it has
 	r <- agent_report(data.frame(g = sample(letters[1:4], 80, TRUE), y = d$y), response = "y", max_findings = 100L)
-	expect_false("pca" %in% r$findings$section)
+	expect_identical(skipped(r), reason)
+	r <- agent_report(data.frame(id = 1:80, a = d$a), goal = "cluster", max_findings = 100L)
+	expect_identical(skipped(r), sub("besides y", "besides id", reason))
+	expect_identical(skipped(agent_report(d["a"])), sub(" besides y", "", reason))
+	## Nothing beside the response
+	for (goal in c("predict", "forecast", "explore")) expect_length(skipped(agent_report(d["y"], response = "y", goal = goal)), 1L)
 })
 
 test_that("components to cluster by leave out the identifier", {
@@ -542,6 +588,8 @@ test_that("a column from strptime() is read as a time", {
 	out <- format(r)
 	setup <- sub("^Setup: ", "", grep("^Setup: ", out, value = TRUE))
 	expect_length(setup, 1L)
+	expect_match(setup, "^d1 <- replace\\(as.data.frame\\(d\\), ")
+	expect_false(any(startsWith(out, "Data:")))
 	env <- new.env()
 	env$d <- d
 	eval(parse(text = setup), env)

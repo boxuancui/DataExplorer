@@ -640,7 +640,8 @@ test_that("values from 1e100 to 1e300 stop no report, and pca says why it is ski
 			skipped <- report$skipped$reason[report$skipped$section == "pca"]
 			info <- paste(size, goal)
 			if (size < 1e155) {
-				expect_length(skipped, 0L)
+				one <- "Only one column besides b has values that vary in the complete rows, and components need two or more. Skipping principal component analysis."
+				expect_identical(skipped, if (goal %in% c("predict", "forecast")) one else character(), info = info)
 			} else {
 				expected <- if (is.null(report$header$response)) reason else sub("b, c are", "c are", reason)
 				expect_identical(skipped, paste(expected, "Skipping principal component analysis."), info = info)

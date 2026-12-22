@@ -14,7 +14,7 @@ agent_baseline(
 )
 }
 \arguments{
-\item{data}{input data, as \link{create_report} takes it.}
+\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.}
 
 \item{response}{name (or position) of the response column.}
 

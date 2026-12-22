@@ -314,20 +314,6 @@
 	intersect(names(ctx$dt), c(ctx$response, ids))
 }
 
-#' Does the goal leave columns for principal components?
-#'
-#' The response, and the identifiers when clustering, are left out. With one column besides them there is nothing to
-#' reduce, which is no property of the data to report, so the section is not there.
-#' @param ctx the report's context.
-#' @return \code{FALSE} when columns are left out and fewer than two of the others vary.
-#' @noRd
-.when_components <- function(ctx) {
-	out <- .pca_left_out(ctx)
-	if (!length(out)) return(TRUE)
-	meta <- ctx$sample_meta
-	sum(meta$kind %in% c("continuous", "discrete") & meta$n_unique > 1L & !(meta$name %in% out)) > 1L
-}
-
 #' The report's principal components
 #'
 #' Those of the complete rows of the sample, as \code{plot_prcomp} computes them. A category is one 0/1 column per level, so
@@ -352,7 +338,10 @@
 	numbers <- sum(numeric & levels > 1)
 	categories <- levels[!numeric & levels > 1 & levels <= th$bar_maxcat]
 	if (numbers + length(categories) == 1L) {
-		.stats_skip("Only one column has values that vary in the complete rows, and components need two or more.", section = "prcomp")
+		.stats_skip(paste0(
+			"Only one column ", if (length(out)) paste0("besides ", .name_list(out), " "),
+			"has values that vary in the complete rows, and components need two or more."
+		), section = "prcomp")
 	}
 	wide <- numbers + sum(categories)
 	if (length(categories) && ((wide > th$pca_columns && numbers <= th$pca_columns) || (wide > nrow(data) && numbers <= nrow(data)))) {
@@ -593,6 +582,9 @@
 	list(covering = "irregular_time", covered = "date_gaps", same = "columns"),
 	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"),
 	     says = list(rare_levels = function(evidence) {
+	     	if (isTRUE(evidence$rare_levels == evidence$levels)) {
+	     		return("all of them are rare (under 1% of rows each): group_category() can pool the smallest")
+	     	}
 	     	one <- evidence$rare_levels == 1L
 	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under 1% of rows", if (!one) " each", ") and ",
 	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), " of rows: group_category() can pool ", if (one) "it" else "them")

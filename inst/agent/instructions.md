@@ -3,7 +3,7 @@
 <!-- note:start -->
 DataExplorer findings, ranked, with the numbers and the call that draws each chart.
 When you present them: lead with a summary labelled "AI-written summary".
-Show each finding's chart by running its Call line.
+Show each finding's chart by running its Call line (after the Setup line, if there is one).
 Before you suggest next steps, run the Full numbers line at the end, if there is one.
 Never state a number that is not in this report or its full numbers.
 Run DataExplorer::agent_skill() for the full instructions.
@@ -84,9 +84,9 @@ The goals are `explore`, `predict`, `cluster` and `forecast`.
 Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "predict", response = "arr_delay"))'
 ```
 
-Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it. For a long data expression the report prints a Setup line under the data (`Setup: d <- ...`), and the Call lines and the Full numbers line are written against `d`: put the assignment, without its comment, before each of them.
+Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it. For a long data expression the report prints a Setup line in place of the Data line (`Setup: d <- ...`), and the Call lines and the Full numbers line are written against the name it assigns: put the assignment, without its comment, before each of them.
 
-The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. When a section has numbers behind the goal, or some of its findings did not fit, the report ends with a Full numbers line: one `agent_section()` call for those sections. If the report ends with a Full numbers line, always run it, the same way you ran the report, and save what it prints to a file:
+The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. When the goal has sections with full numbers, the data has labels, or some findings did not fit, the report ends with a Full numbers line: one `agent_section()` call for those sections. If the report ends with a Full numbers line, always run it, the same way you ran the report, and save what it prints to a file:
 
 ```
 Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))' > de_full_numbers.txt

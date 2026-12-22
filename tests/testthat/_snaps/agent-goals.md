@@ -5,7 +5,7 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full numbers line at the end, if there is one.
       Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
@@ -58,7 +58,7 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full numbers line at the end, if there is one.
       Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.

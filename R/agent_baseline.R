@@ -62,7 +62,7 @@
 #' \code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
 #' \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each, with the validation
 #' errors with and without the trend (\code{val_trend}, \code{val_level}), the choice (\code{use_trend}) and the slope.
-#' @param data input data, as \link{create_report} takes it.
+#' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.
 #' @param response name (or position) of the response column.
 #' @param seed an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
 #' it only keeps the seed in its result.

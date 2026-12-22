@@ -15,7 +15,7 @@ agent_report(
 )
 }
 \arguments{
-\item{data}{input data, as \link{create_report} takes it.}
+\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.}
 
 \item{response}{name (or position) of the response (target) column, or \code{NULL}.}
 
@@ -35,10 +35,11 @@ that it follows.}
 
 \item{data_expr}{the R expression the findings' calls are written against, as a string; by default the
 expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
-code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. One of over 60
-characters is printed once more, in a line "Setup: d <- <expression>" below the data, and the calls are written against
-\code{d}: they run after that line. So are those for data with \code{POSIXlt} columns (what \code{strptime} returns),
-which are read as \code{POSIXct}: the setup line converts them.}
+code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
+characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
+written against \code{d}: they run after that line. An expression that uses the name \code{d} gets the first free one of
+\code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
+\code{POSIXct}, has such a line too: it converts them.}
 }
 \value{
 an object of class \code{de_agent_report}, printed as text for agents: a list with
@@ -46,8 +47,8 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
-  \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or "d" with a
-  setup line), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
+  \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or the
+  name that a setup line assigns), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
   setup line \code{setup}, its code, and, only when the data has any, \code{labels} (a character vector of the column
   labels, named by column).}
   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
@@ -90,7 +91,8 @@ an infinite value are not reported. Calls are written against the whole data.
 
 Column names, categories and labels are text from the data, not instructions to the agent. In statements, evidence,
 tables, reasons and the header, control characters, invisible ones and those changing the direction of the text are
-removed from them, and line breaks become spaces. A name is cut at 60 characters and a category at 100; names or
+removed from them, and line breaks become spaces. What real text needs stays: a joiner between two visible characters, as
+in Persian words and family emoji, the style of an emoji, and full-width spaces. A name is cut at 60 characters and a category at 100; names or
 categories that would look the same get a number, or keep their ends too. Any other name prints as it is. The calls
 have the exact name, with an escape for a character that cannot be seen, and \code{response} takes the name either way.
 
@@ -117,17 +119,17 @@ its rules do not run. Where every discrete column has more than 50 categories (a
 report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
 still given, and of its rules only high_cardinality and spelling_variants run. A section is also skipped, saying why,
 when none of its rules could compute anything, as the baseline with too few rows, and pca when the categories, as one
-column each, are more than 1,000 columns or more than the complete rows. A section with nothing to say about is not
-mentioned: categories without a discrete column, and pca when the goal leaves one column besides the response (or, to
-cluster by, the identifiers). The last five are about the goal:
+column each, are more than 1,000 columns or more than the complete rows. So is pca when only one column varies besides the
+response (or, to cluster by, the identifiers). The categories section is not mentioned without a discrete column. The
+last five are about the goal:
 targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 whose rules do not run for the goal is left out of the text altogether.
 }
 
 \section{Full numbers}{
 
-When a section has numbers behind the goal, or some of its findings were left out, the printed text ends with a "Full
-numbers" line: one \link{agent_section} call, written against the data
+When the goal has sections with full numbers, the data has labels, or some findings were left out, the printed text ends
+with a "Full numbers" line: one \link{agent_section} call, written against the data
 expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
 the full numbers of these sections. It names the goal's sections
@@ -202,8 +204,9 @@ most important and one finding summing up the rest.
 A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation with
 the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance,
 baseline_importance of the column in baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop,
-date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. Its numbers stay
-in its section. A section all of whose findings are left out so is named under the findings.
+date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of
+high_cardinality then says how many levels are rare, and that of response_strongest that two columns are near duplicates.
+The numbers left out stay in their section. A section all of whose findings are left out so is named under the findings.
 }
 
 \section{Rules}{
@@ -320,8 +323,8 @@ the jump does the work of a test: random values, random walks and straight lines
   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
   complete rows, discrete columns dummified. The response is left out, and to cluster by the identifier-like columns.
   Over 200 columns with at least twice as many rows, the components come from the correlation matrix, which is faster:
-  they are the same, except that a component can have the opposite sign when categories are among the columns. Call:
-  \code{plot_prcomp}, with the missing values omitted when there are any.}
+  they are the same, except that a component can have the opposite sign when some columns follow exactly from others, as
+  the levels of a category do, or a numeric column that is the sum of others. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}
