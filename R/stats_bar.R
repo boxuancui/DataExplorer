@@ -12,7 +12,8 @@
 #' caller's call.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
-#'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency}}
+#'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency};
+#'   one of these three is renamed, as \code{.unused_names} does, when \code{by} has its name}
 #'   \item{ignored: \code{name} and number of \code{categories} of features above \code{maxcat}}
 #'   \item{features: the \code{feature}s, in order (including \code{by} and \code{with}); plot_bar lays out all
 #'   but \code{by}}
@@ -23,7 +24,7 @@
 #' @import data.table
 .stats_bar <- function(dt, meta, with, by, maxcat, call = NULL) {
 	## Declare variable first to pass R CMD check
-	frequency <- measure <- variable <- value <- NULL
+	n <- measure <- variable <- value <- NULL
 	## Errors carry the plot function's call, as they always have; without one, look up the caller's
 	if (is.null(call)) call <- sys.call(sys.parent())
 	notes <- character()
@@ -50,11 +51,9 @@
 	}
 	## Nothing to plot besides `by` (#226). The planner's twin is .bar_draws(exclude = by): change them together.
 	if (!is.null(by) && identical(names(discrete), by)) .stats_skip_by(by, call, "bar", notes)
-	## Aggregate feature categories
-	feature_names <- names(discrete)
-	if (is.null(with)) {
-		agg <- discrete[, list(frequency = .N), by = feature_names]
-	} else {
+	## Aggregate feature categories. A copy, since renaming the columns below renames names(discrete) in place.
+	feature_names <- copy(names(discrete))
+	if (!is.null(with)) {
 		if (is.factor(dt[[with]])) {
 			measure_var <- suppressWarnings(as.numeric(levels(dt[[with]]))[dt[[with]]])
 		} else if (is.character(dt[[with]])) {
@@ -67,18 +66,29 @@
 			measure_var <- dt[[with]]
 		}
 		if (all(is.na(measure_var))) stop(simpleError(paste0("Failed to convert `", with, "` to continuous!"), call))
-		if (with %in% names(discrete)) drop_columns(discrete, with)
-		tmp_dt <- data.table(discrete, "measure" = measure_var)
-		agg <- tmp_dt[, list(frequency = sum(measure, na.rm = TRUE)), by = feature_names]
+		if (with %in% feature_names) {
+			drop_columns(discrete, with)
+			feature_names <- setdiff(feature_names, with)
+		}
 	}
-	if (is.null(by)) {
-		dt_tmp <- suppressWarnings(melt.data.table(agg, measure.vars = feature_names))
-		counts <- dt_tmp[, list(frequency = sum(frequency)), by = list(variable, value)]
+	if (!is.null(by) && !(by %in% feature_names)) stop(simpleError(paste0(by, " is not found as a discrete feature!"), call))
+	## Count under placeholder names, so that no feature's name can clash with a name used here (#304)
+	keys <- paste0("f", seq_along(feature_names))
+	setnames(discrete, keys)
+	by_key <- keys[feature_names %in% by]
+	if (is.null(with)) {
+		agg <- discrete[, list(n = .N), by = keys]
 	} else {
-		if (!(by %in% feature_names)) stop(simpleError(paste0(by, " is not found as a discrete feature!"), call))
-		dt_tmp <- suppressWarnings(melt.data.table(agg, measure.vars = setdiff(feature_names, by)))
-		counts <- dt_tmp[, list(frequency = sum(frequency)), by = c("variable", "value", by)]
+		set(discrete, j = "measure", value = measure_var)
+		agg <- discrete[, list(n = sum(measure, na.rm = TRUE)), by = keys]
 	}
+	long <- suppressWarnings(melt.data.table(agg, measure.vars = setdiff(keys, by_key)))
+	## Put the features' names back
+	if (is.factor(long$variable)) setattr(long$variable, "levels", feature_names[match(levels(long$variable), keys)])
+	counts <- long[, list(frequency = sum(n)), by = c("variable", "value", by_key)]
+	## The other columns make way for `by` if it has one of their names
+	cols <- .unused_names(by, c("variable", "value", "frequency"))
+	setnames(counts, c(cols[["variable"]], cols[["value"]], by, cols[["frequency"]]))
 	new_de_stats(
 		"bar",
 		tables = list(

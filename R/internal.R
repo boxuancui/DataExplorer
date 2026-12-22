@@ -41,6 +41,35 @@
 	groups
 }
 
+#' Names for columns the code adds next to the user's
+#'
+#' \code{names}, each changed only if it is in \code{taken}, so that the code's columns never clash with the user's (#304).
+#' @param taken column names of the user's that the columns will sit next to, or \code{NULL}.
+#' @param names usual names of the columns.
+#' @return a character vector named \code{names}.
+#' @noRd
+.unused_names <- function(taken, names) {
+	setNames(vapply(names, function(name) make.unique(c(taken, name))[length(taken) + 1L], ""), names)
+}
+
+#' Melt features next to the groups of \code{by}
+#'
+#' @param features data.table of features to melt.
+#' @param groups values of the grouped \code{by} feature.
+#' @param name name of the column holding \code{groups} in the result.
+#' @return a long data.table of \code{name}, \code{variable} and \code{value}.
+#' @noRd
+#' @import data.table
+.melt_by <- function(features, groups, name) {
+	## A feature may be called `name`, and melting would then take it for the groups (#304)
+	id <- .unused_names(names(features), name)[[1L]]
+	dt <- copy(features)
+	set(dt, j = id, value = groups)
+	long <- suppressWarnings(melt.data.table(dt, id.vars = id))
+	setnames(long, id, name)
+	long
+}
+
 #' Create distribution pages
 #'
 #' Lay the melted groups of \code{.stats_distribution} out in pages for distribution plots.

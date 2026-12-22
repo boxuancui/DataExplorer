@@ -34,7 +34,7 @@
 		by_feature <- dt[[by]]
 		by_f <- .groupBy(by_feature)
 		melted <- lapply(groups, function(features) {
-			suppressWarnings(melt.data.table(data.table(features, "by_f" = by_f), id.vars = "by_f"))[variable != by]
+			.melt_by(features, by_f, "by_f")[variable != by]
 		})
 		melted <- Filter(function(group) nrow(group) > 0, melted)
 		if (length(melted) == 0) .stats_skip("No continuous or date features found!", call, "distribution")
