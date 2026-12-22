@@ -301,8 +301,9 @@ check, not a guarantee: a random walk trends too.
   kurtosis of at least 7, forms groups by itself, such as zeros and non-zeros, or weekdays. The other columns are
   therefore clustered without such columns first: when they have structure, the finding is about them alone, and
   names the columns left out (\code{left_out}). Otherwise all the columns are clustered, and structure found then is
-  not called clusters: the statement says what the groups may only separate (\code{shape_only} names the columns) and
-  to plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
+  not called clusters: the statement says what the groups may only separate (zeros from non-zeros, repeated or
+  extreme values from the rest, or the few distinct values of a column; \code{shape_only} names the columns) and to
+  plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:

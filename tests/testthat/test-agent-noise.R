@@ -186,15 +186,18 @@ test_that("a column of few distinct values is not clustered alone, and does not 
 	set.seed(23)
 	weekday <- sample(7, 300, TRUE)
 	f <- cluster_finding(data.frame(weekday = weekday, z1 = noise_zeros(300, 1)[[1L]], z2 = noise_zeros(300, 1)[[1L]]))
-	expect_no_match(f$statement, "(weak|strong) cluster structure")
+	expect_match(f$statement, paste0(
+		", but it may only separate the few distinct values in weekday, or zeros from non-zeros in z1, z2: ",
+		"plot it before calling the groups clusters."
+	), fixed = TRUE)
 	## Up to 15 values, even when each is rare
-	expect_identical(.shape_groups(rep(1:15, 20)), "repeated values from the rest")
+	expect_identical(.shape_groups(rep(1:15, 20)), "the few distinct values")
 	expect_identical(.shape_groups(rep(1:16, 20)), NA_character_)
 	group <- sample(3, 300, TRUE)
 	d <- data.frame(a = c(0, 6, 0)[group] + rnorm(300), b = c(0, 0, 6)[group] + rnorm(300), weekday = weekday)
 	f <- cluster_finding(d)
 	expect_match(f$statement, "^The best k-means split of a, b is k = 3 with mean silhouette [0-9.]+: strong cluster structure\\. ")
-	expect_match(f$statement, "Left out, as k-means may only separate repeated values from the rest in weekday.", fixed = TRUE)
+	expect_match(f$statement, "Left out, as k-means may only separate the few distinct values in weekday.", fixed = TRUE)
 	expect_identical(f$evidence[[1L]]$left_out, "weekday")
 	## Few rows are not few distinct values: nothing is left out of small data with groups
 	for (rows in c(30, 60)) {
