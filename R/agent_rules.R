@@ -55,7 +55,8 @@
 #'   \item{level_shift_jump, level_shift_each: least jump of a change of level, in standard deviations within the levels,
 #'   and least jump of each of several series.}
 #'   \item{level_shift_points, level_shift_share: least times, and least share of the values, on each side of the jump.}
-#'   \item{level_shift_second: least times on each side of a second jump, which rules out a change of level.}
+#'   \item{level_shift_second, level_shift_second_size: least times on each side of a second jump, which rules out a change
+#'   of level, and its least size as a share of the first.}
 #'   \item{level_shift_line, level_shift_autocorrelation: most variance left around the two levels, as a share of that left
 #'   around a straight line, and the autocorrelation of neighbouring values around them from which it is no jump.}
 #'   \item{level_shift_series: least share of the values in series with enough points on both sides of the jump.}
@@ -153,6 +154,7 @@
 	level_shift_points = 10L,
 	level_shift_share = 0.1,
 	level_shift_second = 3L,
+	level_shift_second_size = 0.25,
 	level_shift_line = 0.7,
 	level_shift_autocorrelation = 0.45,
 	level_shift_series = 0.8,
@@ -375,7 +377,9 @@
 #' Each rule is a list with \code{id}, \code{section} (one of \code{.agent_sections}), \code{fun} (the name of a
 #' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
 #' is found), \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
-#' rules giving one finding per column) and, optionally, \code{when} (the name of a function of the context: the
+#' rules giving one finding per column) and, optionally, \code{summary_one} (the phrase for a single column, where it
+#' differs), \code{pairs} (\code{TRUE} for a rule giving one finding per pair of columns) and
+#' \code{when} (the name of a function of the context: the
 #' rule runs only when it gives \code{TRUE}, such as the goal rules for their goal). Rules run in this order, only
 #' for sections the plan keeps.
 #' @noRd
@@ -389,7 +393,8 @@
 	list(id = "duplicate_rows", section = "overview", fun = ".rule_duplicate_rows", summary = NA_character_),
 	list(id = "text_number", section = "structure", fun = ".rule_text_number", summary = "text holding numbers"),
 	list(id = "text_date", section = "structure", fun = ".rule_text_date", summary = "text holding dates"),
-	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers"),
+	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers",
+	     summary_one = "unique per row, likely an identifier"),
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
 	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
 	list(id = "coded_missing", section = "missing", fun = ".rule_coded_missing", summary = "with likely codes for missing"),
@@ -399,22 +404,26 @@
 	list(id = "outliers", section = "distribution", fun = ".rule_outliers", summary = "with outliers"),
 	list(id = "many_zeros", section = "distribution", fun = ".rule_many_zeros", summary = "mostly zeros"),
 	list(id = "infinite_values", section = "distribution", fun = ".rule_infinite_values", summary = "with infinite values"),
-	list(id = "date_range", section = "distribution", fun = ".rule_date_range", summary = "date ranges"),
+	list(id = "date_range", section = "distribution", fun = ".rule_date_range", summary = "date ranges",
+	     summary_one = "a date range"),
 	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
 	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
 	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
 	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
 	list(id = "spelling_variants", section = "categories", fun = ".rule_spelling_variants",
 	     summary = "with levels spelled several ways"),
-	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated pairs"),
-	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near-duplicate pairs"),
+	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated",
+	     pairs = TRUE),
+	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near duplicates",
+	     pairs = TRUE),
 	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_),
 	list(id = "pca_drivers", section = "pca", fun = ".rule_pca_drivers", summary = NA_character_),
 	## Under the predict goal, top_predictors and leakage take its place
 	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response",
 	     when = ".when_not_predict"),
 	## Gives level_shift findings, for a date response
-	list(id = "response_level_shift", section = "response", fun = ".rule_response_level_shift", summary = "jumping with the response"),
+	list(id = "response_level_shift", section = "response", fun = ".rule_response_level_shift",
+	     summary = "that jump at one date", summary_one = "that jumps at one date"),
 	list(id = "response_time_trend", section = "response", fun = ".rule_response_time_trend", summary = "trending with the response"),
 	## Goal rules (agent_rules_goals.R), each for its goal
 	list(id = "likely_targets", section = "targets", fun = ".rule_likely_targets", summary = NA_character_, when = ".when_targets"),
@@ -448,7 +457,8 @@
 	list(id = "pca_structure", section = "cluster", fun = ".rule_pca_structure", summary = NA_character_, when = ".when_cluster"),
 	list(id = "cluster_tendency", section = "cluster", fun = ".rule_cluster_tendency", summary = NA_character_,
 	     when = ".when_cluster_tendency"),
-	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
+	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns",
+	     summary_one = "a date column", when = ".when_forecast"),
 	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
 	list(id = "series_key", section = "forecast", fun = ".rule_series_key", summary = NA_character_, when = ".when_forecast"),
 	list(id = "level_shift", section = "forecast", fun = ".rule_level_shift", summary = NA_character_, when = ".when_forecast_numeric"),

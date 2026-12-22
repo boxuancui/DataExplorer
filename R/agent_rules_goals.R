@@ -686,6 +686,8 @@
 #'
 #' Both answer one question, whether the response follows time, so their p-values are adjusted as one family.
 #' @param ctx the report's context.
+#' When the response jumps (see \code{.forecast_shift}), the seasons are those around its two levels, adjusted alone: a jump
+#' hides a season, and the finding about it names the seasons it leaves out.
 #' @return a list with \code{trend} (see \code{.time_trend}) and \code{seasons} (see \code{.time_seasons}), each with
 #' \code{p_adjusted} too; each \code{NULL} without a numeric response or a time column.
 #' @noRd
@@ -697,6 +699,8 @@
 		p <- .adjust_p(c(trend$p, seasons$p))
 		trend$p_adjusted <- p[1L]
 		seasons$p_adjusted <- p[-1L]
+		shift <- .forecast_shift(ctx)
+		if (!is.null(shift)) seasons <- shift$seasons
 		list(trend = trend, seasons = seasons)
 	})
 }
@@ -743,20 +747,45 @@
 		} else {
 			rep(1L, sum(ok))
 		}
-		s <- .level_shift(x[ok], yv[ok], series)
+		s <- .level_shift(x[ok], yv[ok], series, .months_of_data(ctx), t$span_days[1L], t$step_days[1L])
 		if (.is_level_shift(s)) s else NULL
 	})
 }
 
 #' The date and the levels of a jump
 #' @param s output of \code{.level_shift}.
-#' @return a list with \code{date} (text), \code{before} and \code{after}. Levels far from 0 for the size of the jump, which 3
-#' digits would not tell apart, get the \code{digits} they need as an attribute.
+#' @return a list with \code{date} (text), \code{before} and \code{after}. Levels far from 0 for the size of the jump,
+#' which 3 digits would not tell apart, get the \code{digits} they need as an attribute.
 #' @noRd
 .shift_values <- function(s) {
 	digits <- min(15, 2 + ceiling(log10(max(abs(c(s$before, s$after))) / abs(s$after - s$before))))
 	level <- function(x) if (digits > 3) structure(x, digits = digits) else x
 	list(date = .format_time(s$time), before = level(s$before), after = level(s$after))
+}
+
+#' The jumps' columns of a section's table
+#' @param ctx the report's context.
+#' @param shifts a list with an element for each row: output of \code{.level_shift}, or \code{NULL} without a jump.
+#' @return a data.frame, without the date and the levels when the report shows no values.
+#' @noRd
+.shift_numbers <- function(ctx, shifts) {
+	column <- function(part, none) {
+		vapply(shifts, function(s) if (is.null(s)) none else if (part == "time") .format_time(s$time) else s[[part]], none)
+	}
+	out <- data.frame(jump_sd = column("jump_sd", NA_real_), jump_share_before = column("share_before", NA_real_))
+	if (!isTRUE(ctx$values)) return(out)
+	cbind(out, data.frame(
+		jump_date = column("time", NA_character_), jump_before = column("before", NA_real_),
+		jump_after = column("after", NA_real_), stringsAsFactors = FALSE
+	))
+}
+
+#' Join words
+#' @return e.g. "a", "a and b" or "a, b and c".
+#' @noRd
+.join_words <- function(x, last = " and ") {
+	n <- length(x)
+	if (n < 2L) x else paste0(paste(x[-n], collapse = ", "), last, x[n])
 }
 
 #' A change of level as a finding
@@ -777,20 +806,27 @@
 	}
 	evidence <- list(jump_sd = s$jump_sd, share_before = s$share_before)
 	if (several) evidence$series <- s$series
+	average <- s$series > 1L
 	what <- if (isTRUE(ctx$values)) {
 		v <- .shift_values(s)
 		evidence <- c(evidence, v)
 		level <- function(x) paste("about", .num(x, attr(x, "digits")))
 		levels <- paste0(" from ", level(v$before), " to ", level(v$after))
-		if (several) paste0(where, " around ", v$date, ", on average", levels) else paste0(levels, " around ", v$date)
+		if (several) {
+			paste0(where, " around ", v$date, ",", if (average) " on average", levels)
+		} else {
+			paste0(levels, " around ", v$date)
+		}
 	} else if (is.finite(s$jump_sd)) {
-		paste0(" once", where, ", by ", .num(abs(s$jump_sd)), " standard deviations", if (several) " on average")
+		paste0(" once", where, ", by ", .num(abs(s$jump_sd)), " standard deviations", if (average) " on average")
 	} else {
 		paste0(" once", where, ", from one constant value to another")
 	}
+	seasons <- paste("a", c(month = "yearly", weekday = "weekly", hour = "daily")[s$periods])
+	apart <- if (length(s$periods)) paste0(" apart from ", .join_words(seasons), " season")
 	.finding(
 		section, "level_shift", 0.75,
-		paste0(y, " jumps", what, ", and is flat on both sides: treat it as a change of level, not a trend."),
+		paste0(y, " jumps", what, ", and is flat on both sides", apart, ": treat it as a change of level, not a trend."),
 		evidence, c(y, col), call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
 	)
 }
@@ -833,18 +869,23 @@
 	y <- .forecast_response(ctx)
 	t <- .time_columns(ctx)
 	if (is.null(y) || is.null(t)) return(NULL)
-	## The months of data are counted in all of it, the shares of variance read the sample
 	x <- ctx$sample[[t$feature[1L]]]
 	yv <- as.numeric(ctx$sample[[y]])
 	ok <- is.finite(as.numeric(x)) & is.finite(yv)
-	months <- if (nrow(ctx$sample) < nrow(ctx$dt)) {
-		full <- ctx$dt[[t$feature[1L]]]
-		full <- full[is.finite(as.numeric(full)) & is.finite(as.numeric(ctx$dt[[y]]))]
-		length(unique(.month_of(as.POSIXlt(unique(full)))))
-	} else {
-		NA_integer_
-	}
-	.detect_seasons(x[ok], yv[ok], months, t$span_days[1L], t$step_days[1L])
+	.detect_seasons(x[ok], yv[ok], .months_of_data(ctx), t$span_days[1L], t$step_days[1L])
+}
+
+#' Months of data with a response
+#'
+#' Counted in all of the data, where the shares of variance read the sample.
+#' @param ctx the report's context, with a numeric response and a time column.
+#' @return the number, or \code{NA} when the report reads all the rows and \code{.detect_seasons} can count them.
+#' @noRd
+.months_of_data <- function(ctx) {
+	if (nrow(ctx$sample) == nrow(ctx$dt)) return(NA_integer_)
+	x <- ctx$dt[[.time_columns(ctx)$feature[1L]]]
+	x <- x[is.finite(as.numeric(x)) & is.finite(as.numeric(ctx$dt[[ctx$response]]))]
+	length(unique(.month_of(as.POSIXlt(unique(x)))))
 }
 
 #' The month of a date-time, counted from year 0
@@ -909,13 +950,15 @@
 	s <- .clear_seasons(s)
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
+	around <- if (is.null(.forecast_shift(ctx))) "" else " around the levels before and after the jump"
 	.per_row(s, function(i) {
 		period <- s$period[i]
 		statement <- switch(period,
 			hour = paste0(y, " follows the hour of the day: the hour explains ", .pct(s$share[i]),
 			              " of its variance within a day."),
 			paste0(y, " varies with the ", if (period == "month") "month of the year" else "day of the week", ": ",
-			       .pct(s$share[i]), " of its variance lies between ", if (period == "month") "months" else "weekdays", ".")
+			       .pct(s$share[i]), " of its variance", around, " lies between ",
+			       if (period == "month") "months" else "weekdays", ".")
 		)
 		unit <- switch(period, month = "months", weekday = "weeks", hour = "days")
 		.finding(
@@ -1100,18 +1143,10 @@
 		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
 		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
 		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
-		jump_sd = NA_real_, jump_share_before = NA_real_, series_key = NA_character_,
 		stringsAsFactors = FALSE
 	)
-	if (isTRUE(ctx$values)) out[c("jump_date", "jump_before", "jump_after")] <- list(NA_character_, NA_real_, NA_real_)
-	shift <- .forecast_shift(ctx)
-	if (!is.null(shift)) {
-		out[1L, c("jump_sd", "jump_share_before")] <- c(shift$jump_sd, shift$share_before)
-		if (isTRUE(ctx$values)) {
-			out$jump_date[1L] <- .format_time(shift$time)
-			out[1L, c("jump_before", "jump_after")] <- c(shift$before, shift$after)
-		}
-	}
+	shifts <- c(list(.forecast_shift(ctx)), vector("list", nrow(t) - 1L))
+	out <- cbind(out, .shift_numbers(ctx, shifts), series_key = NA_character_)
 	k <- .series_key(ctx)
 	if (!is.null(k)) out$series_key[1L] <- paste(k$key, collapse = ", ")
 	tr <- .forecast_trend(ctx)

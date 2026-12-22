@@ -683,8 +683,8 @@
 #'
 #' @param ctx the report's context.
 #' @return a list with \code{trends}, a data.frame of the numeric columns whose Spearman correlation with a date response is
-#' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}), and \code{shifts}, the \code{.level_shift} of
-#' those that jump instead of trending, by name. \code{NULL} when the response is not a date.
+#' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}), and \code{shifts}, the
+#' \code{.level_shift} of those that jump instead of trending, by name. \code{NULL} when the response is not a date.
 #' @noRd
 .response_over_time <- function(ctx) {
 	ctx$memo("response_over_time", function() {
@@ -758,5 +758,8 @@
 
 .numbers_response <- function(ctx) {
 	t <- .response_table(ctx)
-	if (is.null(t)) data.frame() else as.data.frame(t)[setdiff(names(t), "uncorrected")]
+	if (is.null(t)) return(data.frame())
+	out <- as.data.frame(t)[setdiff(names(t), "uncorrected")]
+	over_time <- .response_over_time(ctx)
+	if (is.null(over_time)) out else cbind(out, .shift_numbers(ctx, lapply(out$feature, function(f) over_time$shifts[[f]])))
 }

@@ -321,11 +321,15 @@
 #'   10 times and 10\% of the values on each side: the break that leaves the least variance around the two means. The jump
 #'   must be at least 3 standard deviations within the levels (\code{jump_sd}, below 0 for a jump down), the variance
 #'   around the levels at most 0.7 of that around a straight line, and both sides flat: no trend as the trend rule asks
-#'   (adjusted for the two sides), no second jump of that size with at least 3 times on each side of it, beyond chance,
-#'   and an autocorrelation of neighbouring times under 0.45, corrected for its bias in short series. Seasons that are beyond chance around the levels are taken out first. The trend finding is then left out. The
-#'   levels are means, and the date is the first one after the break; a change spread over up to about a fifth of the time
-#'   span can count as a jump too, and so can one that went back only for the last one or two times. With
-#'   several series (see series_key), each around its own levels, they must jump together: at the same time, by 3 standard
+#'   (adjusted for the two sides), no second jump of at least 3 standard deviations and a quarter of the first, with at
+#'   least 3 times on each side of it, beyond chance, and an autocorrelation of neighbouring times under 0.45, corrected
+#'   for its bias in short series. The trend finding is then left out. Seasons that the seasonality rule would report
+#'   around the two levels are taken out first, and the statement names them. The levels are means, and the date is the
+#'   first one after the break; a change spread over up to about a fifth of the time span can count as a jump too, and so
+#'   can one that went back only for the last one or two times. Two kinds of jump are mostly missed: in a series whose
+#'   neighbouring times are strongly related (an autocorrelation of about 0.5 or more), whatever its size, and across a
+#'   long gap in time, where a straight line fits about as well; the trend finding then describes them. With several
+#'   series (see series_key), each around its own levels, they must jump together: at the same time, by 3 standard
 #'   deviations on average and each by at least 1.5 the same way, with at least 80\% of the values in series that have 10
 #'   points on both sides. With \code{values = FALSE} the date and the levels are left out. When the response is a date or
 #'   a date-time, the numeric columns that response_time_trend would name are checked in the same way, with their findings
@@ -346,7 +350,8 @@
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
 #'   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
 #'   under a week); or, for a date-time time column with steps under a day and at least 14 days of data, with at
-#'   least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. The
+#'   least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. When
+#'   level_shift fires, all of these are shares of the variance around its two levels, as the jump would hide a season. The
 #'   shares are corrected for the number of months, weekdays or hours, and must be beyond chance; months are tested on
 #'   the means of the calendar months and weekdays on those of the days, as the values within one move together. Data
 #'   sampled
@@ -364,15 +369,17 @@
 #'   model with and one without the trend, both fitted on the rest, and the lower error wins (the trend is left out when
 #'   the rest is too short); the recipe records the choice. The statement gives their mean absolute errors, weighted by
 #'   held-out points across series, and the model's skill, one minus its error over the last value's error. Rows without
-#'   a usable response, time or series key are left out before the cut, and the statement counts them. With
+#'   a usable response, time or series key are left out before the cut, and the statement counts them. When
+#'   level_shift fires and the model has a trend, the statement says not to extend it. With
 #'   \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
 #'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
 #'   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
 #'   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
-#'   below 0 counting as 0, as shares of the total (a model of one term gives it 1).}
+#'   below 0 counting as 0, as shares of the total (a model of one term gives it 1). When level_shift fires the trend is
+#'   left out, as the jump makes it.}
 #'   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
 #'   behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
-#'   jump instead.}
+#'   jump instead, and says so when the baseline found no season where the jump hides one.}
 #' }
 #' @export
 #' @seealso \link{agent_section} for a section's full numbers.
@@ -485,7 +492,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
 #'   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
 #'   the p-value adjusted over all the features: above 0.05, the association could be chance (see "Rules" in
-#'   \link{agent_report}).}
+#'   \link{agent_report}). When the response is a date, also \code{jump_sd}, \code{jump_share_before}, \code{jump_date},
+#'   \code{jump_before} and \code{jump_after} (as for forecast) for the features that jump.}
 #'   \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
 #'   \code{reason}, the terms that applied, by \code{score}.}
 #'   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
@@ -504,10 +512,11 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
 #'   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
 #'   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
-#'   months and weekdays, and within a day between hours, when there is enough data), each with its p-value adjusted
-#'   over them all (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and
-#'   \code{hour_p_adjusted}), when level_shift finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the
-#'   values before it), \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time
+#'   months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
+#'   finds a jump), each with its p-value adjusted
+#'   over them all, or over the seasons alone beside a jump (\code{trend_p_adjusted},
+#'   \code{month_p_adjusted}, \code{weekday_p_adjusted} and \code{hour_p_adjusted}), when level_shift
+#'   finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the values before it), \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time
 #'   column repeats, the column(s) telling its rows apart, joined by commas, or "" when none does.}
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.

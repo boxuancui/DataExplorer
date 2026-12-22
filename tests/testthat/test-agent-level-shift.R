@@ -221,7 +221,22 @@ test_that("with a date response, each column that jumps is a change of level", {
 	many <- data.frame(when = shift_day(n), replicate(8, 4 * (1:n > 50) + rnorm(n)))
 	f <- shift_findings(many, c("level_shift", "response_time_trend"), response = "when", goal = "explore")
 	expect_identical(f$rule, rep("level_shift", 6L))
-	expect_match(f$statement[6], "^3 more columns: jumping with the response; ")
+	expect_identical(f$statement[6], '3 more columns: that jump at one date; agent_section(report, "response") lists them.')
+	expect_identical(f$columns[[6]], c("X6", "X7", "X8"))
+	## The table it points to has the jumps, with their values only when asked for
+	jumps <- c("jump_sd", "jump_share_before", "jump_date", "jump_before", "jump_after")
+	many$line <- 1:n / 10 + rnorm(n)
+	t <- agent_section(many, "response", response = "when", goal = "explore")
+	expect_true(all(jumps %in% names(t)))
+	expect_setequal(t$feature[!is.na(t$jump_sd)], paste0("X", 1:8))
+	expect_identical(t$jump_date[t$feature == "X8"], "2020-02-20")
+	expect_equal(t$jump_after[t$feature == "X8"], mean(many$X8[51:100]))
+	t <- agent_section(many, "response", response = "when", goal = "explore", values = FALSE)
+	expect_identical(intersect(jumps, names(t)), jumps[1:2])
+	## One column more
+	f <- shift_findings(many[1:7], "level_shift", response = "when", goal = "explore")
+	expect_identical(f$statement[6], '1 more column: that jumps at one date; agent_section(report, "response") lists it.')
+	expect_false(any(grepl("jump", names(agent_section(many, "response", response = "X1", goal = "explore")))))
 })
 
 with_trend <- "; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
@@ -308,4 +323,113 @@ test_that("rows left out of the forecast baseline are counted beside the span th
 	d$site[150:151] <- NA
 	d$y[250] <- NA
 	expect_match(statement(d), " 4 rows without a usable y, when or site were left out, so", fixed = TRUE)
+})
+
+test_that("the baseline's trend beside a jump is said to come from it, and is no driver", {
+	note <- "The model's trend comes from the jump, so do not extend it."
+	set.seed(7)
+	d <- shift_data(100, 4, 0.6)
+	r <- shift_report(d)
+	f <- r$findings
+	expect_true("level_shift" %in% f$rule)
+	b <- f$statement[f$rule == "forecast_baseline"]
+	expect_match(b, "a trend model forecasts y with .* than the last value\\. ")
+	expect_true(endsWith(b, note))
+	expect_false("forecast_drivers" %in% f$rule)
+	expect_true(endsWith(shift_findings(d, "forecast_baseline", values = FALSE)$statement, note))
+	## The season stays a driver
+	d <- shift_data(140, 6, 0.6, 3 * sin(2 * pi * (1:140) / 7) + rnorm(140, sd = 0.5))
+	f <- shift_findings(d, c("level_shift", "forecast_drivers", "forecast_baseline"))
+	expect_true("level_shift" %in% f$rule)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "a trend \\+ weekday model")
+	expect_match(f$statement[f$rule == "forecast_drivers"], "^weekday carries")
+	## A jump after the training data is not where its trend comes from
+	b <- list(features = "trend", series = list(list(train_time = 1:80, use_trend = TRUE)))
+	expect_identical(.jump_note(b, list(time = as.Date(61)), "y"), note)
+	expect_identical(.jump_note(b, list(time = as.Date(91)), "y"),
+	                 "y jumps after the training data, so do not extend the model's trend.")
+	b$features <- "weekday"
+	expect_null(.jump_note(b, list(time = as.Date(61)), "y"))
+	b$features <- "trend"
+	expect_null(.jump_note(b, NULL, "y"))
+})
+
+test_that("a season around the levels is named, and reported as measured there", {
+	set.seed(5)
+	n <- 72
+	d <- data.frame(when = seq(as.Date("2010-01-01"), by = "month", length.out = n),
+	                y = 50 + 10 * (1:n > 32) + 4 * sin(2 * pi * (1:n) / 12) + rnorm(n))
+	flat <- ", and is flat on both sides apart from a yearly season: treat it as a change of level, not a trend."
+	f <- shift_findings(d, c("level_shift", "seasonality"))
+	expect_true(endsWith(f$statement[f$rule == "level_shift"], flat))
+	expect_true(endsWith(shift_findings(d, "level_shift", values = FALSE)$statement, flat))
+	around <- d$y - ave(d$y, 1:n > 32)
+	share <- .detect_seasons(d$when, around, NA, 2200, 31, 1)$share
+	season <- f[f$rule == "seasonality"]
+	expect_equal(season$evidence[[1]]$share, share)
+	expect_identical(season$statement, paste0("y varies with the month of the year: ", .pct(share),
+	                                          " of its variance around the levels before and after the jump lies between months."))
+	numbers <- agent_section(d, "forecast", response = "y", goal = "forecast")
+	expect_equal(numbers$month_share, share)
+	expect_lt(numbers$month_p_adjusted, 0.001)
+	## Two seasons
+	hours <- 24 * 7 * 6
+	x <- 1:hours
+	d <- data.frame(when = as.POSIXct("2024-01-01", tz = "UTC") + 3600 * x,
+	                y = 9 * (x > hours / 2) + 2 * sin(2 * pi * x / 24) + 2 * sin(2 * pi * x / (24 * 7)) + rnorm(hours))
+	expect_match(shift_findings(d, "level_shift")$statement, "flat on both sides apart from a weekly and a daily season: treat")
+	expect_identical(sum(shift_report(d)$findings$rule == "seasonality"), 2L)
+	## None
+	expect_match(shift_findings(shift_data(140), "level_shift")$statement, "flat on both sides: treat")
+	## A weak forecast that knows no season does not say it tried one
+	b <- shift_findings(data.frame(when = seq(as.Date("2010-01-01"), by = "month", length.out = n),
+	                               y = 50 + 20 * (1:n > 40) + 2 * sin(2 * pi * (1:n) / 12) + rnorm(n, sd = 0.5)),
+	                    c("forecast_weak", "seasonality", "forecast_baseline"))
+	expect_true("seasonality" %in% b$rule)
+	if ("forecast_weak" %in% b$rule && !grepl("month", b$statement[b$rule == "forecast_baseline"])) {
+		expect_no_match(b$statement[b$rule == "forecast_weak"], "Neither the season")
+	}
+})
+
+test_that("levels are the values' own means, and a level of 0 is 0", {
+	step <- function(y) data.frame(when = shift_day(length(y)), y = y)
+	for (after in c(1, 25)) {
+		d <- step(rep(c(0, after), c(169, 23)))
+		f <- shift_findings(d, "level_shift")
+		expect_match(f$statement, paste0("^y jumps from about 0 to about ", after, " around "))
+		expect_identical(c(f$evidence[[1]]$before, f$evidence[[1]]$after), c(0, after))
+		n <- agent_section(d, "forecast", response = "y", goal = "forecast")
+		expect_identical(c(n$jump_before, n$jump_after), c(0, after))
+	}
+	## A level that only rounding keeps from 0
+	d <- step(rep(c(0.1 + 0.2 - 0.3, 5), each = 50))
+	expect_match(shift_findings(d, "level_shift")$statement, "^y jumps from about 0 to about 5 around ")
+	belts <- data.frame(when = seq(as.Date("1969-01-01"), by = "month", length.out = 192),
+	                    y = as.numeric(datasets::Seatbelts[, "law"]))
+	expect_match(shift_findings(belts, "level_shift")$statement,
+	             "^y jumps from about 0 to about 1 around 1983-02-01, and is flat on both sides: treat")
+})
+
+test_that("no average is given over one series", {
+	set.seed(11)
+	d <- do.call(rbind, lapply(1:6, function(i) {
+		n <- if (i == 1L) 400L else 12L
+		data.frame(site = letters[i], when = shift_day(n), y = 10 * i + 6 * (seq_len(n) > 100) + rnorm(n))
+	}))
+	expect_match(shift_findings(d, "level_shift")$statement,
+	             "^y jumps in 1 of 6 series \\(the others have too few points on one side\\) around 2020-04-10, from about ")
+	expect_match(shift_findings(d, "level_shift", values = FALSE)$statement, "by [0-9.]+ standard deviations, and is flat")
+})
+
+test_that("a second jump counts from a quarter of the main one", {
+	price <- function(y) nrow(shift_findings(data.frame(when = shift_day(length(y)), y = y), "level_shift"))
+	y <- rep(c(9.99, 12.99), each = 60)
+	expect_identical(price(replace(y, 1, 9.89)), 1L)
+	expect_identical(price(replace(y, 30, 9.49)), 1L)
+	## A side that goes from 0 to 1 and back in its last 5 times, beside a jump of 3.9 and one of 4.1
+	r <- c(rep(0, 60), rep(1, 55), rep(0, 5)) + rep(c(-0.01, 0.01), 60)
+	side <- rep(1:2, each = 60)
+	r <- r - ave(r, side)
+	expect_true(.second_jump(1:120, r, side, 3.9))
+	expect_false(.second_jump(1:120, r, side, 4.1))
 })

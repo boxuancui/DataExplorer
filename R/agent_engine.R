@@ -394,14 +394,19 @@
 	f <- f[order(-f$score, position)]
 	rest <- f[-seq_len(keep)]
 	f <- f[seq_len(keep)]
-	columns <- unlist(rest$columns)
-	## Each finding of the response section names the response beside its column
-	if (rule$section == "response") columns <- setdiff(columns, ctx$response)
+	columns <- unique(unlist(rest$columns))
+	## The findings about the response name it beside their own column
+	if (rule$section %in% c("response", "predict")) columns <- setdiff(columns, ctx$response)
+	## Pairs share columns with each other and with the findings kept, so they are counted themselves
+	counted <- if (isTRUE(rule$pairs)) "pair" else "column"
+	k <- if (isTRUE(rule$pairs)) nrow(rest) else length(columns)
+	one <- k == 1L
 	summary <- .finding(
 		rule$section, f$rule[1L], min(f$score),
-		paste0(.count(length(columns)), " more columns: ", rule$summary, "; agent_section(report, \"", rule$section,
-		       "\") lists them."),
-		list(columns = length(columns)), columns
+		paste0(.count(k), " more ", counted, if (one) ": " else "s: ",
+		       if (one && !is.null(rule$summary_one)) rule$summary_one else rule$summary, "; agent_section(report, \"",
+		       rule$section, "\") lists ", if (one) "it." else "them."),
+		stats::setNames(list(k), paste0(counted, "s")), columns
 	)
 	summary$summary <- TRUE
 	rbind(f, summary)

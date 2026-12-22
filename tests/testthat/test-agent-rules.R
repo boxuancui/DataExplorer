@@ -555,3 +555,30 @@ test_that("response_time_trend fires for a numeric feature trending with a date 
 	r <- agent_report(d, response = "t", max_findings = 100L, data_expr = "d")
 	for (call in r$findings$call[!is.na(r$findings$call)]) expect_no_error(eval(parse(text = call), list(d = d)))
 })
+
+test_that("the rest of a capped rule counts each column once, without the response", {
+	set.seed(1)
+	n <- 300
+	y <- rnorm(n)
+	more <- function(d, id, ...) {
+		f <- rule_findings(d, id, response = "y", goal = "predict", ...)
+		f[nrow(f)]
+	}
+	leaks <- data.frame(y = y, vapply(1:8, function(i) y + rnorm(n, sd = 0.1 + i / 100), y))
+	f <- more(leaks, "leakage")
+	expect_match(f$statement, "^3 more columns: that may leak the response; ")
+	expect_identical(f$evidence[[1]]$columns, 3L)
+	expect_false("y" %in% f$columns[[1]])
+	expect_identical(more(leaks[1:7], "leakage")$statement,
+	                 '1 more column: that may leak the response; agent_section(report, "predict") lists it.')
+	gaps <- data.frame(y = y, vapply(1:8, function(i) ifelse(y > 0.8 & runif(n) < 0.7, NA, rnorm(n)), y))
+	expect_match(more(gaps, "missing_by_target")$statement, "^3 more columns: missing where the response differs; ")
+	## Pairs share columns: 5 columns make 10 pairs, and 4 of them 6
+	pairs <- data.frame(y = y, vapply(1:5, function(i) y + rnorm(n, sd = 0.5), y))[-1L]
+	pairs$y <- rnorm(n)
+	f <- more(pairs, "strong_correlation")
+	expect_match(f$statement, "^5 more pairs: strongly correlated; ")
+	expect_identical(f$evidence[[1]]$pairs, 5L)
+	expect_identical(anyDuplicated(f$columns[[1]]), 0L)
+	expect_match(more(pairs[-1L], "strong_correlation")$statement, "^1 more pair: strongly correlated; .* lists it\\.$")
+})

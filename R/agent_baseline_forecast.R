@@ -157,16 +157,20 @@
 	yv <- as.numeric(dt[[y]])
 	k <- .series_key(ctx)
 	key <- if (is.null(k)) character() else k$key
-	ok <- is.finite(as.numeric(x)) & is.finite(yv)
+	usable <- list(is.finite(yv), is.finite(as.numeric(x)))
+	ok <- usable[[1L]] & usable[[2L]]
 	sid <- rep(1L, length(x))
 	if (length(key)) {
 		parts <- lapply(key, function(col) as.character(dt[[col]]))
-		ok <- ok & Reduce(`&`, lapply(parts, function(p) !is.na(p)))
+		keyed <- lapply(parts, function(p) !is.na(p))
+		usable <- c(usable, keyed)
+		ok <- ok & Reduce(`&`, keyed)
 		label <- do.call(paste, c(lapply(parts, function(p) p[ok]), sep = "\r"))
 		sid <- rep(NA_integer_, length(x))
 		sid[ok] <- match(label, unique(label))
 	}
 	rows_dropped <- sum(!ok)
+	dropped_for <- c(y, time, key)[!vapply(usable, all, TRUE)]
 	counts <- table(sid[ok])
 	counts <- counts[order(-as.integer(counts), as.integer(names(counts)))]
 	ids <- as.integer(names(counts))
@@ -303,7 +307,8 @@
 
 	structure(list(
 		type = "forecast", model = lapply(scored, `[[`, "model"), metrics = metrics, importance = importance, recipe = recipe,
-		rows_dropped = as.integer(rows_dropped), seed = 1L, split = "time-based: the last 20% of each series",
+		rows_dropped = as.integer(rows_dropped), dropped_for = dropped_for,
+		seed = 1L, split = "time-based: the last 20% of each series",
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
 		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",
@@ -394,23 +399,32 @@
 #' The rows a forecast baseline leaves out, for a statement
 #'
 #' They move the scored window when they are the last ones, as future rows without a response yet are.
-#' @param ctx the report's context.
-#' @param b its forecast baseline.
+#' @param b a forecast baseline.
 #' @return a sentence naming the columns without a usable value, or \code{NULL} when no row was left out.
 #' @noRd
-.dropped_note <- function(ctx, b) {
+.dropped_note <- function(b) {
 	k <- b$rows_dropped
 	if (k == 0L) return(NULL)
-	## As the baseline drops them: infinite responses and times count as missing, a key only when it is missing
-	columns <- c(b$response, b$time, b$key)
-	columns <- columns[vapply(columns, function(col) {
-		x <- ctx$dt[[col]]
-		if (col %in% b$key) anyNA(x) else !all(is.finite(as.numeric(x)))
-	}, TRUE)]
-	last <- length(columns)
-	if (last > 1L) columns <- c(paste(columns[-last], collapse = ", "), columns[last])
-	paste0(" ", .count(k), if (k == 1L) " row" else " rows", " without a usable ", paste(columns, collapse = " or "),
+	paste0(" ", .count(k), if (k == 1L) " row" else " rows", " without a usable ", .join_words(b$dropped_for, " or "),
 	       if (k == 1L) " was" else " were", " left out, so the span ends with the last usable row.")
+}
+
+#' What a jump makes of the forecast baseline's trend
+#'
+#' The series is flat on both sides of a jump, so a trend fitted on data that holds the jump is made by it.
+#' @param b a forecast baseline.
+#' @param shift the response's change of level, or \code{NULL}.
+#' @param y the response's name.
+#' @return a sentence, or \code{NULL} without a jump or a trend in the model.
+#' @noRd
+.jump_note <- function(b, shift, y) {
+	if (is.null(shift) || !("trend" %in% b$features)) return(NULL)
+	trained_to <- max(vapply(Filter(function(s) s$use_trend, b$series), function(s) max(s$train_time), 0))
+	if (.time_days(shift$time) <= trained_to) {
+		"The model's trend comes from the jump, so do not extend it."
+	} else {
+		paste0(y, " jumps after the training data, so do not extend the model's trend.")
+	}
 }
 
 .rule_forecast_baseline <- function(ctx) {
@@ -419,6 +433,7 @@
 	m <- b$metrics
 	y <- ctx$response
 	form <- .model_form(b$features)
+	jump <- .jump_note(b, .forecast_shift(ctx), y)
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(
@@ -427,7 +442,7 @@
 		" repeating the last value",
 		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
 		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value."),
-		.dropped_note(ctx, b)
+		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump)
 	)
 	evidence <- as.list(m)
 	## Counts stay whole; the rest is rounded
@@ -440,7 +455,10 @@
 	b <- .report_forecast_baseline(ctx)
 	## With no gain over the last value there is nothing to attribute, and shares of a weak gain are noise
 	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0) || .forecast_weak(b$metrics)) return(.no_findings())
-	t <- utils::head(b$importance, 3L)
+	t <- b$importance
+	## Beside a jump, what the trend adds is the jump's
+	if (!is.null(.forecast_shift(ctx))) t <- t[t$feature != "trend", , drop = FALSE]
+	t <- utils::head(t, 3L)
 	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
 	.per_row(t, function(i) {
 		.finding(
@@ -487,13 +505,21 @@
 	m <- b$metrics
 	if (!.forecast_weak(m)) return(.no_findings())
 	y <- ctx$response
+	shift <- .forecast_shift(ctx)
+	neither <- "Neither the season nor the trend beats repeating the last value by 10% or more: "
+	## The jump can hide a season from the baseline, which then has not tried it
+	if (length(shift$periods) && is.na(m$season)) {
+		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value by",
+		                 "10% or more: ")
+	}
 	.finding(
 		"baseline", "forecast_weak", 0.7,
-		paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ", if (is.null(.forecast_shift(ctx))) {
-			paste0(y, " behaves close to a random walk at this horizon; forecast it from its recent values or from other columns.")
+		if (is.null(shift)) {
+			paste0(neither, y, " behaves close to a random walk at this horizon; forecast it from its recent values or from ",
+			       "other columns.")
 		} else {
-			paste0("forecast ", y, " from its values since the jump, or from other columns.")
-		}),
+			paste0(neither, "forecast ", y, " from its values since the jump, or from other columns.")
+		},
 		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
 		c(y, b$time), call = .forecast_baseline_call(ctx)
 	)

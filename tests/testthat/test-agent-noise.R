@@ -632,7 +632,8 @@ test_that("a level shift is found in a jump, and hardly ever without one", {
 	}
 	jump <- list(
 		middle = function() days(4 * (1:100 > 50) + rnorm(100)), early = function() days(4 * (1:100 > 15) + rnorm(100)),
-		late = function() days(-4 * (1:1000 > 850) + rnorm(1000)), week = function() days(4 * (1:100 > 50) + week(100) + rnorm(100)),
+		late = function() days(-4 * (1:1000 > 850) + rnorm(1000)),
+		week = function() days(4 * (1:200 > 100) + week(200) + rnorm(200)),
 		months = function() months(4 * (1:120 > 40) + 3 * sin(2 * pi * (1:120) / 12) + rnorm(120))
 	)
 	for (name in names(jump)) expect_gte(fires(jump[[name]]), 18L, label = name)
