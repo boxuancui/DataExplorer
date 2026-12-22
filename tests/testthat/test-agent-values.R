@@ -213,6 +213,35 @@ test_that("a positive code is not the next step, nor close to the one other valu
 	}
 })
 
+test_that("price tiers and values close to a code are left alone, and real codes are all still named", {
+	codes <- function(x) value_findings(data.frame(x = x), "coded_missing")$evidence[1L][[1L]]$code
+	tiers <- function(values, rows) expect_null(codes(rep(values, rows)), info = toString(values))
+	## Two or more positive codes above one value
+	for (values in list(c(0, 9, 99), c(0, 99, 999), c(10, 99, 999))) {
+		tiers(values, c(10, 40, 10))
+		tiers(values, c(60, 20, 10))
+	}
+	## Less than a quarter of the code's size away, though most rows are one value and the IQR is 0
+	tiers(c(95, 96, 99), c(80, 10, 10))
+	tiers(c(97, 97.5, 99), c(80, 10, 10))
+	tiers(c(996, 997, 999), c(80, 10, 10))
+	tiers(c(74, 74.5, 99), c(80, 10, 10))
+	expect_identical(codes(rep(c(74, 74.25, 99), c(80, 10, 10))), 99L)
+	expect_null(codes(rep(c(-74, -74.5, -99), c(80, 10, 10))))
+
+	set.seed(1)
+	age <- sample(18:60, 300, TRUE)
+	expect_identical(codes(c(rep(1:5, 50), rep(99, 6), rep(999, 4))), c(99L, 999L))
+	expect_identical(codes(c(rep(1:2, 50), rep(9, 6), rep(99, 4))), c(9L, 99L))
+	expect_identical(codes(c(sample(300:500, 300, TRUE), rep(999, 3))), 999L)
+	expect_identical(codes(c(age, rep(999, 30), rep(9999, 3))), c(999L, 9999L))
+	expect_identical(codes(c(age, rep(-99, 3), rep(999, 3))), c(-99L, 999L))
+	expect_identical(codes(c(round(rlnorm(300, 10.8, 0.5)), rep(-99:-97, 3))), -99:-97)
+	expect_identical(codes(c(round(rnorm(300, 20, 3)), rep(-99, 3))), -99L)
+	expect_identical(codes(c(round(rnorm(300, 10, 8)), rep(-999, 3))), -999L)
+	expect_identical(codes(c(sample(990:1030, 300, TRUE), rep(9999, 3))), 9999L)
+})
+
 test_that("whole numbers that run on from a negative code are codes too", {
 	set.seed(1)
 	add <- function(x, codes, n = 3L) c(rep(codes, n), x)
@@ -249,6 +278,10 @@ test_that("the ends of the other values are printed in full", {
 	expect_identical(ends(1:9999), "other_min=1; other_max=9999")
 	expect_identical(ends(0.123456, 1:20, 1234.56), "other_min=0.123456; other_max=1234.56")
 	expect_identical(ends(1:20, 12345678901), "other_min=1; other_max=12345678901")
+	## Without hundreds of zeros
+	expect_identical(ends(1e-290, 1:20), "other_min=1e-290; other_max=20")
+	expect_no_warning(huge <- ends(0.0001, 1e100))
+	expect_identical(huge, "other_min=0.0001; other_max=1e+100")
 })
 
 test_that("several codes: evidence and numbers hold each code and its rows, and values = FALSE none of the codes", {

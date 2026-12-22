@@ -205,15 +205,16 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
   \item{coded_missing (missing, score 0.75)}{Numeric columns with likely codes for missing: -9, -99, -999, -9999,
   -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values and far from them: further than their
-  whole range, or than 3 times their IQR when that is larger, and not the next step of a scale of whole numbers. From
-  a single other value the distance must be at least half of the code's size (99 beside 1, not beside 95). Codes do
-  not count as other values. One finding names all of a column's codes.
+  whole range, or than 3 times their IQR when that is larger, and not the next step of a scale of whole numbers. The
+  distance must also be at least a quarter of the code's size (99 beside values up to 74, not beside 95 and 96), or
+  half of it from a single other value. Codes do not count as other values. One finding names all of a column's codes.
 
   Negative codes need no such distance when no other value is negative; the statement then gives that as the reason.
   Whole numbers that run on from one of them are then codes too, such as -98 and -97 beside -99: at most 3 in a row,
   each in at least 3 rows. -1 counts only when it is far and no other value is negative, and not when 1 is the only
   other value, as in labels; 9 only as the greatest value. A positive code does not count when at least half of the
-  other values end in 9, as prices do. A code in under 3 rows is only named beside one that is reported.
+  other values end in 9, as prices do, nor do several positive codes above a single other value, as in price tiers of
+  0, 9 and 99. A code in under 3 rows is only named beside one that is reported.
 
   Infinite values are left out. Not found: positive codes near the other values, such as 999 in credit scores or 9
   beside answers from 1 to 5, and negative ones near other negative numbers, such as -99 in temperatures or -9 beside

@@ -38,8 +38,10 @@
 		add(code, length(rest) - length(below), TRUE)
 		rest <- below
 	}
-	## Prices such as 9, 29 and 99 are no codes
-	if (mean(abs(rest) %% 10 == 9) >= th$coded_price_share) found <- list() else other <- rest
+	## Prices such as 9, 29 and 99 are no codes, nor are the steps above a single value, such as 0, 9 and 99
+	tiers <- length(found) > 1L && min(rest) == max(rest)
+	## Numbers from 1e15 have no last digit to speak of, and R warns about it
+	if (tiers || mean(pmin(abs(rest), 1e15) %% 10 == 9) >= th$coded_price_share) found <- list() else other <- rest
 	## -1 is often a good value: a negative number among others, or half of a label of -1 and 1
 	if (min(other) == -1) {
 		rest <- other[other != -1]
@@ -63,8 +65,8 @@
 
 #' Is a number far from the other values?
 #'
-#' Further than they are wide, and not the next step of a scale. One other value has no width: the gap is then compared
-#' with the number itself, so that 99 is far from 1 but not from 95.
+#' Further than they are wide, and not the next step of a scale. Close values have little width: the gap is compared with
+#' the number itself too, so that 99 is not far from 95 and 96. One other value has none, so it must be further away.
 #' @param code the number.
 #' @param other the other values.
 #' @noRd
@@ -75,7 +77,7 @@
 	gap <- if (code < from) from - code else code - to
 	if (gap == 1 && all(other == round(other))) return(FALSE)
 	if (from == to) return(gap >= th$coded_single_gap * abs(code))
-	gap > max(to - from, th$coded_iqr * stats::IQR(other))
+	gap >= th$coded_gap * abs(code) && gap > max(to - from, th$coded_iqr * stats::IQR(other))
 }
 
 #' The negative numbers of a column that may be codes for missing
@@ -173,9 +175,10 @@
 #' @return an integer, or for other numbers a string.
 #' @noRd
 .in_full <- function(x) {
-	whole <- x == round(x)
+	whole <- x == round(x) && abs(x) < 1e15
 	if (whole && abs(x) <= .Machine$integer.max) return(as.integer(x))
-	format(x, digits = if (whole) 15L else 7L, scientific = FALSE)
+	## Tiny and huge numbers would be hundreds of zeros; the 5 keeps 0.0001 as it is, whatever the session's scipen
+	format(x, digits = if (whole) 15L else 7L, scientific = if (whole) FALSE else 5L)
 }
 
 .rule_coded_missing <- function(ctx) {

@@ -18,7 +18,8 @@
 #'   \item{coded_rows, coded_iqr: least rows with the code, and how many IQRs of the other values it is away from them,
 #'   when that is more than their range; the negative numbers of \code{coded_missing} need no gap when no other
 #'   value is negative.}
-#'   \item{coded_single_gap: how far a code is from the one other value of a column at least, over the code's size.}
+#'   \item{coded_gap, coded_single_gap: how far a code is at least from the other values, over the code's size; the second
+#'   when there is only one other value.}
 #'   \item{coded_run: most whole numbers in a row, from a negative number of \code{coded_missing} up, that are codes too
 #'   when no other value is negative.}
 #'   \item{coded_price_share: share of the other values ending in 9 at which a positive code is taken for a price.}
@@ -101,6 +102,7 @@
 	coded_rows = 3L,
 	coded_iqr = 3,
 	coded_price_share = 0.5,
+	coded_gap = 0.25,
 	coded_single_gap = 0.5,
 	coded_run = 3L,
 	missing_text = c("", "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--", ".", "none"),
