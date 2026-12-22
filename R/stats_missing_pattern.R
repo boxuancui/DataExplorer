@@ -8,10 +8,12 @@
 #' (all-missing columns excluded) and \code{jaccard} (rows missing in both over rows missing in either) of at
 #' least 0.5, sorted descending; and, when \code{target} is given, \code{by_target}: for each other column with
 #' at least 1\% missing (of all rows) and both missing and present values among the rows where the target is
-#' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present} and
-#' \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
+#' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present},
+#' \code{difference} and \code{p_adjusted}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
 #' is their absolute difference over the target's standard deviation; for a discrete target they are the share of
 #' its most common level, and \code{difference} is the total variation distance between the two class distributions.
+#' \code{p_adjusted} tests whether the rows differ at all, by the target's ranks or its classes (see
+#' \code{.p_two_groups} and \code{.p_two_mixes}), adjusted over the columns in the table.
 #' @noRd
 #' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
@@ -48,7 +50,7 @@
 .missing_by_target <- function(dt, meta, target, share) {
 	out <- data.table(
 		feature = character(), pct_missing = numeric(), target_when_missing = numeric(),
-		target_when_present = numeric(), difference = numeric()
+		target_when_present = numeric(), difference = numeric(), p_adjusted = numeric()
 	)
 	row <- match(target, meta$name)
 	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
@@ -60,6 +62,7 @@
 		top <- which.max(counts)
 	} else {
 		spread <- stats::sd(y)
+		ranks <- rank(y)
 	}
 	features <- meta$name[meta$name != target & share >= 0.01]
 	rows <- lapply(features, function(f) {
@@ -68,17 +71,23 @@
 		n_present <- length(miss) - n_miss
 		if (n_miss == 0L || n_present == 0L) return(NULL)
 		if (tg$discrete) {
-			pm <- tabulate(y[miss], tg$levels) / n_miss
-			pp <- tabulate(y[!miss], tg$levels) / n_present
+			counts_miss <- tabulate(y[miss], tg$levels)
+			pm <- counts_miss / n_miss
+			pp <- (counts - counts_miss) / n_present
 			list(feature = f, pct_missing = share[match(f, meta$name)], target_when_missing = pm[top],
-				target_when_present = pp[top], difference = 0.5 * sum(abs(pm - pp)))
+				target_when_present = pp[top], difference = 0.5 * sum(abs(pm - pp)),
+				p_adjusted = .p_two_mixes(counts_miss, counts - counts_miss))
 		} else {
 			mm <- mean(y[miss])
 			mp <- mean(y[!miss])
 			list(feature = f, pct_missing = share[match(f, meta$name)], target_when_missing = mm,
-				target_when_present = mp, difference = if (is.finite(spread) && spread > 0) abs(mm - mp) / spread else NA_real_)
+				target_when_present = mp, difference = if (is.finite(spread) && spread > 0) abs(mm - mp) / spread else NA_real_,
+				p_adjusted = .p_two_groups(ranks, miss))
 		}
 	})
 	rows <- rows[!vapply(rows, is.null, TRUE)]
-	if (length(rows)) rbindlist(rows) else out
+	if (!length(rows)) return(out)
+	out <- rbindlist(rows)
+	set(out, j = "p_adjusted", value = .adjust_p(out$p_adjusted))
+	out
 }

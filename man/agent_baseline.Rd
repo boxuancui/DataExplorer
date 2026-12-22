@@ -37,6 +37,10 @@ an object of class \code{de_agent_baseline}, a list with
   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
   \code{accuracy_majority}. All have \code{n_train} and \code{n_test}.}
+  \item{p_value: how often a model that predicts nothing would score as well on the test rows: the one-sided t test of
+  the correlation between predictions and response for a regression, the Wilcoxon test behind the AUC for a binary
+  response, and the binomial test of the accuracy against the more frequent class's for "multiclass". \code{NULL} for a
+  forecast.}
   \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
   are shares and sum to 1.}
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
@@ -93,11 +97,12 @@ Rows with the same time in a series are averaged. Rows with a missing response, 
 (\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the held-out points are
 forecast from the training points alone. A series needs at least 10 held-out points and 2 full seasons of training
 data (20 training points without a season), or it is skipped and listed in the recipe; with no series left it is an
-error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the training rows: hour
-of day (steps under a day), weekday or month. Yardsticks: \code{last_value} (the last training value),
+error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the training rows (large
+enough, and beyond chance): hour of day (steps under a day), weekday or month. Yardsticks: \code{last_value} (the last training value),
 \code{seasonal_repeat} (the last season's value at the same hour, weekday or month; none without a season) and the
-linear model, whose terms are a factor for each detected season with 2 levels in training and, when validation
-prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model
+linear model, whose terms are a factor for each detected season with 2 levels in training and, when the trend is
+beyond chance in the training part (the Spearman correlation with time once the seasons are taken out, adjusted
+with the tests of the seasons and of the other series) and validation prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model
 with and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the
 rest is too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is dropped and the model refitted
 (negative rises counting as 0), as shares of the chosen model's terms. The result has \code{type = "forecast"}; \code{metrics} holds

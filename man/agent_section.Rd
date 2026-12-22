@@ -40,20 +40,25 @@ numbers are:
   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share} and \code{high_cardinality}.}
-  \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2} and \code{r}
-  (pairwise complete rows).}
+  \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
+  (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
   are named by source column and level index.}
   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
-  (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson), \code{n} and \code{sign} (for
-  pearson), by \code{value}.}
+  (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
+  number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
+  the p-value adjusted over all the features: above 0.05, the association could be chance (see "Rules" in
+  \link{agent_report}).}
   \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
   \code{reason}, the terms that applied, by \code{score}.}
   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
-  \code{leakage} (suspected) and \code{missing_difference} (as missing_by_target measures it, or \code{NA}).}
+  \code{p_adjusted} (as for response), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
+  measures it, or \code{NA}) and \code{missing_p_adjusted}, its p-value adjusted over the columns with missing
+  values.}
   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
-  rows of part "metric" are its metrics (\code{name} and \code{value}), those of "importance" each feature's share
+  rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
+  \link{agent_baseline}), those of "importance" each feature's share
   of the importance, by share, and those of "recipe" what was done to each column (\code{detail}).}
   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
@@ -62,7 +67,8 @@ numbers are:
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
   \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
   \code{trend_rho}, \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's
-  variance between months and weekdays, and within a day between hours, when there is enough data), and
+  variance between months and weekdays, and within a day between hours, when there is enough data), each with its
+  p-value adjusted over them all (\code{trend_p}, \code{month_p}, \code{weekday_p} and \code{hour_p}), and
   \code{series_key}: when the time column repeats, the column(s) telling its rows apart, joined by commas, or "" when
   none does.}
 }

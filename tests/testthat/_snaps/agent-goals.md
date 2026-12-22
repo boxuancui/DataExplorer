@@ -17,7 +17,7 @@
       
       Findings (11 of 11, most important first):
       1. [cluster] The best k-means split is k = 2 with mean silhouette 0.582: strong cluster structure.
-         Evidence: k=2; silhouette=0.582; silhouette_by_k=0.582, 0.46, 0.384, 0.346, 0.344
+         Evidence: k=2; silhouette=0.582; silhouette_by_k=0.582, 0.46, 0.384, 0.346, 0.344; chance_silhouette=0.406
          Call: stats::kmeans(scale(na.omit(as.data.frame(iris)[c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")])), centers = 2, nstart = 5)
       2. [cluster] Sepal.Length, Petal.Length, Petal.Width form a group of correlated columns (each linked to another by |r| of 0.8 or more); they count several times in the distances, so keep one or combine them.
          Evidence: columns=3; links=3; weakest_r=0.818
@@ -85,13 +85,13 @@
          Evidence: importance=0.281
          Call: DataExplorer::agent_baseline(airquality, "Ozone")
       5. [predict] Temp helps predict Ozone (correlation 0.698).
-         Evidence: measure=pearson; value=0.698; n=116; sign=1
+         Evidence: measure=pearson; value=0.698; n=116; sign=1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Temp", "Ozone")], by = "Ozone")
       6. [predict] Wind helps predict Ozone (correlation -0.602).
-         Evidence: measure=pearson; value=0.602; n=116; sign=-1
+         Evidence: measure=pearson; value=0.602; n=116; sign=-1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Wind", "Ozone")], by = "Ozone")
       7. [predict] Solar.R helps predict Ozone (correlation 0.348).
-         Evidence: measure=pearson; value=0.348; n=111; sign=1
+         Evidence: measure=pearson; value=0.348; n=111; sign=1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Solar.R", "Ozone")], by = "Ozone")
       8. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
          Evidence: rows=153; columns=6; complete_rows=111; missing_values=44

@@ -418,7 +418,7 @@ test_that("strong_correlation fires at r near 0.8 and scores |r| x 0.7", {
 	## r is a statistic: kept with values = FALSE
 	expect_identical(nrow(rule_findings(d, "strong_correlation", values = FALSE)), 1L)
 	expect_identical(nrow(agent_section(d, "correlation")), 3L)
-	expect_named(agent_section(d, "correlation"), c("feature_1", "feature_2", "r"))
+	expect_named(agent_section(d, "correlation"), c("feature_1", "feature_2", "r", "p_adjusted"))
 })
 
 test_that("pca_compact states the components kept, computed from prcomp on the dummified data", {
@@ -488,7 +488,8 @@ test_that("response_strongest ranks features by association with a call of the r
 	expect_identical(nrow(f), 4L)
 	expect_equal(f$score[1], f$evidence[[1]]$value * 0.8)
 	expect_identical(nrow(agent_section(iris, "response", response = "Species", goal = "explore")), 4L)
-	expect_named(agent_section(iris, "response", response = "Species", goal = "explore"), c("feature", "measure", "value", "n", "sign"))
+	expect_named(agent_section(iris, "response", response = "Species", goal = "explore"),
+	             c("feature", "measure", "value", "n", "sign", "p_adjusted"))
 	## No response: no response section at all
 	expect_identical(nrow(rule_findings(iris, "response_strongest")), 0L)
 })

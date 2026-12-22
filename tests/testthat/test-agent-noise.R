@@ -1,0 +1,357 @@
+## Random noise must not come out as findings: rules claiming a relationship need an effect and a test beyond chance
+
+## Rules that claim a relationship. uncertain_predictors says it could be chance, so it is not one of them.
+relationship_rules <- c(
+	"response_strongest", "top_predictors", "leakage", "missing_by_target", "strong_correlation", "near_duplicate",
+	"correlated_groups", "response_time_trend", "trend", "seasonality", "baseline_importance", "baseline_dominant",
+	"forecast_drivers"
+)
+
+noise_numbers <- function(n, p) as.data.frame(matrix(stats::rnorm(n * p), n))
+noise_levels <- function(n, p, levels) {
+	as.data.frame(replicate(p, sample(paste0("L", seq_len(levels)), n, TRUE)), stringsAsFactors = FALSE)
+}
+with_y <- function(d, y) {
+	d$y <- y
+	d
+}
+with_missing <- function(d, share) {
+	for (j in seq_along(d)) d[sample(nrow(d), round(share * nrow(d))), j] <- NA
+	d
+}
+
+## The rules of a report on each of `reps` data sets
+rules_of <- function(make, ..., reps = 20L) {
+	lapply(seq_len(reps), function(i) {
+		set.seed(i)
+		agent_report(make(), ..., max_findings = 500L)$findings$rule
+	})
+}
+count_any <- function(rules, which) sum(vapply(rules, function(r) any(which %in% r), TRUE))
+
+test_that("pure noise gives no predictors, and the report says so", {
+	skip_on_cran()
+	settings <- list(
+		numeric = function() with_y(noise_numbers(100, 20), rnorm(100)),
+		levels_20 = function() with_y(noise_levels(500, 10, 20), rnorm(500)),
+		levels_40 = function() with_y(noise_levels(1000, 10, 40), rnorm(1000)),
+		classes = function() with_y(noise_levels(200, 10, 8), sample(c("a", "b", "c"), 200, TRUE)),
+		skewed = function() {
+			with_y(as.data.frame(matrix(rlnorm(200 * 20), 200)), sample(letters[1:5], 200, TRUE, c(0.6, 0.3, 0.06, 0.03, 0.01)))
+		},
+		binary = function() with_y(noise_numbers(100, 20), sample(c("a", "b"), 100, TRUE))
+	)
+	for (name in names(settings)) {
+		rules <- rules_of(settings[[name]], response = "y", goal = "predict")
+		claims <- vapply(rules, function(r) any(relationship_rules %in% r), TRUE)
+		expect_lte(sum(claims), 3L, label = paste(name, "reports with a relationship finding"))
+		expect_true(all(vapply(rules[!claims], function(r) "no_predictors" %in% r, TRUE)), label = name)
+	}
+})
+
+test_that("pure noise gives no findings about missing values, correlations, trends, seasons or clusters", {
+	skip_on_cran()
+	predict <- list(response = "y", goal = "predict")
+	forecast <- list(response = "y", goal = "forecast")
+	settings <- list(
+		missing = list(function() with_y(with_missing(noise_numbers(200, 10), 0.1), rnorm(200)), predict),
+		few_missing = list(function() with_y(with_missing(noise_numbers(200, 10), 0.02), ifelse(runif(200) < 0.6, 0, rexp(200))), predict),
+		missing_rare_class = list(function() {
+			with_y(with_missing(noise_numbers(200, 10), 0.02), sample(letters[1:5], 200, TRUE, c(0.6, 0.3, 0.06, 0.03, 0.01)))
+		}, predict),
+		few_rows = list(function() noise_numbers(12, 20), list(goal = "cluster")),
+		date_response = list(function() with_y(noise_numbers(20, 10), as.Date("2024-01-01") + sample(400, 20)),
+		                     list(response = "y", goal = "explore")),
+		monthly = list(function() data.frame(when = seq(as.Date("2015-01-01"), by = "month", length.out = 60), y = rnorm(60)), forecast),
+		daily = list(function() data.frame(when = as.Date("2024-01-01") + 0:59, y = rnorm(60)), forecast),
+		hourly = list(function() data.frame(when = as.POSIXct("2024-01-01", tz = "UTC") + 3600 * (0:335), y = rnorm(336)), forecast)
+	)
+	for (name in names(settings)) {
+		rules <- do.call(rules_of, c(list(settings[[name]][[1L]]), settings[[name]][[2L]]))
+		expect_lte(count_any(rules, relationship_rules), 3L, label = paste(name, "reports with a relationship finding"))
+	}
+	structure <- vapply(seq_len(20L), function(i) {
+		set.seed(i)
+		f <- agent_report(noise_numbers(200, 2), goal = "cluster")$findings
+		!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"])
+	}, TRUE)
+	expect_lte(sum(structure), 3L)
+})
+
+test_that("planted signal is found among noise", {
+	skip_on_cran()
+	found <- function(make) {
+		sum(vapply(seq_len(20L), function(i) {
+			set.seed(200 + i)
+			f <- agent_report(make(), response = "y", goal = "predict", max_findings = 500L)$findings
+			any(f$rule == "top_predictors" & vapply(f$columns, function(cols) cols[1L] == "signal", TRUE))
+		}, TRUE))
+	}
+	expect_gte(found(function() {
+		signal <- as.numeric(scale(rnorm(100)))
+		noise <- as.numeric(scale(stats::resid(stats::lm(rnorm(100) ~ signal))))
+		cbind(noise_numbers(100, 20), signal = signal, y = 0.5 * signal + sqrt(0.75) * noise)
+	}), 18L)
+	expect_gte(found(function() {
+		signal <- sample(letters[1:5], 300, TRUE)
+		level <- as.numeric(scale(1:5)) * sqrt(5 / 4)
+		cbind(noise_numbers(300, 20), signal = signal,
+		      y = sqrt(0.25) * level[match(signal, letters)] + sqrt(0.75) * rnorm(300), stringsAsFactors = FALSE)
+	}), 18L)
+})
+
+## Measures
+
+test_that(".eta is the square root of epsilon squared", {
+	## Groups 1, 2, 3 | 3, 4, 5: between 6, within 4, total 10, so eta squared is 0.6 and epsilon squared 0.5
+	x <- c(1, 2, 3, 3, 4, 5)
+	g <- c(1L, 1L, 1L, 2L, 2L, 2L)
+	expect_equal(.eta(x, g), sqrt(0.5))
+	expect_equal(.eta(x, g), sqrt(summary(stats::lm(x ~ factor(g)))$adj.r.squared))
+	expect_identical(.eta(rep(1:4, 3), rep(1:3, each = 4)), 0)
+	expect_equal(.eta(rep(c(1, 5, 9), 4), rep(1:3, 4)), 1)
+	expect_identical(.eta(rep(2, 6), g), NA_real_)
+	expect_identical(.eta(x, 1:6), NA_real_)
+	set.seed(1)
+	expect_lt(mean(replicate(50, .eta(rnorm(1000), sample.int(40L, 1000, TRUE)))), 0.07)
+})
+
+test_that(".cramers_v is corrected for bias as Bergsma does", {
+	## A 2 x 2 table of 40, 20, 10, 30: chi-squared 16.67 of 100 rows
+	a <- rep(c(1L, 1L, 2L, 2L), c(40, 20, 10, 30))
+	b <- rep(c(1L, 2L, 1L, 2L), c(40, 20, 10, 30))
+	expect_equal(.cramers_v(a, b, 2L, 2L), sqrt((1 / 6 - 1 / 99) / (1 - 1 / 99)))
+	expect_equal(.cramers_v(a, a, 2L, 2L), 1)
+	k <- rep(1:5, 20)
+	expect_equal(.cramers_v(k, k, 5L, 5L), 1)
+	expect_identical(.cramers_v(1:10, 1:10, 10L, 10L), NA_real_)
+	expect_identical(.cramers_v(rep(1L, 10), rep(1:2, 5), 1L, 2L), NA_real_)
+	set.seed(1)
+	v <- replicate(50, .cramers_v(sample.int(20L, 500, TRUE), sample.int(20L, 500, TRUE), 20L, 20L))
+	expect_lt(mean(v), 0.05)
+})
+
+test_that("p-values are those of the tests in stats", {
+	set.seed(2)
+	n <- 80
+	d <- data.table::data.table(y = rnorm(n), g = sample(letters[1:4], n, TRUE), h = sample(c("u", "v", "w"), n, TRUE))
+	d[, x := 0.3 * y + rnorm(n)]
+	d$x[1:7] <- NA
+	a <- .stats_association(d, .col_meta(d), "y")$tables$association
+	p <- c(x = stats::cor.test(d$x, d$y)$p.value, g = stats::oneway.test(y ~ g, d, var.equal = TRUE)$p.value,
+	       h = stats::oneway.test(y ~ h, d, var.equal = TRUE)$p.value)
+	expect_equal(a$p_adjusted, unname(stats::p.adjust(p, "BH")[a$feature]))
+	d <- d[, c("g", "h")]
+	a <- .stats_association(d, .col_meta(d), "g")$tables$association
+	expect_equal(a$p_adjusted, suppressWarnings(stats::chisq.test(d$g, d$h, correct = FALSE))$p.value)
+	## Spearman, as cor.test approximates it
+	x <- rnorm(30)
+	y <- x + rnorm(30)
+	expect_equal(.p_correlation(stats::cor(x, y, method = "spearman"), 30),
+	             stats::cor.test(x, y, method = "spearman", exact = FALSE)$p.value)
+})
+
+test_that("a few extreme values do not make an association", {
+	set.seed(9)
+	d <- data.table::data.table(y = rnorm(100), x = rnorm(100), z = rnorm(100))
+	d$y[1] <- d$x[1] <- 60
+	a <- .stats_association(d, .col_meta(d), "y")$tables$association
+	expect_gt(a$value[1L], 0.9)
+	expect_equal(a$p_adjusted[1L], stats::cor.test(d$x, d$y, method = "spearman", exact = FALSE)$p.value)
+	d[, g := rep(c("a", "b"), c(2, 98))]
+	a <- .stats_association(d, .col_meta(d), "y")$tables$association
+	expect_gt(a$p_adjusted[a$feature == "g"], 0.05)
+})
+
+test_that("a group of a few equal values is not taken for a difference", {
+	## The 3 rows with x missing are all zeros, as are 60% of the others: Welch's test gives p < 0.001
+	y <- c(0, 0, 0, rep(0, 58), seq(0.5, 3, length.out = 39))
+	d <- data.table::data.table(x = c(NA, NA, NA, seq_len(97)), y = y)
+	expect_lt(stats::t.test(y ~ is.na(x), d)$p.value, 0.001)
+	b <- .stats_missing_pattern(d, .col_meta(d), "y")$tables$by_target
+	expect_gt(b$difference, 0.2)
+	expect_equal(b$p_adjusted, stats::cor.test(rank(y), as.numeric(is.na(d$x)))$p.value)
+	expect_gt(b$p_adjusted, 0.05)
+})
+
+test_that("a slow drift is not a season, and a season on top of one is", {
+	skip_on_cran()
+	seasonal <- function(season) {
+		sum(vapply(seq_len(20L), function(i) {
+			set.seed(i)
+			d <- data.frame(day = as.Date("2015-01-01") + 0:1094)
+			d$y <- cumsum(rnorm(1095, sd = 0.1)) + season(as.POSIXlt(d$day)$mon)
+			"seasonality" %in% agent_report(d, response = "y", goal = "forecast")$findings$rule
+		}, TRUE))
+	}
+	expect_lte(seasonal(function(month) 0), 3L)
+	expect_gte(seasonal(function(month) 4 * sin(2 * pi * month / 12)), 18L)
+})
+
+test_that("correlation pairs have p-values from their own rows, adjusted over all pairs", {
+	d <- airquality[1:4]
+	n <- agent_section(d, "correlation")
+	p <- mapply(function(a, b) stats::cor.test(d[[a]], d[[b]])$p.value, n$feature_1, n$feature_2)
+	expect_equal(n$p_adjusted, unname(stats::p.adjust(p, "BH")))
+})
+
+test_that("p-values of degenerate data are missing or 0, never NaN", {
+	expect_identical(.p_correlation(c(1, -1, NA, 1), c(5, 5, 5, 2)), c(0, 0, NA, NA))
+	expect_identical(.p_ratio(1, 10, 3), 0)
+	expect_identical(.p_ratio(0.5, 3, 3), NA_real_)
+	expect_identical(.p_ratio(0.5, 10, 1), NA_real_)
+	expect_identical(.adjust_p(c(NA_real_, NA_real_)), c(NA_real_, NA_real_))
+	expect_identical(.beyond_chance(c(0, 0.05, 0.051, NA)), c(TRUE, TRUE, FALSE, FALSE))
+})
+
+test_that("edge cases neither fail nor print NaN", {
+	set.seed(3)
+	sets <- list(
+		few_rows = data.frame(y = c(1, 2, 4), x = c(2, 1, 5), g = c("a", "b", "c")),
+		level_per_row = data.frame(y = rnorm(15), g = letters[1:15]),
+		classes = data.frame(y = letters[1:12], x = rnorm(12), g = rep(c("a", "b"), 6)),
+		constant = data.frame(y = rnorm(60), k = 1, x = rnorm(60)),
+		few_pairs = data.frame(y = c(rnorm(10), rep(NA, 10)), x = c(rep(NA, 8), rnorm(12)), z = rnorm(20)),
+		perfect = data.frame(y = 1:60, x = 2 * (1:60), g = rep(c("a", "b"), each = 30))
+	)
+	for (name in names(sets)) {
+		for (goal in c("explore", "predict", "cluster")) {
+			r <- suppressWarnings(agent_report(sets[[name]], response = "y", goal = goal, max_findings = 100L))
+			expect_false(any(grepl("NaN", format(r))), label = paste(name, goal))
+		}
+	}
+	f <- agent_report(sets$perfect, response = "y")$findings
+	expect_identical(f$columns[f$rule == "leakage"][[1L]], c("x", "y"))
+	## The 2 rows with both always correlate perfectly
+	expect_false(any(relationship_rules %in% agent_report(sets$few_pairs, response = "y")$findings$rule))
+})
+
+## The new rules
+
+test_that("no_predictors says how many columns were compared and what the closest was", {
+	finding <- function(d, wanted) {
+		f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+		f[which(f$rule == wanted)]
+	}
+	set.seed(4)
+	y <- rep(c(-1, 1), 100)
+	noise <- function() rep(rnorm(100), each = 2)
+	f <- finding(data.frame(a = noise(), b = noise(), y = y + noise() / 10), "no_predictors")
+	expect_identical(f$statement, paste0("None of the 2 columns compared with y is related to it beyond what chance ",
+	                                     "would give; each was tested on its own."))
+	expect_identical(f$section, "predict")
+	expect_equal(f$score, 0.7 * 1.5)
+	expect_identical(f$evidence[[1L]]$compared, 2L)
+	expect_identical(finding(data.frame(a = noise(), y = y), "no_predictors")$statement,
+	                 "The 1 column compared with y is not related to it beyond what chance would give.")
+	## Related but weakly: r = -0.1 over 5,000 rows
+	x <- as.numeric(scale(rnorm(5000)))
+	e <- as.numeric(scale(stats::resid(stats::lm(rnorm(5000) ~ x))))
+	d <- data.frame(x = x, z = stats::resid(stats::lm(rnorm(5000) ~ x + e)), y = -0.1 * x + sqrt(0.99) * e)
+	expect_identical(finding(d, "no_predictors")$statement,
+	                 "Of the 2 columns compared with y, 1 is related to it beyond chance, but weakly (x, correlation -0.1).")
+	d$w <- d$x + stats::resid(stats::lm(rnorm(5000) ~ x + e))
+	expect_identical(finding(d, "no_predictors")$statement, paste0(
+		"Of the 3 columns compared with y, 2 are related to it beyond chance, but all weakly (the strongest is x, ",
+		"correlation -0.1)."
+	))
+	expect_identical(finding(d[c("x", "y")], "no_predictors")$statement,
+	                 "The 1 column compared with y is related to it beyond chance, but weakly (correlation -0.1).")
+	## Not with a predictor or a leak, nor for a response that cannot be used
+	expect_identical(nrow(finding(transform(iris, y = Petal.Length), "no_predictors")), 0L)
+	expect_identical(nrow(finding(transform(iris, y = 1), "no_predictors")), 0L)
+})
+
+test_that("uncertain_predictors names the columns that could be chance", {
+	uncertain <- function(d) {
+		f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+		f[which(f$rule == "uncertain_predictors")]
+	}
+	set.seed(5)
+	basis <- scale(qr.Q(qr(scale(matrix(rnorm(40 * 9), 40), scale = FALSE))))
+	y <- basis[, 1L]
+	column <- function(r, j) r * y + sqrt(1 - r^2) * basis[, j]
+	d <- data.frame(a = column(0.1, 2), b = column(-0.25, 3), y = y)
+	f <- uncertain(d)
+	expect_identical(f$statement, paste0("b looks related to y but could be chance with this many rows and columns ",
+	                                     "(correlation -0.25)."))
+	expect_equal(f$score, 0.3 * 1.5)
+	expect_identical(f$section, "predict")
+	d <- data.frame(a = column(0.21, 2), b = column(0.26, 3), c = column(-0.25, 4), d = column(0.24, 5),
+	                e = column(0.23, 6), f = column(0.22, 7), g = column(0.05, 8), y = y)
+	f <- uncertain(d)
+	expect_identical(f$statement, paste0("6 columns look related to y but could be chance with this many rows and ",
+	                                     "columns: b, c, d, e, f and 1 more."))
+	expect_identical(f$evidence[[1L]], list(columns = 6L, compared = 7L))
+	expect_identical(nrow(uncertain(iris[1:4] |> transform(y = Petal.Length))), 0L)
+})
+
+test_that("predictors' evidence says how many columns were compared", {
+	f <- agent_report(mtcars, response = "mpg", goal = "predict")$findings
+	expect_identical(f$evidence[f$rule == "top_predictors"][[1L]]$compared, 10L)
+	f <- agent_report(mtcars, response = "mpg", goal = "explore")$findings
+	expect_identical(f$evidence[f$rule == "response_strongest"][[1L]]$compared, 10L)
+})
+
+test_that("penguins: bill depth is not said to differ for the nine birds of unknown sex", {
+	skip_if(getRversion() < "4.5", "datasets::penguins needs R 4.5")
+	d <- get("penguins", envir = asNamespace("datasets"))
+	f <- agent_report(d, response = "bill_dep")$findings
+	expect_false("missing_by_target" %in% f$rule)
+	expect_true("top_predictors" %in% f$rule)
+})
+
+test_that("the response section has numbers when every predictor is categorical", {
+	set.seed(6)
+	d <- data.frame(g = sample(letters[1:3], 90, TRUE), h = sample(letters[1:3], 90, TRUE))
+	d$y <- match(d$g, letters) + rnorm(90)
+	r <- agent_report(d, response = "y", goal = "predict")
+	n <- agent_section(r, "response")
+	expect_identical(n$feature[1L], "g")
+	expect_identical(names(n), c("feature", "measure", "value", "n", "sign", "p_adjusted"))
+	expect_true(any(grepl('c("response", "predict", "baseline")', format(r), fixed = TRUE)))
+})
+
+## Baselines
+
+test_that("a baseline that could be chance claims no importances", {
+	set.seed(7)
+	d <- with_y(noise_numbers(100, 20), rnorm(100))
+	f <- agent_report(d, response = "y", max_findings = 100L)$findings
+	expect_true("baseline_weak" %in% f$rule)
+	expect_false(any(c("baseline_importance", "baseline_dominant") %in% f$rule))
+	## The score's test: a t test of the correlation of the predictions with the held-out response, and so on
+	b <- agent_baseline(iris, "Petal.Length")
+	expect_lt(b$p_value, 1e-6)
+	expect_lt(agent_baseline(iris, "Species")$p_value, 1e-6)
+	## An AUC above 0.6 on a handful of rows
+	b$metrics$r2 <- 0.3
+	b$p_value <- 0.2
+	expect_false(.baseline_weak(b))
+	local_mocked_bindings(.baseline_run = function(...) b)
+	r <- agent_report(iris, response = "Petal.Length", max_findings = 100L)
+	f <- r$findings
+	expect_identical(f$statement[f$rule == "baseline_weak"], paste0(
+		"The baseline's score could be chance: a model that predicts nothing scores as well on 30 held-out rows 20% of ",
+		"the time; get more data, or repeat it with other seeds, before relying on it."
+	))
+	expect_false(any(c("baseline_importance", "baseline_dominant") %in% f$rule))
+	n <- agent_section(r, "baseline")
+	expect_identical(n$value[n$name == "p_value"], 0.2)
+})
+
+test_that("a weak forecast names no drivers, and a trend in the model is one beyond chance", {
+	set.seed(8)
+	d <- data.frame(when = as.Date("2023-01-01") + 0:199, y = rnorm(200))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_true(is.na(b$metrics$season))
+	expect_identical(b$recipe$action[b$recipe$column == "model"],
+	                 "model: level only (trend left out: no trend beyond chance in the training part)")
+	f <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)$findings
+	expect_false("forecast_drivers" %in% f$rule)
+	local_mocked_bindings(.forecast_weak = function(m) TRUE)
+	d$y <- d$y + (0:199) / 10
+	f <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)$findings
+	expect_true("forecast_weak" %in% f$rule)
+	expect_false("forecast_drivers" %in% f$rule)
+})

@@ -366,8 +366,9 @@
 
 #' Pairs of numeric columns with their correlation
 #' @param ctx the report's context.
-#' @return a data.frame with \code{feature_1}, \code{feature_2} and \code{r}, each pair once, in column order
-#' (pairs whose correlation cannot be computed are left out), or \code{NULL} when the statistics are skipped.
+#' @return a data.frame with \code{feature_1}, \code{feature_2}, \code{r} and \code{p_adjusted} (its t test on the
+#' pair's own complete rows, adjusted over all the pairs), each pair once, in column order (pairs whose correlation
+#' cannot be computed are left out), or \code{NULL} when the statistics are skipped.
 #' @noRd
 .correlation_pairs <- function(ctx) {
 	ctx$memo("correlation_pairs", function() {
@@ -375,10 +376,31 @@
 		if (is.null(m)) return(NULL)
 		m <- as.matrix(m)
 		i <- which(upper.tri(m), arr.ind = TRUE)
-		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i], stringsAsFactors = FALSE)
+		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i],
+		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]), stringsAsFactors = FALSE)
 		p <- p[is.finite(p$r), , drop = FALSE]
+		p$p_adjusted <- .adjust_p(p$p_adjusted)
 		p[order(match(p$feature_1, colnames(m)), match(p$feature_2, colnames(m))), , drop = FALSE]
 	})
+}
+
+#' Rows where both columns of each pair are present
+#' @param dt a data.table.
+#' @param columns names of its columns.
+#' @return a matrix of counts, a row and a column for each of \code{columns}.
+#' @noRd
+.pair_rows <- function(dt, columns) {
+	out <- matrix(nrow(dt), length(columns), length(columns))
+	missing <- lapply(columns, function(col) which(.is_na(dt[[col]])))
+	some <- which(lengths(missing) > 0L)
+	if (!length(some)) return(out)
+	## Only the columns with missing values are multiplied, so complete data costs nothing
+	na <- matrix(0, nrow(dt), length(some))
+	for (j in seq_along(some)) na[missing[[some[j]]], j] <- 1
+	n_missing <- as.numeric(lengths(missing))
+	out <- out - outer(n_missing, n_missing, `+`)
+	out[some, some] <- out[some, some] + crossprod(na)
+	out
 }
 
 #' Findings of a correlation rule
@@ -391,7 +413,7 @@
 .correlation_rule <- function(ctx, rule, keep, score, describe) {
 	p <- .correlation_pairs(ctx)
 	if (is.null(p)) return(.no_findings())
-	p <- p[keep(abs(p$r)), , drop = FALSE]
+	p <- p[keep(abs(p$r)) & .beyond_chance(p$p_adjusted), , drop = FALSE]
 	.per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])
 		.finding(
@@ -560,21 +582,41 @@
 	.agent_table(ctx, "association", "association")
 }
 
+#' An association in words
+#' @param t rows of the association table.
+#' @return the measure and its signed value, one string per row, e.g. "correlation -0.41".
+#' @noRd
+.association_words <- function(t) {
+	r <- ifelse(t$measure == "pearson", t$sign * t$value, t$value)
+	paste(.agent_measure_words[t$measure], vapply(r, .num, ""))
+}
+
+#' Evidence of an association
+#' @param t rows of the association table.
+#' @param i the row.
+#' @param compared the number of columns compared with the response, or \code{NULL} to leave it out.
+#' @noRd
+.association_evidence <- function(t, i, compared = NULL) {
+	evidence <- list(measure = t$measure[i], value = t$value[i], n = t$n[i])
+	if (t$measure[i] == "pearson") evidence$sign <- t$sign[i]
+	evidence$compared <- compared
+	evidence
+}
+
 .rule_response_strongest <- function(ctx) {
 	t <- .response_table(ctx)
 	if (is.null(t)) return(.no_findings())
 	th <- .agent_thresholds
-	t <- t[t$value >= th$response_strongest]
+	compared <- nrow(t)
+	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]
 	t <- t[seq_len(min(nrow(t), th$response_top))]
+	words <- .association_words(t)
 	.per_row(t, function(i) {
 		f <- t$feature[i]
-		r <- t$value[i] * if (t$measure[i] == "pearson") t$sign[i] else 1
-		evidence <- list(measure = t$measure[i], value = t$value[i], n = t$n[i])
-		if (t$measure[i] == "pearson") evidence$sign <- t$sign[i]
 		.finding(
 			"response", "response_strongest", t$value[i] * 0.8,
-			paste0(f, " goes with ", ctx$response, " (", .agent_measure_words[[t$measure[i]]], " ", .num(r), ")."),
-			evidence, c(f, ctx$response),
+			paste0(f, " goes with ", ctx$response, " (", words[i], ")."),
+			.association_evidence(t, i, compared), c(f, ctx$response),
 			call = .response_call(ctx, f)
 		)
 	})
@@ -597,7 +639,8 @@
 	})
 	t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
 	                n = vapply(rows, `[[`, 0L, "n"), stringsAsFactors = FALSE)
-	t <- t[!is.na(t$rho) & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+	beyond <- .beyond_chance(.adjust_p(.p_correlation(t$rho, t$n)))
+	t <- t[beyond & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
 	.per_row(t, function(i) {
 		f <- t$feature[i]
 		.finding(

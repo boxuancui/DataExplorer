@@ -29,8 +29,9 @@ test_that(".stats_association treats binary numbers as discrete and gives Cramer
 	expect_equal(a$value[a$feature == "f"], 0)
 	tab <- table(rep(c("a", "b"), c(60, 40)), rep(c("c", "d", "c", "d"), c(40, 20, 10, 30)))
 	dt2 <- data.table::data.table(g = rep(c("a", "b"), c(60, 40)), h = rep(c("c", "d", "c", "d"), c(40, 20, 10, 30)))
-	expect_equal(.stats_association(dt2, .col_meta(dt2), "g")$tables$association$value,
-	             sqrt(unname(suppressWarnings(stats::chisq.test(tab, correct = FALSE)$statistic)) / 100))
+	## Corrected for bias (Bergsma): a 2 x 2 table's chi-squared / n, less 1 / (n - 1)
+	phi2 <- unname(suppressWarnings(stats::chisq.test(tab, correct = FALSE)$statistic)) / 100
+	expect_equal(.stats_association(dt2, .col_meta(dt2), "g")$tables$association$value, sqrt((phi2 - 1 / 99) / (1 - 1 / 99)))
 })
 
 test_that(".stats_association applies maxcat to features, not the target, and checks the target", {
@@ -66,8 +67,8 @@ test_that(".stats_missing_pattern returns empty tables and handles a discrete ta
 test_that(".eta pairs group sums with counts when codes first appear out of order", {
 	x <- c(1, 2, 3, 11, 12, 13)
 	g <- c(2L, 2L, 2L, 1L, 1L, 3L)
-	expect_equal(.eta(x, g), sqrt(summary(stats::lm(x ~ factor(g)))$r.squared))
+	expect_equal(.eta(x, g), sqrt(summary(stats::lm(x ~ factor(g)))$adj.r.squared))
 	dt <- data.table::data.table(t = c(NA, 1, 2, 3, 11, 12, 13), f = c("z", "b", "b", "b", "a", "a", "c"))
 	a <- .stats_association(dt, .col_meta(dt), "t")$tables$association
-	expect_equal(a$value, sqrt(summary(stats::lm(t ~ f, dt))$r.squared))
+	expect_equal(a$value, sqrt(summary(stats::lm(t ~ f, dt))$adj.r.squared))
 })
