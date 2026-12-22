@@ -629,7 +629,7 @@
 	gone <- logical(nrow(findings))
 	for (repeats in .agent_repeats) {
 		for (i in which(findings$rule == repeats$covering)) {
-			named <- if (repeats$same == "among") utils::head(columns[[i]], .agent_thresholds$per_rule) else columns[[i]]
+			named <- if (repeats$same == "among") utils::head(columns[[i]], .agent_thresholds$names_shown) else columns[[i]]
 			for (j in which(findings$rule %in% repeats$covered & !gone)) {
 				same <- switch(repeats$same, columns = setequal(columns[[j]], named), among = all(columns[[j]] %in% named), nothing = TRUE)
 				if (!same) next

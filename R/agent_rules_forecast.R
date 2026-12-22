@@ -261,10 +261,10 @@
 
 #' Seasonality of the response
 #'
-#' The share of the response's variance between months of the year (with at least 24 months of data), between
-#' days of the week (with at least 4 weeks of data, and steps under a week) and, for a date-time time column with
-#' steps under a day and at least 14 days of data, the share of its variance within a day (around each calendar
-#' day's mean, in the column's time zone) between hours of the day.
+#' The share of the response's variance between months of the year (with at least \code{seasonality_months} of data, see
+#' \code{.agent_thresholds}), between days of the week (with at least \code{seasonality_weeks} of data, and steps under a
+#' week) and, for a date-time time column with steps under a day and at least \code{seasonality_days} of data, the share
+#' of its variance within a day (around each calendar day's mean, in the column's time zone) between hours of the day.
 #' @param ctx the report's context.
 #' @return a data.frame with \code{period} ("month", "weekday" or "hour"), \code{share} (corrected for the number of
 #' months, weekdays or hours, see \code{.eta}), \code{units} (months, weeks or days spanned) and \code{p} (the p-value

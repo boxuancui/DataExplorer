@@ -37,10 +37,11 @@
 
 #' Are the rows and the columns of a table related?
 #'
-#' The chi-squared test. When a count of under 5 is expected in a cell its p-value can be far too small, so the
-#' statistic is compared with those of tables with the same margins: first with a gamma distribution of their exact mean
-#' and variance, and when that gives at most 0.2, with tables drawn at random (see \code{.p_drawn}). A table of over
-#' 5,000 cells is not drawn: there the gamma distribution has to do.
+#' The chi-squared test. When a count under \code{chance_expected} (\code{.agent_thresholds}) is expected in a cell its
+#' p-value can be far too small, so the statistic is compared with those of tables with the same margins: first with a
+#' gamma distribution of their exact mean and variance, and when that gives at most \code{chance_p}, with tables drawn at
+#' random (see \code{.p_drawn}). A table of so many cells that \code{chance_first} draws would handle over
+#' \code{chance_numbers} is not drawn: there the gamma distribution has to do.
 #' @param tab a matrix of counts.
 #' @return the p-value, or \code{NA} with a single row or column.
 #' @noRd
@@ -85,14 +86,15 @@
 
 #' P-value by drawing at random
 #'
-#' Up to 9,999 draws with a fixed seed, stopping after 999 when at least 20 of them reach the statistic. The number of
-#' draws alone would keep the p-value from going under 0.0001, and then no column could pass the adjustment among
-#' hundreds, so an exact bound that is smaller is given instead.
+#' Up to \code{chance_draws} (\code{.agent_thresholds}) with a fixed seed, stopping after \code{chance_first} when at
+#' least \code{chance_reached} of them reach the statistic. The number of draws alone would keep the p-value from going
+#' under 1 / (\code{chance_draws} + 1), and then no column could pass the adjustment among hundreds, so an exact bound
+#' that is smaller is given instead.
 #' @param draw a function of a number of draws giving their statistics.
 #' @param observed the data's statistic.
-#' @param cost the numbers handled in a draw; at most 5 million are over all draws.
+#' @param cost the numbers handled in a draw; at most \code{chance_numbers} are over all draws.
 #' @param bound a p-value that is never too small.
-#' @param otherwise the p-value when a draw costs too much for 999 of them.
+#' @param otherwise the p-value when a draw costs too much for \code{chance_first} of them.
 #' @noRd
 .p_drawn <- function(draw, observed, cost, bound, otherwise) {
 	th <- .agent_thresholds
@@ -126,8 +128,8 @@
 #' Are two columns related, by their ranks?
 #'
 #' The t test of the Spearman correlation. For two columns mostly of one value, such as zero, it goes by the few rows
-#' where neither has that value, and calls a couple of them significant; when under 5 are expected its p-value is
-#' drawn instead (see \code{.p_drawn}).
+#' where neither has that value, and calls a couple of them significant; when under \code{chance_expected} are expected
+#' its p-value is drawn instead (see \code{.p_drawn}).
 #' @param x,y two numeric vectors without missing values, or their ranks.
 #' @return the two-sided p-value; \code{NA} when one of them is constant or with under 3 rows.
 #' @noRd
@@ -156,9 +158,9 @@
 #' Are two columns related within groups, by their ranks?
 #'
 #' The groups' Spearman correlations averaged, each weighted by its rows less one. Ranks are taken within each group and
-#' scaled to one standard deviation, so a group that varies more does not count for more, and the t test holds. When
-#' under 5 of the few rows away from both columns' most common value are expected together, over all the groups, the
-#' p-value is drawn by shuffling within groups instead (see \code{.p_spearman}).
+#' scaled to one standard deviation, so a group that varies more does not count for more, and the t test holds. When under
+#' \code{chance_expected} of the few rows away from both columns' most common value are expected together, over all the
+#' groups, the p-value is drawn by shuffling within groups instead (see \code{.p_spearman}).
 #' @param x,y two numeric vectors without missing values.
 #' @param g integer group codes.
 #' @return a list with the correlation (\code{value}), its two-sided p-value (\code{p}) and each group's correlation
@@ -213,8 +215,8 @@
 
 #' Do groups differ in a number, by its ranks?
 #'
-#' The one-way F test on ranks. When most rows have one value, such as zero, and under 5 of the others are expected in
-#' the smallest group, its p-value is drawn instead (see \code{.p_drawn}).
+#' The one-way F test on ranks. When most rows have one value, such as zero, and under \code{chance_expected} of the
+#' others are expected in the smallest group, its p-value is drawn instead (see \code{.p_drawn}).
 #' @param x a numeric vector without missing values.
 #' @param g integer group codes, from 1.
 #' @return the p-value; \code{NA} when there is nothing to test.

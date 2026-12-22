@@ -37,7 +37,7 @@
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
 		} else {
-			named <- if (length(cols) <= .agent_thresholds$per_rule) {
+			named <- if (length(cols) <= .agent_thresholds$names_shown) {
 				paste0(paste(cols[-length(cols)], collapse = ", "), " and ", cols[length(cols)])
 			} else {
 				.name_list(cols)
@@ -55,8 +55,8 @@
 
 #' Pairs of columns missing together
 #' @param ctx the report's context.
-#' @return the pairs of \code{.stats_missing_pattern} whose Jaccard index and shares missing reach the thresholds of
-#' \code{missing_together}, or \code{NULL}.
+#' @return the pairs of \code{.stats_missing_pattern}, which reads the sample, whose shares missing in all the data reach
+#' \code{.agent_thresholds$missing_together_share} too, or \code{NULL}.
 #' @noRd
 .missing_pairs <- function(ctx) {
 	ctx$memo("missing_pairs", function() {
@@ -65,8 +65,7 @@
 		if (is.null(t) || is.null(p)) return(NULL)
 		th <- .agent_thresholds
 		share <- stats::setNames(p$pct_missing, as.character(p$feature))
-		t[t$jaccard >= th$missing_together & share[t$feature_1] >= th$missing_together_share &
-		  	share[t$feature_2] >= th$missing_together_share]
+		t[share[t$feature_1] >= th$missing_together_share & share[t$feature_2] >= th$missing_together_share]
 	})
 }
 

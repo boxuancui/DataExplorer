@@ -4,16 +4,16 @@
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param target \code{NULL}, or the name of the target column.
-#' @return a \code{de_stats} object with tables \code{together}: pairs of columns with a share missing of at
-#' least \code{.agent_thresholds$missing_together_share}
-#' (all-missing columns excluded) and \code{jaccard} (rows missing in both over rows missing in either) of at
-#' least 0.5, sorted descending; and, when \code{target} is given, \code{by_target}: for each other column with
-#' at least \code{.agent_thresholds$missing_by_target_share} missing (of all rows) and both
-#' missing and present values among the rows where the target is
-#' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present},
-#' and \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
-#' is their absolute difference over the target's standard deviation; for a discrete target they are the share of
-#' its most common level, and \code{difference} is the total variation distance between the two class distributions.
+#' @return a \code{de_stats} object with tables \code{together}: pairs of columns with a share missing of at least
+#' \code{.agent_thresholds$missing_together_share} (all-missing columns excluded) and \code{jaccard} (rows missing in both
+#' over rows missing in either) of at least \code{.agent_thresholds$missing_together}, sorted descending; and, when
+#' \code{target} is given, \code{by_target}: for each other column with at least
+#' \code{.agent_thresholds$missing_by_target_share} missing (of all rows) and both missing and present values among the
+#' rows where the target is present, \code{feature}, \code{pct_missing}, \code{target_when_missing},
+#' \code{target_when_present}, and \code{difference}. For a numeric target (dates count as numbers) the two values are
+#' means and \code{difference} is their absolute difference over the target's standard deviation; for a discrete target
+#' they are the share of its most common level, and \code{difference} is the total variation distance between the two
+#' class distributions.
 #' @noRd
 #' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
@@ -32,7 +32,7 @@
 			either <- meta$n_missing[match(pair_cols[p[1L]], meta$name)] + meta$n_missing[match(pair_cols[p[2L]], meta$name)] - both
 			both / either
 		})
-		keep <- which(jac >= 0.5)
+		keep <- which(jac >= .agent_thresholds$missing_together)
 		if (length(keep)) {
 			together <- data.table(feature_1 = pair_cols[pairs[1L, keep]], feature_2 = pair_cols[pairs[2L, keep]], jaccard = jac[keep])
 			together <- together[order(-jaccard)]

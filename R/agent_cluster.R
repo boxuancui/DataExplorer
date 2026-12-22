@@ -35,11 +35,12 @@
 
 #' The silhouette k-means reaches without clusters
 #'
-#' k-means splits any data, and in a few columns even noise gets a silhouette above 0.25. As in the gap statistic
-#' (Tibshirani and others, 2001), the reference is data spread evenly over the box of the data's principal components.
+#' k-means splits any data, and in a few columns even noise gets a silhouette above \code{cluster_weak}. As in the gap
+#' statistic (Tibshirani and others, 2001), the reference is data spread evenly over the box of the data's principal
+#' components.
 #' @param m a numeric matrix.
 #' @return the best mean silhouette of \code{.agent_thresholds$cluster_references} such data sets, of at most
-#' \code{cluster_reference_rows} rows each. With 19, data without clusters beats it 1 time in 20.
+#' \code{cluster_reference_rows} rows each.
 #' @noRd
 .chance_silhouette <- function(m) {
 	z <- m %*% svd(m, nu = 0L)$v
@@ -78,7 +79,7 @@
 #'
 #' The numeric columns with a standard deviation above 0 (the response and the columns the structure section finds
 #' identifier-like left out, as the cluster section flags them), scaled on their complete rows, are sampled to
-#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6. Skewed columns are
+#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k of \code{cluster_k}. Skewed columns are
 #' transformed by \code{log1p} first, by the baseline's rule. Columns whose shape alone forms groups (see
 #' \code{.shape_groups}) can hide the groups of the others or pass for groups, so the others are clustered first; only
 #' when those have no structure are all the columns clustered.

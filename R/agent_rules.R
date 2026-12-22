@@ -2,299 +2,206 @@
 ## agent_rules_*.R files, by section, and .run_rules (agent_engine.R) runs them.
 ##
 ## To add a rule:
-## 1. Write .rule_<id>(ctx), next to the rules of its section. It gives findings (.finding), one per row for a table (.per_row),
-##    or .no_findings(), or .not_checked("why") when the data has nothing for it to compute. What it reads is in .agent_context:
-##    take statistics from ctx$stats and share your own through ctx$memo. Quote values from the data only when ctx$values.
+## 1. Write .rule_<id>(ctx), next to the rules of its section. It gives findings (.finding), one per row for a table
+##    (.per_row), or .no_findings(), or .not_checked("why") when the data has nothing for it to compute. What it reads is in
+##    .agent_context: take statistics from ctx$stats and share your own through ctx$memo. Quote values from the data only
+##    when ctx$values.
 ## 2. Add it to .agent_rules, with a score beside those of rules that matter as much, and score its findings with .score.
-## 3. Put every number that decides what is found, shown or cut in .agent_thresholds.
-## 4. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
+##    `when` says for which goal or response it runs. `summary` is needed for a rule with a finding per column or pair: beyond
+##    .agent_thresholds$per_rule they become one, "3 more columns: <summary>; <call> lists them", which prints NA without it.
+## 3. As that call says, the section's full details list what was found: add it to the section's function in .agent_numbers,
+##    for every column, and describe the new column under ?agent_section (agent_report.R).
+## 4. Put every number that decides what is found, shown or cut in .agent_thresholds, and say there what it means.
+## 5. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
 ##    A rule claiming a relationship needs a p-value too, adjusted for all that it compared (.adjust_p, .beyond_chance).
-## 5. Describe it in the Rules section of ?agent_report (agent_report.R), score and thresholds included, and run
-##    devtools::document(). test-agent-help.R compares every number there with this file: add the rule's.
-## 6. Test data where it fires, data just under its thresholds where it does not, and values = FALSE.
+## 6. Describe it in the Rules section of ?agent_report (agent_report.R), score and thresholds included, and what it says of
+##    the baseline in ?agent_baseline (agent_baseline.R). Run devtools::document(). test-agent-help.R compares every number
+##    on these pages and in ?agent_section with this file: add the new ones.
+## 7. Test data where it fires, also in more than per_rule columns, data just under its thresholds, and values = FALSE.
 
 #' Thresholds of the agent report's rules
 #'
-#' Every number that decides what is found, shown or cut. Those a reader needs are in \code{?agent_report} under "Rules" too.
-#' \itemize{
-#'   \item{fdr: largest adjusted p-value of a finding that claims a relationship (see \code{.beyond_chance}).}
-#'   \item{per_rule: most findings one rule gives; the rest are summed up in one more finding.}
-#'   \item{call_columns: most columns a finding's call draws; a finding about more says how many it draws.}
-#'   \item{evidence_values: most values of an evidence vector printed; the rest are counted.}
-#'   \item{max_chars: most characters of the printed report, newlines included, so that it fits an agent's context.}
-#'   \item{full_rows, component_rows: most rows of a correlation or pca table in the Full details call and in
-#'   \code{profile_section}, and features of each component that a cut pca table keeps before any component gets more.}
-#'   \item{label_columns, label_chars: most columns whose label the report prints, and characters of a label kept.}
-#'   \item{data_expr_chars: most characters of a data expression written out in every call.}
-#'   \item{name_chars, level_chars: characters of a column's name and of a level kept.}
-#'   \item{end_chars: how many of them are the text's last ones, for long texts that start alike.}
-#'   \item{quote_chars: characters of a text quoted from the data kept (\code{text_missing}, \code{spelling_variants}).}
-#'   \item{label_print_chars: characters of a label kept under the printed structure table.}
-#'   \item{chance_expected, chance_p: least rows expected in the smallest cell for a test's own p-value to stand, and the largest
-#'   p-value that is then drawn at random instead (see \code{.p_drawn}).}
-#'   \item{chance_draws, chance_first, chance_reached, chance_numbers: most draws, the draws after which it stops when at least
-#'   that many reached the statistic, and most numbers handled over all the draws.}
-#'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
-#'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
-#'   (\code{text_date}).}
-#'   \item{date_chars: most bytes, without outer spaces, of a text that may be a date, with its time and zone
-#'   (\code{text_date}).}
-#'   \item{id_min_rows: least rows for \code{id_like}.}
-#'   \item{missing_heavy: least share of a column missing.}
-#'   \item{missing_together, missing_together_share: least Jaccard index of the missing rows of each pair of columns in a
-#'   group, and least share missing of each column.}
-#'   \item{missing_full: share of the rows with codes or text for missing from which they score highest.}
-#'   \item{coded_missing, coded_scale: numbers that may be codes for missing, and those that count only beside values
-#'   they do not continue.}
-#'   \item{coded_rows, coded_iqr: least rows with the code, and how many IQRs of the other values it is away from them,
-#'   when that is more than their range; the negative numbers of \code{coded_missing} need no gap when no other
-#'   value is negative.}
-#'   \item{coded_gap, coded_single_gap: how far a code is at least from the other values, over the code's size; the second
-#'   when there is only one other value.}
-#'   \item{coded_run: most whole numbers in a row, from a negative number of \code{coded_missing} up, that are codes too
-#'   when no other value is negative.}
-#'   \item{coded_named: most codes of a column named each with its rows; of more, only the codes are named.}
-#'   \item{coded_price_share: share of the other values ending in 9 at which a positive code is taken for a price.}
-#'   \item{missing_text: texts that may mean missing, in lower case; "none" counts only beside another, "-" not
-#'   beside "+".}
-#'   \item{missing_text_shown, variants_shown: most texts quoted by \code{text_missing}, and most spellings of a level by
-#'   \code{spelling_variants}.}
-#'   \item{skewed, skewed_unique, skewed_full: least absolute skewness, least distinct values, and the absolute skewness from
-#'   which \code{skewed} scores highest.}
-#'   \item{heavy_tails: least excess kurtosis.}
-#'   \item{outliers, outlier_iqr: least share of outliers, and how many IQRs a value is beyond the quartiles to be one.}
-#'   \item{many_zeros: least share of zeros.}
-#'   \item{gap_steps: a gap in time is longer than this many times the usual step (\code{irregular_time} says "twice").}
-#'   \item{dominant_level: least share of the most common level.}
-#'   \item{rare_level, rare_share, rare_levels: a level with a smaller share of the rows is rare; least share of rows in rare
-#'   levels, and least number of rare levels.}
-#'   \item{high_cardinality: a column with more levels than this share of its values has very many; so has one with more than
-#'   \code{bar_maxcat}.}
-#'   \item{bar_maxcat: most levels \code{plot_bar} draws (its default \code{maxcat}); calls are left out beyond it, and so are
-#'   associations with the response.}
-#'   \item{strong_correlation, near_duplicate: least absolute correlation of a pair of numeric columns for each rule.}
-#'   \item{pca_columns, pca_wide: most columns, one per category, that principal components are computed for, and most for
-#'   which \code{prcomp} does it (see \code{.prcomp_wide}).}
-#'   \item{pca_variance: share of the variance up to which components are kept (the default \code{variance_cap} of
-#'   \code{plot_prcomp}).}
-#'   \item{pca_components, pca_features: components \code{pca_drivers} describes, and features it names for each.}
-#'   \item{response_strongest, response_top: least association with the response, and most features listed.}
-#'   \item{response_time_trend: least absolute Spearman correlation with a date response.}
-#'   \item{likely_target, likely_targets_top: least candidate score of a likely target, and most listed.}
-#'   \item{outcome_chars: least letters of an outcome word that also counts as the start of a longer word.}
-#'   \item{classes: most classes of a response; a numeric one with more values is a number to the baseline, and a likely target
-#'   as one.}
-#'   \item{target_balance, target_skew: largest share of the smallest class of a discrete response, and least absolute
-#'   skewness of a numeric one.}
-#'   \item{leakage, leakage_level_rows: least association with the response of a feature suspected of leaking it, and
-#'   least rows per level of the feature for Cramer's V to count without its correction.}
-#'   \item{top_predictors, predictors_top: least association of a predictor (also for \code{no_predictors} and
-#'   \code{uncertain_predictors}), and most listed.}
-#'   \item{reversal_levels, reversal_group_rows, reversal_share: most levels of a category whose groups
-#'   \code{reversal} compares, least pairs of values of a group that counts, and least share of the pairs those hold.}
-#'   \item{reversal_within, reversal_each, reversal_top: least absolute correlation within groups, pooled and in each
-#'   group, and most predictors listed.}
-#'   \item{reversal_numbers: most numbers of the predictors compared at a time, to spare memory.}
-#'   \item{missing_by_target, missing_by_target_share: least difference of the response where a feature is missing, and least
-#'   share missing of the feature.}
-#'   \item{scale_spread: least ratio of the largest to the smallest standard deviation of numeric columns.}
-#'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
-#'   least columns in a group.}
-#'   \item{trend: least absolute Spearman correlation of a numeric response with the time column.}
-#'   \item{level_shift_jump, level_shift_each: least jump of a change of level, in standard deviations within the levels,
-#'   and least jump of each of several series.}
-#'   \item{level_shift_points, level_shift_share: least times, and least share of the values, on each side of the jump.}
-#'   \item{level_shift_second, level_shift_second_size: least times on each side of a second jump, which rules out a change
-#'   of level, and its least size as a share of the first.}
-#'   \item{level_shift_trained: least training times after a jump to say that the forecast baseline's trend comes from it.}
-#'   \item{level_shift_line, level_shift_autocorrelation: most variance left around the two levels, as a share of that left
-#'   around a straight line, and the autocorrelation of neighbouring values around them from which it is no jump.}
-#'   \item{level_shift_series: least share of the values in series with enough points on both sides of the jump.}
-#'   \item{seasonality, seasonality_months, seasonality_weeks: least share of the response's variance between months
-#'   (or weekdays), and least months (or weeks) of data.}
-#'   \item{seasonality_days, seasonality_hour: least days of sub-daily data, and least share of the response's variance
-#'   within a day between hours of the day.}
-#'   \item{series_key_levels, series_key_unique, series_key_columns: most levels of a column tried as the key of repeated
-#'   times, least share of rows it makes distinct, and how many of the first columns are tried in pairs.}
-#'   \item{baseline_min_rows, baseline_max_rows, baseline_levels: least rows with a response for the baseline in a report,
-#'   most rows it fits there (the rest are sampled; the default \code{max_rows} of \code{agent_baseline}, which the finding's
-#'   call relies on) and most levels it keeps in a categorical column (the rest are lumped).}
-#'   \item{baseline_fit_rows, baseline_holdout: least rows with a response for \code{agent_baseline} to fit at all, and the
-#'   share of the rows held out.}
-#'   \item{baseline_near_constant, baseline_rare_share, baseline_duplicate_r: least share of the training rows held by
-#'   the most common value of a numeric column for the baseline to drop it, least share of the training rows a
-#'   level of a categorical column needs to be kept (and, under 2 levels left, the column goes), and least absolute
-#'   correlation of two numeric columns for the baseline to drop one.}
-#'   \item{baseline_columns: most columns of the baseline's model matrix.}
-#'   \item{baseline_shuffles, baseline_shuffle_rows: times the baseline shuffles each column for its importance, and
-#'   most held-out rows it does so with; above that it shuffles once.}
-#'   \item{baseline_printed: most features the printed baseline lists.}
-#'   \item{baseline_share, baseline_dominant: least share of the baseline's importance for \code{baseline_importance},
-#'   and for \code{baseline_dominant}.}
-#'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
-#'   baseline, and how far above always guessing the majority class a multiclass accuracy may be.}
-#'   \item{forecast_holdout, forecast_min_holdout, forecast_max_series: share of each series' time points held out by
-#'   the forecast baseline, least held-out points for a series to be scored, and most series scored (those with the
-#'   most rows).}
-#'   \item{forecast_train_seasons, forecast_min_train: least full seasons of training data a series needs when a
-#'   season is found, and least training points when none is.}
-#'   \item{forecast_driver_share, forecast_drivers_top, forecast_weak_skill: least share of the forecast model's gain for
-#'   \code{forecast_drivers}, most terms it lists, and the skill against the last value under which \code{forecast_weak} fires.}
-#'   \item{cluster_min_rows, cluster_rows, cluster_k, cluster_starts: least complete rows for \code{cluster_tendency}, most
-#'   rows clustered (the rest are sampled), the numbers of clusters tried, and the random starts of k-means for each.}
-#'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
-#'   \item{cluster_references, cluster_reference_rows: data sets without clusters whose silhouettes the data's must beat, and
-#'   most rows of each.}
-#'   \item{cluster_left_out: most columns named that were left out for the same reason.}
-#'   \item{cluster_repeated, cluster_few_values, cluster_log_skewed: least share of the rows with one value, most
-#'   distinct values, and least absolute skewness left after \code{log1p}, for a column to form groups by itself
-#'   (\code{skewed} for a column not transformed).}
-#' }
+#' Every number that decides what is found, shown or cut. Those a reader needs are in \code{?agent_report} under "Rules" too,
+#' and those of the baseline in \code{?agent_baseline}.
 #' @noRd
 .agent_thresholds <- list(
-	fdr = 0.05,
-	per_rule = 5L,
-	call_columns = 10L,
-	evidence_values = 10L,
-	max_chars = 8000L,
-	full_rows = 50L,
-	component_rows = 10L,
-	label_columns = 15L,
-	label_chars = 60L,
-	label_print_chars = 500L,
-	data_expr_chars = 60L,
-	name_chars = 60L,
-	level_chars = 100L,
-	end_chars = 20L,
-	quote_chars = 40L,
-	chance_expected = 5,
-	chance_p = 0.2,
-	chance_draws = 9999,
-	chance_first = 999,
-	chance_reached = 20,
-	chance_numbers = 5e6,
-	duplicate_share = 0.05,
-	text_share = 0.95,
-	date_chars = 80L,
-	id_min_rows = 20L,
-	missing_heavy = 0.2,
-	missing_together = 0.9,
-	missing_together_share = 0.05,
-	missing_full = 0.05,
-	coded_missing = c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999),
-	coded_scale = c(-1, 9),
-	coded_rows = 3L,
+	## All rules
+	fdr = 0.05, # largest adjusted p-value of a finding that claims a relationship (see .beyond_chance)
+	per_rule = 5L, # most findings one rule gives; the rest are summed up in one more finding
+	names_shown = 5L, # most columns a statement or reason names (.name_list); the rest are counted
+	call_columns = 10L, # most columns a finding's call draws; a finding about more says how many it draws
+
+	## Printing: characters and rows kept
+	max_chars = 8000L, # of the printed report, newlines included, so that it fits an agent's context
+	evidence_values = 10L, # most values of an evidence vector; the rest are counted
+	full_rows = 50L, # most rows of a correlation or pca table in the Full details call and in profile_section
+	component_rows = 10L, # features of each component that a cut pca table keeps before any component gets more
+	label_columns = 15L, # most columns whose label the report prints
+	label_chars = 60L, # of a label in the report
+	label_print_chars = 500L, # of a label under the printed structure table
+	data_expr_chars = 60L, # of a data expression written out in every call; a longer one is only in the Setup line
+	name_chars = 60L, # of a column's name
+	level_chars = 100L, # of a level
+	end_chars = 20L, # how many of a name's or level's are its last ones, for long ones that start alike
+	quote_chars = 40L, # of a text quoted from the data (text_missing, spelling_variants)
+
+	## Chance: tests of tables and ranks with few rows in a cell (stats_chance.R)
+	chance_expected = 5, # least rows expected in the smallest cell for a test's own p-value to stand
+	chance_p = 0.2, # largest p-value that is then drawn at random instead (see .p_drawn)
+	chance_draws = 9999, # most draws
+	chance_first = 999, # draws after which it stops when enough reached the statistic
+	chance_reached = 20, # how many are enough
+	chance_numbers = 5e6, # most numbers handled over all the draws
+
+	## Overview and structure
+	duplicate_share = 0.05, # share of duplicated rows from which duplicate_rows scores highest
+	text_share = 0.95, # least share of a text column's values that are numbers (text_number) or dates (text_date)
+	date_chars = 80L, # most bytes, without outer spaces, of a text that may be a date, with its time and zone
+	id_min_rows = 20L, # least rows of the data for id_like, and least values of a column for high_cardinality
+
+	## Missing
+	missing_heavy = 0.2, # least share of a column missing
+	missing_together = 0.9, # least Jaccard index of the missing rows of each pair of columns in a group
+	missing_together_share = 0.05, # least share missing of each of them
+	missing_full = 0.05, # share of the rows with codes or text for missing from which their rules score highest
+	coded_missing = c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999), # numbers that may be codes for missing
+	coded_scale = c(-1, 9), # those that count only beside values they do not continue
+	coded_rows = 3L, # least rows with the code
+	## How many IQRs of the other values a code is away from them, when that is more than their range. The negative numbers of
+	## coded_missing need no gap when no other value is negative
 	coded_iqr = 3,
-	coded_price_share = 0.5,
-	coded_gap = 0.25,
-	coded_single_gap = 0.5,
-	coded_run = 3L,
-	coded_named = 3L,
+	coded_gap = 0.25, # how far a code is at least from the other values, over the code's size
+	coded_single_gap = 0.5, # the same when there is only one other value
+	coded_run = 3L, # most whole numbers in a row, from a negative code up, that are codes too when no other is negative
+	coded_price_share = 0.5, # share of the other values ending in 9 at which a positive code is taken for a price
+	coded_named = 3L, # most codes of a column named each with its rows; of more, only the codes are named
+	## Texts that may mean missing, in lower case: "none" counts only beside another, "-" not beside "+"
 	missing_text = c("", "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--", ".", "none"),
-	missing_text_shown = 2L,
-	variants_shown = 3L,
-	skewed = 1,
-	skewed_unique = 10L,
-	skewed_full = 5,
-	heavy_tails = 7,
-	outliers = 0.01,
-	outlier_iqr = 3,
-	many_zeros = 0.5,
-	gap_steps = 2,
-	dominant_level = 0.9,
-	rare_level = 0.01,
-	rare_share = 0.05,
-	rare_levels = 10L,
-	high_cardinality = 0.5,
-	bar_maxcat = 50L,
-	strong_correlation = 0.7,
-	near_duplicate = 0.98,
-	pca_columns = 1000L,
-	pca_wide = 200L,
-	pca_variance = 0.8,
-	pca_components = 2L,
-	pca_features = 3L,
-	response_strongest = 0.3,
-	response_top = 5L,
-	response_time_trend = 0.3,
-	likely_target = 0.4,
-	likely_targets_top = 3L,
-	outcome_chars = 4L,
-	classes = 10L,
-	target_balance = 0.1,
-	target_skew = 1,
-	leakage = 0.9,
-	leakage_level_rows = 3,
-	top_predictors = 0.2,
-	predictors_top = 5L,
-	reversal_levels = 20L,
-	reversal_group_rows = 30L,
-	reversal_share = 0.8,
-	reversal_within = 0.2,
-	reversal_each = 0.1,
-	reversal_top = 3L,
-	reversal_numbers = 2e6,
-	missing_by_target = 0.2,
-	missing_by_target_share = 0.01,
-	scale_spread = 100,
-	correlated_groups = 0.8,
-	correlated_group_size = 3L,
-	trend = 0.3,
-	level_shift_jump = 3,
-	level_shift_each = 1.5,
-	level_shift_points = 10L,
-	level_shift_share = 0.1,
-	level_shift_second = 3L,
-	level_shift_second_size = 0.25,
-	level_shift_trained = 3L,
-	level_shift_line = 0.7,
-	level_shift_autocorrelation = 0.45,
-	level_shift_series = 0.8,
-	seasonality = 0.1,
-	seasonality_months = 24L,
-	seasonality_weeks = 4L,
-	seasonality_days = 14L,
-	seasonality_hour = 0.2,
-	series_key_levels = 50L,
-	series_key_unique = 0.99,
-	series_key_columns = 10L,
-	baseline_min_rows = 50L,
-	baseline_max_rows = 1e5,
-	baseline_fit_rows = 10L,
-	baseline_holdout = 0.2,
-	baseline_levels = 10L,
-	baseline_near_constant = 0.99,
+	missing_text_shown = 2L, # most of them quoted
+
+	## Distribution
+	skewed = 1, # least absolute skewness
+	skewed_unique = 10L, # least distinct values
+	skewed_full = 5, # absolute skewness from which skewed scores highest
+	heavy_tails = 7, # least excess kurtosis
+	outliers = 0.01, # least share of outliers
+	outlier_iqr = 3, # how many IQRs beyond the quartiles a value is one
+	many_zeros = 0.5, # least share of zeros
+	gap_steps = 2, # a gap in time is longer than this many times the usual step (irregular_time says "twice")
+
+	## Categories
+	dominant_level = 0.9, # least share of the most common level
+	rare_level = 0.01, # a level with a smaller share of the rows is rare
+	rare_share = 0.05, # least share of rows in rare levels
+	rare_levels = 10L, # or least number of rare levels
+	high_cardinality = 0.5, # more levels than this share of the values are very many; so are more than bar_maxcat
+	bar_maxcat = 50L, # plot_bar's default maxcat: beyond it calls are left out, and so are associations with the response
+	variants_shown = 3L, # most spellings of a level quoted
+
+	## Correlation and principal components
+	strong_correlation = 0.7, # least absolute correlation of a pair of numeric columns
+	near_duplicate = 0.98, # the same for near duplicates
+	pca_columns = 1000L, # most columns, one per category, that principal components are computed for
+	pca_wide = 200L, # most columns for which prcomp does it (see .prcomp_wide)
+	pca_variance = 0.8, # share of the variance up to which components are kept: plot_prcomp's default variance_cap
+	pca_components = 2L, # components pca_drivers describes
+	pca_features = 3L, # features it names for each
+
+	## Response
+	response_strongest = 0.3, # least association with the response
+	response_top = 5L, # most features listed
+	response_time_trend = 0.3, # least absolute Spearman correlation with a date response
+
+	## Likely targets
+	likely_target = 0.4, # least candidate score
+	likely_targets_top = 3L, # most listed
+	outcome_chars = 4L, # least letters of an outcome word that also counts as the start of a longer word
+
+	## Predict
+	classes = 10L, # most classes of a response; a numeric one with more values is a number (also for likely targets)
+	target_balance = 0.1, # largest share of the smallest class of a discrete response
+	target_skew = 1, # least absolute skewness of a numeric one
+	leakage = 0.9, # least association with the response of a feature suspected of leaking it
+	leakage_level_rows = 3, # least rows per level of the feature for Cramer's V to count without its correction
+	top_predictors = 0.2, # least association of a predictor (also for no_predictors, uncertain_predictors and reversal)
+	predictors_top = 5L, # most predictors listed, and most features of baseline_importance
+	reversal_levels = 20L, # most levels of a category whose groups are compared
+	reversal_group_rows = 30L, # least pairs of values of a group that counts
+	reversal_share = 0.8, # least share of the pairs that those groups hold
+	reversal_within = 0.2, # least absolute correlation within groups, pooled
+	reversal_each = 0.1, # the same in each group
+	reversal_top = 3L, # most predictors listed
+	reversal_numbers = 2e6, # most numbers of the predictors compared at a time, to spare memory
+	missing_by_target = 0.2, # least difference of the response where a feature is missing
+	missing_by_target_share = 0.01, # least share missing of the feature
+
+	## Forecast
+	trend = 0.3, # least absolute Spearman correlation of a numeric response with the time column
+	level_shift_jump = 3, # least jump, in standard deviations within the levels
+	level_shift_each = 1.5, # least jump of each of several series
+	level_shift_points = 10L, # least times on each side of the jump
+	level_shift_share = 0.1, # least share of the values there
+	level_shift_second = 3L, # least times on each side of a second jump, which rules out a change of level
+	level_shift_second_size = 0.25, # its least size as a share of the first
+	level_shift_trained = 3L, # least training times after a jump to say that the baseline's trend comes from it
+	level_shift_line = 0.7, # most variance left around the two levels, as a share of that around a straight line
+	level_shift_autocorrelation = 0.45, # autocorrelation of neighbouring values around the levels from which it is no jump
+	level_shift_series = 0.8, # least share of the values in series with enough points on both sides of the jump
+	seasonality = 0.1, # least share of the response's variance between months or weekdays
+	seasonality_months = 24L, # least months of data
+	seasonality_weeks = 4L, # least weeks of data
+	seasonality_days = 14L, # least days of data with steps under a day
+	seasonality_hour = 0.2, # least share of the response's variance within a day between hours of the day
+	series_key_levels = 50L, # most levels of a column tried as the key of repeated times
+	series_key_unique = 0.99, # least share of rows a key makes distinct
+	series_key_columns = 10L, # how many of the first columns are tried in pairs
+
+	## Baseline (?agent_baseline)
+	baseline_min_rows = 50L, # least rows with a response for the baseline in a report
+	baseline_fit_rows = 10L, # least rows with a response for agent_baseline to fit at all
+	baseline_max_rows = 1e5, # most rows it fits in a report: agent_baseline's default max_rows, as the finding's call has none
+	baseline_holdout = 0.2, # share of the rows held out
+	baseline_levels = 10L, # most levels kept in a categorical column; the rest are lumped
+	baseline_near_constant = 0.99, # share of the training rows with one value at which a numeric column is dropped
+	## Least share of the training rows for a level of a categorical column to be kept; under 2 levels left, the column goes
 	baseline_rare_share = 0.01,
-	baseline_duplicate_r = 0.95,
-	baseline_columns = 500L,
-	baseline_shuffles = 10L,
-	baseline_shuffle_rows = 1000L,
-	baseline_printed = 10L,
-	baseline_share = 0.05,
-	baseline_dominant = 0.8,
-	baseline_weak_r2 = 0.05,
-	baseline_weak_auc = 0.6,
-	baseline_weak_accuracy = 0.02,
-	forecast_holdout = 0.2,
-	forecast_min_holdout = 10L,
-	forecast_max_series = 10L,
-	forecast_driver_share = 0.1,
-	forecast_drivers_top = 3L,
-	forecast_weak_skill = 0.1,
-	forecast_train_seasons = 2L,
-	forecast_min_train = 20L,
-	cluster_min_rows = 30L,
-	cluster_rows = 2000L,
-	cluster_k = 2:6,
-	cluster_starts = 5L,
-	cluster_strong = 0.5,
-	cluster_weak = 0.25,
-	cluster_references = 19L,
-	cluster_reference_rows = 300L,
-	cluster_left_out = 3L,
-	cluster_repeated = 0.2,
-	cluster_few_values = 15L,
-	cluster_log_skewed = 0.7
+	baseline_duplicate_r = 0.95, # least absolute correlation of two numeric columns to drop one
+	baseline_columns = 500L, # most columns of the model matrix
+	baseline_shuffles = 10L, # times each column is shuffled for its importance
+	baseline_shuffle_rows = 1000L, # most held-out rows for that; with more, once
+	baseline_printed = 10L, # most features the printed baseline lists
+	baseline_share = 0.05, # least share of the importance for baseline_importance
+	baseline_dominant = 0.8, # the same for baseline_dominant
+	baseline_weak_r2 = 0.05, # largest R-squared of a weak baseline
+	baseline_weak_auc = 0.6, # largest AUC of one
+	baseline_weak_accuracy = 0.02, # how far above always guessing the majority class a multiclass accuracy may be
+
+	## Forecast baseline
+	forecast_holdout = 0.2, # share of each series' time points held out
+	forecast_min_holdout = 10L, # least held-out points for a series to be scored
+	forecast_max_series = 10L, # most series scored, those with the most rows
+	forecast_train_seasons = 2L, # least full seasons of training data a series needs when a season is found
+	forecast_min_train = 20L, # least training points when none is
+	forecast_driver_share = 0.1, # least share of the model's gain for forecast_drivers
+	forecast_drivers_top = 3L, # most terms it lists
+	forecast_weak_skill = 0.1, # skill against the last value under which forecast_weak fires
+
+	## Clusters
+	scale_spread = 100, # least ratio of the largest to the smallest standard deviation of numeric columns
+	correlated_groups = 0.8, # least absolute correlation linking two columns of a group
+	correlated_group_size = 3L, # least columns in a group
+	cluster_min_rows = 30L, # least complete rows for cluster_tendency
+	cluster_rows = 2000L, # most rows clustered; the rest are sampled
+	cluster_k = 2:6, # numbers of clusters tried
+	cluster_starts = 5L, # random starts of k-means for each
+	cluster_strong = 0.5, # least mean silhouette of strong cluster structure
+	cluster_weak = 0.25, # and of weak
+	cluster_references = 19L, # data sets without clusters whose silhouettes the data's must beat: 1 time in 20 by chance
+	cluster_reference_rows = 300L, # most rows of each
+	cluster_left_out = 3L, # most columns named that were left out for the same reason
+	cluster_repeated = 0.2, # least share of the rows with one value for a column to form groups by itself
+	cluster_few_values = 15L, # or most distinct values
+	cluster_log_skewed = 0.7 # or least absolute skewness left after log1p (skewed for a column not transformed)
 )
 
 #' Rules of the agent report

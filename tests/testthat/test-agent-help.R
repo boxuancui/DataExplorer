@@ -1,12 +1,20 @@
-## ?agent_report states the scores and thresholds of the rules by hand. Here each number in it is compared with the lists
-## in R/agent_rules.R, in the order of the text; a number that no list holds, such as one of an example, stands as it is.
+## The help pages state the scores and thresholds of the rules by hand. Here each number in them is compared with the lists in
+## R/agent_rules.R, in the order of the text; a number that no list holds, such as one of an example, stands as it is.
 
+## Some parts of a help page, by their tags: an installed page has them in another order than its source
+help_page <- function(topic, tags) {
+	file <- paste0(topic, ".Rd")
+	source <- test_path("../../man", file)
+	rd <- unclass(if (file.exists(source)) tools::parse_Rd(source) else tools::Rd_db("DataExplorer")[[file]])
+	of <- vapply(rd, function(part) attr(part, "Rd_tag"), "")
+	text <- unlist(lapply(tags, function(tag) as.character(structure(rd[of == tag], class = "Rd"))))
+	gsub("\\%", "%", paste(text, collapse = ""), fixed = TRUE)
+}
+
+## The sections of ?agent_report, by title
 help_text <- function() {
-	source <- test_path("../../man/agent_report.Rd")
-	rd <- if (file.exists(source)) tools::parse_Rd(source) else tools::Rd_db("DataExplorer")[["agent_report.Rd"]]
-	text <- gsub("\\%", "%", paste(as.character(rd), collapse = ""), fixed = TRUE)
-	parts <- strsplit(text, "\\section{", fixed = TRUE)[[1L]][-1L]
-	stats::setNames(sub("\\\\examples\\{.*", "", parts), sub("\\}.*", "", parts))
+	parts <- strsplit(help_page("agent_report", "\\section"), "\\section{", fixed = TRUE)[[1L]][-1L]
+	stats::setNames(parts, sub("\\}.*", "", parts))
 }
 
 ## The numbers of a text: not those in a name (PC1, log1p), and without their signs
@@ -42,9 +50,8 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		missing_together = c(score$missing_together, th$missing_together_share, th$missing_together),
 		coded_missing = c(
 			range$coded_missing[c("from", "to")], th$coded_missing, th$coded_rows, th$coded_iqr, 99, 74, 95, 96,
-			range$coded_missing[c("from", "rise")], 1, th$missing_full, 98, 97, 99, th$coded_run, th$coded_rows, th$coded_scale[1L], 1, th$coded_scale[2L],
-			9, 0, 9, 99,
-			th$coded_rows, 999, 9, 1, 5, 99, 9, 1
+			range$coded_missing[c("from", "rise")], 1, th$missing_full, 98, 97, 99, th$coded_run, th$coded_rows,
+			th$coded_scale[1L], 1, th$coded_scale[2L], 9, 0, 9, 99, th$coded_rows, 999, 9, 1, 5, 99, 9, 1
 		),
 		text_encoding = c(score$text_encoding, 8, 1, 1252, 1252, 81),
 		text_missing = c(range$text_missing[c("from", "to", "from", "rise")], 1, th$missing_full, th$bar_maxcat),
@@ -70,7 +77,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 			th$reversal_within, th$reversal_each, th$reversal_top
 		),
 		no_predictors = c(score$no_predictors, th$top_predictors),
-		uncertain_predictors = c(score$uncertain_predictors, th$top_predictors, th$predictors_top),
+		uncertain_predictors = c(score$uncertain_predictors, th$top_predictors, th$names_shown),
 		missing_by_target = c(score$missing_by_target, th$missing_by_target, th$missing_by_target_share),
 		baseline_fit = c(
 			score$baseline_fit, th$baseline_min_rows, th$baseline_max_rows, 1, th$baseline_holdout, th$classes, 2, 3, th$classes,
@@ -108,7 +115,8 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	for (id in names(items)) expect_numbers(items[[id]], if (is.null(expected[[id]])) score[[id]] else expected[[id]], id)
 	expect_numbers(
 		substr(rules, 1L, at[1L] - 1L),
-		c(th$fdr, 1, 1 / th$fdr, th$missing_by_target, th$chance_expected, th$chance_expected, th$chance_draws, 1, 1 / (th$chance_draws + 1), 5000),
+		c(th$fdr, 1, 1 / th$fdr, th$missing_by_target, th$chance_expected, th$chance_expected, th$chance_draws, 1,
+		  1 / (th$chance_draws + 1), th$chance_numbers / (th$chance_first + 1)),
 		"what all rules share"
 	)
 	## The help page names one rule for both, and a share alone as the score
@@ -151,9 +159,58 @@ test_that("a rule's score is the registry's, scaled or shifted", {
 	expect_identical(.score("duplicate_rows", 2), 0.9)
 	expect_identical(.score("outliers", plus = 0.9), 1)
 	expect_identical(.score("cluster_tendency", case = "shape"), 0.4)
-	## No rule has a score of its own
-	calls <- function(x) if (is.call(x)) c(if (identical(x[[1L]], as.name(".finding"))) list(x), unlist(lapply(as.list(x), calls), FALSE))
-	for (rule in .agent_rules) {
-		for (call in calls(body(get(rule$fun)))) expect_false(is.numeric(call[[4L]]), info = rule$id)
+})
+
+test_that("every rule gives its own findings, scored with .score and its own id", {
+	calls <- function(x, name) {
+		if (is.call(x)) c(if (identical(x[[1L]], as.name(name))) list(x), unlist(lapply(as.list(x), calls, name), FALSE))
 	}
+	for (rule in .agent_rules) {
+		code <- body(get(rule$fun))
+		## Those that find a jump leave the finding to .shift_finding, which takes the rule's id. A likely target's score is
+		## that of its column (.target_candidates)
+		shift <- calls(code, ".shift_finding")
+		for (call in shift) expect_identical(call[[4L]], rule$id)
+		scored <- calls(code, ".score")
+		if (!length(shift) && rule$id != "likely_targets") expect_gt(length(scored), 0L)
+		for (call in scored) expect_identical(call[[2L]], rule$id)
+		for (call in calls(code, ".finding")) {
+			expect_identical(call[[3L]], rule$id)
+			if (rule$id == "likely_targets") next
+			expect_true(is.call(call[[4L]]) && identical(call[[4L]][[1L]], as.name(".score")), info = rule$id)
+		}
+	}
+})
+
+test_that("?agent_baseline and ?agent_section give the thresholds as they are", {
+	th <- .agent_thresholds
+	held <- th$baseline_holdout
+	expect_numbers(
+		help_page("agent_baseline", c("\\value", "\\description", "\\details", "\\section")),
+		c(
+			## Value and description
+			1, 100 * (1 - held), 100 * held, th$name_chars, 3, th$classes,
+			## Cleaning
+			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1, 0,
+			th$baseline_columns, th$baseline_columns,
+			## Split and importance
+			1 - held, held, 0, 1, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
+			## Forecast
+			th$forecast_max_series, th$forecast_holdout, th$forecast_min_holdout, th$forecast_train_seasons, th$forecast_min_train, 2,
+			th$forecast_holdout, 0
+		),
+		"agent_baseline"
+	)
+	expect_numbers(
+		help_page("agent_section", c("\\arguments", "\\value", "\\section")),
+		c(th$component_rows, th$level_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),
+		"agent_section"
+	)
+})
+
+test_that("thresholds that repeat a default agree with it", {
+	expect_equal(formals(agent_baseline)$max_rows, .agent_thresholds$baseline_max_rows)
+	expect_equal(formals(plot_bar)$maxcat, .agent_thresholds$bar_maxcat)
+	expect_equal(formals(plot_prcomp)$maxcat, .agent_thresholds$bar_maxcat)
+	expect_equal(formals(plot_prcomp)$variance_cap, .agent_thresholds$pca_variance)
 })

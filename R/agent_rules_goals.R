@@ -38,9 +38,9 @@
 
 #' Does a column name look like an outcome?
 #'
-#' A word of the name (see \code{.name_words}) is an outcome word, or starts with a longer one
-#' ("churned", "prices"), or the name ends in _target, _label or _flag. Short outcome words (y) match whole words
-#' only.
+#' A word of the name (see \code{.name_words}) is an outcome word, or starts with one of
+#' \code{.agent_thresholds$outcome_chars} or more letters ("churned", "prices"), or the name ends in _target, _label or
+#' _flag. Short outcome words (y) match whole words only.
 #' @param name a column name.
 #' @return \code{TRUE} or \code{FALSE}.
 #' @noRd
@@ -64,10 +64,10 @@
 
 #' Score each column as a likely target
 #'
-#' The sum of the terms that apply, capped at 1: +0.5 when the name looks like an outcome (see
-#' \code{.outcome_name}), +0.2 for the last column, +0.2 for a binary column, a discrete one with 3 to 10
-#' levels or a numeric one with more than 10 distinct values, and -1 for an identifier, a date, a constant or a
-#' column without values.
+#' The sum of the terms that apply (the scores of likely_targets in \code{.agent_rules}), capped at 1: \code{name} when
+#' the name looks like an outcome (see \code{.outcome_name}), \code{last} for the last column, \code{kind} for a binary
+#' column, a discrete one with 3 to \code{.agent_thresholds$classes} levels or a numeric one with more distinct values,
+#' and \code{against} for an identifier, a date, a constant or a column without values.
 #' @param ctx the report's context.
 #' @return a data.frame with \code{column}, \code{score} and \code{reason} (the terms that applied), one row per
 #' column, by score and then column position.
@@ -607,7 +607,7 @@
 		)))
 	}
 	s <- r$silhouette
-	may_only <- function(columns, max = th$per_rule) {
+	may_only <- function(columns, max = th$names_shown) {
 		causes <- vapply(unique(names(columns)), function(cause) {
 			paste0(cause, " in ", .name_list(columns[names(columns) == cause], max))
 		}, "")

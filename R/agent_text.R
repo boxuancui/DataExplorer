@@ -89,7 +89,7 @@
 #' @param max how many to name; the rest are counted.
 #' @return e.g. "a, b, c, d, e and 3 more".
 #' @noRd
-.name_list <- function(x, max = .agent_thresholds$per_rule) {
+.name_list <- function(x, max = .agent_thresholds$names_shown) {
 	if (length(x) <= max) return(paste(x, collapse = ", "))
 	paste0(paste(x[seq_len(max)], collapse = ", "), " and ", .count(length(x) - max), " more")
 }
