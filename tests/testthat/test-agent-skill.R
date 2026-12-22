@@ -68,6 +68,7 @@ test_that("the instructions let R write the full details, without a shell redire
 	expect_true(all(endsWith(run, "'")))
 	line <- grep("agent_section(", run, value = TRUE, fixed = TRUE)
 	expect_length(line, 1L)
+	expect_true("If the call fails, the file is empty: read the error, fix the call and run it again." %in% text)
 	code <- sub("^Rscript -e '(.*)'$", "\\1", line)
 	code <- sub("nycflights13::flights", "mtcars", sub("arr_delay", "mpg", code, fixed = TRUE), fixed = TRUE)
 	withr::local_dir(withr::local_tempdir())
