@@ -345,16 +345,16 @@
 #'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
 #'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
 #'   the statement then says.}
-#'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those that only
-#'   count the rows aside, is at least 100 times the smallest above 0.}
+#'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those of
+#'   ids_to_drop aside, is at least 100 times the smallest above 0.}
 #'   \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
 #'   absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the
 #'   group.}
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
 #'   columns that only count the rows, such as a sample number that starts again for each species: whole numbers of which at
-#'   least 95\% of the steps from one row to the next are exactly 1, in runs of at least 30 rows on average (hours of the day
-#'   have runs of 24). It goes by the order of the rows, all of them also when the data is sampled. The clustering and the
-#'   principal components of this goal leave all these columns out.}
+#'   least 95\% of the steps from one row to the next are exactly 1, in runs of at least 32 rows on average (days of the month
+#'   have runs of at most 31). It goes by the order of the rows, all of them also when the data is sampled. The clustering, the
+#'   comparison of scales and the principal components of this goal leave all these columns out.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
 #'   of the variance that leaves out. Call:
 #'   \code{plot_prcomp}.}
@@ -620,7 +620,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}). It
 #'   is a data.frame of class \code{de_agent_numbers}, which prints each number by itself, without powers of ten.}
 #'   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
-#'   \code{sd_ratio} (over the smallest standard deviation above 0; \code{NA} for a column that only counts the rows),
+#'   \code{sd_ratio} (over the smallest standard deviation above 0; \code{NA} for a column of ids_to_drop),
 #'   \code{correlated_group} (the group's number, or \code{NA}), \code{id_like} and \code{counts_rows}: does it only count
 #'   the rows (see ids_to_drop in \link{agent_report})?}
 #'   \item{forecast: one row per date column other than the response, the time column first: \code{feature},

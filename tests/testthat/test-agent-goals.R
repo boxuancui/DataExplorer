@@ -454,6 +454,37 @@ test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering"
 	expect_goal_calls_run(d, goal = "cluster")
 })
 
+## Why no scales are compared
+scale_reason <- function(d) {
+	ctx <- .agent_context(data.table(d), .col_meta(data.table(d)), NULL, "cluster", TRUE, "d")
+	attr(.rule_scale_spread(ctx), "not_checked", exact = TRUE)
+}
+
+test_that("identifiers of every kind stay out of the comparison of scales (#323)", {
+	report <- function(d) agent_report(d, goal = "cluster", max_findings = 100L)
+	d <- withr::with_seed(1, data.frame(id = sample.int(400L) * 7L, a = stats::rnorm(400), b = stats::rnorm(400, sd = 3)))
+	r <- report(d)
+	expect_true("ids_to_drop" %in% r$findings$rule)
+	expect_false("scale_spread" %in% r$findings$rule)
+	n <- agent_section(r, "cluster")
+	expect_identical(is.na(n$sd_ratio), c(TRUE, FALSE, FALSE))
+	expect_equal(n$sd_ratio[2:3], stats::sd(d$b)^(0:1) / stats::sd(d$a)^(0:1))
+	## The other columns are still compared
+	d$b <- d$b * 1000
+	f <- report(d)$findings
+	expect_identical(f$columns[f$rule == "scale_spread"], list(c("b", "a")))
+	expect_equal(f$evidence[f$rule == "scale_spread"][[1]]$ratio, stats::sd(d$b) / stats::sd(d$a))
+	## An identifier with the least spread
+	d$b <- d$b * 1000
+	d$a <- d$a * 1e5
+	expect_false("scale_spread" %in% report(d)$findings$rule)
+	## Nothing but an identifier to compare a column with
+	r <- report(d[c("id", "a")])
+	expect_false("scale_spread" %in% r$findings$rule)
+	expect_match(scale_reason(d[c("id", "a")]), "besides those to leave out", fixed = TRUE)
+	expect_identical(scale_reason(d["a"]), "Fewer than two numeric columns with values that vary.")
+})
+
 ## Three groups of birds, numbered within each
 counted_rows <- function() {
 	n <- c(120, 100, 120)
@@ -524,8 +555,16 @@ test_that("only long runs of steps of one count the rows (#323)", {
 	expect_true(.counts_rows(1:th$counter_run))
 	expect_true(.counts_rows(rep(as.numeric(1:th$counter_run), 40)))
 	expect_false(.counts_rows(rep(seq_len(th$counter_run - 1L), 40)))
-	## Hours of the day, and the same number for several rows
-	expect_false(.counts_rows(rep(0:23, 400)))
+	## Parts of a date or a time, in data of any length and wherever it starts: a run has at most 31 rows
+	day <- as.POSIXlt(as.Date("2023-01-01") + 0:1500)
+	for (from in c(1L, 15L, 182L, 335L)) for (n in c(1:70, 153L, 365L, 1000L)) {
+		rows <- seq(from, length.out = n)
+		expect_false(any(.counts_rows(day$mday[rows]), .counts_rows(day$wday[rows]), .counts_rows((rows - 1L) %% 24L),
+		                 .counts_rows((rows - 1L) %% 12L + 1L)), info = paste(n, "rows from", from))
+	}
+	expect_false(.counts_rows(airquality$Day))
+	expect_false("ids_to_drop" %in% agent_report(airquality, goal = "cluster", max_findings = 100L)$findings$rule)
+	## The same number for several rows
 	expect_false(.counts_rows(rep(1:200, each = 2)))
 	expect_false(.counts_rows(400:1))
 	expect_false(.counts_rows(seq(1, 800, by = 2)))

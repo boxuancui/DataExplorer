@@ -332,11 +332,7 @@
 #' says to leave out.
 #' @noRd
 .pca_left_out <- function(ctx) {
-	ids <- if (.when_cluster(ctx)) {
-		s <- .agent_structure(ctx)
-		c(s$name[s$id_like %in% TRUE], .counters(ctx))
-	}
-	intersect(names(ctx$dt), c(ctx$response, ids))
+	intersect(names(ctx$dt), c(ctx$response, if (.when_cluster(ctx)) .cluster_left_out(ctx)))
 }
 
 #' The report's principal components

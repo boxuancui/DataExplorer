@@ -494,7 +494,7 @@
 #' more about the rows (#323).
 #' @param x a numeric vector.
 #' @return \code{TRUE} for whole numbers when at least \code{.agent_thresholds$counter_steps} of the steps from one row to
-#' the next are exactly 1, in runs of at least \code{counter_run} rows on average, so that the hour of the day is none.
+#' the next are exactly 1, in runs of at least \code{counter_run} rows on average: no hour of the day or day of the month.
 #' @noRd
 .counts_rows <- function(x) {
 	th <- .agent_thresholds
@@ -520,20 +520,32 @@
 	})
 }
 
+#' Columns to leave out of the clustering
+#' @param ctx the report's context.
+#' @return the names \code{ids_to_drop} gives: the identifiers, then the columns that only count the rows.
+#' @noRd
+.cluster_left_out <- function(ctx) {
+	s <- .agent_structure(ctx)
+	union(setdiff(s$name[s$id_like %in% TRUE], ctx$response), .counters(ctx))
+}
+
 #' Numeric columns with spread, for clustering
 #' @param ctx the report's context.
 #' @return the shape table's rows for numeric columns with a standard deviation above 0, other than the response and those
-#' that only count the rows, or \code{NULL}.
+#' of \code{.cluster_left_out}, or \code{NULL}.
 #' @noRd
 .cluster_spread <- function(ctx) {
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t)) return(NULL)
-	t[!(t$feature %in% c(ctx$response, .counters(ctx))) & is.finite(t$sd) & t$sd > 0]
+	t[!(t$feature %in% c(ctx$response, .cluster_left_out(ctx))) & is.finite(t$sd) & t$sd > 0]
 }
 
 .rule_scale_spread <- function(ctx) {
 	t <- .cluster_spread(ctx)
-	if (NROW(t) < 2L) return(.not_checked("Fewer than two numeric columns with values that vary."))
+	if (NROW(t) < 2L) {
+		others <- if (length(.cluster_left_out(ctx))) ", besides those to leave out"
+		return(.not_checked(paste0("Fewer than two numeric columns with values that vary", others, ".")))
+	}
 	hi <- which.max(t$sd)
 	lo <- which.min(t$sd)
 	ratio <- t$sd[hi] / t$sd[lo]
@@ -598,11 +610,11 @@
 }
 
 .rule_ids_to_drop <- function(ctx) {
-	s <- .agent_structure(ctx)
-	ids <- s$name[s$id_like & !(s$name %in% ctx$response)]
-	counters <- setdiff(.counters(ctx), ids)
-	cols <- c(ids, counters)
+	cols <- .cluster_left_out(ctx)
 	if (!length(cols)) return(.no_findings())
+	s <- .agent_structure(ctx)
+	ids <- intersect(cols, s$name[s$id_like])
+	counters <- setdiff(cols, ids)
 	why <- c(
 		if (length(ids)) {
 			paste(.name_list(ids), if (length(ids) == 1L) "looks like an identifier" else "look like identifiers", "(unique per row)")
@@ -722,11 +734,11 @@
 	groups <- .correlated_groups(ctx)
 	for (g in seq_along(groups)) group[match(groups[[g]]$columns, meta$name)] <- g
 	s <- .agent_structure(ctx)
-	counts <- meta$name %in% .counters(ctx)
 	data.frame(
 		feature = meta$name, kind = meta$kind, sd = sd,
-		sd_ratio = ifelse(is.finite(sd) & sd > 0 & !counts, sd / smallest, NA_real_),
-		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)], counts_rows = counts,
+		sd_ratio = ifelse(is.finite(sd) & sd > 0 & !(meta$name %in% .cluster_left_out(ctx)), sd / smallest, NA_real_),
+		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)],
+		counts_rows = meta$name %in% .counters(ctx),
 		stringsAsFactors = FALSE
 	)
 }

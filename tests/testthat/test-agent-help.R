@@ -88,7 +88,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		baseline_weak = c(score$baseline_weak, th$baseline_weak_r2, th$baseline_weak_auc, th$baseline_weak_accuracy, th$fdr),
 		scale_spread = c(score$scale_spread, th$scale_spread, 0),
 		correlated_groups = c(score$correlated_groups, th$correlated_group_size, th$correlated_groups),
-		ids_to_drop = c(score$ids_to_drop, th$counter_steps, 1, th$counter_run, 24),
+		ids_to_drop = c(score$ids_to_drop, th$counter_steps, 1, th$counter_run, 31),
 		cluster_tendency = c(
 			score$cluster_tendency[c("clusters", "shape")], 2, 0, th$cluster_min_rows, th$cluster_rows, 1, th$cluster_starts,
 			base::range(th$cluster_k), th$skewed, th$cluster_strong, th$cluster_weak, th$cluster_strong, th$cluster_weak,
