@@ -61,8 +61,14 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
         if (length(ind) & all(select %in% ignored_discrete_names)) {
           message(length(ind), " features with more than ", maxcat, " categories ignored!\n", paste0(names(ind), ": ", as.numeric(ind), " categories\n"))
         }
-        ## Set key for discrete features, under a name no feature has (#304)
-        id <- .unused_names(names(discrete), "discrete_id")[[1L]]
+        ## The dummy names are made here, not inside dcast, where a feature called `x` would be read as `x`
+        dummies <- lapply(setNames(nm = true_discrete_names), function(x) {
+          if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
+          make.names(paste0(x, "_", discrete[[x]]))
+        })
+        ## Set key for discrete features, under a name that no feature and no dummy column has (#304)
+        taken <- c(names(discrete), unlist(lapply(dummies, unique), use.names = FALSE))
+        id <- .unused_names(taken, "discrete_id")[[1L]]
         set(discrete, j = id, value = seq_len(nrow(discrete)))
         ## Join ignored and valid discrete features based on key
         discrete_pivot <- Reduce(
@@ -72,9 +78,7 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
             list(discrete[, c(id, ignored_discrete_names), with = FALSE]),
             ## Pivot valid discrete features
             lapply(true_discrete_names, function(x) {
-              ## The dummy names are made outside dcast, where a feature called `x` would be read as `x`
-              if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
-              long <- data.table(discrete[[id]], make.names(paste0(x, "_", discrete[[x]])))
+              long <- data.table(discrete[[id]], dummies[[x]])
               setnames(long, c(id, "dummy"))
               dcast.data.table(long, paste(id, "~ dummy"), length, value.var = id)
             })

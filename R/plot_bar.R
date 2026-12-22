@@ -62,8 +62,12 @@ plot_bar <- function(data, with = NULL,
   feature_names <- setdiff(stats$tables$features$feature, by)
   ## Label bars on a copy, leaving the statistics as they are
   dt2 <- copy(stats$tables$counts)
-  ## The columns are named as .stats_bar() named them, out of the way of `by` (#304)
-  cols <- .unused_names(by, c("variable", "value", "frequency", "facet_value"))
+  ## .stats_bar() may have renamed its columns to make way for `by` (#304)
+  cols <- stats$columns
+  ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
+  by_col <- if (!is.null(by)) .unused_names("PANEL", by)[[1L]]
+  if (!is.null(by)) setnames(dt2, by, by_col)
+  cols <- c(cols, .unused_names(c(by_col, cols), "facet_value"))
   set(dt2, j = cols[["facet_value"]], value = paste0(dt2[[cols[["value"]]]], "___", dt2[[cols[["variable"]]]]))
   value <- as.name(cols[["value"]])
   frequency <- as.name(cols[["frequency"]])
@@ -82,8 +86,9 @@ plot_bar <- function(data, with = NULL,
         ylab(ifelse(is.null(with), "Frequency", toTitleCase(with)))
     } else {
       base_plot2 <- base_plot +
-        geom_bar(stat = "identity", aes(fill = .data[[by]]), position = by_position) +
+        geom_bar(stat = "identity", aes(fill = .data[[by_col]]), position = by_position) +
         ylab("")
+      if (by_col != by) base_plot2 <- base_plot2 + labs(fill = by)
     }
     base_plot2 +
       scale_x_discrete(labels = function(x) tstrsplit(x, "___")[[1]]) +

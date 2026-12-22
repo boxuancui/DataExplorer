@@ -67,11 +67,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## A misspelt name stops before any note (#251)
   by <- .check_column(data, by, "by")
   ## Sample data if necessary
-  if (sampled_rows < nrow(data)) {
-    ## Drawn outside `[`, where a column called `data` or `sampled_rows` would be read instead (#304)
-    rows <- sample.int(nrow(data), sampled_rows)
-    data <- data[rows]
-  }
+  data <- .sample_plot_rows(data, sampled_rows)
   ## Plot continuous features only: melting any other column with them turned every value into text (#220)
   meta <- .col_meta(data)
   ignored <- meta[kind != "continuous" & name != by]
@@ -91,13 +87,17 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## The report planner has a twin of this rule in plan_sections.R: change them together
   if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
   feature_names <- unique(dt[[cols[["variable"]]]])
+  ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
+  by_col <- .unused_names("PANEL", by)[[1L]]
+  setnames(dt, by, by_col)
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
-    base_plot <- ggplot(.page_rows(dt, features, cols[["variable"]]), aes(x = .data[[by]], y = .data[[!!cols[["value"]]]])) +
+    base_plot <- ggplot(.page_rows(dt, features, cols[["variable"]]), aes(x = .data[[by_col]], y = .data[[!!cols[["value"]]]])) +
       do.call("geom_point", geom_point_args) +
       coord_flip() +
-      xlab(by) +
-      ylab("value")
+      xlab(by)
+    ## A renamed column keeps its usual title; otherwise the title follows the mapping, also one added later
+    if (cols[["value"]] != "value") base_plot <- base_plot + ylab("value")
     if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
     if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
     if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)

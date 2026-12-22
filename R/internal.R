@@ -70,6 +70,20 @@
 	long
 }
 
+#' Rows a plot is drawn from
+#'
+#' @param data input data.table.
+#' @param sampled_rows number of rows to draw; all rows are kept when there are no more.
+#' @return \code{data}, or a random sample of its rows.
+#' @noRd
+#' @import data.table
+.sample_plot_rows <- function(data, sampled_rows) {
+	if (sampled_rows >= nrow(data)) return(data)
+	## Drawn outside `[`, where a column called `data` or `sampled_rows` would be read instead (#304)
+	rows <- sample.int(nrow(data), sampled_rows)
+	data[rows]
+}
+
 #' Create distribution pages
 #'
 #' Lay the melted groups of \code{.stats_distribution} out in pages for distribution plots.

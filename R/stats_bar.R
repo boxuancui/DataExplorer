@@ -10,13 +10,14 @@
 #' @param maxcat maximum categories allowed for each feature other than \code{by}.
 #' @param call the call errors (and coercion warnings) carry, usually the plot function's; \code{NULL} looks up the
 #' caller's call.
-#' @return a \code{de_stats} object with tables:
+#' @return a \code{de_stats} object. Its \code{columns} are the names of the \code{variable}, \code{value} and
+#' \code{frequency} columns of \code{counts}, and its tables:
 #' \itemize{
 #'   \item{counts: long table of \code{variable}, \code{value}, the \code{by} feature if any, and \code{frequency};
-#'   one of these three is renamed, as \code{.unused_names} does, when \code{by} has its name}
+#'   one of these three is renamed when \code{by} has its name}
 #'   \item{ignored: \code{name} and number of \code{categories} of features above \code{maxcat}}
-#'   \item{features: the \code{feature}s, in order (including \code{by} and \code{with}); plot_bar lays out all
-#'   but \code{by}}
+#'   \item{features: the \code{feature}s, in order (including \code{by}, but not \code{with}); plot_bar lays out
+#'   all but \code{by}}
 #' }
 #' and, when features are ignored, the "columns ignored" message as a note.
 #' Stops with a \code{dataexplorer_skip} error when no discrete feature is left, or none besides \code{by}.
@@ -72,6 +73,9 @@
 		}
 	}
 	if (!is.null(by) && !(by %in% feature_names)) stop(simpleError(paste0(by, " is not found as a discrete feature!"), call))
+	## `with` may have been the only feature besides `by`
+	if (!is.null(by) && identical(feature_names, by)) .stats_skip_by(by, call, "bar", notes)
+	if (!length(feature_names)) .stats_skip("No features left to plot.", call, "bar", notes)
 	## Count under placeholder names, so that no feature's name can clash with a name used here (#304)
 	keys <- paste0("f", seq_along(feature_names))
 	setnames(discrete, keys)
@@ -89,7 +93,7 @@
 	## The other columns make way for `by` if it has one of their names
 	cols <- .unused_names(by, c("variable", "value", "frequency"))
 	setnames(counts, c(cols[["variable"]], cols[["value"]], by, cols[["frequency"]]))
-	new_de_stats(
+	out <- new_de_stats(
 		"bar",
 		tables = list(
 			counts = counts,
@@ -98,4 +102,6 @@
 		),
 		notes = notes
 	)
+	out$columns <- cols
+	out
 }

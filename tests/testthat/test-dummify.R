@@ -31,3 +31,9 @@ test_that("test binary outcome", {
 test_that("test continuous features", {
   expect_equal(split_columns(diamonds)$continuous, split_columns(dummify(diamonds))$continuous[, 1:7], ignore_attr = TRUE)
 })
+
+test_that("the key column does not take the name of a dummy column (#304)", {
+  d <- data.frame(discrete = c("id", "x", "y", "x"), n = 1:4)
+  expect_identical(c(dummify(d)), list(n = 1:4, discrete_id = c(1L, 0L, 0L, 0L), discrete_x = c(0L, 1L, 0L, 1L),
+                                         discrete_y = c(0L, 0L, 1L, 0L)))
+})

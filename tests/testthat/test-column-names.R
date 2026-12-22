@@ -32,91 +32,118 @@ chart <- function(plot) {
 	)
 }
 
-## Draw `plot_fun` on the data with column `old` called `new`, and compare it with the chart under the old name
-expect_same_chart <- function(plot_fun, cols, old, new) {
-	data <- name_data()[, cols, with = FALSE]
-	renamed <- setnames(copy(data), old, new)
-	before <- copy(renamed)
-	arg <- setNames(as.list(cols), cols)
-	draw <- function(d, a) {
-		set.seed(1)
-		suppressWarnings(plot_fun(d, a))
+## plot_qq() cannot fit a line to a group of one, which these small data have
+quiet_small_groups <- function(expr) {
+	withCallingHandlers(expr, warning = function(w) {
+		if (grepl("Groups with fewer than two data points", conditionMessage(w))) invokeRestart("muffleWarning")
+	})
+}
+
+## The charts of `plot_fun` on `data`, given the column names by their neutral ones
+draw <- function(plot_fun, data, arg) {
+	set.seed(1)
+	quiet_small_groups(lapply(plot_fun(data, arg), chart))
+}
+
+## A chart as it should read when the columns `old` are called `new`
+renamed_chart <- function(x, old, new) {
+	if (is.list(x)) return(lapply(x, renamed_chart, old, new))
+	if (!is.character(x)) return(x)
+	out <- x
+	for (i in seq_along(old)) {
+		## plot_bar() title-cases the `with` name on its axis
+		out[x == tools::toTitleCase(old[i])] <- tools::toTitleCase(new[i])
 	}
-	expected <- lapply(draw(data, arg), chart)
-	arg[[old]] <- new
-	messages <- capture_messages(actual <- lapply(draw(renamed, arg), chart))
-	expect_false(any(grepl("Duplicate column names", messages)), info = new)
-	## The user's own name is the only difference a reader may see
-	rename <- function(x) {
-		if (is.list(x)) return(lapply(x, rename))
-		if (is.character(x)) {
-			## plot_bar() title-cases the `with` name on its axis
-			titled <- x == tools::toTitleCase(old) & x != old
-			x[x == old] <- new
-			x[titled] <- tools::toTitleCase(new)
-			## Correlation labels the dummy columns of a category `name_level`
-			x <- sub(paste0("^", old, "_"), paste0(new, "_"), x)
-		}
-		x
+	for (i in seq_along(old)) {
+		out[x == old[i]] <- new[i]
+		## Correlation labels the dummy columns of a category `name_level`
+		dummy <- !is.na(x) & startsWith(x, paste0(old[i], "_"))
+		out[dummy] <- paste0(new[i], substring(x[dummy], nchar(old[i]) + 1L))
 	}
-	expect_equal(actual, rename(expected), info = paste(old, "called", new))
-	expect_identical(renamed, before, info = new)
+	out
 }
 
 internal_names <- c("variable", "value", "frequency", "measure", "facet_value", "by_f", "group", "feature_names",
-										"data", "sampled_rows", "x", "discrete_id", "variable.1")
+										"data", "sampled_rows", "x", "discrete_id", "variable.1", "PANEL", "PANEL.1")
 
-expect_same_charts <- function(plot_fun, cols, old, new = internal_names) {
-	for (name in new) expect_same_chart(plot_fun, cols, old, name)
+## Every column takes every name, all columns being renamed at once, so that several clashes meet in each round
+expect_same_charts <- function(plot_fun, cols, names = internal_names) {
+	## Drawing on a device is not what is compared, and takes most of the time
+	local_mocked_bindings(capture.output = function(...) invisible(), .package = "DataExplorer")
+	data <- name_data()[, cols, with = FALSE]
+	expected <- draw(plot_fun, data, setNames(as.list(cols), cols))
+	for (round in seq_along(names)) {
+		new <- names[(round + seq_along(cols) - 2L) %% length(names) + 1L]
+		renamed <- setnames(copy(data), new)
+		before <- copy(renamed)
+		info <- paste(cols, "called", new, collapse = ", ")
+		messages <- capture_messages(actual <- draw(plot_fun, renamed, setNames(as.list(new), cols)))
+		expect_false(any(grepl("Duplicate column names", messages)), info = info)
+		expect_equal(actual, renamed_chart(expected, cols, new), info = info)
+		expect_identical(renamed, before, info = info)
+	}
 }
 
-test_that("plot_scatterplot draws the same chart whatever the columns are called", {
-	for (by in c("grp", "num", "day")) {
-		expect_same_charts(function(d, a) plot_scatterplot(d, by = a[[by]]), c("a", "b", by), by)
+test_that("a `by` called `variable` or `value` gives the same scatterplot and bar chart", {
+	for (name in c("variable", "value")) {
+		for (fun in list(plot_scatterplot, plot_bar)) {
+			cols <- if (identical(fun, plot_bar)) c("k", "j", "grp") else c("a", "b", "grp")
+			data <- name_data()[, cols, with = FALSE]
+			expected <- draw(function(d, a) fun(d, by = a), data, "grp")
+			actual <- draw(function(d, a) fun(d, by = a), setnames(copy(data), "grp", name), name)
+			expect_equal(actual, renamed_chart(expected, "grp", name), info = name)
+		}
 	}
-	expect_same_charts(function(d, a) plot_scatterplot(d, by = a$grp, sampled_rows = 8L), c("a", "b", "grp"), "grp")
-	expect_same_charts(function(d, a) plot_scatterplot(d, by = a$grp, sampled_rows = 8L), c("a", "b", "grp"), "a")
+})
+
+test_that("plot_scatterplot draws the same chart whatever the columns are called", {
+	skip_on_cran()
+	expect_same_charts(function(d, a) plot_scatterplot(d, by = a$grp, sampled_rows = 8L), c("a", "b", "grp"))
+	for (by in c("num", "day")) {
+		expect_same_charts(function(d, a) plot_scatterplot(d, by = a[[by]]), c("a", "b", by))
+	}
 })
 
 test_that("plot_bar draws the same chart whatever the columns are called", {
-	expect_same_charts(function(d, a) plot_bar(d), c("k", "j", "grp"), "k")
-	expect_same_charts(function(d, a) plot_bar(d, by = a$grp), c("k", "j", "grp"), "grp")
-	expect_same_charts(function(d, a) plot_bar(d, by = a$grp), c("k", "j", "grp"), "k")
+	skip_on_cran()
+	expect_same_charts(function(d, a) plot_bar(d), c("k", "j", "grp"))
+	expect_same_charts(function(d, a) plot_bar(d, by = a$grp), c("k", "j", "grp"))
 	expect_same_charts(function(d, a) plot_bar(d, by = a$grp, by_position = "dodge", order_bar = FALSE),
-										 c("k", "j", "grp"), "grp")
-	expect_same_charts(function(d, a) plot_bar(d, by = a$day), c("k", "j", "day"), "day")
-	expect_same_charts(function(d, a) plot_bar(d, with = a$num), c("k", "j", "num"), "num")
-	expect_same_charts(function(d, a) plot_bar(d, with = a$num), c("k", "j", "num"), "k")
-	expect_same_charts(function(d, a) plot_bar(d, with = a$num, by = a$grp), c("k", "j", "num", "grp"), "grp")
-	expect_same_charts(function(d, a) plot_bar(d, with = a$num, by = a$grp), c("k", "j", "num", "grp"), "j")
+										 c("k", "j", "grp"))
+	expect_same_charts(function(d, a) plot_bar(d, by = a$day), c("k", "j", "day"))
+	expect_same_charts(function(d, a) plot_bar(d, with = a$num), c("k", "j", "num"))
+	expect_same_charts(function(d, a) plot_bar(d, with = a$num, by = a$grp), c("k", "j", "num", "grp"))
 })
 
 test_that("distribution plots draw the same chart whatever the columns are called", {
-	expect_same_charts(function(d, a) plot_boxplot(d, by = a$grp), c("a", "b", "grp"), "grp")
-	expect_same_charts(function(d, a) plot_boxplot(d, by = a$grp), c("a", "b", "grp"), "a")
-	expect_same_charts(function(d, a) plot_boxplot(d, by = a$num), c("a", "b", "num"), "num")
-	expect_same_charts(function(d, a) plot_histogram(d), c("a", "b", "day"), "a")
-	expect_same_charts(function(d, a) plot_histogram(d, by = a$grp), c("a", "b", "day", "grp"), "a")
-	expect_same_charts(function(d, a) plot_histogram(d, by = a$grp), c("a", "b", "day", "grp"), "day")
-	expect_same_charts(function(d, a) plot_density(d, by = a$num), c("a", "b", "num"), "a")
-	expect_same_charts(function(d, a) plot_qq(d, sampled_rows = 8L), c("a", "b"), "a")
-	expect_same_charts(function(d, a) plot_qq(d, by = a$grp), c("a", "b", "grp"), "a")
-	expect_same_charts(function(d, a) plot_qq(d, by = a$grp), c("a", "b", "grp"), "grp")
+	skip_on_cran()
+	expect_same_charts(function(d, a) plot_boxplot(d, by = a$grp), c("a", "b", "grp"))
+	expect_same_charts(function(d, a) plot_boxplot(d, by = a$num), c("a", "b", "num"))
+	expect_same_charts(function(d, a) plot_histogram(d), c("a", "b", "day"))
+	expect_same_charts(function(d, a) plot_histogram(d, by = a$grp), c("a", "b", "day", "grp"))
+	expect_same_charts(function(d, a) plot_density(d, by = a$num), c("a", "b", "num"))
+	expect_same_charts(function(d, a) plot_qq(d, sampled_rows = 8L), c("a", "b"))
+	expect_same_charts(function(d, a) plot_qq(d, by = a$grp), c("a", "b", "grp"))
 })
 
 test_that("the other plots draw the same chart whatever the columns are called", {
-	expect_same_charts(function(d, a) list(plot_correlation(d)), c("a", "b", "grp"), "grp")
-	expect_same_charts(function(d, a) list(plot_missing(d)), c("a", "b", "grp"), "a")
-	expect_same_charts(function(d, a) list(plot_intro(d)), c("a", "b", "grp"), "a")
+	skip_on_cran()
+	expect_same_charts(function(d, a) list(plot_correlation(d)), c("a", "b", "grp"))
+	expect_same_charts(function(d, a) list(plot_missing(d)), c("a", "b", "grp"))
+	expect_same_charts(function(d, a) list(plot_intro(d)), c("a", "b", "grp"))
 	## plot_prcomp orders features by name, so compare what each component is made of rather than positions
+	local_mocked_bindings(capture.output = function(...) invisible(), .package = "DataExplorer")
 	loadings <- function(d) lapply(plot_prcomp(d)[-1L], function(p) sort(round(abs(p$data$value), 6)))
 	data <- name_data()[, c("a", "b", "num", "grp"), with = FALSE]
-	for (name in internal_names) {
-		expect_equal(loadings(setnames(copy(data), "grp", name)), loadings(data), info = name)
+	expected <- loadings(data)
+	for (round in seq_along(internal_names)) {
+		new <- internal_names[(round + 0:3 - 1L) %% length(internal_names) + 1L]
+		expect_equal(loadings(setnames(copy(data), new)), expected, info = paste(new, collapse = ", "))
 	}
 })
 
 test_that("geom arguments reach the column the user names, `value` and `variable` included", {
+	skip_on_cran()
 	data <- name_data()[, c("a", "b", "grp"), with = FALSE]
 	colours <- function(d, by, column) {
 		p <- plot_scatterplot(d, by = by, geom_point_args = list("mapping" = aes(color = .data[[column]])))
@@ -132,6 +159,7 @@ test_that("geom arguments reach the column the user names, `value` and `variable
 })
 
 test_that("data with both `variable` and `value` is plotted", {
+	skip_on_cran()
 	data <- name_data()[, c("a", "b", "k", "grp"), with = FALSE]
 	named <- setnames(copy(data), c("k", "grp"), c("variable", "value"))
 	bar <- plot_bar(named, by = "value")[[1]]
@@ -142,6 +170,7 @@ test_that("data with both `variable` and `value` is plotted", {
 })
 
 test_that("create_report() runs with a response called `variable` or `value`", {
+	skip_on_cran()
 	skip_if_not_installed("rmarkdown")
 	skip_if_not(rmarkdown::pandoc_available())
 	for (name in c("variable", "value")) {
@@ -153,4 +182,12 @@ test_that("create_report() runs with a response called `variable` or `value`", {
 		expect_false(any(grepl("Duplicate column names", messages)), info = name)
 		expect_true(file.exists(file.path(out, "report.html")), info = name)
 	}
+})
+
+test_that("the scatterplot's y title is left to the mapping unless a column had to be renamed", {
+	p <- plot_scatterplot(name_data()[, c("a", "b", "grp"), with = FALSE], by = "grp")[[1]]
+	expect_null(p$labels$y)
+	expect_identical(ggplot2::get_labs(p + aes(y = log(value)))$y, "log(value)")
+	renamed <- setnames(name_data()[, c("a", "b", "grp"), with = FALSE], "grp", "value")
+	expect_identical(ggplot2::get_labs(plot_scatterplot(renamed, by = "value")[[1]])$y, "value")
 })

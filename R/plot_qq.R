@@ -47,11 +47,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## A misspelt name stops before any note (#251)
   by <- .check_column(data, by, "by")
   ## Sample data if necessary
-  if (sampled_rows < nrow(data)) {
-    ## Drawn outside `[`, where a column called `data` or `sampled_rows` would be read instead (#304)
-    rows <- sample.int(nrow(data), sampled_rows)
-    data <- data[rows]
-  }
+  data <- .sample_plot_rows(data, sampled_rows)
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data), "continuous")
   if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "qq")

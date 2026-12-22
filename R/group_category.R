@@ -45,7 +45,7 @@
 
 group_category <- function(data, feature, threshold, measure, update = FALSE, category_name = "OTHER", exclude = NULL) {
   ## Declare variable first to pass R CMD check
-  cnt <- pct <- cum_pct <- .measure <- NULL
+  cnt <- pct <- cum_pct <- amount <- NULL
   ## Set data to data.table (data.table input is changed in place only if update is TRUE)
   input <- .as_dt(data)
   is_data_table <- is.data.table(data)
@@ -58,33 +58,29 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
     stop("Infinite values in ", measure, ". Replace them with NA to use it as the measure.", call. = FALSE)
   }
   ## Set feature to discrete
-  if (update) {
-    set(data, j = feature, value = as.character(data[[feature]]))
-    values <- data
-  } else {
-    values <- data[, feature, with = FALSE]
-    set(values, j = feature, value = as.character(values[[feature]]))
-    if (!missing(measure)) set(values, j = ".measure", value = data[[measure]])
-  }
+  if (update) set(data, j = feature, value = as.character(data[[feature]]))
+  ## Count under names of our own: inside `[`, a column with the name of a variable here is read instead (#304)
+  values <- data.table(category = as.character(data[[feature]]))
   if (missing(measure)) {
     ## Count frequency of each category and order in descending order
-    var <- values[, list(cnt = .N), by = feature][order(-cnt)]
-  } else if (update) {
-    var <- values[, list(cnt = sum(get(measure), na.rm = TRUE)), by = feature][order(-cnt)]
+    var <- values[, list(cnt = .N), by = "category"][order(-cnt)]
   } else {
-    var <- values[, list(cnt = sum(.measure, na.rm = TRUE)), by = feature][order(-cnt)]
+    set(values, j = "amount", value = data[[measure]])
+    var <- values[, list(cnt = sum(amount, na.rm = TRUE)), by = "category"][order(-cnt)]
   }
   ## Calcualte cumulative frequency for each category
   var[, pct := cnt / sum(cnt)][, cum_pct := cumsum(pct)]
   ## Identify categories not to be collapased: a category is kept if it starts below the threshold boundary
   keep <- var[["cum_pct"]] - var[["pct"]] < (1 - threshold)
-  top_cat <- var[[feature]][keep]
-  ## Collapse categories if update is true, else return distribution for analysis
+  top_cat <- var[["category"]][keep]
   if (update) {
-    data[!(get(feature) %in% c(top_cat, exclude)), c(feature) := category_name]
+    rows <- which(!(data[[feature]] %in% c(top_cat, exclude)))
+    set(data, i = rows, j = feature, value = category_name)
     if (!is_data_table) return(input$restore(data))
   } else {
     output <- var[keep]
+    ## The counts make way for a feature of their name
+    setnames(output, c(feature, .unused_names(feature, c("cnt", "pct", "cum_pct"))))
     return(input$table(output))
   }
 }
