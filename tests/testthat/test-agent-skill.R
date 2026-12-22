@@ -62,6 +62,24 @@ test_that("agent_skill(dir) writes one file and refuses a missing dir", {
 	expect_error(agent_skill("/no/such/dir"), "`dir` does not exist: /no/such/dir", fixed = TRUE)
 })
 
+test_that("the instructions let R write the full details, without a shell redirect (#322)", {
+	text <- DataExplorer:::.agent_instructions()
+	run <- grep("^Rscript -e '", text, value = TRUE)
+	expect_true(all(endsWith(run, "'")))
+	line <- grep("agent_section(", run, value = TRUE, fixed = TRUE)
+	expect_length(line, 1L)
+	code <- sub("^Rscript -e '(.*)'$", "\\1", line)
+	code <- sub("nycflights13::flights", "mtcars", sub("arr_delay", "mpg", code, fixed = TRUE), fixed = TRUE)
+	withr::local_dir(withr::local_tempdir())
+	sinks <- sink.number()
+	withr::defer(while (sink.number() > sinks) sink())
+	eval(parse(text = code))
+	sink()
+	details <- readLines("de_full_details.txt")
+	expect_identical(details, utils::capture.output(print(agent_section(mtcars, c("response", "predict", "baseline"),
+	                                                                    goal = "predict", response = "mpg"))))
+})
+
 test_that("the chart snippet in the instructions saves every finding's chart", {
 	skip_if_not_installed("ggplot2")
 	df <- airquality

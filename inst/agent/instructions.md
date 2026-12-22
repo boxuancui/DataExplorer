@@ -86,10 +86,10 @@ Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "pred
 
 Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it. For a long data expression the report prints a Setup line in place of the Data line (`Setup: d <- ...`), and the Call lines and the Full details line are written against the name it assigns: put the assignment, without its comment, before each of them.
 
-The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. When the goal has sections with full details, the data has labels, or some findings did not fit, the report ends with a Full details line: one `agent_section()` call for those sections. If the report ends with a Full details line, always run it, the same way you ran the report, and save what it prints to a file:
+The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. When the goal has sections with full details, the data has labels, or some findings did not fit, the report ends with a Full details line: one `agent_section()` call for those sections. If the report ends with a Full details line, always run it, the same way you ran the report, and let R save what it prints to a file, without a shell redirect, which many agents have to ask permission for:
 
 ```
-Rscript -e 'print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))' > de_full_details.txt
+Rscript -e 'sink("de_full_details.txt"); print(DataExplorer::agent_section(nycflights13::flights, c("response", "predict", "baseline"), goal = "predict", response = "arr_delay"))'
 ```
 
 Then read all of `de_full_details.txt`, in parts if it is longer than your tools show at once. It holds a table per section with the numbers the findings summarise: each column's numbers where the findings name only the top few, for `predict` the baseline's scores, every column's importance and its cleaning recipe, and for `forecast` the baseline's errors against each yardstick, what each part of the model adds and how it was set up. Long correlation and pca tables show only their strongest rows; run the call again with `n = Inf` if you need the rest.
