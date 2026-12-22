@@ -57,7 +57,7 @@ Rscript -e 'if (packageVersion("DataExplorer") < "1.0.0") install.packages("Data
 
 Give DataExplorer a file path or an R expression that gives a data frame.
 
-- A local CSV, TSV or Parquet file: read it with `read.csv("file.csv")` (or `nanoparquet::read_parquet("file.parquet")`, after installing nanoparquet) and use that expression.
+- A local CSV, TSV or Parquet file: read it as a data.table, the format DataExplorer works in, because it is much faster. For CSV and TSV use `data.table::fread("file.csv")` (data.table comes with DataExplorer). For Parquet use `data.table::as.data.table(nanoparquet::read_parquet("file.parquet"))`, after installing nanoparquet. Use that expression in every later step.
 - A URL: download it into the working folder with `curl -L -O <url>`, then use the file.
 - A dataset from an R package: install the package (`Rscript -e 'install.packages("nycflights13", repos = "https://cloud.r-project.org")'`) and use `package::dataset`, for example `nycflights13::flights`.
 - A dataset made of several tables: profile the main table and mention the joins the others offer. nycflights13 has five tables, and the main one is `flights`; `airlines`, `airports`, `planes` and `weather` join to it by `carrier`, `faa`, `tailnum` and `origin` with `time_hour`.
