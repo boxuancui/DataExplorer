@@ -8,6 +8,13 @@ relationship_rules <- c(
 )
 
 noise_numbers <- function(n, p) as.data.frame(matrix(stats::rnorm(n * p), n))
+noise_zeros <- function(n, p) as.data.frame(matrix(ifelse(stats::runif(n * p) < 0.05, stats::rexp(n * p), 0), n))
+noise_lognormal <- function(n, p) as.data.frame(matrix(stats::rlnorm(n * p, 0, 2), n))
+## Levels from common to rare
+noise_uneven <- function(n, p, levels) {
+	draw <- function() paste0("L", sample.int(levels, n, TRUE, seq_len(levels)^-1.5))
+	as.data.frame(replicate(p, draw()), stringsAsFactors = FALSE)
+}
 noise_levels <- function(n, p, levels) {
 	as.data.frame(replicate(p, sample(paste0("L", seq_len(levels)), n, TRUE)), stringsAsFactors = FALSE)
 }
@@ -39,7 +46,14 @@ test_that("pure noise gives no predictors, and the report says so", {
 		skewed = function() {
 			with_y(as.data.frame(matrix(rlnorm(200 * 20), 200)), sample(letters[1:5], 200, TRUE, c(0.6, 0.3, 0.06, 0.03, 0.01)))
 		},
-		binary = function() with_y(noise_numbers(100, 20), sample(c("a", "b"), 100, TRUE))
+		binary = function() with_y(noise_numbers(100, 20), sample(c("a", "b"), 100, TRUE)),
+		uneven_rare_2 = function() with_y(noise_uneven(300, 10, 30), sample(c("a", "b"), 300, TRUE, c(0.02, 0.98))),
+		uneven_rarer_2 = function() with_y(noise_uneven(1000, 20, 40), sample(c("a", "b"), 1000, TRUE, c(0.01, 0.99))),
+		uneven_rare_5 = function() {
+			with_y(noise_uneven(200, 10, 30), sample(letters[1:5], 200, TRUE, c(0.6, 0.3, 0.06, 0.03, 0.01)))
+		},
+		zeros = function() with_y(noise_zeros(100, 20), ifelse(runif(100) < 0.05, rexp(100), 0)),
+		zeros_missing = function() with_y(with_missing(noise_numbers(100, 20), 0.03), ifelse(runif(100) < 0.05, rexp(100), 0))
 	)
 	for (name in names(settings)) {
 		rules <- rules_of(settings[[name]], response = "y", goal = "predict")
@@ -61,6 +75,10 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 			with_y(with_missing(noise_numbers(200, 10), 0.02), sample(letters[1:5], 200, TRUE, c(0.6, 0.3, 0.06, 0.03, 0.01)))
 		}, predict),
 		few_rows = list(function() noise_numbers(12, 20), list(goal = "cluster")),
+		lognormal = list(function() noise_lognormal(50, 20), list(goal = "explore")),
+		lognormal_cluster = list(function() noise_lognormal(100, 20), list(goal = "cluster")),
+		zeros = list(function() noise_zeros(100, 20), list(goal = "explore")),
+		zeros_cluster = list(function() noise_zeros(250, 20), list(goal = "cluster")),
 		date_response = list(function() with_y(noise_numbers(20, 10), as.Date("2024-01-01") + sample(400, 20)),
 		                     list(response = "y", goal = "explore")),
 		monthly = list(function() data.frame(when = seq(as.Date("2015-01-01"), by = "month", length.out = 60), y = rnorm(60)), forecast),
@@ -206,6 +224,105 @@ test_that("shuffling several times works for every kind of response and column",
 	}
 })
 
+test_that("near-duplicates of skewed and mostly-zero columns are still found", {
+	rules <- function(d) agent_report(d, max_findings = 500L)$findings
+	pairs <- function(f) vapply(f$columns[f$rule == "near_duplicate"], paste, "", collapse = "=")
+	set.seed(11)
+	d <- noise_zeros(200, 60)
+	d$copy <- d$V1
+	d$scaled <- 3 * d$V2
+	expect_setequal(pairs(rules(d)), c("V1=copy", "V2=scaled"))
+	d <- noise_lognormal(100, 20)
+	d$copy <- d$V1
+	d$near <- d$V2 * exp(rnorm(100, sd = 0.01))
+	expect_setequal(pairs(rules(d)), c("V1=copy", "V2=near"))
+	d <- noise_zeros(200, 5)
+	d$copy_1 <- d$copy_2 <- d$V1
+	f <- agent_report(d, goal = "cluster", max_findings = 500L)$findings
+	expect_identical(f$columns[f$rule == "correlated_groups"], list(c("V1", "copy_2", "copy_1")))
+})
+
+test_that("p-values of sparse tables are those of tables with the same margins", {
+	tab <- rbind(c(3, 1, 0, 1), c(20, 30, 25, 10))
+	set.seed(12)
+	expect_equal(.p_table(tab), stats::chisq.test(tab, simulate.p.value = TRUE, B = 1e5)$p.value, tolerance = 0.15)
+	tab <- rbind(c(3, 1, 0, 2, 0), c(20, 3, 25, 1, 40))
+	expect_equal(.p_table(tab), stats::chisq.test(tab, simulate.p.value = TRUE, B = 1e5)$p.value, tolerance = 0.1)
+	expect_identical(.p_table(tab), .p_table(tab))
+	dense <- rbind(c(20, 30), c(40, 30))
+	expect_equal(.p_table(dense), stats::chisq.test(dense, correct = FALSE)$p.value)
+	## No floor: a strong relationship stays beyond chance among any number of columns
+	expect_lt(.p_table(rbind(c(20, 0, 2, 0), c(0, 200, 0, 3))), 1e-10)
+	expect_identical(.p_table(rbind(1:3)), NA_real_)
+	expect_identical(.p_table(rbind(c(1, 0), c(0, 1))), 1)
+	before <- .Random.seed
+	.p_table(tab)
+	expect_identical(.Random.seed, before)
+})
+
+test_that("p-values of ranks hold for columns of mostly one value", {
+	set.seed(13)
+	n <- 200
+	p <- replicate(400, {
+		x <- ifelse(seq_len(n) %in% sample.int(n, 6), rexp(n), 0)
+		y <- ifelse(seq_len(n) %in% sample.int(n, 8), rexp(n), 0)
+		c(.p_spearman(x, y), .p_two_groups(y, seq_len(n) %in% sample.int(n, 5)))
+	})
+	expect_lte(max(rowMeans(p <= 0.05)), 0.08)
+	expect_lte(max(rowMeans(p <= 0.005)), 0.015)
+	x <- rnorm(50)
+	y <- x + rnorm(50)
+	expect_equal(.p_spearman(x, y), stats::cor.test(x, y, method = "spearman", exact = FALSE)$p.value)
+})
+
+test_that("missing values are tested against the response only for the predict goal, and only where it could matter", {
+	set.seed(14)
+	d <- with_missing(noise_numbers(400, 6), 0.1)
+	d$V1 <- NULL
+	d$y <- sample(c("a", "b"), 400, TRUE)
+	d$V2[d$y == "a"] <- NA
+	n <- agent_section(d, "predict", response = "y", goal = "predict")
+	tested <- !is.na(n$missing_p_adjusted)
+	expect_identical(tested, !is.na(n$missing_difference) & n$missing_difference >= 0.2)
+	expect_true(any(tested) && !all(tested))
+	testthat::local_mocked_bindings(.missing_p = function(...) stop("tested"), .package = "DataExplorer")
+	expect_no_error(agent_report(d, response = "y", goal = "explore"))
+	expect_error(agent_report(d, response = "y", goal = "predict"), "tested")
+})
+
+test_that("a column with more levels than classes that determines the response is a leak", {
+	d <- data.frame(code = rep(letters[1:10], 4), y = rep(rep(c("no", "yes"), each = 5), 4))
+	d$x <- rep(c(1, 2, 3, 4), 10)
+	f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+	leak <- f[f$rule == "leakage"]
+	expect_identical(leak$columns[[1L]], c("code", "y"))
+	expect_match(leak$statement, "^code almost determines y \\(Cramer's V 1, or 0.889 corrected for the number of levels\\)")
+	expect_equal(leak$evidence[[1L]]$uncorrected, 1)
+	expect_false("top_predictors" %in% f$rule)
+	expect_false("no_predictors" %in% f$rule)
+	n <- agent_section(d, "predict", response = "y", goal = "predict")
+	expect_identical(n$leakage[n$feature == "code"], TRUE)
+	## Many levels alone look alike without the correction, but are not beyond chance
+	set.seed(15)
+	for (n in c(60, 400)) {
+		leaks <- vapply(seq_len(10L), function(i) {
+			d <- noise_levels(n, 5, if (n == 60) 50 else 300)
+			"leakage" %in% agent_report(with_y(d, sample(c("a", "b"), n, TRUE)), response = "y", goal = "predict")$findings$rule
+		}, TRUE)
+		expect_false(any(leaks))
+	}
+})
+
+test_that("a class baseline is compared with the majority's share of the training rows", {
+	set.seed(16)
+	d <- with_y(noise_numbers(300, 4), sample(c("a", "b", "c"), 300, TRUE, c(0.5, 0.3, 0.2)))
+	b <- agent_baseline(d, "y")
+	set.seed(1)
+	test <- sample.int(300)[1:60]
+	share <- max(table(d$y[-test])) / 240
+	expect_equal(b$p_value, stats::pbinom(round(b$metrics$accuracy * 60) - 1, 60, share, lower.tail = FALSE))
+})
+
 ## Measures
 
 test_that(".eta is the square root of epsilon squared", {
@@ -247,9 +364,10 @@ test_that("p-values are those of the tests in stats", {
 	p <- c(x = stats::cor.test(d$x, d$y)$p.value, g = stats::oneway.test(y ~ g, d, var.equal = TRUE)$p.value,
 	       h = stats::oneway.test(y ~ h, d, var.equal = TRUE)$p.value)
 	expect_equal(a$p_adjusted, unname(stats::p.adjust(p, "BH")[a$feature]))
-	d <- d[, c("g", "h")]
+	## Twice over, so that every cell expects 5 rows
+	d <- rbind(d, d)[, c("g", "h")]
 	a <- .stats_association(d, .col_meta(d), "g")$tables$association
-	expect_equal(a$p_adjusted, suppressWarnings(stats::chisq.test(d$g, d$h, correct = FALSE))$p.value)
+	expect_equal(a$p_adjusted, stats::chisq.test(d$g, d$h, correct = FALSE)$p.value)
 	## Spearman, as cor.test approximates it
 	x <- rnorm(30)
 	y <- x + rnorm(30)
@@ -278,8 +396,8 @@ test_that("a group of a few equal values is not taken for a difference", {
 	expect_lt(stats::t.test(y ~ is.na(x), d)$p.value, 0.001)
 	b <- .stats_missing_pattern(d, .col_meta(d), "y")$tables$by_target
 	expect_gt(b$difference, 0.2)
-	expect_equal(b$p_adjusted, stats::cor.test(rank(y), as.numeric(is.na(d$x)))$p.value)
-	expect_gt(b$p_adjusted, 0.05)
+	expect_gt(.missing_p(d, .col_meta(d), "y", b, 0.2), 0.05)
+	expect_identical(.missing_p(d, .col_meta(d), "y", b, 5), NA_real_)
 })
 
 test_that("a slow drift is not a season, and a season on top of one is", {
@@ -477,4 +595,13 @@ test_that("a weak forecast names no drivers, and a trend in the model is one bey
 	f <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)$findings
 	expect_true("forecast_weak" %in% f$rule)
 	expect_false("forecast_drivers" %in% f$rule)
+})
+
+test_that("the forecast numbers name their p-values as adjusted", {
+	set.seed(17)
+	d <- data.frame(when = as.Date("2022-01-01") + 0:799, y = 1:800 / 100 + rnorm(800))
+	n <- agent_section(d, "forecast", response = "y", goal = "forecast")
+	expect_true(all(paste0(c("trend", "month", "weekday", "hour"), "_p_adjusted") %in% names(n)))
+	expect_false(any(c("trend_p", "month_p", "weekday_p", "hour_p") %in% names(n)))
+	expect_lt(n$trend_p_adjusted, 0.001)
 })

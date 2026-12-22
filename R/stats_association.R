@@ -63,8 +63,9 @@
 #' No continuity correction.
 #' @param a,b integer codes (no missing values), from 1.
 #' @param na,nb number of codes.
-#' @return \code{.cramers_v} gives V, in [0, 1], and \code{.cramers_v_test} a list of it (\code{value}) and the
-#' p-value of the chi-squared test (\code{p}). \code{NA} for a column with one level, or as many levels as rows.
+#' @return \code{.cramers_v} gives V, in [0, 1], and \code{.cramers_v_test} a list of it (\code{value}), the p-value of
+#' the chi-squared test (\code{p}, see \code{.p_table}) and V without the correction (\code{uncorrected}). \code{NA} for
+#' a column with one level, or as many levels as rows.
 #' @noRd
 .cramers_v <- function(a, b, na, nb) .cramers_v_test(a, b, na, nb)$value
 
@@ -75,12 +76,12 @@
 	tab <- tab[rowSums(tab) > 0, colSums(tab) > 0, drop = FALSE]
 	rows <- nrow(tab)
 	cols <- ncol(tab)
-	if (min(rows, cols) < 2L || n <= max(rows, cols)) return(list(value = NA_real_, p = NA_real_))
+	if (min(rows, cols) < 2L || n <= max(rows, cols)) return(list(value = NA_real_, p = NA_real_, uncorrected = NA_real_))
 	expected <- outer(rowSums(tab), colSums(tab)) / n
 	x2 <- sum((tab - expected)^2 / expected)
 	phi2 <- max(0, x2 / n - (rows - 1) * (cols - 1) / (n - 1))
 	size <- min(rows - (rows - 1)^2 / (n - 1), cols - (cols - 1)^2 / (n - 1)) - 1
-	list(value = sqrt(min(1, phi2 / size)), p = .p_chisq(x2, rows, cols))
+	list(value = sqrt(min(1, phi2 / size)), p = .p_table(tab), uncorrected = sqrt(min(1, x2 / n / (min(rows, cols) - 1))))
 }
 
 #' P-value of an association on ranks
@@ -89,12 +90,9 @@
 #' @noRd
 .p_ranks <- function(a, b) {
 	keep <- !a$na & !b$na
-	value <- function(x) if (x$discrete) x$value[keep] else frank(x$value[keep])
-	x <- value(a)
-	y <- value(b)
-	if (a$discrete) return(.eta_test(y, x)$p)
-	if (b$discrete) return(.eta_test(x, y)$p)
-	.p_correlation(stats::cor(x, y), length(x))
+	x <- a$value[keep]
+	y <- b$value[keep]
+	if (a$discrete) .p_rank_ratio(y, x) else if (b$discrete) .p_rank_ratio(x, y) else .p_spearman(x, y)
 }
 
 #' Association statistics
@@ -108,10 +106,11 @@
 #' @param maxcat discrete features with more levels are ignored.
 #' @return a \code{de_stats} object with table \code{association}: \code{feature}, \code{measure}, \code{value}
 #' (in [0, 1]; the absolute correlation for \code{pearson}), \code{n} (rows where both are present), \code{sign}
-#' (+1 or -1 for \code{pearson}, \code{NA} otherwise) and \code{p_adjusted} (the p-value of the t, F or chi-squared
-#' test, adjusted over all the features in the table; see \code{.adjust_p}). A few extreme values can make the t and F
-#' tests significant by chance: where the same test on ranks, adjusted too, is not significant, its p-value is given instead. Sorted
-#' by \code{value} descending, ties in column order.
+#' (+1 or -1 for \code{pearson}, \code{NA} otherwise), \code{p_adjusted} (the p-value of the t, F or chi-squared
+#' test, adjusted over all the features in the table; see \code{.adjust_p}) and \code{uncorrected} (Cramer's V without
+#' the correction, \code{NA} for the other measures). A few extreme values can make the t and F tests significant by
+#' chance: where the same test on ranks, adjusted too, is not significant, its p-value is given instead. Sorted by
+#' \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
 #' @import data.table
@@ -136,13 +135,14 @@
 		ft <- column(f)
 		keep <- !ft$na & !tg$na
 		n <- sum(keep)
-		out <- list(feature = f, measure = NA_character_, value = NA_real_, n = n, sign = NA_real_, p_adjusted = NA_real_)
+		out <- list(feature = f, measure = NA_character_, value = NA_real_, n = n, sign = NA_real_, p_adjusted = NA_real_,
+		            uncorrected = NA_real_)
 		if (n < 2L) return(out)
 		fv <- ft$value[keep]
 		tv <- tg$value[keep]
 		if (ft$discrete && tg$discrete) {
 			out$measure <- "cramers_v"
-			out[c("value", "p_adjusted")] <- .cramers_v_test(fv, tv, ft$levels, tg$levels)
+			out[c("value", "p_adjusted", "uncorrected")] <- .cramers_v_test(fv, tv, ft$levels, tg$levels)
 		} else if (ft$discrete || tg$discrete) {
 			out$measure <- "eta"
 			out[c("value", "p_adjusted")] <- if (ft$discrete) .eta_test(tv, fv) else .eta_test(fv, tv)
@@ -160,11 +160,8 @@
 	tbl <- tbl[order(-value)]
 	set(tbl, j = "n", value = as.integer(tbl$n))
 	set(tbl, j = "p_adjusted", value = .adjust_p(tbl$p_adjusted))
-	## Confirm on ranks, adjusted as if the features not tested had larger p-values
 	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
 	p <- vapply(tbl$feature[i], function(f) .p_ranks(column(f), tg), 0)
-	p <- stats::p.adjust(p, "BH", n = sum(!is.na(tbl$p_adjusted)))
-	chance <- !.beyond_chance(p)
-	set(tbl, i[chance], "p_adjusted", p[chance])
+	set(tbl, j = "p_adjusted", value = .confirm_p(tbl$p_adjusted, i, p))
 	new_de_stats("association", tables = list(association = tbl))
 }

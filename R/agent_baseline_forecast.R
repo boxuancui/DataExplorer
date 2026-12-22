@@ -129,7 +129,7 @@
 	train <- seq_len(s$n - s$n_test)
 	y <- s$y[train]
 	for (p in seasons) y <- y - stats::ave(y, .season_index(s$x[train], p))
-	.p_correlation(suppressWarnings(stats::cor(y, s$t[train], method = "spearman")), length(train))
+	.p_spearman(y, s$t[train])
 }
 
 #' The forecast baseline

@@ -9,11 +9,9 @@
 #' least 0.5, sorted descending; and, when \code{target} is given, \code{by_target}: for each other column with
 #' at least 1\% missing (of all rows) and both missing and present values among the rows where the target is
 #' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present},
-#' \code{difference} and \code{p_adjusted}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
+#' and \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
 #' is their absolute difference over the target's standard deviation; for a discrete target they are the share of
 #' its most common level, and \code{difference} is the total variation distance between the two class distributions.
-#' \code{p_adjusted} tests whether the rows differ at all, by the target's ranks or its classes (see
-#' \code{.p_two_groups} and \code{.p_two_mixes}), adjusted over the columns in the table.
 #' @noRd
 #' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
@@ -50,7 +48,7 @@
 .missing_by_target <- function(dt, meta, target, share) {
 	out <- data.table(
 		feature = character(), pct_missing = numeric(), target_when_missing = numeric(),
-		target_when_present = numeric(), difference = numeric(), p_adjusted = numeric()
+		target_when_present = numeric(), difference = numeric()
 	)
 	row <- match(target, meta$name)
 	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
@@ -62,7 +60,6 @@
 		top <- which.max(counts)
 	} else {
 		spread <- stats::sd(y)
-		ranks <- rank(y)
 	}
 	features <- meta$name[meta$name != target & share >= 0.01]
 	rows <- lapply(features, function(f) {
@@ -75,19 +72,39 @@
 			pm <- counts_miss / n_miss
 			pp <- (counts - counts_miss) / n_present
 			list(feature = f, pct_missing = share[match(f, meta$name)], target_when_missing = pm[top],
-				target_when_present = pp[top], difference = 0.5 * sum(abs(pm - pp)),
-				p_adjusted = .p_two_mixes(counts_miss, counts - counts_miss))
+				target_when_present = pp[top], difference = 0.5 * sum(abs(pm - pp)))
 		} else {
 			mm <- mean(y[miss])
 			mp <- mean(y[!miss])
 			list(feature = f, pct_missing = share[match(f, meta$name)], target_when_missing = mm,
-				target_when_present = mp, difference = if (is.finite(spread) && spread > 0) abs(mm - mp) / spread else NA_real_,
-				p_adjusted = .p_two_groups(ranks, miss))
+				target_when_present = mp, difference = if (is.finite(spread) && spread > 0) abs(mm - mp) / spread else NA_real_)
 		}
 	})
 	rows <- rows[!vapply(rows, is.null, TRUE)]
 	if (!length(rows)) return(out)
-	out <- rbindlist(rows)
-	set(out, j = "p_adjusted", value = .adjust_p(out$p_adjusted))
-	out
+	rbindlist(rows)
+}
+
+#' Could a column's missingness go with the target by chance?
+#'
+#' Tests whether the target differs at all where a column is missing, by its ranks (\code{.p_two_groups}) or its classes
+#' (\code{.p_table}). Only for differences large enough to report: a target of many classes makes each test slow.
+#' @inheritParams .stats_missing_pattern
+#' @param by_target the table of \code{.stats_missing_pattern}.
+#' @param least the least difference to test.
+#' @return a p-value for each row of \code{by_target}, adjusted over all of them as if those not tested had larger
+#' ones; \code{NA} where not tested.
+#' @noRd
+.missing_p <- function(dt, meta, target, by_target, least) {
+	row <- match(target, meta$name)
+	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
+	y <- tg$value[!tg$na]
+	p <- rep(NA_real_, nrow(by_target))
+	test <- which(by_target$difference >= least)
+	p[test] <- vapply(by_target$feature[test], function(f) {
+		miss <- .is_na(dt[[f]])[!tg$na]
+		if (!tg$discrete) return(.p_two_groups(y, miss))
+		.p_table(rbind(tabulate(y[miss], tg$levels), tabulate(y[!miss], tg$levels)))
+	}, 0)
+	stats::p.adjust(p, "BH", n = nrow(by_target))
 }

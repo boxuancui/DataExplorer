@@ -189,10 +189,21 @@
 	})
 }
 
+#' Which features may leak the response?
+#'
+#' The correction of Cramer's V keeps a column with more levels than the response has classes under 1 even when it
+#' determines the response, so V counts without it too.
+#' @param t the association table.
+#' @return a logical vector: an association of at least \code{.agent_thresholds$leakage}, beyond chance.
+#' @noRd
+.leaks <- function(t) {
+	pmax(t$value, t$uncorrected, na.rm = TRUE) >= .agent_thresholds$leakage & .beyond_chance(t$p_adjusted)
+}
+
 .rule_leakage <- function(ctx) {
 	t <- .response_table(ctx)
 	if (is.null(t)) return(.no_findings())
-	t <- t[t$value >= .agent_thresholds$leakage & .beyond_chance(t$p_adjusted)]
+	t <- t[.leaks(t)]
 	.association_findings(ctx, t, "leakage", function(v) 0.95, function(f, measure) {
 		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
 		       "check it before using it as a predictor.")
@@ -204,7 +215,7 @@
 	if (is.null(t)) return(.no_findings())
 	th <- .agent_thresholds
 	compared <- nrow(t)
-	t <- t[t$value >= th$top_predictors & t$value < th$leakage & .beyond_chance(t$p_adjusted)]
+	t <- t[t$value >= th$top_predictors & !.leaks(t) & .beyond_chance(t$p_adjusted)]
 	t <- t[seq_len(min(nrow(t), th$predictors_top))]
 	.association_findings(ctx, t, "top_predictors", function(v) v * 0.8, function(f, measure) {
 		paste0(f, " helps predict ", ctx$response, " (", measure, ").")
@@ -219,7 +230,7 @@
 	## Sorted by value, so the first is the strongest
 	t <- t[.beyond_chance(t$p_adjusted)]
 	related <- nrow(t)
-	if (related && t$value[1L] >= .agent_thresholds$top_predictors) return(.no_findings())
+	if (related && (t$value[1L] >= .agent_thresholds$top_predictors || any(.leaks(t)))) return(.no_findings())
 	with_y <- paste0("compared with ", y)
 	statement <- if (!related) {
 		if (compared == 1L) {
@@ -261,11 +272,19 @@
 
 #' Missingness against the response
 #' @param ctx the report's context.
-#' @return the \code{by_target} table of \code{.stats_missing_pattern}, or \code{NULL}.
+#' @return the \code{by_target} table of \code{.stats_missing_pattern} with \code{p_adjusted} (see \code{.missing_p}),
+#' or \code{NULL}.
 #' @noRd
 .missing_by_response <- function(ctx) {
 	if (is.null(ctx$response)) return(NULL)
-	.agent_table(ctx, "missing_pattern", "by_target")
+	ctx$memo("missing_by_response", function() {
+		t <- .agent_table(ctx, "missing_pattern", "by_target")
+		if (is.null(t)) return(NULL)
+		t <- copy(t)
+		least <- .agent_thresholds$missing_by_target
+		set(t, j = "p_adjusted", value = .missing_p(ctx$sample, ctx$sample_meta, ctx$response, t, least))
+		t
+	})
 }
 
 .rule_missing_by_target <- function(ctx) {
@@ -323,8 +342,8 @@
 
 #' Groups of correlated columns
 #'
-#' Connected components of the graph linking numeric columns (the response aside) whose absolute correlation is at
-#' least \code{.agent_thresholds$correlated_groups} and beyond chance, with at least \code{correlated_group_size} columns.
+#' Connected components of the graph linking numeric columns (the response aside) whose absolute correlation is at least
+#' \code{.agent_thresholds$correlated_groups} and beyond chance, with at least \code{correlated_group_size} columns.
 #' @param ctx the report's context.
 #' @return a list of groups, each a list with \code{columns} (in column order), \code{links} (the number of pairs
 #' linked) and \code{weakest} (the smallest absolute correlation of those pairs), by first column.
@@ -532,7 +551,7 @@
 	tv <- as.numeric(ctx$sample[[t$feature[1L]]])
 	ok <- is.finite(yv) & is.finite(tv)
 	rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(yv[ok], tv[ok], method = "spearman")) else NA_real_
-	list(rho = rho, n = sum(ok), p = .p_correlation(rho, sum(ok)))
+	list(rho = rho, n = sum(ok), p = .p_spearman(yv[ok], tv[ok]))
 }
 
 .rule_trend <- function(ctx) {
@@ -556,9 +575,9 @@
 #' day's mean, in the column's time zone) between hours of the day.
 #' @param ctx the report's context.
 #' @return a data.frame with \code{period} ("month", "weekday" or "hour"), \code{share} (corrected for the number of
-#' months, weekdays or hours, see \code{.eta}), \code{units} (months, weeks or days spanned) and \code{p} (the
-#' p-value of the one-way F test, on the means of the calendar months or days for months and weekdays), one row per period with enough data; \code{NULL} without a numeric response or a time
-#' column.
+#' months, weekdays or hours, see \code{.eta}), \code{units} (months, weeks or days spanned) and \code{p} (the p-value
+#' of the one-way F test, on the means of the calendar months or days for months and weekdays), one row per period with
+#' enough data; \code{NULL} without a numeric response or a time column.
 #' @noRd
 .time_seasons <- function(ctx) {
 	y <- .forecast_response(ctx)
@@ -795,7 +814,7 @@
 	missing <- function(column) if (is.null(m)) rep(NA_real_, nrow(t)) else m[[column]][match(t$feature, m$feature)]
 	data.frame(
 		feature = t$feature, measure = t$measure, value = t$value, p_adjusted = t$p_adjusted,
-		leakage = t$value >= .agent_thresholds$leakage & .beyond_chance(t$p_adjusted),
+		leakage = .leaks(t),
 		missing_difference = missing("difference"), missing_p_adjusted = missing("p_adjusted"),
 		stringsAsFactors = FALSE
 	)
@@ -829,16 +848,16 @@
 		min_step_days = vapply(steps, `[[`, 0, "min"), max_step_days = vapply(steps, `[[`, 0, "max"),
 		n_gaps = t$n_gaps, longest_gap_days = t$longest_gap_days,
 		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
-		trend_rho = NA_real_, trend_p = NA_real_, month_share = NA_real_, month_p = NA_real_, weekday_share = NA_real_,
-		weekday_p = NA_real_, hour_share = NA_real_, hour_p = NA_real_,
+		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
+		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
 		series_key = NA_character_,
 		stringsAsFactors = FALSE
 	)
 	k <- .series_key(ctx)
 	if (!is.null(k)) out$series_key[1L] <- paste(k$key, collapse = ", ")
 	tr <- .forecast_trend(ctx)
-	if (!is.null(tr)) out[1L, c("trend_rho", "trend_p")] <- c(tr$rho, tr$p_adjusted)
+	if (!is.null(tr)) out[1L, c("trend_rho", "trend_p_adjusted")] <- c(tr$rho, tr$p_adjusted)
 	s <- .forecast_seasons(ctx)
-	for (i in seq_len(NROW(s))) out[1L, paste0(s$period[i], c("_share", "_p"))] <- c(s$share[i], s$p_adjusted[i])
+	for (i in seq_len(NROW(s))) out[1L, paste0(s$period[i], c("_share", "_p_adjusted"))] <- c(s$share[i], s$p_adjusted[i])
 	out
 }

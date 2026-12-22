@@ -55,7 +55,7 @@ numbers are:
   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
   \code{p_adjusted} (as for response), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
   measures it, or \code{NA}) and \code{missing_p_adjusted}, its p-value adjusted over the columns with missing
-  values.}
+  values (\code{NA} for a difference under 0.2, which is not tested).}
   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
   \link{agent_baseline}), those of "importance" each feature's share
@@ -65,13 +65,13 @@ numbers are:
   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
   \code{NA}) and \code{id_like}.}
   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
-  \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
-  \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
-  \code{trend_rho}, \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's
-  variance between months and weekdays, and within a day between hours, when there is enough data), each with its
-  p-value adjusted over them all (\code{trend_p}, \code{month_p}, \code{weekday_p} and \code{hour_p}), and
-  \code{series_key}: when the time column repeats, the column(s) telling its rows apart, joined by commas, or "" when
-  none does.}
+  \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
+  \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
+  \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
+  months and weekdays, and within a day between hours, when there is enough data), each with its p-value adjusted
+  over them all (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and
+  \code{hour_p_adjusted}), and \code{series_key}: when the time column repeats, the column(s) telling its rows apart,
+  joined by commas, or "" when none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},

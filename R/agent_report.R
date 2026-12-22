@@ -69,14 +69,14 @@
 #' \describe{
 #'   \item{explore}{The findings of the report's sections only. With neither \code{goal} nor \code{response}
 #'   given, the likely targets too, so an agent can guess the goal.}
-#'   \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features
-#'   predicting it best (or that none does) and missing values that differ by it. \code{response_strongest} does not run, as
-#'   \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value
-#'   cannot be predicted: the predict, baseline and response sections are skipped, saying so.
-#'   The baseline section fits a baseline model on automatically cleaned features (see \link{agent_baseline}, which
-#'   reproduces it): how much the features explain of the response on held-out rows, which ones matter, and whether
-#'   one carries nearly all of it, which suggests it leaks the answer. A response that is neither numeric nor has
-#'   2 to 10 classes cannot be fitted: the baseline section is then skipped, with the error's message as its reason.}
+#'   \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features predicting
+#'   it best (or that none does) and missing values that differ by it. \code{response_strongest} does not run, as
+#'   \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value cannot
+#'   be predicted: the predict, baseline and response sections are skipped, saying so. The baseline section fits a
+#'   baseline model on automatically cleaned features (see \link{agent_baseline}, which reproduces it): how much the
+#'   features explain of the response on held-out rows, which ones matter, and whether one carries nearly all of it,
+#'   which suggests it leaks the answer. A response that is neither numeric nor has 2 to 10 classes cannot be fitted:
+#'   the baseline section is then skipped, with the error's message as its reason.}
 #'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out, the principal
 #'   components and whether k-means finds cluster structure at all, all without the response.}
 #'   \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
@@ -124,13 +124,17 @@
 #'   \item{the t test of a Pearson correlation (on each pair's own complete rows) or of a Spearman one;}
 #'   \item{the one-way F test of a correlation ratio, and the chi-squared test of Cramer's V. Both measures are
 #'   corrected for the number of levels (epsilon squared, and Bergsma's correction), as many levels look related to
-#'   anything. Where a few extreme values alone make a feature's t or F test significant, and the same test on ranks,
-#'   adjusted too, is not, the p-value is that of the ranks;}
-#'   \item{for missing_by_target, the t test on the response's ranks, or the chi-squared test of its classes, simulated
-#'   (9,999 tables, seed 1) when it expects under 5 rows in a cell.}
+#'   anything. Where a few extreme values alone make a t or F test significant, and the same test on ranks, adjusted
+#'   too, is not, the p-value is that of the ranks. Pairs of numeric columns are confirmed in the same way;}
+#'   \item{for missing_by_target, the t test on the response's ranks, or the chi-squared test of its classes. Only
+#'   differences of at least 0.2 are tested, but all the columns with missing values count in the adjustment.}
 #' }
-#' Neighbouring times are related, so for trend and seasonality the test is a minimum check, not a guarantee: a random
-#' walk trends too.
+#' These tests go wrong when a comparison rests on a handful of rows: a chi-squared test that expects under 5 rows in a
+#' cell, or a test on ranks of columns mostly of one value, such as zero, that expects under 5 of the others together.
+#' The p-value then comes from up to 9,999 random tables or shuffles (seed 1), or from the exact probability of the
+#' table's fullest cell where that bound is under 0.0001. A table of over 5,000 cells uses a gamma distribution with the
+#' exact mean and variance instead. Neighbouring times are related, so for trend and seasonality the test is a minimum
+#' check, not a guarantee: a random walk trends too.
 #' \describe{
 #'   \item{shape (overview, score 0.3)}{Always: rows, columns and their kinds. Call: \code{plot_intro}.}
 #'   \item{all_missing (overview, score 0.9)}{Columns without any value. Call: \code{plot_missing} on them.}
@@ -169,8 +173,9 @@
 #'   \item{rare_levels (categories, score 0.35)}{Discrete columns, except identifier-like ones, whose levels under 1\%
 #'   of rows hold at least 5\% of rows or number at least 10; the statement suggests \code{group_category}. Call:
 #'   \code{plot_bar}, left out for more than 50 levels.}
-#'   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to
-#'   0.98, beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the pair.}
+#'   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
+#'   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the
+#'   pair.}
 #'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Call as above.}
 #'   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
 #'   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
@@ -180,19 +185,23 @@
 #'   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
 #'   as level names are values.}
 #'   \item{response_strongest (response, score 0.8 x association)}{Unless the goal is predict: the 5 features most
-#'   associated with the response, with an association of at least 0.3, beyond chance: the absolute correlation, the correlation ratio or Cramer's V, as
-#'   in the section's numbers. The evidence says how many columns were compared. Call: \code{plot_boxplot} (a number against a discrete response, or a discrete feature
-#'   against a number), \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when
-#'   the plot cannot draw the pair (a discrete feature with more than 50 levels, or against a date).}
+#'   associated with the response, with an association of at least 0.3, beyond chance: the absolute correlation, the
+#'   correlation ratio or Cramer's V, as in the section's numbers. The evidence says how many columns were compared.
+#'   Call: \code{plot_boxplot} (a number against a discrete response, or a discrete feature against a number),
+#'   \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when the plot cannot draw
+#'   the pair (a discrete feature with more than 50 levels, or against a date).}
 #'   \item{response_time_trend (response, score 0.5)}{When the response is a date or a date-time: each numeric column
-#'   with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance. Call: \code{plot_scatterplot}.}
+#'   with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance. Call:
+#'   \code{plot_scatterplot}.}
 #'   \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
 #'   highest as likely targets, with a score of at least 0.4 (see "Likely targets").}
 #'   \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
 #'   (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
 #'   \code{plot_bar} or \code{plot_histogram}.}
 #'   \item{leakage (predict, score 0.95)}{Features with an association of at least 0.9 with the response, beyond
-#'   chance (as in response_strongest): they may only be known after the outcome. Call as for response_strongest.}
+#'   chance (as in response_strongest): they may only be known after the outcome. Cramer's V counts here without its
+#'   correction too, which keeps a column with more levels than the response has classes under 1 even when it determines
+#'   the response; the statement then gives both. Call as for response_strongest.}
 #'   \item{top_predictors (predict, score 0.8 x association)}{The 5 features most associated with the response, with
 #'   an association of at least 0.2, beyond chance, leakage suspects aside. The evidence says how many columns were
 #'   compared. Call as for response_strongest.}
@@ -223,12 +232,13 @@
 #'   beyond chance as for baseline_importance: check that it is known at prediction time. Not when baseline_weak fires.}
 #'   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
 #'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
-#'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which the
-#'   statement then says.}
+#'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
+#'   the statement then says.}
 #'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns is at least 100
 #'   times the smallest above 0.}
 #'   \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
-#'   absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the group.}
+#'   absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the
+#'   group.}
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
 #'   \code{plot_prcomp}.}
@@ -267,21 +277,20 @@
 #'   \item{forecast_baseline (baseline, score 0.9)}{Under the forecast goal, with a numeric response and a time column
 #'   (the first date column): each series (see series_key; the 10 with the most rows) is cut at 80\% of its distinct
 #'   time points, rows with the same time averaged, and the last 20\% held out; it needs at least 10 held-out points and
-#'   2 full seasons of training data (20 training points when there is no season), and when no series qualifies
-#'   nothing is fitted and these rules do not run. The season is the strongest the seasonality rule's detector finds
-#'   in the training rows (hour of day, weekday or month), if any is large enough and beyond chance. The held-out points are forecast from the training data
-#'   alone by repeating the last value, by repeating the last season (the same hour, weekday or month; absent without a
-#'   season) and by a linear model (\code{lm}) of the season, with the trend when it is beyond chance in the training part and validation prefers it: the last 20\%
-#'   of the training part validates a model with and one without the trend, both fitted on the rest, and the lower
-#'   error wins (the trend is left out when the rest is too short); the recipe records the choice. The statement gives their mean absolute
-#'   errors, weighted by held-out points across series, and the model's skill, one minus its error over the last
-#'   value's error. With \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with
-#'   \code{goal = "forecast"}.}
-#'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and forecast_weak does not
-#'   fire: up to 3
-#'   terms of the chosen model (the trend, the season terms) each with at least 10\% of what the model gains: the rise
-#'   in held-out error when the term is dropped and the model refitted, rises below 0 counting as 0, as shares of the
-#'   total (a model of one term gives it 1).}
+#'   2 full seasons of training data (20 training points when there is no season), and when no series qualifies nothing
+#'   is fitted and these rules do not run. The season is the strongest the seasonality rule's detector finds in the
+#'   training rows (hour of day, weekday or month), if any is large enough and beyond chance. The held-out points are
+#'   forecast from the training data alone by repeating the last value, by repeating the last season (the same hour,
+#'   weekday or month; absent without a season) and by a linear model (\code{lm}) of the season, with the trend when it
+#'   is beyond chance in the training part and validation prefers it: the last 20\% of the training part validates a
+#'   model with and one without the trend, both fitted on the rest, and the lower error wins (the trend is left out when
+#'   the rest is too short); the recipe records the choice. The statement gives their mean absolute errors, weighted by
+#'   held-out points across series, and the model's skill, one minus its error over the last value's error. With
+#'   \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
+#'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
+#'   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
+#'   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
+#'   below 0 counting as 0, as shares of the total (a model of one term gives it 1).}
 #'   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
 #'   behaves close to a random walk at this horizon.}
 #' }
@@ -397,7 +406,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
 #'   \code{p_adjusted} (as for response), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
 #'   measures it, or \code{NA}) and \code{missing_p_adjusted}, its p-value adjusted over the columns with missing
-#'   values.}
+#'   values (\code{NA} for a difference under 0.2, which is not tested).}
 #'   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
 #'   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
 #'   \link{agent_baseline}), those of "importance" each feature's share
@@ -407,13 +416,13 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
 #'   \code{NA}) and \code{id_like}.}
 #'   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
-#'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days},
-#'   \code{n_gaps}, \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response
-#'   \code{trend_rho}, \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's
-#'   variance between months and weekdays, and within a day between hours, when there is enough data), each with its
-#'   p-value adjusted over them all (\code{trend_p}, \code{month_p}, \code{weekday_p} and \code{hour_p}), and
-#'   \code{series_key}: when the time column repeats, the column(s) telling its rows apart, joined by commas, or "" when
-#'   none does.}
+#'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
+#'   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
+#'   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
+#'   months and weekdays, and within a day between hours, when there is enough data), each with its p-value adjusted
+#'   over them all (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and
+#'   \code{hour_p_adjusted}), and \code{series_key}: when the time column repeats, the column(s) telling its rows apart,
+#'   joined by commas, or "" when none does.}
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
