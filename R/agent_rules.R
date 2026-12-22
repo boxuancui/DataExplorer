@@ -275,7 +275,7 @@
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
 	list(id = "lone_values",          section = "distribution", score = 0.65,
-	     fun = ".rule_lone_values", summary = "with values far from all the others"),
+	     fun = ".rule_lone_values", summary = "with values far from all the others", in_order = TRUE),
 	list(id = "infinite_values",      section = "distribution", score = 0.8,
 	     fun = ".rule_infinite_values", summary = "with infinite values", aside = TRUE),
 	list(id = "date_range",           section = "distribution", score = 0.35,

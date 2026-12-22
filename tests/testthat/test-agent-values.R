@@ -639,6 +639,34 @@ test_that("lone_values covers skew, heavy tails and outliers that are only its o
 	expect_identical(about(c(1e6, even(5000)), max_rows = 500), "lone_values")
 })
 
+test_that("a response skewed only by its lone values has no finding on its skew (#325)", {
+	about <- function(d, ...) {
+		f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L, ...)$findings
+		f[vapply(f$columns, identical, TRUE, "y") & f$rule %in% c("target_balance", "lone_values", "skewed", "heavy_tails", "outliers")]
+	}
+	d <- data.frame(x = even(2000), y = c(rev(even(1999)), 1e6))
+	expect_identical(about(d)$rule, "lone_values")
+	expect_identical(about(d, values = FALSE)$rule, "lone_values")
+	expect_calls_run(d, response = "y", goal = "predict")
+	## Skewed all the same: the finding is as before, with the skewness of all the values
+	d$y <- withr::with_seed(1, stats::rlnorm(2000))
+	d$y[1L] <- 1e9
+	f <- about(d)
+	expect_identical(f$rule, c("target_balance", "lone_values", "heavy_tails", "outliers"))
+	expect_identical(f$statement[1L], paste0("y is skewed to the right (skewness ", .num(.skew(d$y)), ")."))
+	expect_identical(f$evidence[[1L]], list(skewness = .skew(d$y), unique_values = 2000L))
+	## Only another column has such a value
+	d$y <- even(2000)^3
+	d$x[1L] <- 1e6
+	expect_identical(about(d)$rule, "target_balance")
+	## Classes have no skew to lose
+	d$y <- rep(c("a", "b"), c(1900, 100))
+	expect_match(about(d)$statement, "^y is imbalanced")
+	## The response is named itself, however many columns have such values
+	d <- as.data.frame(stats::setNames(rep(list(c(even(1999), 1e6)), 7), c(paste0("v", 1:6), "y")))
+	expect_identical(about(d)$rule, "lone_values")
+})
+
 test_that("the distribution table counts and gives the lone values (#325)", {
 	d <- data.frame(x = c(-500, even(4998), 1048.361), y = even(5000), id = seq_len(5000),
 	                few = c(even(500), rep(NA, 4500)), when = as.Date("2020-01-01") + 1:5000)

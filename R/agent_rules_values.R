@@ -1,5 +1,6 @@
 ## Rules about bad values that look like good ones: codes and text that may stand for missing, levels spelled
-## several ways, infinite values and values far from all the others. They read every row, and quote data values only when ctx$values.
+## several ways, infinite values and values far from all the others. They read every row, and quote data
+## values only when ctx$values.
 
 ## Coded missing values
 
@@ -480,6 +481,8 @@
 	}
 	lone <- lone[lengths(lone) > 0L]
 	if (!length(lone)) return(.no_findings())
+	## The response first: without this finding nothing may say why its skew is not reported
+	lone <- lone[order(!(names(lone) %in% ctx$response))]
 	## In full, or at least to the whole number: a year of 1895 is not 1900
 	text <- function(v) .value_text(if (abs(v) >= 1000) round(v) else if (v == round(v)) v else signif(v, 3))
 	rbindlist(lapply(names(lone), function(col) {

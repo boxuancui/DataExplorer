@@ -40,6 +40,12 @@ test_that("Ames and weather: the garage of 2207 and the wind of 1048 are named, 
 	                 "wind_speed has 1 value far from all the others: 1048, while the rest run from 0 to 42.6; check whether it is an error.")
 	## Nothing but this value made it skewed
 	expect_false(any(f$rule %in% c("skewed", "heavy_tails", "outliers") & f$columns == "wind_speed"))
+	## As the response it is not called skewed for it either; a price is
+	f <- agent_report(nycflights13::weather, response = "wind_speed", goal = "predict", max_findings = 100L)$findings
+	expect_false("target_balance" %in% f$rule)
+	expect_identical(f$columns[f$rule == "lone_values"], list("wind_speed"))
+	f <- agent_report(ggplot2::diamonds, response = "price", goal = "predict", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "target_balance"], "^price is skewed to the right")
 	for (x in list(nycflights13::flights$arr_delay, nycflights13::flights$dep_delay, ggplot2::diamonds$price, AmesHousing::ames_raw$SalePrice)) {
 		expect_null(.far_values(x))
 	}

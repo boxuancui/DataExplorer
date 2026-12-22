@@ -595,14 +595,16 @@
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
 #' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
 #' statement of the other lacks. \code{only_when} names a function of the context, the covered finding's rule and its column:
-#' the finding is covered only when that gives \code{TRUE}. A covering rule is never covered itself.
+#' the finding is covered only when that gives \code{TRUE}. A rule that is covered itself comes after the one
+#' covering it: a finding left out covers nothing.
 #' @noRd
 .agent_repeats <- list(
 	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "top_predictors", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
 	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
-	list(covering = "lone_values", covered = c("skewed", "heavy_tails", "outliers"), same = "columns", only_when = ".only_lone"),
+	list(covering = "lone_values", covered = c("skewed", "heavy_tails", "outliers", "target_balance"), same = "columns",
+	     only_when = ".only_lone"),
 	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
 	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
 	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
@@ -634,7 +636,7 @@
 	statement <- findings$statement
 	gone <- logical(nrow(findings))
 	for (repeats in .agent_repeats) {
-		for (i in which(findings$rule == repeats$covering)) {
+		for (i in which(findings$rule == repeats$covering & !gone)) {
 			named <- if (repeats$same == "among") utils::head(columns[[i]], .agent_thresholds$names_shown) else columns[[i]]
 			for (j in which(findings$rule %in% repeats$covered & !gone)) {
 				same <- switch(repeats$same, columns = setequal(columns[[j]], named), among = all(columns[[j]] %in% named), nothing = TRUE)

@@ -138,7 +138,9 @@
 		is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique
 	},
 	heavy_tails = function(t) is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails,
-	outliers = function(t) !is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers
+	outliers = function(t) !is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers,
+	## A numeric response; lone_values has no finding on one with two values, which counts as classes
+	target_balance = function(t) is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$target_skew
 )
 
 .rule_skewed <- function(ctx) {
@@ -390,7 +392,8 @@
 	}
 	if (!length(parts)) return(data.frame())
 	out <- as.data.frame(rbindlist(parts, fill = TRUE))
-	if (!isTRUE(ctx$values)) out <- out[setdiff(names(out), c("min", "q1", "median", "q3", "max", "lone_values", "date_min", "date_max"))]
+	from_data <- c("min", "q1", "median", "q3", "max", "lone_values", "date_min", "date_max")
+	if (!isTRUE(ctx$values)) out <- out[setdiff(names(out), from_data)]
 	out
 }
 

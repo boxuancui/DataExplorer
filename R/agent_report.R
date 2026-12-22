@@ -54,8 +54,8 @@
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 #' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that count
 #' up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
-#' infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
-#' quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
+#' infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and months
+#' of date columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
 #' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
 #' an infinite value are not reported. Calls are written against the whole data.
 #' @section Text from the data:
@@ -153,12 +153,13 @@
 #'   \item{every other weight is 1.}
 #' }
 #' Findings are sorted by rank score, then by section in the order above, then by the position of their first
-#' column; skewed columns come by skewness and components in their order. A rule finding more than 5 columns gives the 5
-#' most important and one finding summing up the rest.
+#' column; skewed columns come by skewness, components in their order and the response first in lone_values. A rule
+#' finding more than 5 columns gives the 5 most important and one finding summing up the rest.
 #'
 #' A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation with
 #' the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance, the
-#' skew, heavy tails or outliers that a column has only because of the values in lone_values,
+#' skew (also of the response, in target_balance), heavy tails or outliers that a column has only because of the values in
+#' lone_values,
 #' baseline_importance of the column in baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop,
 #' date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of
 #' high_cardinality then says how many levels are rare, and that of response_strongest that two columns are near duplicates.
@@ -602,8 +603,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero},
 #'   \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
 #'   \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
-#'   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns \code{date_min}, \code{date_max}, \code{span_days},
-#'   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
+#'   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
+#'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns

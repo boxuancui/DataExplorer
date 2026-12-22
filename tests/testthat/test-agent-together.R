@@ -193,12 +193,15 @@ test_that("a section is checked only when one of its own rules computed somethin
 
 ## Repeats
 
-test_that("each repeat in the table names rules that exist, and none covers a covering one", {
+test_that("each repeat in the table names rules that exist, and one alone covers a covering one", {
 	ids <- vapply(.agent_rules, `[[`, "", "id")
 	covering <- vapply(.agent_repeats, `[[`, "", "covering")
 	covered <- unlist(lapply(.agent_repeats, `[[`, "covered"))
 	expect_true(all(c(covering, covered) %in% ids))
-	expect_length(intersect(covering, covered), 0L)
+	## lone_values covers target_balance, and comes first
+	expect_identical(intersect(covering, covered), "target_balance")
+	expect_identical(covering[vapply(.agent_repeats, function(r) "target_balance" %in% r$covered, TRUE)], "lone_values")
+	expect_lt(match("lone_values", covering), match("target_balance", covering))
 	expect_true(all(vapply(.agent_repeats, `[[`, "", "same") %in% c("columns", "among", "nothing")))
 })
 
