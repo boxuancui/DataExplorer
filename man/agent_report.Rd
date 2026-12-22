@@ -69,10 +69,11 @@ Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn 
 leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-holding numbers or dates, duplicated rows, codes and text that may mean missing, infinite values, the levels of discrete columns and the steps, gaps and months of date
-columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend
-and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
-and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
+holding numbers or dates, duplicated rows, codes and text that may mean missing, infinite values, the levels of
+discrete columns and the steps, gaps and months of date columns. Moments and quantiles, correlations, principal
+components, associations, missing-value patterns, trend and seasonality, and which sections run, read the sample.
+Associations with the response leave infinite values out, and correlation pairs with an infinite value are not
+reported. Calls are written against the whole data.
 }
 
 \section{Sections}{
@@ -202,17 +203,22 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
-  \item{coded_missing (missing, score 0.75)}{Numeric columns with a likely code for missing: -9, -99, -999, -9999,
-  -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values, and further from them than their whole
-  range, or than 3 times their IQR when that is larger. The negative ones do not count as other values, and need no
-  such gap when no other value is negative; the statement then gives that as the reason. A column with several codes
-  gets one finding, which names each. -1 counts only when no other value is negative, 9 only as the greatest value, and
-  neither when it is the next step of a scale of whole numbers. -1 does not count when 1 is the only other value, as in
-  labels, nor does a positive code when at least half of the other values end in 9, as prices do. Infinite values are
-  left out. Not found: positive codes near the other values, such as 999 in credit scores or 9 beside answers from 1 to
-  5, and negative ones near negative numbers not listed here, such as -99 beside -98. The value may also be a cap or a
-  price: the statement asks to check. \code{values = TRUE} names the codes. Call: \code{plot_histogram}, or
-  \code{plot_bar} for at most two distinct values.}
+  \item{coded_missing (missing, score 0.75)}{Numeric columns with likely codes for missing: -9, -99, -999, -9999,
+  -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values and far from them: further than their
+  whole range, or than 3 times their IQR when that is larger, and not the next step of a scale of whole numbers. From
+  a single other value the distance must be at least half of the code's size (99 beside 1, not beside 95). Codes do
+  not count as other values. One finding names all of a column's codes.
+
+  Negative codes need no such distance when no other value is negative; the statement then gives that as the reason.
+  Whole numbers that run on from one of them are then codes too, such as -98 and -97 beside -99: at most 3 in a row,
+  each in at least 3 rows. -1 counts only when it is far and no other value is negative, and not when 1 is the only
+  other value, as in labels; 9 only as the greatest value. A positive code does not count when at least half of the
+  other values end in 9, as prices do. A code in under 3 rows is only named beside one that is reported.
+
+  Infinite values are left out. Not found: positive codes near the other values, such as 999 in credit scores or 9
+  beside answers from 1 to 5, and negative ones near other negative numbers, such as -99 in temperatures or -9 beside
+  -1. The value may also be a cap or a price: the statement asks to check. \code{values = TRUE} names the codes. Call:
+  \code{plot_histogram}, or \code{plot_bar} for at most two distinct values.}
   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
@@ -245,7 +251,8 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   \code{plot_bar}, left out for more than 50 levels.}
   \item{spelling_variants (categories, score 0.7)}{Text and factor columns, except identifier-like ones, with levels
   that become the same without their case, outer spaces and repeated inner spaces. The statement counts the groups of
-  such levels and their rows; \code{values = TRUE} quotes up to 3 levels of the group with the most rows. Call:
+  such levels and their rows; \code{values = TRUE} quotes up to 3 levels of the group with the most rows, unless they
+  look the same once cut to 40 characters. Call:
   \code{plot_bar}, left out for more than 50 levels.}
   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the
