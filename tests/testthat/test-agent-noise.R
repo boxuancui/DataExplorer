@@ -4,7 +4,7 @@
 relationship_rules <- c(
 	"response_strongest", "top_predictors", "leakage", "missing_by_target", "strong_correlation", "near_duplicate",
 	"correlated_groups", "response_time_trend", "trend", "seasonality", "baseline_importance", "baseline_dominant",
-	"forecast_drivers", "reversal"
+	"forecast_drivers", "reversal", "level_shift"
 )
 
 noise_numbers <- function(n, p) as.data.frame(matrix(stats::rnorm(n * p), n))
@@ -594,6 +594,44 @@ test_that("a slow drift is not a season, and a season on top of one is", {
 	}
 	expect_lte(seasonal(function(month) 0), 3L)
 	expect_gte(seasonal(function(month) 4 * sin(2 * pi * month / 12)), 18L)
+})
+
+test_that("a level shift is found in a jump, and hardly ever without one", {
+	skip_on_cran()
+	fires <- function(make, reps = 20L) {
+		sum(vapply(seq_len(reps), function(i) {
+			set.seed(100 + i)
+			d <- make()
+			ctx <- rule_context(d, "y", "forecast")
+			nrow(.rule_level_shift(ctx)) > 0L
+		}, TRUE))
+	}
+	days <- function(y) data.frame(when = as.Date("2024-01-01") + seq_along(y) - 1, y = y)
+	ar <- function(n, r) as.numeric(stats::arima.sim(list(ar = r), n))
+	at <- function(n) seq_len(n) / n
+	week <- function(n) 3 * sin(2 * pi * seq_len(n) / 7)
+	no_jump <- list(
+		white = function(n) rnorm(n), heavy = function(n) stats::rt(n, 2), ar_3 = function(n) ar(n, 0.3),
+		ar_7 = function(n) ar(n, 0.7), ar_9 = function(n) ar(n, 0.9), walk = function(n) cumsum(rnorm(n)),
+		line = function(n) 5 * at(n) + rnorm(n), steep = function(n) 20 * at(n) + rnorm(n),
+		curve = function(n) 8 * at(n)^2 + rnorm(n), growth = function(n) exp(4 * at(n)) / 8 + rnorm(n),
+		saturating = function(n) 5 * (1 - exp(-6 * at(n))) + rnorm(n), week = function(n) week(n) + rnorm(n),
+		week_line = function(n) week(n) + 5 * at(n) + rnorm(n),
+		outliers = function(n) replace(rnorm(n), sample(n, 3), 15),
+		bump = function(n) 5 * (at(n) > 0.4 & at(n) <= 0.7) + rnorm(n), steps = function(n) 5 * floor(2.99 * at(n)) + rnorm(n),
+		spread = function(n) rnorm(n, sd = 1 + 4 * (at(n) > 0.5)), zeros = function(n) rpois(n, 0.2)
+	)
+	for (name in names(no_jump)) for (n in c(30, 100, 400)) {
+		expect_lte(fires(function() days(no_jump[[name]](n))), 1L, label = paste(name, n))
+	}
+	months <- function(y) data.frame(when = seq(as.Date("2010-01-01"), by = "month", length.out = length(y)), y = y)
+	expect_lte(fires(function() months(4 * sin(2 * pi * (1:72) / 12) + rnorm(72))), 1L)
+	jump <- list(
+		middle = function() days(4 * (1:100 > 50) + rnorm(100)), early = function() days(4 * (1:100 > 15) + rnorm(100)),
+		late = function() days(-4 * (1:100 > 85) + rnorm(100)), week = function() days(4 * (1:100 > 50) + week(100) + rnorm(100)),
+		months = function() months(4 * (1:120 > 40) + 3 * sin(2 * pi * (1:120) / 12) + rnorm(120))
+	)
+	for (name in names(jump)) expect_gte(fires(jump[[name]]), 18L, label = name)
 })
 
 test_that("days that differ are not weekdays that differ", {

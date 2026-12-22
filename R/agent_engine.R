@@ -395,8 +395,10 @@
 	rest <- f[-seq_len(keep)]
 	f <- f[seq_len(keep)]
 	columns <- unlist(rest$columns)
+	## Each finding of the response section names the response beside its column
+	if (rule$section == "response") columns <- setdiff(columns, ctx$response)
 	summary <- .finding(
-		rule$section, rule$id, min(f$score),
+		rule$section, f$rule[1L], min(f$score),
 		paste0(.count(length(columns)), " more columns: ", rule$summary, "; agent_section(report, \"", rule$section,
 		       "\") lists them."),
 		list(columns = length(columns)), columns
@@ -431,7 +433,7 @@
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
 #' platforms. A vector is joined by commas: its first \code{.agent_thresholds$evidence_values} values, then how many
-#' more, such as "... (290 more)".
+#' more, such as "... (290 more)". A number with an attribute \code{digits} keeps that many digits.
 #' @param evidence a named list.
 #' @return a string, e.g. "rows=153; share=0.333".
 #' @noRd
@@ -440,8 +442,9 @@
 	value <- function(x) {
 		more <- length(x) - max_values
 		if (more > 0L) x <- x[seq_len(max_values)]
-		if (is.double(x)) x <- signif(x, 3)
-		if (is.numeric(x)) x <- format(x, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+		digits <- attr(x, "digits")
+		if (is.double(x)) x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
+		if (is.numeric(x)) x <- format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
 		x <- as.character(x)
 		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
 		paste(x, collapse = ", ")

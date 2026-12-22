@@ -387,6 +387,28 @@
 	paste(if (grepl("^[aeiou]|^hour", name)) "an" else "a", name)
 }
 
+#' The rows a forecast baseline leaves out, for a statement
+#'
+#' They move the scored window when they are the last ones, as future rows without a response yet are.
+#' @param ctx the report's context.
+#' @param b its forecast baseline.
+#' @return a sentence naming the columns without a usable value, or \code{NULL} when no row was left out.
+#' @noRd
+.dropped_note <- function(ctx, b) {
+	k <- b$rows_dropped
+	if (k == 0L) return(NULL)
+	## As the baseline drops them: infinite responses and times count as missing, a key only when it is missing
+	columns <- c(b$response, b$time, b$key)
+	columns <- columns[vapply(columns, function(col) {
+		x <- ctx$dt[[col]]
+		if (col %in% b$key) anyNA(x) else !all(is.finite(as.numeric(x)))
+	}, TRUE)]
+	last <- length(columns)
+	if (last > 1L) columns <- c(paste(columns[-last], collapse = ", "), columns[last])
+	paste0(" ", .count(k), if (k == 1L) " row" else " rows", " without a usable ", paste(columns, collapse = " or "),
+	       if (k == 1L) " was" else " were", " left out, so the span ends with the last usable row.")
+}
+
 .rule_forecast_baseline <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
@@ -400,11 +422,13 @@
 		"), ", form, " model forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
 		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
-		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value.")
+		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value."),
+		.dropped_note(ctx, b)
 	)
 	evidence <- as.list(m)
 	## Counts stay whole; the rest is rounded
 	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
+	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
 	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time), call = .forecast_baseline_call(ctx))
 }
 

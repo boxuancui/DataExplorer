@@ -52,6 +52,12 @@
 #'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
 #'   least columns in a group.}
 #'   \item{trend: least absolute Spearman correlation of a numeric response with the time column.}
+#'   \item{level_shift_jump, level_shift_each: least jump of a change of level, in standard deviations within the levels,
+#'   and least jump of each of several series.}
+#'   \item{level_shift_points, level_shift_share: least times, and least share of the values, on each side of the jump.}
+#'   \item{level_shift_line, level_shift_autocorrelation: most variance left around the two levels, as a share of that left
+#'   around a straight line, and the autocorrelation of neighbouring values around them from which it is no jump.}
+#'   \item{level_shift_series: least share of the values in series with enough points on both sides of the jump.}
 #'   \item{seasonality, seasonality_months, seasonality_weeks: least share of the response's variance between months
 #'   (or weekdays), and least months (or weeks) of data.}
 #'   \item{seasonality_days, seasonality_hour: least days of sub-daily data, and least share of the response's variance
@@ -141,6 +147,13 @@
 	correlated_groups = 0.8,
 	correlated_group_size = 3L,
 	trend = 0.3,
+	level_shift_jump = 3,
+	level_shift_each = 1.5,
+	level_shift_points = 10L,
+	level_shift_share = 0.1,
+	level_shift_line = 0.7,
+	level_shift_autocorrelation = 0.45,
+	level_shift_series = 0.8,
 	seasonality = 0.1,
 	seasonality_months = 24L,
 	seasonality_weeks = 4L,
@@ -398,6 +411,8 @@
 	## Under the predict goal, top_predictors and leakage take its place
 	list(id = "response_strongest", section = "response", fun = ".rule_response_strongest", summary = "associated with the response",
 	     when = ".when_not_predict"),
+	## Gives level_shift findings, for a date response
+	list(id = "response_level_shift", section = "response", fun = ".rule_response_level_shift", summary = "jumping with the response"),
 	list(id = "response_time_trend", section = "response", fun = ".rule_response_time_trend", summary = "trending with the response"),
 	## Goal rules (agent_rules_goals.R), each for its goal
 	list(id = "likely_targets", section = "targets", fun = ".rule_likely_targets", summary = NA_character_, when = ".when_targets"),
@@ -434,6 +449,7 @@
 	list(id = "time_column", section = "forecast", fun = ".rule_time_column", summary = "date columns", when = ".when_forecast"),
 	list(id = "irregular_time", section = "forecast", fun = ".rule_irregular_time", summary = NA_character_, when = ".when_forecast"),
 	list(id = "series_key", section = "forecast", fun = ".rule_series_key", summary = NA_character_, when = ".when_forecast"),
+	list(id = "level_shift", section = "forecast", fun = ".rule_level_shift", summary = NA_character_, when = ".when_forecast_numeric"),
 	list(id = "trend", section = "forecast", fun = ".rule_trend", summary = NA_character_, when = ".when_forecast_numeric"),
 	list(id = "seasonality", section = "forecast", fun = ".rule_seasonality", summary = NA_character_, when = ".when_forecast_numeric")
 )

@@ -720,14 +720,101 @@
 	list(rho = rho, n = sum(ok), p = .p_spearman(yv[ok], tv[ok]))
 }
 
+#' The response's change of level
+#'
+#' The series are those of the series key. Rows without a key are left out.
+#' @param ctx the report's context.
+#' @return the \code{.level_shift} of the response over the time column when it is one (see \code{.is_level_shift}), else
+#' \code{NULL}.
+#' @noRd
+.forecast_shift <- function(ctx) {
+	ctx$memo("level_shift", function() {
+		y <- .forecast_response(ctx)
+		t <- .time_columns(ctx)
+		if (is.null(y) || is.null(t)) return(NULL)
+		## From the sample, as the trend
+		x <- ctx$sample[[t$feature[1L]]]
+		yv <- as.numeric(ctx$sample[[y]])
+		ok <- is.finite(as.numeric(x)) & is.finite(yv)
+		key <- .series_key(ctx)$key
+		series <- if (length(key)) {
+			ok <- ok & stats::complete.cases(ctx$sample[, key, with = FALSE])
+			frankv(ctx$sample[ok, key, with = FALSE], ties.method = "dense")
+		} else {
+			rep(1L, sum(ok))
+		}
+		s <- .level_shift(x[ok], yv[ok], series)
+		if (.is_level_shift(s)) s else NULL
+	})
+}
+
+#' The date and the levels of a jump
+#' @param s output of \code{.level_shift}.
+#' @return a list with \code{date} (text), \code{before} and \code{after}. Levels far from 0 for the size of the jump, which 3
+#' digits would not tell apart, get the \code{digits} they need as an attribute.
+#' @noRd
+.shift_values <- function(s) {
+	digits <- min(15, 2 + ceiling(log10(max(abs(c(s$before, s$after))) / abs(s$after - s$before))))
+	level <- function(x) if (digits > 3) structure(x, digits = digits) else x
+	list(date = .format_time(s$time), before = level(s$before), after = level(s$after))
+}
+
+#' A change of level as a finding
+#'
+#' @param ctx the report's context.
+#' @param s output of \code{.level_shift}.
+#' @param section the finding's section.
+#' @param y,col the column that jumps and the time column.
+#' @noRd
+.shift_finding <- function(ctx, s, section, y, col) {
+	several <- s$series_total > 1L
+	others <- s$series_total - s$series
+	where <- if (others > 0L) {
+		paste0(" in ", s$series, " of ", s$series_total, " series (the other", if (others == 1L) " has" else "s have",
+		       " too few points on one side)")
+	} else if (several) {
+		paste0(" in ", if (s$series == 2L) "both" else paste("all", s$series), " series")
+	}
+	evidence <- list(jump_sd = s$jump_sd, share_before = s$share_before)
+	if (several) evidence$series <- s$series
+	what <- if (isTRUE(ctx$values)) {
+		v <- .shift_values(s)
+		evidence <- c(evidence, v)
+		level <- function(x) paste("about", .num(x, attr(x, "digits")))
+		levels <- paste0(" from ", level(v$before), " to ", level(v$after))
+		if (several) paste0(where, " around ", v$date, ", on average", levels) else paste0(levels, " around ", v$date)
+	} else if (is.finite(s$jump_sd)) {
+		paste0(" once", where, ", by ", .num(abs(s$jump_sd)), " standard deviations", if (several) " on average")
+	} else {
+		paste0(" once", where, ", from one constant value to another")
+	}
+	.finding(
+		section, "level_shift", 0.75,
+		paste0(y, " jumps", what, ", and is flat on both sides: treat it as a change of level, not a trend."),
+		evidence, c(y, col), call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
+	)
+}
+
+.rule_level_shift <- function(ctx) {
+	s <- .forecast_shift(ctx)
+	if (is.null(s)) return(.no_findings())
+	.shift_finding(ctx, s, "forecast", ctx$response, .time_columns(ctx)$feature[1L])
+}
+
 .rule_trend <- function(ctx) {
 	tr <- .forecast_trend(ctx)
 	if (is.null(tr) || !.beyond_chance(tr$p_adjusted) || abs(tr$rho) < .agent_thresholds$trend) return(.no_findings())
+	## A jump trends too, but it is not a trend
+	if (!is.null(.forecast_shift(ctx))) return(.no_findings())
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
+	b <- .report_forecast_baseline(ctx)
+	caveat <- if (!is.null(b) && .forecast_weak(b$metrics)) {
+		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
+	}
 	.finding(
 		"forecast", "trend", 0.6,
-		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")."),
+		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")", caveat, "."),
 		list(rho = tr$rho, n = tr$n), c(y, col),
 		call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
 	)
@@ -1016,9 +1103,18 @@
 		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
 		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
 		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
-		series_key = NA_character_,
+		jump_sd = NA_real_, jump_share_before = NA_real_, series_key = NA_character_,
 		stringsAsFactors = FALSE
 	)
+	if (isTRUE(ctx$values)) out[c("jump_date", "jump_before", "jump_after")] <- list(NA_character_, NA_real_, NA_real_)
+	shift <- .forecast_shift(ctx)
+	if (!is.null(shift)) {
+		out[1L, c("jump_sd", "jump_share_before")] <- c(shift$jump_sd, shift$share_before)
+		if (isTRUE(ctx$values)) {
+			out$jump_date[1L] <- .format_time(shift$time)
+			out[1L, c("jump_before", "jump_after")] <- c(shift$before, shift$after)
+		}
+	}
 	k <- .series_key(ctx)
 	if (!is.null(k)) out$series_key[1L] <- paste(k$key, collapse = ", ")
 	tr <- .forecast_trend(ctx)

@@ -75,12 +75,14 @@ numbers are:
   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
   months and weekdays, and within a day between hours, when there is enough data), each with its p-value adjusted
   over them all (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and
-  \code{hour_p_adjusted}), and \code{series_key}: when the time column repeats, the column(s) telling its rows apart,
-  joined by commas, or "" when none does.}
+  \code{hour_p_adjusted}), when level_shift finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the
+  values before it), \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time
+  column repeats, the column(s) telling its rows apart, joined by commas, or "" when none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
-\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level} and \code{code}.
+\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level}, \code{code},
+\code{jump_date}, \code{jump_before} and \code{jump_after}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
