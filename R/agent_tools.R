@@ -20,14 +20,15 @@
 #' it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
 #'
 #' Paths are confined to \code{root}: a path outside it, including one that reaches it through a symbolic link, is
-#' refused, and so is a URL. A network path (one starting with two slashes or backslashes) outside \code{root} is
-#' refused before it is looked up, so that its host is not contacted. \code{root} is fixed when \code{agent_tools()}
-#' is called, and a relative path is read against it, not against the working directory. A tool's errors are plain
-#' messages, which the agent reads.
+#' refused, and so is a URL. A network path, so that its host is not contacted, is treated more strictly: a path
+#' starting with two slashes or backslashes is refused before it is looked up, unless \code{root} is itself a network
+#' path and the path lies under it as written. \code{root} is fixed when \code{agent_tools()} is called, and a relative
+#' path is read against it, not against the working directory. A tool's errors are plain messages, which the agent
+#' reads.
 #'
-#' The tools write nothing, and both say so in their annotations (\code{ellmer::tool_annotations()}): read-only, not
-#' destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to decide whether
-#' to ask before a call; what it does with them is up to the client.
+#' The tools change none of your files, and both say so in their annotations (\code{ellmer::tool_annotations()}):
+#' read-only, not destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to
+#' decide whether to ask before a call; what it does with them is up to the client.
 #'
 #' @param envir an environment to look data frames up in by name (for an R session the agent shares, e.g.,
 #'   \code{globalenv()}), or \code{NULL} (the default) to accept paths only. An object of that name that is not a
@@ -178,7 +179,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 
 #' The annotations of a tool that only reads
 #'
-#' True of a tool that writes nothing, refuses URLs and reads only inside its root or \code{envir}.
+#' True of a tool that changes none of the user's files, refuses URLs and reads only inside its root or \code{envir}.
 #' @param title the name a client shows for the tool.
 #' @noRd
 .read_only_annotations <- function(title) {
@@ -222,6 +223,8 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 			call. = FALSE
 		)
 	}
+	# A Windows device path, which can name a host too (\??\UNC\host\share)
+	if (grepl("^[/\\\\]\\?\\?[/\\\\]", data)) outside()
 	# Looking up a network path contacts the host it names, so one is judged by its text alone, before anything
 	# touches the file system: it goes on only when root is a network path too, lies over it, and it has no "..".
 	if (grepl("^[/\\\\]{2}", data)) {

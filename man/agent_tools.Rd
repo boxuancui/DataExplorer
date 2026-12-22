@@ -39,14 +39,15 @@ The tools, in this order:
 it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
 
 Paths are confined to \code{root}: a path outside it, including one that reaches it through a symbolic link, is
-refused, and so is a URL. A network path (one starting with two slashes or backslashes) outside \code{root} is
-refused before it is looked up, so that its host is not contacted. \code{root} is fixed when \code{agent_tools()}
-is called, and a relative path is read against it, not against the working directory. A tool's errors are plain
-messages, which the agent reads.
+refused, and so is a URL. A network path, so that its host is not contacted, is treated more strictly: a path
+starting with two slashes or backslashes is refused before it is looked up, unless \code{root} is itself a network
+path and the path lies under it as written. \code{root} is fixed when \code{agent_tools()} is called, and a relative
+path is read against it, not against the working directory. A tool's errors are plain messages, which the agent
+reads.
 
-The tools write nothing, and both say so in their annotations (\code{ellmer::tool_annotations()}): read-only, not
-destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to decide whether
-to ask before a call; what it does with them is up to the client.
+The tools change none of your files, and both say so in their annotations (\code{ellmer::tool_annotations()}):
+read-only, not destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to
+decide whether to ask before a call; what it does with them is up to the client.
 }
 \section{Requirements}{
 

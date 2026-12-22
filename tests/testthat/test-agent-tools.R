@@ -28,7 +28,7 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
 })
 
-test_that("both tools are annotated as read-only, so a client need not ask before a call", {
+test_that("both tools are annotated as read-only, so a client can tell that they only read", {
 	annotations <- lapply(agent_tools(), function(t) S7::prop(t, "annotations"))
 	hints <- list(read_only_hint = TRUE, destructive_hint = FALSE, idempotent_hint = TRUE, open_world_hint = FALSE)
 	titles <- c("Profile a dataset", "Get the full numbers of a profile")
@@ -280,21 +280,26 @@ file_calls <- function(data, root) {
 }
 
 test_that("a network path is refused before anything looks it up", {
-	root <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
-	paths <- c(
-		"//host/share/x.csv", "\\\\host\\share\\x.csv", "/\\host\\share\\x.csv", "\\/host/share/x.csv",
-		"//", "\\\\?\\C:\\x.csv", paste0("/", root, "/sales.csv")
-	)
-	for (p in paths) {
-		out <- file_calls(p, root)
-		expect_identical(out$calls, character(), label = p)
-		expect_match(out$message, "Path is outside the allowed folder", fixed = TRUE, label = p)
-		expect_error(agent_tools(root = root)[[1]](data = p), "outside the allowed folder", fixed = TRUE, label = p)
+	real <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
+	tools <- agent_tools(root = real)
+	## A root as Windows writes it, which need not exist: nothing is looked up
+	for (root in c(real, "C:/de/fixtures")) {
+		paths <- c(
+			"//host/share/x.csv", "\\\\host\\share\\x.csv", "/\\host\\share\\x.csv", "\\/host/share/x.csv",
+			"//", "\\\\?\\C:\\x.csv", paste0("//", sub("^/", "", root), "/sales.csv"),
+			"\\??\\C:\\x.csv", "\\??\\UNC\\host\\share\\x.csv", "/??/UNC/host/share/x.csv", "\\??/C:/x.csv"
+		)
+		for (p in paths) {
+			out <- file_calls(p, root)
+			expect_identical(out$calls, character(), label = p)
+			expect_match(out$message, "Path is outside the allowed folder", fixed = TRUE, label = p)
+		}
 	}
+	for (p in paths) expect_error(tools[[1]](data = p), "outside the allowed folder", fixed = TRUE, label = p)
 })
 
 test_that("under a network root, only paths that lie under it as text are looked up", {
-	for (root in c("//host/share", "//host/share/")) {
+	for (root in c("//host/share", "//host/share/", "\\\\host/share", "\\\\host\\share")) {
 		for (p in c("//host/share/x.csv", "\\\\host\\share\\sub\\x.csv", "/\\host/share/x.csv", "\\/host\\share/a..b.csv")) {
 			expect_identical(file_calls(p, root)$calls, "file.exists", label = p)
 		}
