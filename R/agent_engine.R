@@ -227,7 +227,7 @@
 
 #' Create the report's context
 #'
-#' What rules read: the data, its columns, the arguments of the report and the plan, plus statistics computed
+#' What rules read: the data, its columns, the arguments of the report, plus statistics computed
 #' once however many rules ask for them.
 #' @param dt input data.table, plottable (see \code{.plottable}).
 #' @param meta output of \code{.col_meta(dt)}.
@@ -235,7 +235,6 @@
 #' @param goal one of \code{.agent_goals}.
 #' @param values may findings quote values from the data?
 #' @param data_expr the data expression calls are written against.
-#' @param plan output of \code{.plan_sections}.
 #' @param select can calls select columns of the data by name? See \code{.finding_call}.
 #' @param goal_assumed was the goal assumed (not given)? Likely targets are looked for only when it was, and there
 #' is no response.
@@ -257,7 +256,7 @@
 #'   kept it; \code{skipped()} gives those reasons, named by section.}
 #' }
 #' @noRd
-.agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE, goal_assumed = FALSE,
+.agent_context <- function(dt, meta, response, goal, values, data_expr, select = TRUE, goal_assumed = FALSE,
                            sample = NULL, call_args = character(), tool = FALSE) {
 	ctx <- new.env(parent = emptyenv())
 	ctx$dt <- dt
@@ -269,7 +268,6 @@
 	ctx$goal <- goal
 	ctx$values <- values
 	ctx$data_expr <- data_expr
-	ctx$plan <- plan
 	ctx$select <- select
 	ctx$goal_assumed <- goal_assumed
 	ctx$call_args <- call_args

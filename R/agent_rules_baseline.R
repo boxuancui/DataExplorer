@@ -159,10 +159,6 @@
 
 ## Forecast
 
-#' Do the forecast baseline rules run?
-#' @noRd
-.when_forecast_baseline <- function(ctx) .when_forecast(ctx)
-
 #' The report's forecast baseline
 #'
 #' Fitted once; without a numeric response, a time column or a series with enough data, or when the fit fails, the baseline
@@ -375,13 +371,12 @@
 		b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
 		b$recipe$action <- sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", b$recipe$action)
 	}
-	part <- .baseline_part
 	.baseline_table(
-		part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
-		part("metric", "p_value", b$p_value, NA_character_),
-		part("importance", b$importance$feature, b$importance$importance,
-		     ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))),
-		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
+		.baseline_part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
+		.baseline_part("metric", "p_value", b$p_value, NA_character_),
+		.baseline_part("importance", b$importance$feature, b$importance$importance,
+		               ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))),
+		.baseline_part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
 	)
 }
 
@@ -389,13 +384,12 @@
 #' @noRd
 .numbers_forecast_baseline <- function(b) {
 	m <- b$metrics
-	part <- .baseline_part
 	numeric <- setdiff(names(m), "season")
 	.baseline_table(
-		part("metric", names(m), c(unlist(m[numeric], use.names = FALSE), NA_real_)[match(names(m), c(numeric, "season"))],
-		     ifelse(names(m) == "season", m$season, NA_character_)),
-		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
-		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
+		.baseline_part("metric", names(m), c(unlist(m[numeric], use.names = FALSE), NA_real_)[match(names(m), c(numeric, "season"))],
+		               ifelse(names(m) == "season", m$season, NA_character_)),
+		.baseline_part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
+		.baseline_part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
 	)
 }
 

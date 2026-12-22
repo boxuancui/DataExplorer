@@ -79,13 +79,9 @@
 #' No continuity correction.
 #' @param a,b integer codes (no missing values), from 1.
 #' @param na,nb number of codes.
-#' @return \code{.cramers_v} gives V, in [0, 1], and \code{.cramers_v_test} a list of it (\code{value}), the p-value of
-#' the chi-squared test (\code{p}, see \code{.p_table}) and V without the correction (\code{uncorrected}, only with
-#' at least \code{.agent_thresholds$leakage_level_rows} rows per level of the first column). \code{NA} for
-#' a column with one level, or as many levels as rows.
-#' @noRd
-.cramers_v <- function(a, b, na, nb) .cramers_v_test(a, b, na, nb)$value
-
+#' @return a list of V, in [0, 1] (\code{value}), the p-value of the chi-squared test (\code{p}, see \code{.p_table}) and V
+#' without the correction (\code{uncorrected}, only with at least \code{.agent_thresholds$leakage_level_rows} rows per level
+#' of the first column). \code{NA} for a column with one level, or as many levels as rows.
 #' @noRd
 .cramers_v_test <- function(a, b, na, nb) {
 	n <- length(a)

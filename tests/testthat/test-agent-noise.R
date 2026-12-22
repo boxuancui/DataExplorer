@@ -46,7 +46,7 @@ rules_of <- function(make, ..., reps = 20L) {
 ## A context to run one rule in
 rule_context <- function(d, response, goal = "predict") {
 	dt <- data.table::as.data.table(d)
-	.agent_context(dt, .col_meta(dt), response, goal, TRUE, "d", list())
+	.agent_context(dt, .col_meta(dt), response, goal, TRUE, "d")
 }
 count_any <- function(rules, which) sum(vapply(rules, function(r) any(which %in% r), TRUE))
 
@@ -521,19 +521,20 @@ test_that(".eta is the square root of epsilon squared", {
 	expect_lt(mean(replicate(50, .eta(rnorm(1000), sample.int(40L, 1000, TRUE)))), 0.07)
 })
 
-test_that(".cramers_v is corrected for bias as Bergsma does", {
+test_that("Cramer's V is corrected for bias as Bergsma does", {
+	v <- function(...) .cramers_v_test(...)$value
 	## A 2 x 2 table of 40, 20, 10, 30: chi-squared 16.67 of 100 rows
 	a <- rep(c(1L, 1L, 2L, 2L), c(40, 20, 10, 30))
 	b <- rep(c(1L, 2L, 1L, 2L), c(40, 20, 10, 30))
-	expect_equal(.cramers_v(a, b, 2L, 2L), sqrt((1 / 6 - 1 / 99) / (1 - 1 / 99)))
-	expect_equal(.cramers_v(a, a, 2L, 2L), 1)
+	expect_equal(v(a, b, 2L, 2L), sqrt((1 / 6 - 1 / 99) / (1 - 1 / 99)))
+	expect_equal(v(a, a, 2L, 2L), 1)
 	k <- rep(1:5, 20)
-	expect_equal(.cramers_v(k, k, 5L, 5L), 1)
-	expect_identical(.cramers_v(1:10, 1:10, 10L, 10L), NA_real_)
-	expect_identical(.cramers_v(rep(1L, 10), rep(1:2, 5), 1L, 2L), NA_real_)
+	expect_equal(v(k, k, 5L, 5L), 1)
+	expect_identical(v(1:10, 1:10, 10L, 10L), NA_real_)
+	expect_identical(v(rep(1L, 10), rep(1:2, 5), 1L, 2L), NA_real_)
 	set.seed(1)
-	v <- replicate(50, .cramers_v(sample.int(20L, 500, TRUE), sample.int(20L, 500, TRUE), 20L, 20L))
-	expect_lt(mean(v), 0.05)
+	chance <- replicate(50, v(sample.int(20L, 500, TRUE), sample.int(20L, 500, TRUE), 20L, 20L))
+	expect_lt(mean(chance), 0.05)
 })
 
 test_that("p-values are those of the tests in stats", {

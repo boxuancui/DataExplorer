@@ -336,7 +336,7 @@ test_that("rare_levels fires for rare levels holding 5% of rows, or 10 or more",
 
 test_that("calls are left out where plot_bar would drop the column", {
 	d <- data.frame(r = c(rep("a", 3000), paste0("z", 1:60)), g = rep(c("p", "q"), length.out = 3060))
-	expect_identical(.rule_rare_levels(.agent_context(data.table::as.data.table(d), .col_meta(d), NULL, "explore", TRUE, "d", list()))$call, NA_character_)
+	expect_identical(.rule_rare_levels(.agent_context(data.table::as.data.table(d), .col_meta(d), NULL, "explore", TRUE, "d"))$call, NA_character_)
 	## Its number of levels is one finding, which takes the rare ones' numbers
 	expect_identical(nrow(rule_findings(d, "rare_levels")), 0L)
 	f <- rule_findings(d, "high_cardinality")

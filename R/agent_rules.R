@@ -1,6 +1,21 @@
+## The rules of the agent report: their thresholds, their scores and the numbers of their sections. The functions are in the
+## agent_rules_*.R files, by section, and .run_rules (agent_engine.R) runs them.
+##
+## To add a rule:
+## 1. Write .rule_<id>(ctx), next to the rules of its section. It gives findings (.finding), one per row for a table (.per_row),
+##    or .no_findings(), or .not_checked("why") when the data has nothing for it to compute. What it reads is in .agent_context:
+##    take statistics from ctx$stats and share your own through ctx$memo. Quote values from the data only when ctx$values.
+## 2. Add it to .agent_rules, with a score beside those of rules that matter as much, and score its findings with .score.
+## 3. Put every number that decides what is found, shown or cut in .agent_thresholds.
+## 4. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
+##    A rule claiming a relationship needs a p-value too, adjusted for all that it compared (.adjust_p, .beyond_chance).
+## 5. Describe it in the Rules section of ?agent_report (agent_report.R), score and thresholds included, and run
+##    devtools::document(). A test compares each of those scores with this file.
+## 6. Test data where it fires, data just under its thresholds where it does not, and values = FALSE.
+
 #' Thresholds of the agent report's rules
 #'
-#' Every threshold a rule uses, documented in \code{?agent_report} under "Rules".
+#' Every number that decides what is found, shown or cut. Those a reader needs are in \code{?agent_report} under "Rules" too.
 #' \itemize{
 #'   \item{fdr: largest adjusted p-value of a finding that claims a relationship (see \code{.beyond_chance}).}
 #'   \item{per_rule: most findings one rule gives; the rest are summed up in one more finding.}
@@ -398,11 +413,11 @@
 	list(id = "baseline_weak",        section = "baseline",     score = 0.7, when = ".when_baseline",
 	     fun = ".rule_baseline_weak", summary = NA_character_),
 	## Under the forecast goal, the same section holds the forecast baseline
-	list(id = "forecast_baseline",    section = "baseline",     score = 0.9, when = ".when_forecast_baseline",
+	list(id = "forecast_baseline",    section = "baseline",     score = 0.9, when = ".when_forecast",
 	     fun = ".rule_forecast_baseline", summary = NA_character_),
-	list(id = "forecast_drivers",     section = "baseline",     score = c(from = 0.5, to = 0.9), when = ".when_forecast_baseline",
+	list(id = "forecast_drivers",     section = "baseline",     score = c(from = 0.5, to = 0.9), when = ".when_forecast",
 	     fun = ".rule_forecast_drivers", summary = NA_character_),
-	list(id = "forecast_weak",        section = "baseline",     score = 0.7, when = ".when_forecast_baseline",
+	list(id = "forecast_weak",        section = "baseline",     score = 0.7, when = ".when_forecast",
 	     fun = ".rule_forecast_weak", summary = NA_character_),
 	list(id = "scale_spread",         section = "cluster",      score = 0.7, when = ".when_cluster",
 	     fun = ".rule_scale_spread", summary = NA_character_),

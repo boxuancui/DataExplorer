@@ -1,5 +1,6 @@
-## Rules of the missing, distribution and categories sections: one finding per column (per pair for
-## missing_together). They read the statistics through ctx$stats and quote data values only when ctx$values.
+## Rules of the missing, distribution, categories, correlation, pca and response sections, and their numbers. They read the
+## statistics through ctx$stats and quote data values only when ctx$values. Rules about bad values, in the same sections, are
+## in agent_rules_values.R.
 
 #' The shape table without flags
 #' @param ctx the report's context.

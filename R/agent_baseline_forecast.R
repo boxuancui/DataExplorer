@@ -1,4 +1,5 @@
-## The baseline of the forecast goal: three yardsticks over a time-based holdout (see agent_baseline)
+## The baseline of the forecast goal: three yardsticks over a time-based holdout (see agent_baseline). Its rules are in
+## agent_rules_baseline.R.
 
 #' The seasons the forecast baseline knows
 #' @noRd
@@ -315,12 +316,12 @@
 .forecast_baseline_standalone <- function(dt, response, time, seed) {
 	if (!is.null(time)) {
 		time <- .check_shown_column(dt, time, "time")
-		if (!.is_date(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
+		if (!.isDate(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
 		## Other date columns are not candidates for the time column
-		others <- setdiff(names(dt)[vapply(dt, .is_date, TRUE)], c(time, response))
+		others <- setdiff(names(dt)[vapply(dt, .isDate, TRUE)], c(time, response))
 		if (length(others)) dt <- dt[, setdiff(names(dt), others), with = FALSE]
 	}
-	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data", list())
+	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data")
 	.forecast_baseline_run(ctx, time, seed)
 }
 

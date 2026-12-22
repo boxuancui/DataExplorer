@@ -113,10 +113,6 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 
 ## Cleaning
 
-#' Is a column a date or a date-time?
-#' @noRd
-.is_date <- function(x) inherits(x, "Date") || inherits(x, "POSIXt")
-
 #' Order the levels of a categorical column
 #' @param x a character vector.
 #' @return the distinct non-missing values, most frequent first, ties by name.
@@ -157,7 +153,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 			next
 		}
 		flag <- any(is.na(x))
-		if (.is_date(x)) {
+		if (.isDate(x)) {
 			parts <- .date_parts(x)
 			spec <- list(type = "date", flag = flag, parts = list(
 				year = .learn_numeric(parts$year, FALSE),
@@ -625,7 +621,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	## The model's type is that of the rows it can use
 	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
 	most <- .agent_thresholds$classes
-	type <- if (.is_date(y_all)) {
+	type <- if (.isDate(y_all)) {
 		NA_character_
 	} else if (is.numeric(y_all) && n_unique > most) {
 		"regression"
@@ -642,10 +638,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	if (nrow(dt) < least) stop("agent_baseline() needs at least ", least, " rows with a response.", call. = FALSE)
 	features <- setdiff(names(dt), response)
 	## An infinite date or time has no parts: it is missing (#294)
-	for (f in features[vapply(dt[, features, with = FALSE], .is_date, TRUE)]) {
+	for (f in features[vapply(dt[, features, with = FALSE], .isDate, TRUE)]) {
 		data.table::set(dt, i = which(is.infinite(as.numeric(dt[[f]]))), j = f, value = NA)
 	}
-	has_date <- any(vapply(dt[, features, with = FALSE], .is_date, TRUE))
+	has_date <- any(vapply(dt[, features, with = FALSE], .isDate, TRUE))
 	dt <- .sample_rows(dt, max_rows, seed)$dt
 	n <- nrow(dt)
 	holdout <- .agent_thresholds$baseline_holdout

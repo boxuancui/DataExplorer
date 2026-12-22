@@ -1,5 +1,6 @@
-## Rules of the goal sections: likely targets (no goal or response given), predict, cluster and forecast. Each runs
-## only for its goal: the registry's `when` names one of the .when_* functions below.
+## Rules of the sections of a goal: likely targets (no goal or response given), predict and cluster. Those of the forecast
+## and baseline sections are in agent_rules_forecast.R and agent_rules_baseline.R. Each runs only for its goal: the registry's
+## `when` names one of the .when_* functions below, or .when_baseline.
 
 ## When goal rules run
 
