@@ -71,7 +71,7 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
     var <- values[, list(cnt = sum(amount, na.rm = TRUE)), by = "category"][order(-cnt)]
   }
   ## Calcualte cumulative frequency for each category
-  var[, pct := cnt / sum(as.numeric(cnt))][, cum_pct := cumsum(pct)]
+  var[, pct := cnt / sum(cnt)][, cum_pct := cumsum(pct)]
   ## Identify categories not to be collapased: a category is kept if it starts below the threshold boundary
   keep <- var[["cum_pct"]] - var[["pct"]] < (1 - threshold)
   top_cat <- var[["category"]][keep]
