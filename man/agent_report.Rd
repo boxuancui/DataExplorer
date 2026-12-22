@@ -92,7 +92,9 @@ expression with the report's \code{goal} (unless it was assumed), \code{response
 the full numbers behind the findings. It names the goal's sections
 first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
 baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
-keeping those with numbers. When findings were left out, the next line counts them, and says their sections are
+keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
+\code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
+\code{agent_section}). When findings were left out, the next line counts them, and says their sections are
 included when every one of them is. A report naming no section, such as an explore report
 showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
 only while the text with it still fits.

@@ -16,7 +16,12 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_equal(S7::prop(args$goal, "values"), c("explore", "predict", "cluster", "forecast"))
 	expect_false(S7::prop(args$goal, "required"))
 	args2 <- S7::prop(S7::prop(tools[[2]], "arguments"), "properties")
-	expect_identical(names(args2), c("data", "section", "response", "goal", "values"))
+	expect_identical(names(args2), c("data", "section", "response", "goal", "values", "n"))
+	expect_identical(S7::prop(args2$n, "description"), paste(
+		"Optional, 50 by default. Most rows to return for the correlation and pca sections, strongest first;",
+		"the other sections always come whole."
+	))
+	expect_false(S7::prop(args2$n, "required"))
 	expect_match(S7::prop(args2$section, "description"), paste(.agent_sections, collapse = ", "), fixed = TRUE)
 	expect_identical(S7::prop(args2$goal, "description"), S7::prop(args$goal, "description"))
 	expect_identical(S7::prop(args2$values, "description"), S7::prop(args$values, "description"))
@@ -221,4 +226,21 @@ test_that("profile_section prints every row, whatever max.print is", {
 	lines <- strsplit(tools[[2]](data = "d", section = "structure, distribution"), "\n", fixed = TRUE)[[1]]
 	expect_false(any(grepl("max.print", lines, fixed = TRUE)))
 	expect_equal(getOption("max.print"), 10)
+})
+
+test_that("profile_section cuts long correlation and pca tables, and says so under each", {
+	set.seed(7)
+	d <- as.data.frame(matrix(stats::rnorm(20 * 100), 100, 20))
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	run <- function(...) strsplit(tools[[2]](data = "d", ...), "\n", fixed = TRUE)[[1]]
+	lines <- run(section = "correlation")
+	expect_length(lines, 52L)
+	expect_identical(lines[52], "Showing the strongest 50 of 190 rows; pass a larger n for more.")
+	expect_identical(run(section = "correlation", n = NULL), lines)
+	expect_length(run(section = "correlation", n = 200L), 191L)
+	lines <- run(section = "correlation,overview,pca", n = 3L)
+	expect_identical(sum(grepl("^Showing the strongest 3 of [0-9]+ rows; pass a larger n for more\\.$", lines)), 2L)
+	expect_identical(lines[match("== overview ==", lines) - 2L], "Showing the strongest 3 of 190 rows; pass a larger n for more.")
+	expect_false(any(grepl("Showing", run(section = "overview", n = 1L), fixed = TRUE)))
+	expect_error(tools[[2]](data = "d", section = "correlation", n = 0L), "`n` must be a positive number.", fixed = TRUE)
 })

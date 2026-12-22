@@ -4,7 +4,7 @@
 \alias{agent_section}
 \title{A section's full numbers}
 \usage{
-agent_section(x, section, ...)
+agent_section(x, section, ..., n = Inf)
 }
 \arguments{
 \item{x}{a report from \link{agent_report}, or data to build one from.}
@@ -13,6 +13,11 @@ agent_section(x, section, ...)
 response, targets, predict, baseline, cluster and forecast.}
 
 \item{\dots}{arguments to \link{agent_report} when \code{x} is data.}
+
+\item{n}{most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
+ignore it. With the default, \code{Inf}, both come whole. With a number, correlation gives the \code{n} pairs with
+the largest \code{|r|}, strongest first, and pca gives, component by component, each component's 10 largest
+\code{|loading|}, strongest first, up to \code{n} rows in all.}
 }
 \value{
 for one section, a data.frame; with no rows or columns when the section has no numbers (it was

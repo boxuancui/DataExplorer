@@ -9,10 +9,12 @@
 #' \describe{
 #'   \item{profile_data}{\code{profile_data(data, response = NULL, goal = NULL, values = TRUE)} returns the text of
 #'   \code{agent_report()}: ranked findings with their evidence and the call that draws each chart.}
-#'   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE)}
+#'   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
 #'   returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
 #'   as \code{agent_section()} gives them, printed as tables: for several, each under a line
-#'   \code{== <section> ==}. \code{profile_data} ends with a Full numbers line naming the sections to get.}
+#'   \code{== <section> ==}. At most \code{n} rows of the correlation and pca tables come back, strongest first
+#'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
+#'   line naming the sections to get.}
 #' }
 #' \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
 #' it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
@@ -60,7 +62,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
 		paste(format(report), collapse = "\n")
 	}
-	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE) {
+	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_full_rows) {
 		if (!(is.character(section) && length(section) >= 1L && !anyNA(section))) {
 			stop("`section` must be one or more section names, separated by commas.", call. = FALSE)
 		}
@@ -70,14 +72,25 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		response <- .agent_arg(response)
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
-		numbers <- agent_section(d$data, sections, response = response, goal = goal, values = values, data_expr = d$data_expr)
+		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_full_rows
+		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
+		numbers <- agent_section(report, sections, n = n)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
 		## Every row: print() stops at getOption("max.print") entries
 		op <- options(max.print = .Machine$integer.max)
 		on.exit(options(op), add = TRUE)
 		table <- function(s) {
 			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))
-			utils::capture.output(print(numbers[[s]], row.names = FALSE))
+			total <- NROW(report$sections[[s]])
+			c(
+				utils::capture.output(print(numbers[[s]], row.names = FALSE)),
+				if (nrow(numbers[[s]]) < total) {
+					paste0(
+						"Showing the strongest ", .count(nrow(numbers[[s]])), " of ", .count(total),
+						" rows; pass a larger n for more."
+					)
+				}
+			)
 		}
 		if (length(sections) == 1L) return(paste(table(sections), collapse = "\n"))
 		out <- lapply(seq_along(sections), function(i) c(if (i > 1L) "", paste0("== ", sections[i], " =="), table(sections[i])))
@@ -126,7 +139,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 			profile_section,
 			name = "profile_section",
 			description = paste(
-				"Get the full numbers behind the profile, as tables: every row the findings summarise, such as each",
+				"Get the full numbers behind the profile, as tables: the numbers the findings summarise, such as each",
 				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full numbers line",
 				"naming the sections to get; pass those sections (comma-separated) with the same response, goal and",
 				"values. Call it after profile_data, before suggesting next steps."
@@ -144,7 +157,11 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 					"Optional name of the response column, the same as given to profile_data.", required = FALSE
 				),
 				goal = goal_type(),
-				values = values_type()
+				values = values_type(),
+				n = ellmer::type_integer(paste(
+					"Optional, 50 by default. Most rows to return for the correlation and pca sections, strongest first;",
+					"the other sections always come whole."
+				), required = FALSE)
 			)
 		)
 	)

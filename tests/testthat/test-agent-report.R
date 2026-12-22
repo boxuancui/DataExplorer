@@ -113,8 +113,8 @@ test_that("findings are cut to max_findings, and the rest are counted", {
 	expect_identical(
 		out[length(out) - 2:0],
 		c(
-			'Full numbers: DataExplorer::agent_section(d, c("targets", "overview", "structure", "pca"))',
-			"Run it before you suggest next steps. It prints every row behind the findings above.",
+			'Full numbers: DataExplorer::agent_section(d, c("targets", "overview", "structure", "pca"), n = 50)',
+			"Run it before you suggest next steps. It prints the numbers behind the findings above; pca shows only the strongest rows (n = Inf gives all).",
 			"9 findings did not fit above; their sections are included."
 		)
 	)
@@ -426,7 +426,7 @@ test_that("a report at the 8,000-character cap still ends with the Full numbers 
 	expect_lte(sum(nchar(out)) + length(out), 8000)
 	block <- full_numbers(out)
 	expect_length(block, 3L)
-	expect_match(block[1], '^Full numbers: DataExplorer::agent_section\\(wide, c\\("response", "predict", "baseline", .*\\), goal = "predict", response = "y"\\)$')
+	expect_match(block[1], '^Full numbers: DataExplorer::agent_section\\(wide, c\\("response", "predict", "baseline", .*\\), goal = "predict", response = "y", n = 50\\)$')
 	expect_match(block[3], "^[0-9]+ findings did not fit above; their sections are included\\.$")
 })
 
@@ -475,4 +475,92 @@ test_that("the count of findings left out says their sections are included only 
 	block <- full_numbers(format(r))
 	expect_false(grepl(deparse1(gone), block[1], fixed = TRUE))
 	expect_identical(block[3], paste0(r$omitted, " findings did not fit above."))
+})
+
+## Long tables
+
+## 100 numeric columns, two near-duplicate pairs
+long_data <- function() {
+	set.seed(7)
+	d <- as.data.frame(matrix(stats::rnorm(100 * 300), 300, 100))
+	d$V1 <- d$V2 + stats::rnorm(300, sd = 0.1)
+	d$V3 <- d$V4 + stats::rnorm(300, sd = 0.01)
+	d
+}
+
+test_that("agent_section(n =) gives the strongest correlation pairs, strongest first", {
+	r <- agent_report(long_data(), goal = "explore")
+	all <- agent_section(r, "correlation")
+	expect_identical(agent_section(r, "correlation", n = Inf), all)
+	expect_identical(all, r$sections$correlation)
+	top <- agent_section(r, "correlation", n = 7)
+	expect_identical(names(top), names(all))
+	expect_identical(nrow(top), 7L)
+	expect_identical(abs(top$r), sort(abs(all$r), decreasing = TRUE)[1:7])
+	expect_identical(paste(top$feature_1, top$feature_2)[1:2], c("V3 V4", "V1 V2"))
+	expect_identical(nrow(agent_section(r, "correlation", n = 1e6)), nrow(all))
+})
+
+test_that("agent_section(n =) gives each component's 10 largest loadings, in component order, up to n rows", {
+	r <- agent_report(long_data(), goal = "explore")
+	all <- agent_section(r, "pca")
+	expect_identical(agent_section(r, "pca", n = Inf), all)
+	top <- agent_section(r, "pca", n = 25)
+	expect_identical(names(top), names(all))
+	comps <- unique(all$component)
+	expect_identical(top$component, rep(comps[1:3], c(10, 10, 5)))
+	for (cmp in comps[1:3]) {
+		got <- abs(top$loading[top$component == cmp])
+		expect_identical(got, sort(abs(all$loading[all$component == cmp]), decreasing = TRUE)[seq_along(got)])
+	}
+	expect_identical(nrow(agent_section(r, "pca", n = 1e6)), 10L * length(comps))
+})
+
+test_that("agent_section ignores n for other sections, and takes it with several sections or data", {
+	r <- agent_report(long_data(), goal = "explore")
+	expect_identical(agent_section(r, "distribution", n = 3), agent_section(r, "distribution"))
+	both <- agent_section(r, c("distribution", "correlation"), n = 3)
+	expect_identical(nrow(both$distribution), 100L)
+	expect_identical(nrow(both$correlation), 3L)
+	expect_identical(nrow(agent_section(airquality, "correlation", n = 2)), 2L)
+	for (bad in list(0, -1, NA, "5", c(1, 2), NULL)) {
+		expect_error(agent_section(r, "correlation", n = bad), "`n` must be a positive number.", fixed = TRUE)
+	}
+})
+
+test_that("the Full numbers call limits long correlation and pca tables, and its output is small", {
+	d <- long_data()
+	r <- agent_report(d, goal = "explore", max_findings = 1)
+	expect_true(all(c("correlation", "pca") %in% r$omitted_sections))
+	block <- full_numbers(format(r))
+	expect_true(endsWith(block[1], ', goal = "explore", n = 50)'))
+	expect_identical(block[2], paste0(
+		"Run it before you suggest next steps. It prints the numbers behind the findings above; ",
+		"correlation and pca show only the strongest rows (n = Inf gives all)."
+	))
+	numbers <- eval(parse(text = sub("^Full numbers: ", "", block[1])))
+	expect_identical(numbers$correlation, agent_section(r, "correlation", n = 50))
+	expect_identical(numbers$pca, agent_section(r, "pca", n = 50))
+	expect_lt(sum(nchar(utils::capture.output(print(numbers))) + 1L), 50000)
+})
+
+test_that("line 2 names one cut table, after the baseline clause when there is one", {
+	d <- long_data()
+	d$y <- d$V5 + stats::rnorm(300)
+	r <- agent_report(d, goal = "predict", response = "y", max_findings = 1)
+	r$sections$pca <- r$sections$pca[1:5, ]
+	block <- full_numbers(format(r))
+	expect_true(endsWith(block[1], ", n = 50)"))
+	expect_identical(block[2], paste0(
+		"Run it before you suggest next steps. It prints the numbers behind the findings above, including the ",
+		"baseline's scores, every column's importance and the cleaning recipe; ",
+		"correlation shows only the strongest rows (n = Inf gives all)."
+	))
+})
+
+test_that("a Full numbers call without a long table has no n", {
+	r <- agent_report(airquality, goal = "explore", max_findings = 1)
+	block <- full_numbers(format(r))
+	expect_false(grepl("n = ", block[1], fixed = TRUE))
+	expect_identical(block[2], "Run it before you suggest next steps. It prints every row behind the findings above.")
 })

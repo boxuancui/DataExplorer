@@ -59,7 +59,9 @@
 #' the full numbers behind the findings. It names the goal's sections
 #' first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
 #' baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
-#' keeping those with numbers. When findings were left out, the next line counts them, and says their sections are
+#' keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
+#' \code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
+#' \code{agent_section}). When findings were left out, the next line counts them, and says their sections are
 #' included when every one of them is. A report naming no section, such as an explore report
 #' showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
 #' only while the text with it still fits.
@@ -317,6 +319,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' @param section one or more of overview, structure, missing, distribution, categories, correlation, pca,
 #' response, targets, predict, baseline, cluster and forecast.
 #' @param \dots arguments to \link{agent_report} when \code{x} is data.
+#' @param n most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
+#' ignore it. With the default, \code{Inf}, both come whole. With a number, correlation gives the \code{n} pairs with
+#' the largest \code{|r|}, strongest first, and pca gives, component by component, each component's 10 largest
+#' \code{|loading|}, strongest first, up to \code{n} rows in all.
 #' @return for one section, a data.frame; with no rows or columns when the section has no numbers (it was
 #' skipped, or has no table). For several, a named list of such data.frames, in the order given. Each section's
 #' numbers are:
@@ -368,7 +374,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' @examples
 #' agent_section(airquality, "overview")
 #' agent_section(airquality, c("structure", "missing"))
-agent_section <- function(x, section, ...) {
+agent_section <- function(x, section, ..., n = Inf) {
 	if (!(is.character(section) && length(section) >= 1L && !anyNA(section))) {
 		stop("`section` must be one or more section names.", call. = FALSE)
 	}
@@ -376,14 +382,51 @@ agent_section <- function(x, section, ...) {
 	if (length(unknown)) {
 		stop("Unknown section: ", unknown[1L], ". Sections: ", paste(.agent_sections, collapse = ", "), call. = FALSE)
 	}
+	.check_count(n, "n")
 	if (!inherits(x, "de_agent_report")) {
 		args <- list(...)
 		if (is.null(args[["data_expr"]])) args[["data_expr"]] <- .data_expr(substitute(x))
 		x <- do.call(agent_report, c(list(x), args))
 	}
-	numbers <- function(s) if (is.null(x$sections[[s]])) data.frame() else x$sections[[s]]
+	numbers <- function(s) if (is.null(x$sections[[s]])) data.frame() else .strongest_rows(x$sections[[s]], s, n)
 	if (length(section) == 1L) return(numbers(section))
 	stats::setNames(lapply(section, numbers), section)
+}
+
+#' Sections whose table holds more than a row per column, which \code{agent_section(n =)} can cut
+#' @noRd
+.agent_long_sections <- c("correlation", "pca")
+
+#' Rows of a long table in the Full numbers call and in \code{profile_section}
+#' @noRd
+.agent_full_rows <- 50L
+
+#' Most features of each component when the pca table is cut
+#' @noRd
+.agent_component_rows <- 10L
+
+#' The strongest rows of a section's table
+#'
+#' @param numbers the section's table.
+#' @param section its name.
+#' @param n most rows, or \code{Inf} for the table as it is.
+#' @return for correlation, the \code{n} rows with the largest \code{|r|}, strongest first; for pca, component by
+#' component, each one's \code{.agent_component_rows} largest \code{|loading|}, strongest first, up to \code{n}
+#' rows; any other table as it is.
+#' @noRd
+.strongest_rows <- function(numbers, section, n) {
+	if (is.infinite(n) || !(section %in% .agent_long_sections) || nrow(numbers) == 0L) return(numbers)
+	rows <- if (section == "correlation") {
+		order(-abs(numbers$r))
+	} else {
+		components <- factor(numbers$component, levels = unique(numbers$component))
+		unlist(lapply(split(seq_len(nrow(numbers)), components), function(i) {
+			i[order(-abs(numbers$loading[i]))][seq_len(min(length(i), .agent_component_rows))]
+		}), use.names = FALSE)
+	}
+	out <- numbers[rows[seq_len(min(length(rows), n))], ]
+	rownames(out) <- NULL
+	out
 }
 
 #' The data expression of a report
@@ -547,7 +590,9 @@ format.de_agent_report <- function(x, ...) {
 #' The Full numbers block
 #'
 #' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed),
-#' then the sections of the findings left out, those with numbers, with the arguments that reproduce the report.
+#' then the sections of the findings left out, those with numbers, with the arguments that reproduce the report. When
+#' a correlation or pca table listed has more than \code{.agent_full_rows} rows, the call takes that many as \code{n},
+#' and line 2 names the tables it cuts.
 #' @param x a \code{de_agent_report} object.
 #' @param omitted the number of findings left out.
 #' @param omitted_sections their sections.
@@ -561,24 +606,36 @@ format.de_agent_report <- function(x, ...) {
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
 	if (!length(sections)) return(NULL)
 	max_rows <- !is.null(h$max_rows) && !identical(as.numeric(h$max_rows), as.numeric(formals(agent_report)$max_rows))
+	long <- intersect(.agent_long_sections, sections)
+	rows <- vapply(long, function(s) nrow(x$sections[[s]]), 0L)
+	limit <- any(rows > .agent_full_rows)
+	cut <- if (limit) long[vapply(long, function(s) nrow(.strongest_rows(x$sections[[s]], s, .agent_full_rows)), 0L) < rows]
 	args <- c(
 		h$data_expr,
 		deparse1(sections),
 		if (!isTRUE(h$goal_assumed)) paste0("goal = ", deparse1(h$goal)),
 		if (!is.null(h$response)) paste0("response = ", deparse1(h$response)),
 		if (isFALSE(h$values)) "values = FALSE",
-		if (max_rows) paste0("max_rows = ", .count(h$max_rows))
+		if (max_rows) paste0("max_rows = ", .count(h$max_rows)),
+		if (limit) paste0("n = ", .agent_full_rows)
 	)
 	c(
 		paste0("Full numbers: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(
-			"Run it before you suggest next steps. It prints every row behind the findings above",
+			"Run it before you suggest next steps. It prints ", if (limit) "the numbers" else "every row",
+			" behind the findings above",
 			if ("baseline" %in% sections) {
 				if (h$goal == "forecast") {
 					", including the baseline's errors against each yardstick, what each part of the model adds and how it was set up"
 				} else {
 					", including the baseline's scores, every column's importance and the cleaning recipe"
 				}
+			},
+			if (length(cut)) {
+				paste0(
+					"; ", paste(cut, collapse = " and "), if (length(cut) == 1L) " shows" else " show",
+					" only the strongest rows (n = Inf gives all)"
+				)
 			},
 			"."
 		),
