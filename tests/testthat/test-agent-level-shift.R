@@ -348,6 +348,13 @@ test_that("the baseline's trend beside a jump is said to come from it, and is no
 	expect_identical(.jump_note(b, list(time = as.Date(61)), "y"), note)
 	expect_identical(.jump_note(b, list(time = as.Date(91)), "y"),
 	                 "y jumps after the training data, so do not extend the model's trend.")
+	## Nor is one that only the last training times are after: the jump's own time counts as one of them
+	expect_identical(.jump_note(b, list(time = as.Date(78)), "y"), note)
+	near <- "y jumps near the end of the training data, so do not extend the model's trend."
+	expect_identical(.jump_note(b, list(time = as.Date(79)), "y"), near)
+	expect_identical(.jump_note(b, list(time = as.Date(80)), "y"), near)
+	expect_identical(.jump_note(b, list(time = as.Date(81)), "y"),
+	                 "y jumps after the training data, so do not extend the model's trend.")
 	b$features <- "weekday"
 	expect_null(.jump_note(b, list(time = as.Date(61)), "y"))
 	b$features <- "trend"
@@ -386,9 +393,8 @@ test_that("a season around the levels is named, and reported as measured there",
 	                               y = 50 + 20 * (1:n > 40) + 2 * sin(2 * pi * (1:n) / 12) + rnorm(n, sd = 0.5)),
 	                    c("forecast_weak", "seasonality", "forecast_baseline"))
 	expect_true("seasonality" %in% b$rule)
-	if ("forecast_weak" %in% b$rule && !grepl("month", b$statement[b$rule == "forecast_baseline"])) {
-		expect_no_match(b$statement[b$rule == "forecast_weak"], "Neither the season")
-	}
+	expect_no_match(b$statement[b$rule == "forecast_baseline"], "month")
+	expect_match(b$statement[b$rule == "forecast_weak"], "^The baseline, which found no season in its training data, does not beat ")
 })
 
 test_that("levels are the values' own means, and a level of 0 is 0", {

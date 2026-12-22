@@ -411,7 +411,8 @@
 
 #' What a jump makes of the forecast baseline's trend
 #'
-#' The series is flat on both sides of a jump, so a trend fitted on data that holds the jump is made by it.
+#' The series is flat on both sides of a jump, so a trend fitted on data that holds the jump is made by it,
+#' unless the data ends within \code{.agent_thresholds$level_shift_trained} times of the jump: too few to make a trend.
 #' @param b a forecast baseline.
 #' @param shift the response's change of level, or \code{NULL}.
 #' @param y the response's name.
@@ -419,12 +420,10 @@
 #' @noRd
 .jump_note <- function(b, shift, y) {
 	if (is.null(shift) || !("trend" %in% b$features)) return(NULL)
-	trained_to <- max(vapply(Filter(function(s) s$use_trend, b$series), function(s) max(s$train_time), 0))
-	if (.time_days(shift$time) <= trained_to) {
-		"The model's trend comes from the jump, so do not extend it."
-	} else {
-		paste0(y, " jumps after the training data, so do not extend the model's trend.")
-	}
+	at <- .time_days(shift$time)
+	after <- max(vapply(Filter(function(s) s$use_trend, b$series), function(s) sum(s$train_time >= at), 0L))
+	if (after >= .agent_thresholds$level_shift_trained) return("The model's trend comes from the jump, so do not extend it.")
+	paste0(y, " jumps ", if (after > 0L) "near the end of" else "after", " the training data, so do not extend the model's trend.")
 }
 
 .rule_forecast_baseline <- function(ctx) {

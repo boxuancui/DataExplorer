@@ -685,9 +685,9 @@
 #' Trend and seasons of the response over the time column
 #'
 #' Both answer one question, whether the response follows time, so their p-values are adjusted as one family.
-#' @param ctx the report's context.
 #' When the response jumps (see \code{.forecast_shift}), the seasons are those around its two levels, adjusted alone: a jump
 #' hides a season, and the finding about it names the seasons it leaves out.
+#' @param ctx the report's context.
 #' @return a list with \code{trend} (see \code{.time_trend}) and \code{seasons} (see \code{.time_seasons}), each with
 #' \code{p_adjusted} too; each \code{NULL} without a numeric response or a time column.
 #' @noRd

@@ -57,6 +57,7 @@
 #'   \item{level_shift_points, level_shift_share: least times, and least share of the values, on each side of the jump.}
 #'   \item{level_shift_second, level_shift_second_size: least times on each side of a second jump, which rules out a change
 #'   of level, and its least size as a share of the first.}
+#'   \item{level_shift_trained: least training times after a jump to say that the forecast baseline's trend comes from it.}
 #'   \item{level_shift_line, level_shift_autocorrelation: most variance left around the two levels, as a share of that left
 #'   around a straight line, and the autocorrelation of neighbouring values around them from which it is no jump.}
 #'   \item{level_shift_series: least share of the values in series with enough points on both sides of the jump.}
@@ -155,6 +156,7 @@
 	level_shift_share = 0.1,
 	level_shift_second = 3L,
 	level_shift_second_size = 0.25,
+	level_shift_trained = 3L,
 	level_shift_line = 0.7,
 	level_shift_autocorrelation = 0.45,
 	level_shift_series = 0.8,

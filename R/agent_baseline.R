@@ -42,9 +42,10 @@
 #' averaged weighted by held-out points. Rows with the same time in a series are averaged. Rows with a missing response,
 #' time or key are dropped (\code{rows_dropped}, with the columns concerned in \code{dropped_for}). Each series
 #' is cut at the last 20\% of its distinct time points: the held-out points are forecast from the training points
-#' alone. A series needs at least 10 held-out points and 2 full seasons of training data (20 training points without a season), or it is skipped and listed in the recipe; with no
-#' series left it is an error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the
-#' training rows (large enough, and beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
+#' alone. A series needs at least 10 held-out points and 2 full seasons of training data (20 training
+#' points without a season), or it is skipped and listed in the recipe; with no series left it is an error. The season
+#' is the strongest one \code{agent_report}'s seasonality finding detects in the training rows (large enough, and
+#' beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
 #' \code{last_value} (the last training value), \code{seasonal_repeat} (the last season's value at the same hour,
 #' weekday or month; none without a season) and the linear model, whose terms are a factor for each detected season with
 #' 2 levels in training and, when the trend is beyond chance in the training part (the Spearman correlation with time

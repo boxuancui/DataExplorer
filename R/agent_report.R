@@ -513,11 +513,11 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
 #'   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
 #'   months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
-#'   finds a jump), each with its p-value adjusted
-#'   over them all, or over the seasons alone beside a jump (\code{trend_p_adjusted},
-#'   \code{month_p_adjusted}, \code{weekday_p_adjusted} and \code{hour_p_adjusted}), when level_shift
-#'   finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the values before it), \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time
-#'   column repeats, the column(s) telling its rows apart, joined by commas, or "" when none does.}
+#'   finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
+#'   (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and \code{hour_p_adjusted}), when
+#'   level_shift finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the values before it),
+#'   \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time column repeats,
+#'   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
