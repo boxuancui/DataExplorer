@@ -85,11 +85,12 @@ Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "S
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
 that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
 
-Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
-and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-its share of the total rise, columns whose loss fell counting as 0. A column of noise has a share too: some loss
-rises by chance. So the rise in each test row's loss (the squared error for a regression) is tested for a mean
-above 0 with a one-sided t test, adjusted over the columns (Benjamini-Hochberg).
+Importance is by permutation on the test rows: each original column is shuffled (a date's parts together), 10 times
+with up to 1,000 test rows and once with more, and the loss, averaged over the shuffles, rises by some amount:
+RMSE for a regression, log loss for a classification. A column's importance is its share of the total rise, columns
+whose loss fell counting as 0. A column of noise has a share too: some loss rises by chance. So the rise in each
+test row's average loss (the squared error for a regression) is tested for a mean above 0 with a one-sided t test,
+adjusted over the columns (Benjamini-Hochberg).
 }
 \section{Forecast}{
 

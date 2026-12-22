@@ -144,17 +144,33 @@ test_that("importances have p-values of the rise in each held-out row's loss", {
 	## Again by hand: the split and the shuffles of seed 1
 	set.seed(1)
 	test <- d[sort(sample.int(200)[1:40]), ]
-	set.seed(1)
-	p <- vapply(b$features, function(f) {
-		shuffled <- test
-		shuffled[[f]] <- test[[f]][sample.int(40)]
-		error <- function(rows) {
-			X <- vapply(b$features, function(f) (rows[[f]] - b$cleaning[[f]]$center) / b$cleaning[[f]]$scale, rows[[1L]])
-			(test$y - drop(cbind(1, X) %*% stats::coef(b$model)))^2
-		}
-		stats::t.test(error(shuffled) - error(test), alternative = "greater")$p.value
-	}, 0)
-	expect_equal(i$p_adjusted[match(b$features, i$feature)], unname(stats::p.adjust(p, "BH")))
+	error <- function(rows) {
+		X <- vapply(b$features, function(f) (rows[[f]] - b$cleaning[[f]]$center) / b$cleaning[[f]]$scale, rows[[1L]])
+		(test$y - drop(cbind(1, X) %*% stats::coef(b$model)))^2
+	}
+	by_hand <- function(shuffles) {
+		set.seed(1)
+		out <- vapply(b$features, function(f) {
+			loss <- rowMeans(vapply(seq_len(shuffles), function(k) {
+				shuffled <- test
+				shuffled[[f]] <- test[[f]][sample.int(40)]
+				error(shuffled)
+			}, numeric(40)))
+			c(rise = max(0, sqrt(mean(loss)) - sqrt(mean(error(test)))),
+			  p = stats::t.test(loss - error(test), alternative = "greater")$p.value)
+		}, c(rise = 0, p = 0))
+		data.frame(importance = unname(out["rise", ] / sum(out["rise", ])), p_adjusted = unname(stats::p.adjust(out["p", ], "BH")))
+	}
+	at <- match(b$features, i$feature)
+	expect_equal(as.list(i[at, c("importance", "p_adjusted")]), as.list(by_hand(10L)))
+	expect_identical(agent_baseline(d, "y")$importance, i)
+	## One shuffle when more rows are held out than baseline_shuffle_rows
+	local({
+		few <- utils::modifyList(.agent_thresholds, list(baseline_shuffle_rows = 39L))
+		testthat::local_mocked_bindings(.agent_thresholds = few, .package = "DataExplorer")
+		one <- agent_baseline(d, "y")$importance
+		expect_equal(as.list(one[at, c("importance", "p_adjusted")]), as.list(by_hand(1L)))
+	})
 	## Dropped as a duplicate, so not tested
 	dropped <- setdiff(c("x", "copy"), b$features)
 	expect_identical(i$p_adjusted[i$feature == dropped], NA_real_)
@@ -175,6 +191,19 @@ test_that("a baseline's column needs a share and a p-value to be named", {
 	}
 	expect_identical(named(c(0.85, 0.11, 0.04), c(0, 0.2, 0)), list(importance = "Petal.Width", dominant = "Petal.Width"))
 	expect_identical(named(c(0.85, 0.11, 0.04), c(0.06, 0.01, NA)), list(importance = "Species", dominant = character()))
+})
+
+test_that("shuffling several times works for every kind of response and column", {
+	set.seed(7)
+	d <- data.frame(x = rnorm(200), g = sample(letters[1:4], 200, TRUE), when = as.Date("2024-01-01") + sample(700, 200))
+	d$x[1:30] <- NA
+	x <- ifelse(is.na(d$x), 2, d$x)
+	for (y in list(x + rnorm(200) / 4, ifelse(x > 0, "a", "b"), cut(x, c(-Inf, -0.5, 1, Inf), c("a", "b", "c")))) {
+		b <- suppressWarnings(agent_baseline(transform(d, y = y), "y"))
+		expect_identical(b$importance$feature[1L], "x")
+		expect_lt(b$importance$p_adjusted[1L], 0.05)
+		expect_false(anyNA(b$importance$p_adjusted))
+	}
 })
 
 ## Measures

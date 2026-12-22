@@ -47,6 +47,8 @@
 #'   the most common value of a numeric column for the baseline to drop it, least share of the training rows a
 #'   level of a categorical column needs to be kept (and, under 2 levels left, the column goes), and least absolute
 #'   correlation of two numeric columns for the baseline to drop one.}
+#'   \item{baseline_shuffles, baseline_shuffle_rows: times the baseline shuffles each column for its importance, and
+#'   most held-out rows it does so with; above that it shuffles once.}
 #'   \item{baseline_share, baseline_dominant: least share of the baseline's importance for \code{baseline_importance},
 #'   and for \code{baseline_dominant}.}
 #'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
@@ -116,6 +118,8 @@
 	baseline_near_constant = 0.99,
 	baseline_rare_share = 0.01,
 	baseline_duplicate_r = 0.95,
+	baseline_shuffles = 10L,
+	baseline_shuffle_rows = 1000L,
 	baseline_share = 0.05,
 	baseline_dominant = 0.8,
 	baseline_weak_r2 = 0.05,

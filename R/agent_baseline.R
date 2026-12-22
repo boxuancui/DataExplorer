@@ -30,11 +30,12 @@
 #' 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
 #' that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
 #'
-#' Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
-#' and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-#' its share of the total rise, columns whose loss fell counting as 0. A column of noise has a share too: some loss
-#' rises by chance. So the rise in each test row's loss (the squared error for a regression) is tested for a mean
-#' above 0 with a one-sided t test, adjusted over the columns (Benjamini-Hochberg).
+#' Importance is by permutation on the test rows: each original column is shuffled (a date's parts together), 10 times
+#' with up to 1,000 test rows and once with more, and the loss, averaged over the shuffles, rises by some amount:
+#' RMSE for a regression, log loss for a classification. A column's importance is its share of the total rise, columns
+#' whose loss fell counting as 0. A column of noise has a share too: some loss rises by chance. So the rise in each
+#' test row's average loss (the squared error for a regression) is tested for a mean above 0 with a one-sided t test,
+#' adjusted over the columns (Benjamini-Hochberg).
 #' @section Forecast:
 #' With \code{goal = "forecast"} the response must be numeric and the data must have a date or date-time column. If
 #' repeated times are told apart by a column or pair of columns (the series key of \code{agent_report}), each series
@@ -476,8 +477,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' @param lv,positive,majority the classes, the positive class and the most frequent one (\code{NULL} for a
 #' regression).
 #' @return a list with \code{model}, \code{metrics} (without the row counts), \code{p_value}, \code{note}, \code{loss} (a function
-#' of encoded test rows giving the loss of each: the squared error, or the log loss), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
-#' \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
+#' of encoded test rows giving the loss of each: the squared error, or the log loss; the rows may be the
+#' test rows several times over), \code{X_test}, \code{design} (the \code{feature} and \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
 #' @noRd
 .baseline_fit <- function(type, specs, train, test, y_train, y_test, lv, positive, majority) {
 	X_train <- .baseline_encode(specs, train)
@@ -486,12 +487,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	safe <- make.names(c(".response", original), unique = TRUE)[-1L]
 	owner <- stats::setNames(attr(X_train, "owner"), safe)
 	names(X_train) <- safe
-	prep <- function(d) {
-		X <- .baseline_encode(specs, d)
-		names(X) <- safe
-		X
-	}
-	X_test <- prep(test)
+	X_test <- .baseline_encode(specs, test)
+	names(X_test) <- safe
 	note <- NULL
 	if (type == "regression") {
 		model <- stats::lm(.response ~ ., data = cbind(.response = as.numeric(y_train), X_train))
@@ -520,7 +517,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		n_pos <- as.numeric(sum(pos))
 		n_neg <- sum(!pos)
 		p_value <- stats::pnorm((metrics$auc - 0.5) / sqrt((n_pos + n_neg + 1) / (12 * n_pos * n_neg)), lower.tail = FALSE)
-		loss <- function(X) .log_loss(ifelse(pos, predict_fun(X), 1 - predict_fun(X)))
+		loss <- function(X) {
+			p <- predict_fun(X)
+			.log_loss(ifelse(rep_len(pos, length(p)), p, 1 - p))
+		}
 		models <- list(model)
 	} else {
 		model <- stats::setNames(lapply(lv, function(l) .fit_glm(y_train == l, X_train)), lv)
@@ -540,14 +540,14 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		truth <- match(y_test, lv)
 		loss <- function(X) {
 			p <- predict_fun(X)
-			.log_loss(p[cbind(seq_len(nrow(p)), truth)])
+			.log_loss(p[cbind(seq_len(nrow(p)), rep_len(truth, nrow(p)))])
 		}
 		models <- model
 	}
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
 	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
 	aliased <- design[safe %in% na_terms, , drop = FALSE]
-	list(model = model, metrics = metrics, p_value = p_value, note = note, loss = loss, prep = prep, X_test = X_test,
+	list(model = model, metrics = metrics, p_value = p_value, note = note, loss = loss, X_test = X_test,
 	     aliased = aliased, design = design)
 }
 
@@ -664,14 +664,18 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	metrics$n_train <- length(train_rows)
 	metrics$n_test <- length(test_rows)
 
-	## Permutation importance on the test rows, one shuffle of each original column
+	## Permutation importance on the test rows: each original column shuffled, several times when the rows are few, and
+	## each row's loss averaged over the shuffles. The shuffles are stacked, to be predicted in one go
 	total <- if (type == "regression") function(loss) sqrt(mean(loss)) else mean
 	base <- fit$loss(fit$X_test)
 	used <- names(specs)
+	shuffles <- if (n_test <= .agent_thresholds$baseline_shuffle_rows) .agent_thresholds$baseline_shuffles else 1L
+	stacked <- as.data.frame(lapply(fit$X_test, rep, shuffles), optional = TRUE)
 	rises <- .with_seed(seed, vapply(used, function(f) {
-		shuffled <- copy(test)
-		set(shuffled, j = f, value = test[[f]][sample.int(nrow(test))])
-		loss <- fit$loss(fit$prep(shuffled))
+		rows <- unlist(lapply(seq_len(shuffles), function(k) sample.int(n_test)))
+		X <- stacked
+		X[fit$design$feature == f] <- .baseline_encode(specs[f], test[rows, f, with = FALSE])
+		loss <- rowMeans(matrix(fit$loss(X), n_test))
 		c(total(loss) - total(base), .p_rise(loss - base))
 	}, c(0, 0)))
 	rise <- pmax(rises[1L, ], 0)

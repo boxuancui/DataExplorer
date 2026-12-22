@@ -71,41 +71,47 @@
       Response: Ozone
       Goal: predict (assumed)
       
-      Findings (12 of 12, most important first):
+      Findings (14 of 14, most important first):
       1. [baseline] A linear regression on 5 cleaned features explains R² = 0.626 of Ozone on held-out rows (RMSE 27.5 vs 45 predicting the mean).
          Evidence: type=regression; r2=0.626; rmse=27.5; rmse_mean=45; features=5; n_train=93; n_test=23
          Call: DataExplorer::agent_baseline(airquality, "Ozone")
       2. [predict] Ozone is skewed to the right (skewness 1.23).
          Evidence: skewness=1.23
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
-      3. [baseline] Temp carries 66.7% of the baseline's importance.
-         Evidence: importance=0.667
+      3. [baseline] Temp carries 69.5% of the baseline's importance.
+         Evidence: importance=0.695
          Call: DataExplorer::agent_baseline(airquality, "Ozone")
       4. [predict] Temp helps predict Ozone (correlation 0.698).
          Evidence: measure=pearson; value=0.698; n=116; sign=1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Temp", "Ozone")], by = "Ozone")
-      5. [predict] Wind helps predict Ozone (correlation -0.602).
+      5. [baseline] Wind carries 20.8% of the baseline's importance.
+         Evidence: importance=0.208
+         Call: DataExplorer::agent_baseline(airquality, "Ozone")
+      6. [baseline] Solar.R carries 5.31% of the baseline's importance.
+         Evidence: importance=0.0531
+         Call: DataExplorer::agent_baseline(airquality, "Ozone")
+      7. [predict] Wind helps predict Ozone (correlation -0.602).
          Evidence: measure=pearson; value=0.602; n=116; sign=-1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Wind", "Ozone")], by = "Ozone")
-      6. [predict] Solar.R helps predict Ozone (correlation 0.348).
+      8. [predict] Solar.R helps predict Ozone (correlation 0.348).
          Evidence: measure=pearson; value=0.348; n=111; sign=1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Solar.R", "Ozone")], by = "Ozone")
-      7. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
+      9. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
          Evidence: rows=153; columns=6; complete_rows=111; missing_values=44
          Call: DataExplorer::plot_intro(airquality)
-      8. [pca] 3 of 5 components explain 76.3% of the variance.
+      10. [pca] 3 of 5 components explain 76.3% of the variance.
          Evidence: components=3; total=5; variance_share=0.763
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      9. [pca] PC2 (23.3% of the variance) is driven by Solar.R, Day, Month.
+      11. [pca] PC2 (23.3% of the variance) is driven by Solar.R, Day, Month.
          Evidence: variance_share=0.233; features=Solar.R, Day, Month; loadings=-0.661, 0.558, 0.471
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      10. [pca] PC1 (35% of the variance) is driven by Temp, Wind, Month.
+      12. [pca] PC1 (35% of the variance) is driven by Temp, Wind, Month.
          Evidence: variance_share=0.35; features=Temp, Wind, Month; loadings=-0.662, 0.518, -0.421
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      11. [missing] Ozone is 24.2% missing.
+      13. [missing] Ozone is 24.2% missing.
          Evidence: missing=37; pct_missing=0.242
          Call: DataExplorer::plot_missing(as.data.frame(airquality)["Ozone"])
-      12. [distribution] Ozone is skewed to the right (skewness 1.23).
+      14. [distribution] Ozone is skewed to the right (skewness 1.23).
          Evidence: skewness=1.23; unique_values=67
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
