@@ -692,3 +692,54 @@ test_that("the forecast numbers name their p-values as adjusted", {
 	expect_false(any(c("trend_p", "month_p", "weekday_p", "hour_p") %in% names(n)))
 	expect_lt(n$trend_p_adjusted, 0.001)
 })
+
+test_that("infinite values are left out of the tests, and every p-value is a number", {
+	set.seed(21)
+	n <- 200
+	d <- data.frame(
+		a = rnorm(n), b = rnorm(n), g = sample(c("x", "y", "z"), n, TRUE), when = as.Date("2020-01-01") + seq_len(n),
+		stringsAsFactors = FALSE
+	)
+	d$m <- d$b + rnorm(n, sd = 0.2)
+	d$y <- d$b + rnorm(n, sd = 0.5)
+	d$class <- ifelse(d$y > 0, "p", "q")
+	d$gaps <- ifelse(runif(n) < plogis(3 * d$y), d$a, NA)
+	spoil <- list(
+		posinf = function(d) replace(d, "b", replace(d$b, 3L, Inf)),
+		neginf = function(d) replace(d, "b", replace(d$b, 3L, -Inf)),
+		both = function(d) replace(d, "b", replace(d$b, c(3L, 7L), c(Inf, -Inf))),
+		response = function(d) replace(d, "y", replace(d$y, c(3L, 7L), c(Inf, -Inf))),
+		date = function(d) replace(d, "when", replace(d$when, c(4L, 50L), as.Date(c(Inf, -Inf))))
+	)
+	for (kind in names(spoil)) {
+		x <- spoil[[kind]](d)
+		for (y in c("y", "class")) {
+			s <- agent_section(x, c("response", "correlation", "predict"), response = y, goal = "predict")
+			compared <- setdiff(names(d), c("when", y))
+			for (part in c("response", "predict")) {
+				expect_setequal(s[[part]]$feature, compared)
+				expect_true(all(is.finite(s[[part]]$p_adjusted)), label = paste(kind, y, part, "p-values are finite"))
+				expect_lt(s[[part]]$p_adjusted[s[[part]]$feature == "b"], 1e-10)
+			}
+			expect_lt(s$predict$missing_p_adjusted[s$predict$feature == "gaps"], 1e-10)
+			expect_false(any(is.nan(s$predict$missing_p_adjusted)))
+			expect_true(all(is.finite(s$correlation$p_adjusted)))
+			b <- agent_baseline(x, y)
+			expect_true(is.finite(b$p_value))
+			## NA for a feature that was not tested, as its importance is 0
+			expect_true(all(is.finite(b$importance$p_adjusted[b$importance$importance > 0])))
+			expect_false(any(is.nan(b$importance$p_adjusted)))
+			f <- agent_report(x, response = y, goal = "predict", max_findings = 100L)$findings
+			expect_true("top_predictors" %in% f$rule || "leakage" %in% f$rule)
+			expect_false(any(grepl("NaN", f$statement)))
+		}
+		p <- agent_section(x, "forecast", response = "y", goal = "forecast")
+		expect_true(all(is.finite(p$trend_p_adjusted[p$feature == "when"]), is.finite(p$weekday_p_adjusted[p$feature == "when"])))
+		## A date as the response
+		p <- agent_section(x, "response", response = "when", goal = "explore")$p_adjusted
+		expect_length(p, 7L)
+		expect_true(all(is.finite(p)))
+		k <- agent_report(x, goal = "cluster", max_findings = 100L)$findings
+		expect_false(any(grepl("NaN", k$statement)))
+	}
+})

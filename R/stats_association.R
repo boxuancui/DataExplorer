@@ -16,8 +16,8 @@
 #' @param x a column.
 #' @param kind its kind in \code{.col_meta}.
 #' @param n_unique its number of distinct values.
-#' @return a list with \code{discrete} (logical), \code{value} (codes or doubles), \code{na} (missing?) and
-#' \code{levels} (number of codes).
+#' @return a list with \code{discrete} (logical), \code{value} (codes or doubles), \code{na} (missing, or an
+#' infinite number?) and \code{levels} (number of codes).
 #' @noRd
 .assoc_column <- function(x, kind, n_unique) {
 	na <- .is_na(x)
@@ -26,7 +26,9 @@
 		u <- unique(x[!na])
 		list(discrete = TRUE, value = match(x, u), na = na, levels = length(u))
 	} else {
-		list(discrete = FALSE, value = as.numeric(x), na = na, levels = NA_integer_)
+		## An infinite number or date has no mean or correlation: it counts as missing
+		x <- as.numeric(x)
+		list(discrete = FALSE, value = x, na = na | is.infinite(x), levels = NA_integer_)
 	}
 }
 
