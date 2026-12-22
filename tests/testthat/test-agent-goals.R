@@ -262,7 +262,7 @@ test_that("reversal: bill depth and flipper length of penguins", {
 	f <- f[vapply(f$columns, `[`, "", 1L) == "bill_dep"]
 	expect_identical(f$statement, paste0(
 		"bill_dep goes with lower flipper_len overall (correlation -0.584) but with higher flipper_len within every group ",
-		"of species (0.308 to 0.707): compare within species before using it, unless species was computed from them."
+		"of species (0.308 to 0.707): compare within species before using it, unless species was computed from both."
 	))
 	expect_identical(f$columns, list(c("bill_dep", "flipper_len", "species")))
 	## The predictor's own finding stays, after it
@@ -296,7 +296,7 @@ test_that("reversal finds both directions, with the numbers of a regression with
 		words <- if (direction == 1) c("lower", "higher") else c("higher", "lower")
 		expect_identical(f$statement, paste0(
 			"x goes with ", words[1L], " y overall (correlation ", .num(e$overall), ") but with ", words[2L],
-			" y within every group of g (", .num(min(within)), " to ", .num(max(within)), "): compare within g before using it, unless g was computed from them."
+			" y within every group of g (", .num(min(within)), " to ", .num(max(within)), "): compare within g before using it, unless g was computed from both."
 		))
 		expect_identical(sign(e$overall), -direction)
 	}

@@ -379,7 +379,7 @@
 			       " ", y, " within every group of ", g,
 			       if (!w$all_groups[i]) paste0(" with ", th$reversal_group_rows, " or more rows where both are present"),
 			       " (", .num(w$within_min[i]), " to ", .num(w$within_max[i]), "): compare within ", g,
-			       " before using it, unless ", g, " was computed from them."),
+			       " before using it, unless ", g, " was computed from both."),
 			list(overall = w$overall[i], within = w$within[i], within_min = w$within_min[i], within_max = w$within_max[i],
 			     groups = w$groups[i], group_column = g),
 			c(f, y, g),
