@@ -19,7 +19,7 @@ DataExplorer's own entries describe the development version (1.0.0). The functio
 | Correlations | `plot_correlation()` | none in the reference index | none among the exports | `correlate()` and its `plot()` method | `ExpReport()` includes correlation when the target is continuous; no plot function among the exports |
 | Principal components | `plot_prcomp()` | none in the reference index | none among the exports | not listed in the reference index | none among the exports |
 | Q-Q plots | `plot_qq()` | none in the reference index | none among the exports | `plot_qq_numeric()`, `plot_normality()` | `ExpOutQQ()` |
-| Statistical tests | none | none in the reference index | not checked | `normality()` (Shapiro-Wilk) | not checked |
+| Statistical tests | t, F and chi-squared tests of relationships, with adjusted p-values, in `agent_report()` and `agent_section()`; no normality test | none in the reference index | not checked | `normality()` (Shapiro-Wilk) | not checked |
 | Fixing the data | `set_missing()`, `group_category()`, `dummify()`, `update_columns()`, `drop_columns()`, `split_columns()` | none in the reference index | none among the exports | `imputate_na()`, `imputate_outlier()`, `binning()`, `transform()` | none among the exports |
 | Plain-text findings for AI agents | `agent_report()`, `agent_tools()`, `agent_skill()` | not checked | not checked | not checked | not checked |
 
@@ -39,8 +39,8 @@ What the others do that DataExplorer does not:
 | Correlations | `plot_correlation()` | yes | associations for numeric, categorical and mixed columns |
 | Principal components | `plot_prcomp()` | not checked | not checked |
 | Comparing two datasets | none | yes | yes, a main feature |
-| Analysis of a target column | the `by` argument of several plots | not checked | yes, a main feature |
-| Time series and text columns | date columns are supported; no autocorrelation or text analysis | time-series and text analysis | not checked |
+| Analysis of a target column | the `by` argument of several plots; `agent_report(response =)` ranks what predicts it, and `agent_baseline()` fits a baseline model | not checked | yes, a main feature |
+| Time series and text columns | date columns are supported; `agent_report(goal = "forecast")` checks gaps, trend, seasonality and jumps, and scores a baseline forecast; no autocorrelation plot or text analysis | time-series and text analysis | not checked |
 | Plain-text findings for AI agents | `agent_report()` | not checked; offers JSON export | not checked |
 
 ydata-profiling and sweetviz work on pandas DataFrames, and DataExplorer on R data frames. From Python, an agent can still run DataExplorer through R, as the [AI agents article](agents.html) describes. The PyPI page of ydata-profiling says the package has been renamed fg-data-profiling and that the old package will no longer be updated.
