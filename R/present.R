@@ -34,14 +34,15 @@
 
 #' Rows of one page
 #'
-#' Select the rows of long data whose \code{variable} is one of the page's features.
+#' Select the rows of long data whose \code{variable} (or \code{column}) is one of the page's features.
 #' The rows are computed outside \code{[}, so data.table never reads \code{features} as a column of the same name.
-#' @param dt long data.table with a \code{variable} column.
+#' @param dt long data.table.
 #' @param features features of the page.
+#' @param column name of the column of \code{dt} holding the features.
 #' @return the matching rows of \code{dt}.
 #' @noRd
-.page_rows <- function(dt, features) {
-	rows <- dt[["variable"]] %in% features
+.page_rows <- function(dt, features, column = "variable") {
+	rows <- dt[[column]] %in% features
 	dt[rows]
 }
 

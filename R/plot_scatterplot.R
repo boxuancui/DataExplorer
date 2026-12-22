@@ -67,7 +67,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   ## A misspelt name stops before any note (#251)
   by <- .check_column(data, by, "by")
   ## Sample data if necessary
-  if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
+  data <- .sample_plot_rows(data, sampled_rows)
   ## Plot continuous features only: melting any other column with them turned every value into text (#220)
   meta <- .col_meta(data)
   ignored <- meta[kind != "continuous" & name != by]
@@ -80,16 +80,24 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   }
   ## A `by` that is not a column is left to melt, which stops as it always has
   keep <- intersect(c(by, setdiff(.cols(meta, "continuous"), by)), names(data))
-  dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by))
+  ## The melted columns make way for a `by` of the same name, which geom arguments may refer to (#304)
+  cols <- .unused_names(by, c("variable", "value"))
+  dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by,
+                                         variable.name = cols[["variable"]], value.name = cols[["value"]]))
   ## The report planner has a twin of this rule in plan_sections.R: change them together
   if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
-  feature_names <- unique(dt[["variable"]])
+  feature_names <- unique(dt[[cols[["variable"]]]])
+  ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
+  by_col <- .unused_names("PANEL", by)[[1L]]
+  setnames(dt, by, by_col)
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
-    base_plot <- ggplot(.page_rows(dt, features), aes(x = .data[[by]], y = .data[["value"]])) +
+    base_plot <- ggplot(.page_rows(dt, features, cols[["variable"]]), aes(x = .data[[by_col]], y = .data[[!!cols[["value"]]]])) +
       do.call("geom_point", geom_point_args) +
       coord_flip() +
       xlab(by)
+    ## A renamed column keeps its usual title; otherwise the title follows the mapping, also one added later
+    if (cols[["value"]] != "value") base_plot <- base_plot + ylab("value")
     if (!is.null(scale_x)) base_plot <- base_plot + do.call(paste0("scale_x_", scale_x), list())
     if (!is.null(scale_y)) base_plot <- base_plot + do.call(paste0("scale_y_", scale_y), list())
     if (!identical(geom_jitter_args, list())) base_plot <- base_plot + do.call("geom_jitter", geom_jitter_args)
@@ -104,7 +112,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
     theme_config = theme_config,
     plotly = plotly,
     facet_wrap_args = list(
-      "facet" = ~ variable,
+      "facet" = stats::reformulate(cols[["variable"]]),
       "nrow" = nrow,
       "ncol" = ncol,
       "scales" = "free_x",

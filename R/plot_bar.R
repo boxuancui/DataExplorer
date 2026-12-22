@@ -50,8 +50,6 @@ plot_bar <- function(data, with = NULL,
                      nrow = 3L, ncol = 3L,
                      parallel = FALSE, plotly = FALSE) {
   .check_parallel(parallel)
-  ## Declare variable first to pass R CMD check
-  frequency <- variable <- value <- facet_value <- NULL
   ## Set data to data.table, with columns plots cannot use converted (#219, #227)
   data <- .as_dt(data, plottable = TRUE)$dt
   ## A misspelt name stops before any note (#251)
@@ -64,14 +62,23 @@ plot_bar <- function(data, with = NULL,
   feature_names <- setdiff(stats$tables$features$feature, by)
   ## Label bars on a copy, leaving the statistics as they are
   dt2 <- copy(stats$tables$counts)
-  dt2[, facet_value := paste0(value, "___", variable)]
+  ## .stats_bar() may have renamed its columns to make way for `by` (#304)
+  cols <- stats$columns
+  ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
+  by_col <- if (!is.null(by)) .unused_names("PANEL", by)[[1L]]
+  if (!is.null(by)) setnames(dt2, by, by_col)
+  cols <- c(cols, .unused_names(c(by_col, cols), "facet_value"))
+  set(dt2, j = cols[["facet_value"]], value = paste0(dt2[[cols[["value"]]]], "___", dt2[[cols[["variable"]]]]))
+  value <- as.name(cols[["value"]])
+  frequency <- as.name(cols[["frequency"]])
+  facet_value <- as.name(cols[["facet_value"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
     if (order_bar) {
-      base_plot <- ggplot(.page_rows(dt2, features),
-                          aes(x = reorder(facet_value, frequency), y = frequency))
+      base_plot <- ggplot(.page_rows(dt2, features, cols[["variable"]]),
+                          aes(x = reorder(!!facet_value, !!frequency), y = !!frequency))
     } else {
-      base_plot <- ggplot(.page_rows(dt2, features), aes(x = value, y = frequency))
+      base_plot <- ggplot(.page_rows(dt2, features, cols[["variable"]]), aes(x = !!value, y = !!frequency))
     }
     if (is.null(by)) {
       base_plot2 <- base_plot +
@@ -79,8 +86,9 @@ plot_bar <- function(data, with = NULL,
         ylab(ifelse(is.null(with), "Frequency", toTitleCase(with)))
     } else {
       base_plot2 <- base_plot +
-        geom_bar(stat = "identity", aes(fill = .data[[by]]), position = by_position) +
+        geom_bar(stat = "identity", aes(fill = .data[[by_col]]), position = by_position) +
         ylab("")
+      if (by_col != by) base_plot2 <- base_plot2 + labs(fill = by)
     }
     base_plot2 +
       scale_x_discrete(labels = function(x) tstrsplit(x, "___")[[1]]) +
@@ -96,7 +104,7 @@ plot_bar <- function(data, with = NULL,
     theme_config = theme_config,
     plotly = plotly,
     facet_wrap_args = list(
-      "facet" = ~ variable,
+      "facet" = stats::reformulate(cols[["variable"]]),
       "nrow" = nrow,
       "ncol" = ncol,
       "scales" = "free"

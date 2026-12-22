@@ -47,7 +47,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   ## A misspelt name stops before any note (#251)
   by <- .check_column(data, by, "by")
   ## Sample data if necessary
-  if (sampled_rows < nrow(data)) data <- data[sample.int(nrow(data), sampled_rows)]
+  data <- .sample_plot_rows(data, sampled_rows)
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data), "continuous")
   if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "qq")
@@ -56,7 +56,7 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
     by_feature <- data[[by]]
     ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
     if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "qq")
-    dt <- suppressWarnings(melt.data.table(data.table(continuous, "group" = .groupBy(by_feature)), id.vars = "group"))
+    dt <- .melt_by(continuous, .groupBy(by_feature), "group")
     dt2 <- dt[variable != by]
   } else {
     dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))

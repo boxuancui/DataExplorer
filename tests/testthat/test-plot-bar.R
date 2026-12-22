@@ -160,3 +160,11 @@ test_that("a column position works as the column's name in every function taking
   }
   expect_identical(data_of(quiet(plot_bar(d, by = 1))), data_of(quiet(plot_bar(d, by = "g"))))
 })
+
+test_that("plot_bar() with nothing left to draw besides `with` and `by` skips (#304)", {
+  d <- data.frame(b01 = rep(0:1, 5), num = 1:10, g = rep(c("u", "v"), 5))
+  expect_error(plot_bar(d[, c("b01", "num")], with = "b01"), "No features left to plot.", fixed = TRUE,
+               class = "dataexplorer_skip")
+  expect_error(plot_bar(d, with = "b01", by = "g"), "No features left to plot after removing `g`", fixed = TRUE,
+               class = "dataexplorer_skip")
+})
