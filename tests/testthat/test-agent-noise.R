@@ -97,6 +97,10 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 		zeros = function() noise_zeros(100, 5),
 		counts = function() as.data.frame(matrix(stats::rpois(500, 0.3), 100)),
 		grid = function() as.data.frame(matrix(sample(5, 1000, TRUE), 500)),
+		weekday_flags = function() {
+			data.frame(weekday = sample(7, 300, TRUE), flag = stats::rbinom(300, 1, 0.3), count = stats::rpois(300, 0.5))
+		},
+		weekday_month = function() data.frame(weekday = sample(7, 300, TRUE), month = sample(12, 300, TRUE)),
 		zeros_missing = function() with_missing(noise_zeros(100, 5), 0.03)
 	)
 	for (name in names(clusters)) {
@@ -176,6 +180,29 @@ test_that("clusters beside columns that form groups by themselves are found and 
 	d$a <- exp(rep(c(0, 6), 150) + rnorm(300))
 	expect_match(cluster_finding(d)$statement, "^The best k-means split of a, on log1p of a, is k = 2 with mean silhouette [0-9.]+: strong")
 	expect_match(cluster_finding(d)$call, "transform(as.data.frame(d)[\"a\"], a = log1p(a))", fixed = TRUE)
+})
+
+test_that("a column of few distinct values is not clustered alone, and does not hide the groups of the others", {
+	set.seed(23)
+	weekday <- sample(7, 300, TRUE)
+	f <- cluster_finding(data.frame(weekday = weekday, z1 = noise_zeros(300, 1)[[1L]], z2 = noise_zeros(300, 1)[[1L]]))
+	expect_no_match(f$statement, "(weak|strong) cluster structure")
+	## Up to 15 values, even when each is rare
+	expect_identical(.shape_groups(rep(1:15, 20)), "repeated values from the rest")
+	expect_identical(.shape_groups(rep(1:16, 20)), NA_character_)
+	group <- sample(3, 300, TRUE)
+	d <- data.frame(a = c(0, 6, 0)[group] + rnorm(300), b = c(0, 0, 6)[group] + rnorm(300), weekday = weekday)
+	f <- cluster_finding(d)
+	expect_match(f$statement, "^The best k-means split of a, b is k = 3 with mean silhouette [0-9.]+: strong cluster structure\\. ")
+	expect_match(f$statement, "Left out, as k-means may only separate repeated values from the rest in weekday.", fixed = TRUE)
+	expect_identical(f$evidence[[1L]]$left_out, "weekday")
+	## Few rows are not few distinct values: nothing is left out of small data with groups
+	for (rows in c(30, 60)) {
+		group <- rep(1:2, length.out = rows)
+		d <- data.frame(a = c(0, 6)[group] + rnorm(rows), b = round(c(0, 6)[group] + rnorm(rows), 1))
+		f <- cluster_finding(d)
+		expect_match(f$statement, "^The best k-means split is k = 2 with mean silhouette [0-9.]+: strong cluster structure\\.$")
+	}
 })
 
 test_that("clusters are found on the log scale of skewed columns, and the call repeats it", {

@@ -1003,8 +1003,10 @@ print.de_agent_baseline <- function(x, ...) {
 #' @param logged is it transformed by \code{log1p}?
 #' @return \code{"zeros from non-zeros"} or \code{"repeated values from the rest"} when one value is in at least
 #' \code{.agent_thresholds$cluster_repeated} of the rows, \code{"extreme values from the rest"} when very skewed or
-#' heavy-tailed, else \code{NA}. A transformed column counts as very skewed from a lower skewness: with several of them, those that
-#' happen to be the least skewed would otherwise pass for groups.
+#' heavy-tailed, \code{"repeated values from the rest"} also with at most \code{.agent_thresholds$cluster_few_values}
+#' distinct values (such as weekdays, which k-means splits between), else \code{NA}. A transformed column counts as very
+#' skewed from a lower skewness: with several of them, those that happen to be the least skewed would otherwise pass
+#' for groups.
 #' @noRd
 .shape_groups <- function(v, logged = FALSE) {
 	u <- unique(v)
@@ -1014,7 +1016,8 @@ print.de_agent_baseline <- function(x, ...) {
 	}
 	least <- .agent_thresholds[[if (logged) "cluster_log_skewed" else "skewed"]]
 	tails <- mean((v - mean(v))^4) / mean((v - mean(v))^2)^2 - 3
-	if (abs(.skew(v)) >= least || isTRUE(tails >= .agent_thresholds$heavy_tails)) "extreme values from the rest" else NA_character_
+	if (abs(.skew(v)) >= least || isTRUE(tails >= .agent_thresholds$heavy_tails)) return("extreme values from the rest")
+	if (length(u) <= .agent_thresholds$cluster_few_values) "repeated values from the rest" else NA_character_
 }
 
 .when_cluster_tendency <- function(ctx) .when_cluster(ctx) && !is.null(.cluster_tendency(ctx))

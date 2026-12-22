@@ -251,14 +251,14 @@
 #'   statement and the call name them. The best k has the highest mean silhouette, which says whether the cluster
 #'   structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the
 #'   silhouette beats \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly
-#'   over the range of the data's principal components (seed 1). A column with one value in at least 20\% of the rows,
-#'   or with an absolute skewness of at least 1 (0.7 after \code{log1p}) or an excess kurtosis of at least 7, forms
-#'   groups by itself, such as zeros and non-zeros. The other columns are therefore clustered without such columns
-#'   first: when they have structure, the finding is about them alone, and names the columns left out (\code{left_out}).
-#'   Otherwise all the columns are clustered, and structure found then is not called clusters: the statement says what
-#'   the groups may only separate (\code{shape_only} names the columns) and to plot it first, with score 0.4. Real
-#'   groups of unequal size can be such a case: one with under about 20\% of the rows, or 40\% in transformed columns.
-#'   Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
+#'   over the range of the data's principal components (seed 1). A column with one value in at least 20\% of the rows or
+#'   at most 15 distinct values, or with an absolute skewness of at least 1 (0.7 after \code{log1p}) or an excess
+#'   kurtosis of at least 7, forms groups by itself, such as zeros and non-zeros, or weekdays. The other columns are
+#'   therefore clustered without such columns first: when they have structure, the finding is about them alone, and
+#'   names the columns left out (\code{left_out}). Otherwise all the columns are clustered, and structure found then is
+#'   not called clusters: the statement says what the groups may only separate (\code{shape_only} names the columns) and
+#'   to plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
+#'   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
 #'   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
 #'   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
 #'   \code{plot_histogram}.}
