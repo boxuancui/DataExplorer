@@ -447,7 +447,8 @@
 	## Counts stay whole; the rest is rounded
 	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
 	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
-	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time), call = .forecast_baseline_call(ctx))
+	## The rows left out may be those without a series key
+	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time, b$key), call = .forecast_baseline_call(ctx))
 }
 
 .rule_forecast_drivers <- function(ctx) {

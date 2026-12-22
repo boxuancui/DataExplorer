@@ -27,7 +27,8 @@ skipped, or has no table). For several, a named list of such data.frames, in the
 numbers are:
 \itemize{
   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
-  \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
+  \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Labels" in
+  \link{agent_report}; \code{NA} for a column without one), kind, missing and distinct values, the checks of the
   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
   of values that are numbers and dates.}
   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
@@ -82,7 +83,7 @@ numbers are:
   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
-With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
+With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data: \code{min}, \code{q1},
 \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level}, \code{code},
 \code{jump_date}, \code{jump_before} and \code{jump_after}.
 }

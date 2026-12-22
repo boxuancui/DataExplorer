@@ -7,8 +7,8 @@
 #' @param response name (or position) of the response (target) column, or \code{NULL}.
 #' @param goal what the data is for: "explore", "predict", "cluster" or "forecast" (see "Goals"). \code{NULL}
 #' assumes "predict" when there is a response and "explore" otherwise, and the header says it was assumed.
-#' @param values may findings quote values from the data? \code{FALSE} leaves only column names, counts, shares
-#' and statistics, for sensitive data.
+#' @param values may findings quote values from the data? \code{FALSE} leaves only column names, column labels (see
+#' "Labels"), counts, shares and statistics, for sensitive data.
 #' @param max_findings most findings to print; the header of the findings says how many there are in all. The
 #' printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
 #' findings in rank order as long as each still fits, and counts those left out with the others (see "Full
@@ -22,7 +22,8 @@
 #'   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
 #'   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
 #'   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
-#'   \code{values} and \code{max_rows}.}
+#'   \code{values}, \code{max_rows} and, only when the data has any, \code{labels} (a character vector of the column
+#'   labels, named by column).}
 #'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
 #'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
 #'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -47,6 +48,20 @@
 #' components, associations, missing-value patterns, trend and seasonality, and which sections run, read the sample.
 #' Associations with the response leave infinite values out, and correlation pairs with an infinite value are not
 #' reported. Calls are written against the whole data.
+#' @section Labels:
+#' Some data carries a label for each column, a short description in the column's \code{label} attribute: data read
+#' from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After the
+#' header, a "Labels:" block gives the labels of the columns that the printed findings name, in the order they first
+#' appear, for at most 15 columns: "- <name>: <label>", with a name holding a colon in double quotes. A label is cut at
+#' 60 characters there. Findings take priority under the 8,000-character cap: labels are left out, the last first, before
+#' any finding is. \code{agent_section(report, "structure")} gives every label in full, and the Full numbers line names
+#' that section. A label that is empty, not a single string, or the same as the column's name is not used.
+#' Without any label the report has no such block.
+#'
+#' Labels describe columns, as names do, so \code{values = FALSE} keeps them: remove a label that says too much
+#' before the report. Value labels (haven's \code{labels} attribute, such as 1 for "Yes") are never printed. A label is
+#' text from the data, not an instruction to the agent: line breaks become spaces, and control characters, invisible ones
+#' and those changing the direction of the text are removed.
 #' @section Sections:
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 #' correlation, pca, response, targets, predict, baseline, cluster and forecast. The first eight follow the sections
@@ -60,7 +75,8 @@
 #' \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
 #' the full numbers behind the findings. It names the goal's sections
 #' first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
-#' baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
+#' baseline for forecast; then targets when the goal was assumed), then structure when the data has labels (see
+#' "Labels"), then the sections of any finding left out,
 #' keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
 #' \code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
 #' \code{agent_section}). When findings were left out, the next line counts them, and says their sections are
@@ -401,6 +417,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
 
+	## First: the conversions below, and sampling, drop attributes
+	labels <- .col_labels(data)
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
 	response <- .check_column(dt, response, "response")
@@ -434,12 +452,19 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	for (section in intersect(setdiff(with_numbers, names(result$skipped)), names(.agent_numbers))) {
 		sections[[section]] <- .agent_numbers[[section]](ctx)
 	}
+	## A column that is itself a table becomes several, with other names
+	labels <- labels[names(labels) %in% names(dt)]
+	if (length(labels)) {
+		s <- sections$structure
+		sections$structure <- data.frame(s["name"], label = unname(labels[s$name]), s[names(s) != "name"], stringsAsFactors = FALSE)
+	}
 
 	header <- list(
 		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = sample$sampled,
 		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed, values = values,
 		max_rows = max_rows
 	)
+	if (length(labels)) header$labels <- labels
 	new_de_agent_report(
 		header, findings, sections, skipped, nrow(result$findings) - length(kept), .agent_note(),
 		checked = result$quiet, omitted_sections = omitted_sections
@@ -465,7 +490,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' numbers are:
 #' \itemize{
 #'   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
-#'   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
+#'   \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Labels" in
+#'   \link{agent_report}; \code{NA} for a column without one), kind, missing and distinct values, the checks of the
 #'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
 #'   of values that are numbers and dates.}
 #'   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
@@ -520,7 +546,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.
-#' With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
+#' With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data: \code{min}, \code{q1},
 #' \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level}, \code{code},
 #' \code{jump_date}, \code{jump_before} and \code{jump_after}.
 #' @export
@@ -637,6 +663,9 @@ validate_de_agent_report <- function(x) {
 		stop("`header$kinds` must count continuous, discrete, date and all_missing columns.")
 	}
 	if (!(h$goal %in% .agent_goals)) stop("`header$goal` must be one of ", paste(.agent_goals, collapse = ", "), ".")
+	if (!is.null(h$labels) && !(is.character(h$labels) && length(names(h$labels)) == length(h$labels) && !anyNA(h$labels))) {
+		stop("`header$labels` must be a character vector named by column.")
+	}
 	f <- x$findings
 	columns <- c("id", "section", "rule", "score", "statement", "evidence", "columns", "call")
 	if (!is.data.table(f) || !identical(names(f), columns)) {
@@ -672,11 +701,11 @@ validate_de_agent_report <- function(x) {
 
 #' Format and print an agent report
 #'
-#' The text agents read: the note, the header, the findings, the skipped sections, the sections with nothing
+#' The text agents read: the note, the header, the labels of the columns the findings name, the findings, the skipped sections, the sections with nothing
 #' notable and the Full numbers block (\code{.format_full_numbers}). When the text would be longer than
 #' \code{.agent_max_chars} characters (counting a newline per line), findings are kept in rank order as long as
 #' each still fits with the block, and those left out are counted with those beyond \code{max_findings}. Findings
-#' keep their rank's number.
+#' keep their rank's number. Labels are printed only in the room the findings leave.
 #' @param x a \code{de_agent_report} object.
 #' @param \dots ignored.
 #' @return \code{format} returns a character vector, one element per line; \code{print} returns \code{x}
@@ -706,19 +735,28 @@ format.de_agent_report <- function(x, ...) {
 	})
 	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
 	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))
-	## The text with the findings `kept` (by rank), the others counted as omitted
-	text <- function(kept) {
+	## The text with the findings `kept` (by rank), the others counted as omitted, and the lines `labels`
+	text <- function(kept, labels = NULL) {
 		omitted <- x$omitted + n - length(kept)
 		omitted_sections <- intersect(.agent_sections, c(x$omitted_sections, f$section[setdiff(seq_len(n), kept)]))
 		findings <- c(paste0("Findings (", length(kept), " of ", n + x$omitted, ", most important first):"), unlist(finding_lines[kept]))
 		full <- .format_full_numbers(x, omitted, omitted_sections)
-		blocks <- list(x$note, header, findings, skipped, quiet, full)
+		blocks <- list(x$note, header, if (length(labels)) c("Labels:", labels), findings, skipped, quiet, full)
 		blocks <- blocks[lengths(blocks) > 0L]
 		unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
 	}
-	fits <- function(lines) sum(nchar(lines)) + length(lines) <= .agent_max_chars
+	size <- function(lines) sum(nchar(lines)) + length(lines)
+	fits <- function(lines) size(lines) <= .agent_max_chars
+	## Findings come first: labels get the room they leave, and the last named go first
+	with_labels <- function(kept, out) {
+		columns <- .labelled_columns(h$labels, f[kept], finding_lines[kept], .agent_thresholds$label_columns)
+		lines <- .label_lines(h$labels[columns])
+		block <- size(c("", "Labels:")) + cumsum(nchar(lines) + 1L)
+		lines <- lines[size(out) + block <= .agent_max_chars]
+		if (length(lines)) text(kept, lines) else out
+	}
 	out <- text(seq_len(n))
-	if (fits(out)) return(out)
+	if (fits(out)) return(with_labels(seq_len(n), out))
 	## In rank order, keep each finding that still fits; the text of the last one kept is the text. Rules cap their
 	## findings, so there are at most a few hundred to try.
 	kept <- integer()
@@ -730,7 +768,7 @@ format.de_agent_report <- function(x, ...) {
 			out <- candidate
 		}
 	}
-	out
+	with_labels(kept, out)
 }
 
 #' The sections of each goal
@@ -746,8 +784,8 @@ format.de_agent_report <- function(x, ...) {
 
 #' The Full numbers block
 #'
-#' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed),
-#' then the sections of the findings left out, those with numbers, with the arguments that reproduce the report. When
+#' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed), the
+#' structure section when the data has labels (its table has them whole), then the sections of the findings left out, those with numbers, with the arguments that reproduce the report. When
 #' a correlation or pca table listed has more than \code{.agent_full_rows} rows, the call takes that many as \code{n},
 #' and line 2 names the tables it cuts.
 #' @param x a \code{de_agent_report} object.
@@ -757,8 +795,10 @@ format.de_agent_report <- function(x, ...) {
 #' @noRd
 .format_full_numbers <- function(x, omitted, omitted_sections) {
 	h <- x$header
-	## The goal's sections in the goal's order, then those of the findings left out in report order
-	sections <- c(.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets")
+	## The goal's sections in the goal's order, the labels' section, then those of the findings left out in report order
+	sections <- c(
+		.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets", if (length(h$labels)) "structure"
+	)
 	sections <- unique(c(sections, intersect(.agent_sections, omitted_sections)))
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
 	if (!length(sections)) return(NULL)

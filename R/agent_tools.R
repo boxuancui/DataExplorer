@@ -116,7 +116,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	values_type <- function() {
 		ellmer::type_boolean(paste(
 			"Optional, true by default. Set to false to leave out every value taken from the data (level",
-			"names, minimums, maximums, dates, outlier values), keeping column names, counts and statistics."
+			"names, minimums, maximums, dates, outlier values), keeping column names and labels, counts and statistics."
 		), required = FALSE)
 	}
 
