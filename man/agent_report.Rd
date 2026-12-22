@@ -169,8 +169,8 @@ rows may be missed: uncertain_predictors names such columns. The tests are:
   \item{the t test of a Pearson correlation (on each pair's own complete rows) or of a Spearman one;}
   \item{the one-way F test of a correlation ratio, and the chi-squared test of Cramer's V. Both measures are
   corrected for the number of levels (epsilon squared, and Bergsma's correction), as many levels look related to
-  anything. Where a few extreme values alone make a feature's t or F test significant, and the same test on ranks is
-  not, the p-value is that of the ranks;}
+  anything. Where a few extreme values alone make a feature's t or F test significant, and the same test on ranks,
+  adjusted too, is not, the p-value is that of the ranks;}
   \item{for missing_by_target, the t test on the response's ranks, or the chi-squared test of its classes, simulated
   (9,999 tables, seed 1) when it expects under 5 rows in a cell.}
 }

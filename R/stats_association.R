@@ -110,7 +110,7 @@
 #' (in [0, 1]; the absolute correlation for \code{pearson}), \code{n} (rows where both are present), \code{sign}
 #' (+1 or -1 for \code{pearson}, \code{NA} otherwise) and \code{p_adjusted} (the p-value of the t, F or chi-squared
 #' test, adjusted over all the features in the table; see \code{.adjust_p}). A few extreme values can make the t and F
-#' tests significant by chance: where the same test on ranks is not significant, its p-value is given instead. Sorted
+#' tests significant by chance: where the same test on ranks, adjusted too, is not significant, its p-value is given instead. Sorted
 #' by \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
@@ -160,9 +160,11 @@
 	tbl <- tbl[order(-value)]
 	set(tbl, j = "n", value = as.integer(tbl$n))
 	set(tbl, j = "p_adjusted", value = .adjust_p(tbl$p_adjusted))
-	for (i in which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")) {
-		p <- .p_ranks(column(tbl$feature[i]), tg)
-		if (!.beyond_chance(p)) set(tbl, i, "p_adjusted", p)
-	}
+	## Confirm on ranks, adjusted as if the features not tested had larger p-values
+	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
+	p <- vapply(tbl$feature[i], function(f) .p_ranks(column(f), tg), 0)
+	p <- stats::p.adjust(p, "BH", n = sum(!is.na(tbl$p_adjusted)))
+	chance <- !.beyond_chance(p)
+	set(tbl, i[chance], "p_adjusted", p[chance])
 	new_de_stats("association", tables = list(association = tbl))
 }

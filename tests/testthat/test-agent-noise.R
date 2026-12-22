@@ -157,7 +157,9 @@ test_that("a few extreme values do not make an association", {
 	d$y[1] <- d$x[1] <- 60
 	a <- .stats_association(d, .col_meta(d), "y")$tables$association
 	expect_gt(a$value[1L], 0.9)
-	expect_equal(a$p_adjusted[1L], stats::cor.test(d$x, d$y, method = "spearman", exact = FALSE)$p.value)
+	## One row raises z's correlation too, so both are tested again on ranks
+	p <- vapply(d[, c("x", "z")], function(v) stats::cor.test(v, d$y, method = "spearman", exact = FALSE)$p.value, 0)
+	expect_equal(a$p_adjusted, unname(stats::p.adjust(p, "BH")[a$feature]))
 	d[, g := rep(c("a", "b"), c(2, 98))]
 	a <- .stats_association(d, .col_meta(d), "y")$tables$association
 	expect_gt(a$p_adjusted[a$feature == "g"], 0.05)
