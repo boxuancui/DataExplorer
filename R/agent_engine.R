@@ -324,6 +324,27 @@
 	list(run = run, skipped = skipped)
 }
 
+#' Say that no discrete column is within plot_bar's limit
+#'
+#' \code{create_report} then leaves its bar chart out without a word, so the plan has no section to give a reason (#310).
+#' @param status output of \code{.agent_section_status}.
+#' @param dt,meta the data and its columns, as in \code{.agent_context}.
+#' @return \code{status}, with the categories section skipped when that is why it does not run. Its rules that work with
+#' many levels still do: \code{partial} then names it.
+#' @noRd
+.skip_many_levels <- function(status, dt, meta) {
+	columns <- .cols(meta, "discrete")
+	if (!length(columns) || "categories" %in% c(status$run, status$skipped$section)) return(status)
+	maxcat <- .agent_thresholds$bar_maxcat
+	if (any(.n_categories(dt[, columns, with = FALSE]) <= maxcat)) return(status)
+	status <- .skip_sections(status, "categories", paste0(
+		"Every discrete column has more than ", maxcat, " categories (", .name_list(columns), "): bar charts and checks of ",
+		"common and rare levels are skipped, and only levels that differ in case or spacing were looked for."
+	))
+	status$partial <- "categories"
+	status
+}
+
 #' Run the rules
 #'
 #' Run the rules of the sections that run, cap each rule's findings (see \code{.cap_rule}), weigh them by goal and
@@ -331,16 +352,17 @@
 #' none of whose rules ran is neither checked nor skipped (the goal sections of other goals).
 #' @param ctx the report's context.
 #' @param run sections that run.
+#' @param partial sections of which only the rules with \code{many_levels} run (see \code{.skip_many_levels}).
 #' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
-#' found nothing, \code{skipped}, the reasons (named by section) of sections whose statistics skipped, and
+#' found nothing (without the \code{partial} ones), \code{skipped}, the reasons (named by section) of sections whose statistics skipped, and
 #' \code{ran}, the sections that ran rules.
 #' @noRd
 #' @import data.table
-.run_rules <- function(ctx, run) {
+.run_rules <- function(ctx, run, partial = character()) {
 	found <- list()
 	ran <- character()
 	for (rule in .agent_rules) {
-		if (!(rule$section %in% run)) next
+		if (!(rule$section %in% run || (rule$section %in% partial && isTRUE(rule$many_levels)))) next
 		if (!is.null(rule$when) && !isTRUE(get(rule$when, mode = "function")(ctx))) next
 		ran <- union(ran, rule$section)
 		f <- .cap_rule(get(rule$fun, mode = "function")(ctx), rule, ctx)
@@ -355,7 +377,7 @@
 	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), position)]
 	findings$summary <- NULL
 	skipped <- ctx$skipped()
-	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped))))
+	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped), partial)))
 	list(findings = findings, quiet = quiet, skipped = skipped, ran = intersect(.agent_sections, ran))
 }
 

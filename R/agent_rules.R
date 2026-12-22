@@ -390,8 +390,9 @@
 #' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
 #' is found), \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
 #' rules giving one finding per column) and, optionally, \code{summary_one} (the phrase for a single column, where it
-#' differs), \code{pairs} (\code{TRUE} for a rule giving one finding per pair of columns) and
-#' \code{when} (the name of a function of the context: the
+#' differs), \code{pairs} (\code{TRUE} for a rule giving one finding per pair of columns), \code{many_levels}
+#' (\code{TRUE} for a rule that also runs when its section is skipped for too many levels, see
+#' \code{.skip_many_levels}) and \code{when} (the name of a function of the context: the
 #' rule runs only when it gives \code{TRUE}, such as the goal rules for their goal). Rules run in this order, only
 #' for sections the plan keeps.
 #' @noRd
@@ -423,7 +424,7 @@
 	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
 	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
 	list(id = "spelling_variants", section = "categories", fun = ".rule_spelling_variants",
-	     summary = "with levels spelled several ways"),
+	     summary = "with levels spelled several ways", many_levels = TRUE),
 	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated",
 	     pairs = TRUE),
 	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near duplicates",

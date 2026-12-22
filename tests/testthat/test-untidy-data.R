@@ -181,3 +181,46 @@ test_that("a call of plot_bar() is given only when it draws, a missing value bei
 	expect_identical(call_of(d, "series_key", response = "y", goal = "forecast"), NA_character_)
 	expect_bars_run(d, response = "y", goal = "forecast")
 })
+
+## Text columns with many levels (#310)
+
+many_levels_reason <- function(columns) paste0(
+	"Every discrete column has more than 50 categories (", columns, "): bar charts and checks of common and rare levels are ",
+	"skipped, and only levels that differ in case or spacing were looked for."
+)
+
+test_that("the report says when every text column has too many levels for the categories section (#310)", {
+	set.seed(1)
+	d <- data.frame(id = rep(paste0("n", 1:60), 4), x = rnorm(240))
+	report <- agent_report(d, data_expr = "d")
+	expect_identical(report$skipped$reason[report$skipped$section == "categories"], many_levels_reason("id"))
+	expect_true(paste0("- categories: ", many_levels_reason("id")) %in% format(report))
+	expect_false("categories" %in% report$checked)
+	expect_identical(agent_section(d, "categories")$n_levels, 60L)
+
+	## 50 levels and a missing value are 51 categories, as plot_bar() counts them
+	d <- data.frame(id = c(rep(paste0("n", 1:50), 4), rep(NA, 40)), name = factor(rep(1:80, 3)), x = rnorm(240))
+	report <- agent_report(d, values = FALSE)
+	expect_identical(report$skipped$reason[report$skipped$section == "categories"], many_levels_reason("id, name"))
+
+	## One column within the limit is enough, and without discrete columns there is nothing to say
+	d$g <- c("a", "b")
+	expect_false("categories" %in% agent_report(d)$skipped$section)
+	expect_false("categories" %in% agent_report(d["x"])$skipped$section)
+})
+
+test_that("levels spelled several ways are found among many levels (#310)", {
+	set.seed(1)
+	cities <- paste("City", 1:60)
+	d <- data.frame(city = c(rep(cities, 4), "city 1", "CITY 1", "City 2 "), x = rnorm(243))
+	report <- agent_report(d, data_expr = "d")
+	f <- report$findings[report$findings$rule == "spelling_variants"]
+	expect_identical(f$columns, list("city"))
+	expect_identical(f$evidence[[1L]], list(groups = 2L, levels = 5L, rows = 11L))
+	expect_identical(f$call, NA_character_)
+	expect_identical(report$skipped$reason[report$skipped$section == "categories"], many_levels_reason("city"))
+	expect_identical(agent_section(report, "categories")$variant_groups, 2L)
+	## The other rules of the section need the chart's columns
+	expect_identical(setdiff(report$findings$rule[report$findings$section == "categories"], "spelling_variants"), character())
+	expect_false(any(grepl("City", format(agent_report(d, values = FALSE, data_expr = "d")))))
+})

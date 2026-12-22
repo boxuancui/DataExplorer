@@ -67,7 +67,9 @@
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 #' correlation, pca, response, targets, predict, baseline, cluster and forecast. The first eight follow the sections
 #' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
-#' its rules do not run. The last five are about the goal: targets has the likely targets, and predict, baseline,
+#' its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
+#' report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
+#' still given, and of its rules only spelling_variants runs. The last five are about the goal: targets has the likely targets, and predict, baseline,
 #' cluster and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
 #' text altogether.
 #' @section Full numbers:
@@ -431,10 +433,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
 	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))
 	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed, sample$dt)
-	status <- .agent_section_status(plan)
+	status <- .skip_many_levels(.agent_section_status(plan), dt, meta)
 	unusable <- .response_unusable(meta, response)
 	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") c("predict", "baseline"), "response"), unusable)
-	result <- .run_rules(ctx, status$run)
+	result <- .run_rules(ctx, status$run, status$partial)
 	findings <- result$findings
 	kept <- seq_len(min(nrow(findings), max_findings))
 	omitted_sections <- intersect(.agent_sections, findings$section[setdiff(seq_len(nrow(findings)), kept)])
