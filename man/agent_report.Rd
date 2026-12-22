@@ -204,16 +204,18 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
   \item{coded_missing (missing, score 0.75)}{Numeric columns with a likely code for missing: -9, -99, -999, -9999,
   -99999, 99, 999, 9999 or 99999, in at least 3 rows, as the column's least or greatest value, and further from the
-  next value than the whole range of the other values, or than 3 times their IQR when that is larger. -1 counts only
+  next value than the whole range of the other values, or than 3 times their IQR when that is larger. The negative
+  ones need no such gap when no other value is negative; the statement then gives that as the reason. -1 counts only
   when no other value is negative, 9 only as the greatest value, and neither when it is the next step of a scale of
-  whole numbers. Infinite values are left out. A code closer to the other values is not found, such as -999 in a
-  column running to 5,000, and only the outermost of several codes is. The value may also be a cap or a price: the
-  statement asks to check. \code{values = TRUE} names the code. Call: \code{plot_histogram}, or \code{plot_bar} for
-  at most two distinct values.}
+  whole numbers. -1 does not count when 1 is the only other value, as in labels, nor does a positive code when at
+  least half of the other values end in 9, as prices do. Infinite values are left out. Positive codes near the other
+  values, such as 999 in credit scores or 9 beside answers from 1 to 5, are not found, and only one of several codes
+  is. The value may also be a cap or a price: the statement asks to check. \code{values = TRUE} names the code. Call:
+  \code{plot_histogram}, or \code{plot_bar} for at most two distinct values.}
   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
-  "none" counts only beside another of these, as it is often a real category. \code{values = TRUE} quotes the most
-  common ones. Call: \code{plot_bar}, left out for more than 50 levels.}
+  "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
+  groups. \code{values = TRUE} quotes the most common ones. Call: \code{plot_bar}, left out for more than 50 levels.}
   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
   at least 10 distinct values. Call: \code{plot_histogram}.}
   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:

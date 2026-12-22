@@ -64,6 +64,55 @@ test_that("coded_missing takes -1 and 9 only beside values they do not continue"
 	expect_identical(flagged(data.frame(x = c(rep(-0.1, 20), rep(-1, 3))), "coded_missing"), character())
 })
 
+test_that("a negative code needs no gap when it is the column's only negative value", {
+	set.seed(1)
+	add <- function(x, code) c(rep(code, 3), x)
+	income <- round(rlnorm(300, 10.8, 0.5))
+	d <- data.frame(income = add(income, -999))
+	expect_identical(value_findings(d, "coded_missing")$statement, paste0(
+		"income has 3 rows (0.99%) equal to -999, the column's only negative value: likely a code for missing, so check and ",
+		"set it to NA before using the column."
+	))
+	expect_identical(value_findings(d, "coded_missing", values = FALSE)$statement, paste0(
+		"income has 3 rows (0.99%) equal to one value, the column's only negative value: likely a code for missing, so check and ",
+		"set it to NA before using the column."
+	))
+	age <- sample(18:90, 300, TRUE)
+	for (code in c(-9, -99, -999, -9999, -99999)) {
+		expect_identical(flagged(data.frame(x = add(income, code)), "coded_missing"), "x", info = code)
+		expect_identical(flagged(data.frame(x = add(age, code)), "coded_missing"), "x", info = code)
+	}
+	## Far away, the distance is the reason; the code of the other end comes first when only it is far
+	expect_match(value_findings(data.frame(x = add(age, -999)), "coded_missing")$statement, "far from its other values", fixed = TRUE)
+	f <- value_findings(data.frame(x = add(add(age, -9), 999)), "coded_missing")
+	expect_identical(f$evidence[[1L]]$code, 999)
+	## Beside other negative values the gap counts, infinite ones included
+	temperature <- round(rnorm(300, 0, 25))
+	expect_identical(flagged(data.frame(x = add(temperature, -99)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = add(temperature, -9999)), "coded_missing"), "x")
+	expect_identical(flagged(data.frame(x = add(c(income, -5), -999)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = add(c(income, -Inf), -999)), "coded_missing"), character())
+	## -1 and the positive codes always need it, and 3 rows are needed too
+	expect_identical(flagged(data.frame(x = add(sample(1:871, 300, TRUE), -1)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = add(sample(300:850, 300, TRUE), 999)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = c(-999, -999, income)), "coded_missing"), character())
+})
+
+test_that("prices ending in 9 and labels of -1 and 1 hold no codes", {
+	for (p in list(c(9, 19, 49, 99), c(9, 29, 99), c(99, 299, 999), c(49, 99), c(499, 999, 1499, 1999, 2999, 4999, 9999))) {
+		x <- rep(p, times = rev(seq_along(p)) * 5L)
+		expect_identical(flagged(data.frame(x = x), "coded_missing"), character(), info = toString(p))
+	}
+	## Half of the other values, counted in rows
+	expect_identical(flagged(data.frame(x = c(rep(19, 10), rep(20, 10), rep(99, 3))), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = c(rep(19, 9), rep(20, 11), rep(99, 3))), "coded_missing"), "x")
+	## -1 does not end in 9, and a negative code is not a price
+	expect_identical(flagged(data.frame(x = c(rep(c(-1, 2), 10), rep(99, 3))), "coded_missing"), "x")
+	expect_identical(flagged(data.frame(x = c(rep(c(9, 19, 29), 10), rep(-99, 3))), "coded_missing"), "x")
+	expect_identical(flagged(data.frame(x = rep(c(-1, 1), 20)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = c(rep(1, 20), rep(-9, 3))), "coded_missing"), "x")
+})
+
 test_that("coded_missing leaves missing and infinite values out, and draws two values with plot_bar", {
 	d <- data.frame(x = c(rep(NA, 5), rep(20:40, 3), rep(-99, 3), Inf, -Inf))
 	f <- value_findings(d, "coded_missing")
@@ -137,6 +186,15 @@ test_that("\"none\" counts only next to another text for missing", {
 	expect_identical(flagged(data.frame(fence = rep(c("None", "Wood", "Wire"), 10)), "text_missing"), character())
 	f <- value_findings(data.frame(fence = c(rep(c("None", "Wood", "Wire"), 10), "?")), "text_missing")
 	expect_identical(f$evidence[[1L]]$rows, 11L)
+})
+
+test_that("\"-\" does not count beside \"+\"", {
+	expect_identical(flagged(data.frame(rhesus = rep(c("+", "-"), 20)), "text_missing"), character())
+	expect_identical(flagged(data.frame(rhesus = factor(rep(c(" +", "-"), 20))), "text_missing"), character())
+	f <- value_findings(data.frame(strand = c(rep(c("+", "-"), 20), "None", ".")), "text_missing")
+	expect_identical(f$evidence[[1L]][c("rows", "texts")], list(rows = 2L, texts = c("\".\"", "\"None\"")))
+	expect_identical(flagged(data.frame(g = c(rep(c("+", "-"), 20), "none")), "text_missing"), character())
+	expect_identical(flagged(data.frame(g = rep(c("a+", "-"), 20)), "text_missing"), "g")
 })
 
 test_that("state codes and other short codes are not text for missing", {

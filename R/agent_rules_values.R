@@ -5,21 +5,23 @@
 
 #' Find a code for missing in a column of numbers
 #'
-#' Only the column's least and greatest values are candidates, so most columns cost one pass. At most one of them can
-#' be further from the rest than the rest is wide.
+#' Only the column's least and greatest values are candidates, so most columns cost one pass.
 #' @param x a numeric vector.
-#' @return \code{NULL}, or a list with the \code{code}, its \code{rows}, and the least and greatest of the other
-#' finite values, \code{other_min} and \code{other_max}. See \code{coded_missing} in \code{?agent_report}.
+#' @return \code{NULL}, or a list with the \code{code}, its \code{rows}, the least and greatest of the other finite
+#' values, \code{other_min} and \code{other_max}, and \code{far}: is it far from them, or only the one negative value?
+#' A far code comes first. See \code{coded_missing} in \code{?agent_report}.
 #' @noRd
 .missing_code <- function(x) {
 	th <- .agent_thresholds
 	x <- as.numeric(x)
-	x <- x[is.finite(x)]
-	if (!length(x)) return(NULL)
-	ends <- range(x)
+	x <- x[!is.na(x)]
+	finite <- x[is.finite(x)]
+	if (!length(finite)) return(NULL)
+	ends <- range(finite)
+	found <- NULL
 	for (code in ends[ends %in% c(th$coded_missing, th$coded_scale)]) {
-		other <- x[x != code]
-		rows <- length(x) - length(other)
+		other <- finite[finite != code]
+		rows <- length(finite) - length(other)
 		if (rows < th$coded_rows || !length(other)) next
 		from <- min(other)
 		to <- max(other)
@@ -28,12 +30,20 @@
 			## -1 and 9 are often good values: a negative number among others, or the next step of a scale
 			if (code < 0 && from < 0) next
 			if (gap == 1 && all(other == round(other))) next
+			## A label of -1 and 1
+			if (code < 0 && from == 1 && to == 1) next
 		}
+		## Prices such as 9, 29 and 99
+		if (code > 0 && mean(abs(other) %% 10 == 9) >= th$coded_price_share) next
 		if (gap > max(to - from, th$coded_iqr * stats::IQR(other))) {
-			return(list(code = code, rows = rows, other_min = from, other_max = to))
+			return(list(code = code, rows = rows, other_min = from, other_max = to, far = TRUE))
+		}
+		## Among amounts to 250,000, -999 is not far, but it is the only negative value (-Inf would be another)
+		if (code < 0 && code %in% th$coded_missing && !any(x < 0 & x != code)) {
+			found <- list(code = code, rows = rows, other_min = from, other_max = to, far = FALSE)
 		}
 	}
-	NULL
+	found
 }
 
 #' Codes for missing of every numeric column
@@ -65,7 +75,8 @@
 			"missing", "coded_missing", 0.75,
 			paste0(col, " has ", .count(t$rows[i]), " rows (", .pct(share), ") equal to ",
 			       if (isTRUE(ctx$values)) .count(t$code[i]) else "one value",
-			       ", far from its other values: likely a code for missing, so check and set it to NA before using the column."),
+			       if (t$far[i]) ", far from its other values" else ", the column's only negative value",
+			       ": likely a code for missing, so check and set it to NA before using the column."),
 			evidence, col,
 			call = .finding_call(if (few) "plot_bar" else "plot_histogram", ctx, col)
 		)
@@ -137,12 +148,14 @@
 #' Texts that may stand for missing, of every text column
 #' @param ctx the report's context.
 #' @return a list with, for each text column, its rows of \code{.text_values} that say one of
-#' \code{.agent_thresholds$missing_text}; "none" only beside another of them, as it is often a real category.
+#' \code{.agent_thresholds$missing_text}; "none" only beside another of them, as it is often a real category, and "-"
+#' not beside "+", as in blood groups and DNA strands.
 #' @noRd
 .missing_texts <- function(ctx) {
 	ctx$memo("missing_texts", function() {
 		lapply(.text_values(ctx), function(t) {
-			t <- t[t$key %in% .agent_thresholds$missing_text]
+			plus <- "+" %in% t$key
+			t <- t[t$key %in% .agent_thresholds$missing_text & !(plus & t$key == "-")]
 			if (all(t$key == "none")) t[0L] else t
 		})
 	})

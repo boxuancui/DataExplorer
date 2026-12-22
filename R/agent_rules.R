@@ -16,8 +16,11 @@
 #'   \item{coded_missing, coded_scale: numbers that may be codes for missing, and those that count only beside values
 #'   they do not continue.}
 #'   \item{coded_rows, coded_iqr: least rows with the code, and how many IQRs of the other values it is away from them,
-#'   when that is more than their range.}
-#'   \item{missing_text: texts that may mean missing, in lower case; "none" counts only beside another.}
+#'   when that is more than their range; a negative number of \code{coded_missing} needs no gap when it is the only
+#'   negative value.}
+#'   \item{coded_price_share: share of the other values ending in 9 at which a positive code is taken for a price.}
+#'   \item{missing_text: texts that may mean missing, in lower case; "none" counts only beside another, "-" not
+#'   beside "+".}
 #'   \item{skewed, skewed_unique: least absolute skewness, and least distinct values.}
 #'   \item{heavy_tails: least excess kurtosis.}
 #'   \item{outliers: least share of values beyond 3 IQR from the quartiles.}
@@ -94,6 +97,7 @@
 	coded_scale = c(-1, 9),
 	coded_rows = 3L,
 	coded_iqr = 3,
+	coded_price_share = 0.5,
 	missing_text = c("", "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--", ".", "none"),
 	skewed = 1,
 	skewed_unique = 10L,
