@@ -5,7 +5,7 @@
 #' @param feature name of the discrete feature to be collapsed.
 #' @param threshold the bottom x\% categories to be grouped, e.g., if set to 20\%, categories with cumulative frequency of the bottom 20\% will be grouped
 #' @param update logical, indicating if the data should be modified. The default is \code{FALSE}. Setting to \code{TRUE} will modify the input \link[data.table]{data.table} object directly. Otherwise, input class will be returned.
-#' @param measure name of feature to be used as an alternative measure.
+#' @param measure name of feature to be used as an alternative measure. Infinite values in it stop with an error; missing values are left out of its sums.
 #' @param category_name name of the new category if update is set to \code{TRUE}. The default is "OTHER".
 #' @param exclude categories to be excluded from grouping when update is set to \code{TRUE}.
 #' @keywords group_category
@@ -53,6 +53,10 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
   ## A feature or measure that is not a column would be added as one, or fail obscurely (#251)
   unknown <- setdiff(c(feature, if (!missing(measure)) measure), names(data))
   if (length(unknown) > 0L) .stop_unknown_columns(unknown)
+  ## Shares of an infinite total are NaN. Stop before `data` is changed (#294)
+  if (!missing(measure) && any(is.infinite(data[[measure]]))) {
+    stop("Infinite values in ", measure, ". Replace them with NA to use it as the measure.", call. = FALSE)
+  }
   ## Set feature to discrete
   if (update) {
     set(data, j = feature, value = as.character(data[[feature]]))

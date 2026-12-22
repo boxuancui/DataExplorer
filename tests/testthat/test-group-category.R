@@ -91,3 +91,22 @@ test_that("a feature or measure that is not a column stops (#251)", {
   ## The data is untouched
   expect_identical(names(dt), c("a", "b"))
 })
+
+test_that("an infinite value in measure stops before anything changes (#294)", {
+  message <- "Infinite values in m. Replace them with NA to use it as the measure."
+  for (values in list(c(1, 2, Inf, 4), c(1, 2, -Inf, 4), c(1, Inf, -Inf, 4))) {
+    for (update in c(FALSE, TRUE)) {
+      data <- data.table::data.table(g = factor(c("a", "b", "c", "d")), m = values)
+      before <- data.table::copy(data)
+      expect_error(group_category(data, "g", 0.2, measure = "m", update = update), message, fixed = TRUE)
+      expect_identical(data, before)
+      expect_error(group_category(as.data.frame(before), "g", 0.2, measure = "m", update = update), message, fixed = TRUE)
+    }
+  }
+})
+
+test_that("a missing value in measure is still left out of the sums (#294)", {
+  data <- data.frame(g = c("a", "b", "c"), m = c(8, 2, NA))
+  expect_identical(group_category(data, "g", 0.1, measure = "m")$cnt, c(8, 2))
+  expect_identical(group_category(data, "g", 0.1, measure = "m", update = TRUE)$g, c("a", "b", "OTHER"))
+})
