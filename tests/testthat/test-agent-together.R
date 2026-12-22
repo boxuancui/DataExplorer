@@ -98,7 +98,7 @@ test_that("a summary of further findings is printed only with the findings that 
 	d$y <- stats::rnorm(60)
 	hit <- 0L
 	for (limit in c(2500L, 3500L, 4500L, 5500L, 6500L)) {
-		local_mocked_bindings(.agent_max_chars = limit)
+		local_mocked_bindings(.agent_thresholds = utils::modifyList(.agent_thresholds, list(max_chars = limit)))
 		r <- agent_report(d, data_expr = "d", max_findings = 100L)
 		out <- format(r)
 		expect_lte(sum(nchar(out)) + length(out), limit)

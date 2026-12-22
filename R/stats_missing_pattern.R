@@ -4,10 +4,12 @@
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param target \code{NULL}, or the name of the target column.
-#' @return a \code{de_stats} object with tables \code{together}: pairs of columns with at least 5\% missing
+#' @return a \code{de_stats} object with tables \code{together}: pairs of columns with a share missing of at
+#' least \code{.agent_thresholds$missing_together_share}
 #' (all-missing columns excluded) and \code{jaccard} (rows missing in both over rows missing in either) of at
 #' least 0.5, sorted descending; and, when \code{target} is given, \code{by_target}: for each other column with
-#' at least 1\% missing (of all rows) and both missing and present values among the rows where the target is
+#' at least \code{.agent_thresholds$missing_by_target_share} missing (of all rows) and both
+#' missing and present values among the rows where the target is
 #' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present},
 #' and \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
 #' is their absolute difference over the target's standard deviation; for a discrete target they are the share of
@@ -19,7 +21,7 @@
 	if (!is.null(target)) .check_target(dt, target)
 	n_rows <- nrow(dt)
 	share <- meta$n_missing / n_rows
-	pair_cols <- meta$name[share >= 0.05 & meta$kind != "all_missing"]
+	pair_cols <- meta$name[share >= .agent_thresholds$missing_together_share & meta$kind != "all_missing"]
 	na_of <- function(f) .is_na(dt[[f]])
 	together <- data.table(feature_1 = character(), feature_2 = character(), jaccard = numeric())
 	if (length(pair_cols) > 1L) {
@@ -61,7 +63,7 @@
 	} else {
 		spread <- stats::sd(y)
 	}
-	features <- meta$name[meta$name != target & share >= 0.01]
+	features <- meta$name[meta$name != target & share >= .agent_thresholds$missing_by_target_share]
 	rows <- lapply(features, function(f) {
 		miss <- .is_na(dt[[f]])[present]
 		n_miss <- sum(miss)

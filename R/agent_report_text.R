@@ -1,16 +1,10 @@
 ## The agent report as text
 
-#' Most characters of the printed report
-#'
-#' Lines and their newlines: the text fits an agent's context however wide the data.
-#' @noRd
-.agent_max_chars <- 8000L
-
 #' Format and print an agent report
 #'
 #' The text agents read: the note, the header, the labels of the columns the findings are about, the findings, the
 #' skipped sections, the sections with nothing notable and the Full details block (\code{.format_full_details}). When
-#' the text would be longer than \code{.agent_max_chars} characters (counting a newline per line), findings are kept
+#' the text would be longer than \code{.agent_thresholds$max_chars} characters (counting a newline per line), findings are kept
 #' in rank order as long as each still fits with the block, and those left out are counted with those beyond
 #' \code{max_findings}. A finding summing up the rest of a rule's is kept only with all of that rule's others: alone, "13 more
 #' columns" would be more than nothing. Findings keep their rank's number. Labels are printed only in the room the findings leave.
@@ -62,13 +56,13 @@ format.de_agent_report <- function(x, ...) {
 		.one_line(unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]]))))
 	}
 	size <- function(lines) sum(nchar(lines)) + length(lines)
-	fits <- function(lines) size(lines) <= .agent_max_chars
+	fits <- function(lines) size(lines) <= .agent_thresholds$max_chars
 	## Findings come first: labels get the room they leave, and the last named go first
 	with_labels <- function(kept, out) {
 		columns <- .labelled_columns(h$labels, f[kept], finding_lines[kept], .agent_thresholds$label_columns)
 		lines <- .label_lines(h$labels[columns])
 		block <- size(c("", .labels_header)) + cumsum(nchar(lines) + 1L)
-		lines <- lines[size(out) + block <= .agent_max_chars]
+		lines <- lines[size(out) + block <= .agent_thresholds$max_chars]
 		if (length(lines)) text(kept, lines) else out
 	}
 	out <- text(seq_len(n))
@@ -106,7 +100,7 @@ format.de_agent_report <- function(x, ...) {
 #' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed), the
 #' structure section when the data has labels (it has the longer ones, and line 2 says so), then the sections of
 #' the findings left out, those with numbers, with the arguments that reproduce the report. When a correlation or pca
-#' table listed has more than \code{.agent_full_rows} rows, the call takes that many as \code{n}, and line 2 names
+#' table listed has more than \code{.agent_thresholds$full_rows} rows, the call takes that many as \code{n}, and line 2 names
 #' the tables it cuts.
 #' @param x a \code{de_agent_report} object.
 #' @param omitted the number of findings left out.
@@ -123,8 +117,9 @@ format.de_agent_report <- function(x, ...) {
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
 	if (!length(sections)) return(NULL)
 	long <- intersect(.agent_long_sections, sections)
-	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > .agent_full_rows, TRUE)]
-	args <- c(h$call_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", .agent_full_rows))
+	most <- .agent_thresholds$full_rows
+	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > most, TRUE)]
+	args <- c(h$call_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", most))
 	c(
 		paste0("Full details: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(

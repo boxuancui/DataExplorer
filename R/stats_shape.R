@@ -8,7 +8,8 @@
 #' \code{n} (non-missing values), \code{n_missing}, \code{mean}, \code{sd}, \code{min}, \code{q1}, \code{median},
 #' \code{q3}, \code{max}, \code{skewness} (g1) and \code{kurtosis} (excess, g2) from population moments (\code{NA}
 #' when \code{sd} is 0 or \code{n < 3}), \code{pct_zero}, \code{pct_outlier} (share of values outside
-#' \code{[q1 - 3 * IQR, q3 + 3 * IQR]}) and \code{n_unique}. Missing values are excluded. With infinite values,
+#' \code{[q1 - k * IQR, q3 + k * IQR]}, k being \code{.agent_thresholds$outlier_iqr}) and \code{n_unique}.
+#' Missing values are excluded. With infinite values,
 #' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
 #' Skips when there are no continuous columns.
 #' @noRd
@@ -36,7 +37,7 @@
 			mu <- sd <- NA_real_
 			q[is.nan(q)] <- NA_real_
 		}
-		fence <- 3 * (q[3] - q[1])
+		fence <- .agent_thresholds$outlier_iqr * (q[3] - q[1])
 		list(
 			feature = f, n = n, n_missing = meta$n_missing[match(f, meta$name)],
 			mean = mu, sd = sd, min = min(x), q1 = q[1], median = q[2], q3 = q[3], max = max(x),

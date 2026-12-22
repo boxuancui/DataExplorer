@@ -608,11 +608,12 @@
 	list(covering = "irregular_time", covered = "date_gaps", same = "columns"),
 	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"),
 	     says = list(rare_levels = function(evidence) {
+	     	few <- .pct(.agent_thresholds$rare_level)
 	     	if (isTRUE(evidence$rare_levels == evidence$levels)) {
-	     		return("all of them are rare (under 1% of rows each): group_category() can pool the smallest")
+	     		return(paste0("all of them are rare (under ", few, " of rows each): group_category() can pool the smallest"))
 	     	}
 	     	one <- evidence$rare_levels == 1L
-	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under 1% of rows", if (!one) " each", ") and ",
+	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under ", few, " of rows", if (!one) " each", ") and ",
 	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), " of rows: group_category() can pool ", if (one) "it" else "them")
 	     }))
 )

@@ -114,7 +114,7 @@
 #' Codes for missing in words
 #' @param found output of \code{.missing_codes}.
 #' @param values may the codes be named?
-#' @return the codes, with their rows when there are 2 or 3, and why each may be a code.
+#' @return the codes, with their rows when there are 2 to \code{.agent_thresholds$coded_named}, and why each may be a code.
 #' @noRd
 .codes_words <- function(found, values) {
 	codes <- found$codes
@@ -136,7 +136,7 @@
 		return(paste0(if (k > 1L) paste("one of", k, "values") else "one value", ", ", why))
 	}
 	named <- vapply(codes$code, .count, "")
-	if (k > 1L && k <= 3L) named <- paste0(named, " (", .n_of(codes$rows, "row"), ")")
+	if (k > 1L && k <= .agent_thresholds$coded_named) named <- paste0(named, " (", .n_of(codes$rows, "row"), ")")
 	join <- function(x) paste0(if (length(x) > 1L) paste0(paste(x[-length(x)], collapse = ", "), " or "), x[length(x)])
 	paste(c(
 		if (any(is_far)) paste0(join(named[is_far]), ", far from its other values"),
@@ -292,7 +292,7 @@
 		such <- ""
 		if (isTRUE(ctx$values)) {
 			evidence$texts <- .quote_text(t$value)
-			such <- paste0(" such as ", paste(evidence$texts[seq_len(min(2L, nrow(t)))], collapse = " or "))
+			such <- paste0(" such as ", paste(evidence$texts[seq_len(min(.agent_thresholds$missing_text_shown, nrow(t)))], collapse = " or "))
 		}
 		.finding(
 			"missing", "text_missing", .score("text_missing", share / .agent_thresholds$missing_full),
@@ -332,7 +332,7 @@
 			## The group with the most rows, by its most common levels
 			rows <- tapply(t$n, factor(t$key, unique(t$key)), sum)
 			shown <- t$value[t$key == names(rows)[which.max(rows)]]
-			shown <- .quote_text(shown[seq_len(min(3L, length(shown)))])
+			shown <- .quote_text(shown[seq_len(min(.agent_thresholds$variants_shown, length(shown)))])
 			## Texts that look the same once cut would only confuse
 			if (!anyDuplicated(shown)) {
 				such <- paste0(", such as ", paste(shown[-length(shown)], collapse = ", "), " and ", shown[length(shown)])

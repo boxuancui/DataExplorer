@@ -137,7 +137,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"distribution", "skewed", .score("skewed", abs(t$skewness[i]) / 5),
+			"distribution", "skewed", .score("skewed", abs(t$skewness[i]) / .agent_thresholds$skewed_full),
 			paste0(col, " is skewed to the ", if (t$skewness[i] > 0) "right" else "left", " (skewness ", .num(t$skewness[i]), ")."),
 			list(skewness = t$skewness[i], unique_values = t$n_unique[i]), col,
 			call = .finding_call("plot_histogram", ctx, col)
@@ -164,13 +164,14 @@
 	t <- .shape_to_check(ctx, "pct_outlier")
 	if (.is_not_checked(t)) return(t)
 	t <- t[!is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers]
+	iqr <- .agent_thresholds$outlier_iqr
 	.per_row(t, function(i) {
 		col <- t$feature[i]
-		statement <- paste0(col, " has ", .pct(t$pct_outlier[i]), " outliers, beyond 3 IQR from the quartiles")
+		statement <- paste0(col, " has ", .pct(t$pct_outlier[i]), " outliers, beyond ", iqr, " IQR from the quartiles")
 		evidence <- list(pct_outlier = t$pct_outlier[i], outliers = as.integer(round(t$pct_outlier[i] * t$n[i])))
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
-			fence <- 3 * (t$q3[i] - t$q1[i])
+			fence <- iqr * (t$q3[i] - t$q1[i])
 			x <- x[!is.na(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
 			if (length(x)) {
 				extreme <- x[which.max(abs(x))]
@@ -315,7 +316,7 @@
 		col <- t$feature[i]
 		.finding(
 			"categories", "rare_levels", .score("rare_levels"),
-			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (under 1% of rows each) holding ", .pct(t$rare_share[i]),
+			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (under ", .pct(th$rare_level), " of rows each) holding ", .pct(t$rare_share[i]),
 			       " of rows; group_category() can pool them."),
 			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
 			call = .bar_call(ctx, col)
@@ -430,7 +431,8 @@
 	i <- cbind(match(pairs$feature_1, cols), match(pairs$feature_2, cols))
 	n <- .pair_rows(dt, cols)[i]
 	p <- .p_correlation(suppressWarnings(stats::cor(ranks, use = "pairwise.complete.obs"))[i], n)
-	for (k in which(p <= 0.2 & as.numeric(few[i[, 1L]]) * few[i[, 2L]] / n < 5)) {
+	th <- .agent_thresholds
+	for (k in which(p <= th$chance_p & as.numeric(few[i[, 1L]]) * few[i[, 2L]] / n < th$chance_expected)) {
 		both <- stats::complete.cases(ranks[, i[k, ]])
 		p[k] <- .p_spearman(ranks[both, i[k, 1L]], ranks[both, i[k, 2L]])
 	}
@@ -506,8 +508,9 @@
 #' The features of the principal components, with their source columns
 #' @param ctx the report's context.
 #' @return a data.frame with a row per row of the rotation: \code{source}, the column of the data, and \code{label}, the name
-#' the report uses. For a level of a category it is the column and the level, such as "Species_setosa", cut to 100
-#' characters, with the column again when another feature has that name. With \code{values = FALSE} it is the column and the
+#' the report uses. For a level of a category it is the column and the level, such as "Species_setosa", cut to
+#' \code{.agent_thresholds$level_chars} characters, with the column again when another feature has that name. With
+#' \code{values = FALSE} it is the column and the
 #' level's index, such as "Species [level 1]", as levels are values from the data. \code{NULL} when the statistics are skipped.
 #' @noRd
 .pca_features <- function(ctx) {
@@ -565,9 +568,9 @@
 
 #' Components plot_prcomp keeps
 #' @param v the \code{variance} table of \code{.stats_prcomp}.
-#' @return how many components explain at most 80\% of the variance (plot_prcomp's \code{variance_cap}), at least 1.
+#' @return how many components explain at most \code{.agent_thresholds$pca_variance} of the variance, at least 1.
 #' @noRd
-.pca_kept <- function(v) max(1L, sum(v$cum_pct <= 0.8))
+.pca_kept <- function(v) max(1L, sum(v$cum_pct <= .agent_thresholds$pca_variance))
 
 .rule_pca_compact <- function(ctx) {
 	v <- .pca_table(ctx, "variance")

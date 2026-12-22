@@ -202,11 +202,12 @@
 	shown[odd] <- vapply(shown[odd], .clean_text, "", USE.NAMES = FALSE)
 	shown[odd & !nzchar(shown)] <- "(no visible characters)"
 	size <- nchar(shown)
+	keep <- .agent_thresholds$end_chars
 	long <- which(size > most)
 	start <- substr(shown[long], 1L, most)
 	alike <- start %in% start[duplicated(start)]
-	end <- substring(shown[long], size[long] - 19L)
-	shown[long] <- ifelse(alike, paste0(substr(start, 1L, most - 20L), "...", end), paste0(start, "..."))
+	end <- substring(shown[long], size[long] - keep + 1L)
+	shown[long] <- ifelse(alike, paste0(substr(start, 1L, most - keep), "...", end), paste0(start, "..."))
 	looks <- vapply(shown, function(text) {
 		points <- utf8ToInt(enc2utf8(text))
 		if (anyNA(points)) text else intToUtf8(points[!(points %in% .hidden_points | points >= 0xE0000)])
@@ -228,14 +229,14 @@
 #'
 #' For a statement or a table: a note of thousands of characters would leave no room for other findings.
 #' @param x strings, or \code{NULL}.
-#' @return \code{x} as \code{.shown_text} shows it, with the first 100 characters and "..." of longer ones.
+#' @return \code{x} as \code{.shown_text} shows it, with the first \code{.agent_thresholds$level_chars} characters and "..." of longer ones.
 #' @noRd
 .short_level <- function(x) .shown_text(x, .agent_thresholds$level_chars)
 
 #' Quote texts from the data
 #' @param x a character vector.
-#' @return each text in double quotes, on one line, cut to 40 characters, without the characters that cannot be seen. All its
-#' spaces stay, outer and repeated ones too, as they may be what tells it from another; white space outside ASCII, such as
+#' @return each text in double quotes, on one line, cut to \code{.agent_thresholds$quote_chars} characters,
+#' without the characters that cannot be seen. All its spaces stay, outer and repeated ones too, as they may be what tells it from another; white space outside ASCII, such as
 #' a no-break space, becomes a plain space, except the full-width one, which stays. Tabs and line breaks are escaped.
 #' @noRd
 .quote_text <- function(x) {
@@ -246,8 +247,9 @@
 		## encodeString escapes the control characters of ASCII
 		intToUtf8(points[!hidden | points <= 127])
 	}, "", USE.NAMES = FALSE)
-	long <- nchar(x) > 40L
-	x[long] <- paste0(substr(x[long], 1L, 40L), "...")
+	most <- .agent_thresholds$quote_chars
+	long <- nchar(x) > most
+	x[long] <- paste0(substr(x[long], 1L, most), "...")
 	encodeString(x, quote = "\"")
 }
 

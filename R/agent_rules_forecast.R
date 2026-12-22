@@ -345,7 +345,7 @@
 #'
 #' When the time column repeats, columns with 2 to \code{.agent_thresholds$series_key_levels} distinct values (not
 #' the response) are tried as a key: discrete columns, then numeric columns holding only whole numbers (such as a
-#' station number). One column first, then pairs of the first 10. A key qualifies when at least
+#' station number). One column first, then pairs of the first \code{series_key_columns}. A key qualifies when at least
 #' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key; the one making
 #' the fewest series wins (the first such: discrete columns first, then in column order). Series are counted on the
 #' rows with a key. Counts read all the data.
@@ -390,7 +390,7 @@
 		}
 		best <- pick(lapply(candidates, try_keys))
 		if (is.null(best) && length(candidates) >= 2L) {
-			pairs <- utils::combn(utils::head(candidates, 10L), 2L, simplify = FALSE)
+			pairs <- utils::combn(utils::head(candidates, th$series_key_columns), 2L, simplify = FALSE)
 			best <- pick(lapply(pairs, try_keys))
 		}
 		if (is.null(best)) {
@@ -414,7 +414,7 @@
 		} else {
 			paste0(", and ", if (k$tried == 1L) "the only column tried (a" else paste0("none of the ", .count(k$tried), " columns tried ("),
 			       if (k$tried == 1L) " text, factor or whole-number column" else "text, factor or whole-number columns", " with 2 to ",
-			       th$series_key_levels, " levels", if (k$tried > 1L) ", and pairs of the first 10", ") ",
+			       th$series_key_levels, " levels", if (k$tried > 1L) paste(", and pairs of the first", th$series_key_columns), ") ",
 			       if (k$tried == 1L) "does not tell" else "tells", " them apart; ")
 		}
 		return(.finding(

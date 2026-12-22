@@ -37,7 +37,7 @@
 
 #' Does a column name look like an outcome?
 #'
-#' A word of the name (see \code{.name_words}) is an outcome word, or starts with one of 4 or more letters
+#' A word of the name (see \code{.name_words}) is an outcome word, or starts with a longer one
 #' ("churned", "prices"), or the name ends in _target, _label or _flag. Short outcome words (y) match whole words
 #' only.
 #' @param name a column name.
@@ -45,7 +45,7 @@
 #' @noRd
 .outcome_name <- function(name) {
 	words <- .name_words(name)
-	long <- .agent_outcome_words[nchar(.agent_outcome_words) >= 4L]
+	long <- .agent_outcome_words[nchar(.agent_outcome_words) >= .agent_thresholds$outcome_chars]
 	any(words %in% .agent_outcome_words) || any(outer(words, long, startsWith)) ||
 		grepl("_(target|label|flag)$", tolower(name))
 }
@@ -77,6 +77,7 @@
 		if (!nrow(meta)) return(data.frame(column = character(), score = numeric(), reason = character()))
 		s <- .agent_structure(ctx)
 		points <- .agent_rules$likely_targets$score
+		most <- .agent_thresholds$classes
 		p <- nrow(meta)
 		rows <- lapply(seq_len(p), function(j) {
 			name <- meta$name[j]
@@ -89,9 +90,9 @@
 			if (j == p) terms <- c(terms, "last column" = points[["last"]])
 			if (kind != "all_missing" && k %in% 2L) {
 				terms <- c(terms, "binary" = points[["kind"]])
-			} else if (kind == "discrete" && k >= 3L && k <= 10L) {
+			} else if (kind == "discrete" && k >= 3L && k <= most) {
 				terms <- c(terms, stats::setNames(points[["kind"]], paste0("discrete with ", k, " levels")))
-			} else if (kind == "continuous" && k > 10L) {
+			} else if (kind == "continuous" && k > most) {
 				terms <- c(terms, "numeric with many values" = points[["kind"]])
 			}
 			against <- c(
@@ -259,7 +260,7 @@
 	})
 	response <- numbers(y)
 	## A few columns at a time, as each takes 6 columns of the same length
-	size <- max(1, 2e6 %/% length(response))
+	size <- max(1, th$reversal_numbers %/% length(response))
 	rows <- lapply(split(seq_len(nrow(t)), (seq_len(nrow(t)) - 1) %/% size), function(at) {
 		x <- vapply(match(t$feature[at], meta$name), function(i) unit(numbers(i)), numeric(length(response)))
 		found <- .within_correlations(matrix(x, ncol = length(at)), unit(response), codes, th$reversal_group_rows)
@@ -439,7 +440,8 @@
 	} else {
 		paste0(.count(nrow(t)), " columns look", chance, ": ", .name_list(t$feature), ".")
 	}
-	.finding("predict", "uncertain_predictors", .score("uncertain_predictors"), statement, list(columns = nrow(t), compared = compared), c(t$feature, y))
+	.finding("predict", "uncertain_predictors", .score("uncertain_predictors"), statement,
+	         list(columns = nrow(t), compared = compared), c(t$feature, y))
 }
 
 #' Missingness against the response
@@ -617,7 +619,7 @@
 		paste0(": no clear cluster structure", if (s >= th$cluster_weak) ", as data without clusters reaches that too", ".")
 	} else {
 		paste0(": ", if (s >= th$cluster_strong) "strong" else "weak", " cluster structure.",
-		       if (length(r$left_out)) paste0(" Left out, as k-means ", may_only(r$left_out, 3L), "."))
+		       if (length(r$left_out)) paste0(" Left out, as k-means ", may_only(r$left_out, th$cluster_left_out), "."))
 	}
 	of <- if (length(r$left_out)) paste0("of ", .name_list(r$columns), " ")
 	on <- if (length(r$logged)) paste0("on log1p of ", .name_list(r$logged), " ")
@@ -639,7 +641,7 @@
 	if (!isFALSE(ctx$select)) data <- .plain_expr(ctx, data, cols)
 	logged <- vapply(.exact_names(ctx$dt, intersect(cols, r$logged)), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
-	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
+	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts, ")")
 	## Without column names in the calls, none can name the columns to transform or to leave out
 	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
 	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_

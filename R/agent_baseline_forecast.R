@@ -64,7 +64,7 @@
 		pred <- suppressWarnings(stats::predict(model, newdata = new))
 		list(model = model, mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
 	}
-	## The form is chosen on the training part alone: its last 20% validates a model with and one without the trend,
+	## The form is chosen on the training part alone: its last part (forecast_holdout) validates a model with and one without the trend,
 	## both fitted on the rest; too short a rest and the trend is left out
 	th <- .agent_thresholds
 	n_val <- as.integer(round(th$forecast_holdout * length(train)))
@@ -295,7 +295,7 @@
 	structure(list(
 		type = "forecast", model = lapply(scored, `[[`, "model"), metrics = metrics, importance = importance, recipe = recipe,
 		rows_dropped = as.integer(rows_dropped), dropped_for = dropped_for,
-		seed = seed, split = "time-based: the last 20% of each series",
+		seed = seed, split = paste("time-based: the last", .pct(th$forecast_holdout), "of each series"),
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
 		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",

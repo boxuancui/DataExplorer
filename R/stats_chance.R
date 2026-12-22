@@ -52,9 +52,9 @@
 	n <- sum(a)
 	expected <- outer(a, b) / n
 	x2 <- sum((tab - expected)^2 / expected)
-	if (all(expected >= 5)) return(stats::pchisq(x2, (length(a) - 1) * (length(b) - 1), lower.tail = FALSE))
+	if (all(expected >= .agent_thresholds$chance_expected)) return(stats::pchisq(x2, (length(a) - 1) * (length(b) - 1), lower.tail = FALSE))
 	p <- .p_gamma(x2, a, b)
-	if (p > 0.2) return(p)
+	if (p > .agent_thresholds$chance_p) return(p)
 	.p_drawn(function(draws) {
 		vapply(stats::r2dtable(draws, a, b), function(t) sum((t - expected)^2 / expected), 0)
 	}, x2, length(tab), .p_cells(tab), p)
@@ -95,14 +95,15 @@
 #' @param otherwise the p-value when a draw costs too much for 999 of them.
 #' @noRd
 .p_drawn <- function(draw, observed, cost, bound, otherwise) {
-	most <- min(9999, 5e6 %/% cost)
-	if (bound < 1 / 10000) return(bound)
-	if (most < 999) return(otherwise)
+	th <- .agent_thresholds
+	most <- min(th$chance_draws, th$chance_numbers %/% cost)
+	if (bound < 1 / (th$chance_draws + 1)) return(bound)
+	if (most < th$chance_first) return(otherwise)
 	.with_seed(1L, {
 		reach <- function(draws) sum(draw(draws) >= observed * (1 - 1e-9))
-		draws <- 999
+		draws <- th$chance_first
 		k <- reach(draws)
-		if (k < 20 && most > draws) {
+		if (k < th$chance_reached && most > draws) {
 			k <- k + reach(most - draws)
 			draws <- most
 		}
@@ -135,10 +136,10 @@
 	x <- frank(x)
 	y <- frank(y)
 	p <- .p_correlation(suppressWarnings(stats::cor(x, y)), n)
-	if (is.na(p) || p > 0.2) return(p)
+	if (is.na(p) || p > .agent_thresholds$chance_p) return(p)
 	fx <- .few_values(x)
 	fy <- .few_values(y)
-	if (as.numeric(length(fx$rows)) * length(fy$rows) / n >= 5) return(p)
+	if (as.numeric(length(fx$rows)) * length(fy$rows) / n >= .agent_thresholds$chance_expected) return(p)
 	few <- fx
 	other <- y - mean(y)
 	if (length(fy$rows) < length(fx$rows)) {
@@ -183,7 +184,9 @@
 	each <- vapply(groups, function(s) s$sum / (s$n - 1), 0, USE.NAMES = FALSE)
 	## A degree of freedom goes to each group's mean, beside the one a correlation always has
 	p <- .p_correlation(r, n - k + 1)
-	if (is.na(p) || p > 0.2 || total("both") >= 5) return(list(value = r, p = p, groups = each))
+	if (is.na(p) || p > .agent_thresholds$chance_p || total("both") >= .agent_thresholds$chance_expected) {
+		return(list(value = r, p = p, groups = each))
+	}
 	bound <- min(1, k * min(vapply(groups, function(s) {
 		.p_cells(table(factor(seq_len(s$n) %in% s$a, c(FALSE, TRUE)), factor(seq_len(s$n) %in% s$b, c(FALSE, TRUE))))
 	}, 0)))
@@ -220,11 +223,11 @@
 	n <- length(x)
 	x <- frank(x)
 	p <- .eta_test(x, g)$p
-	if (is.na(p) || p > 0.2) return(p)
+	if (is.na(p) || p > .agent_thresholds$chance_p) return(p)
 	few <- .few_values(x)
 	k <- length(few$rows)
 	size <- tabulate(g)
-	if (k > n / 2 || k * min(size[size > 0]) / n >= 5) return(p)
+	if (k > n / 2 || k * min(size[size > 0]) / n >= .agent_thresholds$chance_expected) return(p)
 	groups <- length(size)
 	between <- function(rows, draws) {
 		cell <- g[rows] + groups * rep(seq_len(draws) - 1, each = k)

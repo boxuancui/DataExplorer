@@ -257,7 +257,8 @@
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(
-		"Over the last 20% of the time points (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
+		"Over the last ", .pct(.agent_thresholds$forecast_holdout), " of the time points (", .days(m$horizon),
+		if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
 		"), ", form, " model", if (length(partly)) paste0(" (the trend in ", partly, " series)"), " forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
 		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
@@ -269,7 +270,8 @@
 	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
 	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
 	## The rows left out may be those without a series key
-	.finding("baseline", "forecast_baseline", .score("forecast_baseline"), statement, evidence, c(y, b$time, b$key), call = .forecast_baseline_call(ctx))
+	.finding("baseline", "forecast_baseline", .score("forecast_baseline"), statement, evidence, c(y, b$time, b$key),
+	         call = .forecast_baseline_call(ctx))
 }
 
 .rule_forecast_drivers <- function(ctx) {
@@ -279,7 +281,7 @@
 	t <- b$importance
 	## Beside a jump, what the trend adds is the jump's
 	if (!is.null(.forecast_shift(ctx))) t <- t[t$feature != "trend", , drop = FALSE]
-	t <- utils::head(t, 3L)
+	t <- utils::head(t, .agent_thresholds$forecast_drivers_top)
 	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
 	.per_row(t, function(i) {
 		.finding(
@@ -339,11 +341,11 @@
 	} else {
 		"The model found neither a season nor a trend to use, and its mean does not beat"
 	}
-	neither <- paste(neither, "repeating the last value by 10% or more: ")
+	enough <- paste("by", .pct(.agent_thresholds$forecast_weak_skill), "or more: ")
+	neither <- paste(neither, "repeating the last value", enough)
 	## The jump can hide a season from the baseline, which then has not tried it
 	if (length(shift$periods) && is.na(m$season)) {
-		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value by",
-		                 "10% or more: ")
+		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value", enough)
 	}
 	.finding(
 		"baseline", "forecast_weak", .score("forecast_weak"),

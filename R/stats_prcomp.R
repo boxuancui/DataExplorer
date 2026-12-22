@@ -7,7 +7,7 @@
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
 #' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
-#' @param wide use \code{.prcomp_wide} for more than 200 features and at least twice as many rows? Only the agent report
+#' @param wide use \code{.prcomp_wide} for more than \code{.agent_thresholds$pca_wide} features and at least twice as many rows? Only the agent report
 #' does, with \code{scale. = TRUE}: \code{plot_prcomp} keeps its results to the last digit.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
@@ -51,7 +51,7 @@
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
-		if (wide && ncol(pc_data) > 200L && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
+		if (wide && ncol(pc_data) > .agent_thresholds$pca_wide && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
 			.prcomp_wide(pc_data)
 		} else {
 			do.call("prcomp", c(prcomp_args_list, prcomp_args))

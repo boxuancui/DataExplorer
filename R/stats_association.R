@@ -185,7 +185,7 @@
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
 #' @import data.table
-.stats_association <- function(dt, meta, target, maxcat = 50L) {
+.stats_association <- function(dt, meta, target, maxcat = .agent_thresholds$bar_maxcat) {
 	value <- NULL
 	.check_target(dt, target)
 	row <- match(target, meta$name)

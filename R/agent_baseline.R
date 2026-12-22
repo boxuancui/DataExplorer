@@ -624,20 +624,22 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	}
 	## The model's type is that of the rows it can use
 	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
+	most <- .agent_thresholds$classes
 	type <- if (.is_date(y_all)) {
 		NA_character_
-	} else if (is.numeric(y_all) && n_unique > 10L) {
+	} else if (is.numeric(y_all) && n_unique > most) {
 		"regression"
 	} else if (n_unique == 2L) {
 		"binary"
-	} else if (n_unique >= 3L && n_unique <= 10L) {
+	} else if (n_unique >= 3L && n_unique <= most) {
 		"multiclass"
 	} else {
 		NA_character_
 	}
-	if (is.na(type)) stop("agent_baseline() needs a numeric response or one with 2-10 classes: ", response, call. = FALSE)
+	if (is.na(type)) stop("agent_baseline() needs a numeric response or one with 2-", most, " classes: ", response, call. = FALSE)
 	dt <- dt[keep]
-	if (nrow(dt) < 10L) stop("agent_baseline() needs at least 10 rows with a response.", call. = FALSE)
+	least <- .agent_thresholds$baseline_fit_rows
+	if (nrow(dt) < least) stop("agent_baseline() needs at least ", least, " rows with a response.", call. = FALSE)
 	features <- setdiff(names(dt), response)
 	## An infinite date or time has no parts: it is missing (#294)
 	for (f in features[vapply(dt[, features, with = FALSE], .is_date, TRUE)]) {
@@ -646,10 +648,11 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	has_date <- any(vapply(dt[, features, with = FALSE], .is_date, TRUE))
 	dt <- .sample_rows(dt, max_rows, seed)$dt
 	n <- nrow(dt)
+	holdout <- .agent_thresholds$baseline_holdout
 	y <- dt[[response]]
 	if (type != "regression") y <- as.character(y)
 	perm <- .with_seed(seed, sample.int(n))
-	n_test <- max(1L, as.integer(round(0.2 * n)))
+	n_test <- max(1L, as.integer(round(holdout * n)))
 	test_rows <- sort(perm[seq_len(n_test)])
 	train_rows <- sort(perm[-seq_len(n_test)])
 	train <- dt[train_rows]
@@ -741,7 +744,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 
 	structure(list(
 		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, recipe = recipe,
-		rows_dropped = as.integer(rows_dropped), seed = seed, split = "random 80/20", response = response,
+		rows_dropped = as.integer(rows_dropped), seed = seed,
+		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
 		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
 	), class = "de_agent_baseline")
 }
@@ -757,7 +761,7 @@ print.de_agent_baseline <- function(x, ...) {
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
 	if (!is.null(x$note)) cat("Note: ", .one_line(x$note), "\n", sep = "")
 	cat("\nTop features by share of permutation importance\n")
-	top <- utils::head(x$importance, 10L)
+	top <- utils::head(x$importance, .agent_thresholds$baseline_printed)
 	top$importance <- signif(top$importance, 3)
 	top$p_adjusted <- signif(top$p_adjusted, 3)
 	print(top, row.names = FALSE)

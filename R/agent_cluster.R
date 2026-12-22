@@ -27,7 +27,8 @@
 .silhouettes <- function(m) {
 	d <- as.matrix(stats::dist(m))
 	vapply(stats::setNames(nm = .agent_thresholds$cluster_k), function(k) {
-		fit <- tryCatch(suppressWarnings(stats::kmeans(m, centers = k, nstart = 5L)), error = function(e) NULL)
+		fit <- tryCatch(suppressWarnings(stats::kmeans(m, centers = k, nstart = .agent_thresholds$cluster_starts)),
+		                error = function(e) NULL)
 		if (is.null(fit) || length(unique(fit$cluster)) != k) NA_real_ else .silhouette(d, fit$cluster)
 	}, 0)
 }
@@ -37,12 +38,12 @@
 #' k-means splits any data, and in a few columns even noise gets a silhouette above 0.25. As in the gap statistic
 #' (Tibshirani and others, 2001), the reference is data spread evenly over the box of the data's principal components.
 #' @param m a numeric matrix.
-#' @return the best mean silhouette of \code{.agent_thresholds$cluster_references} such data sets, of at most 300 rows
-#' each. With 19, data without clusters beats it 1 time in 20.
+#' @return the best mean silhouette of \code{.agent_thresholds$cluster_references} such data sets, of at most
+#' \code{cluster_reference_rows} rows each. With 19, data without clusters beats it 1 time in 20.
 #' @noRd
 .chance_silhouette <- function(m) {
 	z <- m %*% svd(m, nu = 0L)$v
-	n <- min(nrow(z), 300L)
+	n <- min(nrow(z), .agent_thresholds$cluster_reference_rows)
 	even <- function(x) stats::runif(n, min(x), max(x))
 	best <- replicate(.agent_thresholds$cluster_references, max(-1, .silhouettes(apply(z, 2L, even)), na.rm = TRUE))
 	max(best)

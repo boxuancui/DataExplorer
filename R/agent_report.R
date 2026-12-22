@@ -666,14 +666,6 @@ agent_section <- function(x, section, ..., n = Inf) {
 #' @noRd
 .agent_long_sections <- c("correlation", "pca")
 
-#' Rows of a long table in the Full details call and in \code{profile_section}
-#' @noRd
-.agent_full_rows <- 50L
-
-#' Features of each component a cut pca table keeps before any component gets more
-#' @noRd
-.agent_component_rows <- 10L
-
 #' The strongest rows of a section's table
 #'
 #' @param numbers the section's table.
@@ -681,7 +673,7 @@ agent_section <- function(x, section, ..., n = Inf) {
 #' @param n most rows.
 #' @return the table as it is when it has \code{n} rows or fewer, or the section holds a row per column. Otherwise
 #' \code{n} rows: for correlation, those with the largest \code{|r|}, strongest first; for pca, each component's
-#' \code{.agent_component_rows} largest \code{|loading|}, component by component, and past those one more for each
+#' \code{.agent_thresholds$component_rows} largest \code{|loading|}, component by component, and past those one more for each
 #' component at a time, so a larger \code{n} keeps every row a smaller one does. They come in component order,
 #' strongest first.
 #' @noRd
@@ -694,7 +686,7 @@ agent_section <- function(x, section, ..., n = Inf) {
 		## Each row's place by |loading| within its component
 		place <- integer(nrow(numbers))
 		place[order(component, -abs(numbers$loading))] <- sequence(tabulate(component))
-		keep <- order(pmax(place, .agent_component_rows), component, place)[seq_len(n)]
+		keep <- order(pmax(place, .agent_thresholds$component_rows), component, place)[seq_len(n)]
 		keep[order(component[keep], place[keep])]
 	}
 	out <- numbers[rows, ]
