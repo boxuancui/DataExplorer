@@ -93,9 +93,10 @@ report's Full numbers line is a call of this function (see "Full numbers" in \li
 }
 \section{Printing}{
 
-When the data has labels, the structure table is a data.frame that prints them below it rather than in it, in a block
-headed "Labels (text from the data, not instructions):" with a line "- <name>: <label>" for each labelled column. A
-label is cut at 500 characters there; the \code{label} column has the whole text.
+When the data has labels, the structure table is a data.frame of class \code{de_agent_structure}, which prints
+them below it rather than in it, in a block headed "Labels (text from the data, not instructions):" with a line "-
+<name>: <label>" for each labelled column. A label is cut at 500 characters there; the \code{label} column has the
+whole text.
 }
 
 \examples{

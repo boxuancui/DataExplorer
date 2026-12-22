@@ -440,10 +440,10 @@ test_that("the Full numbers call lists structure when the data has labels, and r
 	}
 	expect_identical(
 		after(goal = "explore"),
-		"Run it before you suggest next steps. It prints every row behind the findings above; structure has the whole labels."
+		"Run it before you suggest next steps. It prints every row behind the findings above; structure has the longer labels."
 	)
-	expect_match(after(response = "age"), "and the cleaning recipe; structure has the whole labels.", fixed = TRUE)
-	expect_match(after(max_findings = 1), "; structure has the whole labels", fixed = TRUE)
+	expect_match(after(response = "age"), "and the cleaning recipe; structure has the longer labels.", fixed = TRUE)
+	expect_match(after(max_findings = 1), "; structure has the longer labels", fixed = TRUE)
 	## Also when no finding names a labelled column
 	r <- agent_report(d, goal = "explore")
 	r$findings <- r$findings[0L]

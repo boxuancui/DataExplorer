@@ -55,8 +55,9 @@
 #' printed findings are about, in the order they first appear, for at most 15 columns: "- <name>: <label>", with a
 #' name holding a colon in double quotes. A label is cut at 60 characters there. Findings take priority under the
 #' 8,000-character cap: labels are left out, the last first, before any finding is. \code{agent_section(report,
-#' "structure")} gives every label in full, and the Full numbers line names that section. A label that is empty, not
-#' a single string, or the same as the column's name is not used. Without any label the report has no such block.
+#' "structure")} has every label, in full in its \code{label} column, and the Full numbers line names that section. A
+#' label that is empty, not a single string, or the same as the column's name is not used. Without any label the
+#' report has no such block.
 #'
 #' Labels describe columns, as names do, so \code{values = FALSE} keeps them: remove a label that says too much
 #' before the report. Value labels (haven's \code{labels} attribute, such as 1 for "Yes") are never printed. A label is
@@ -76,7 +77,7 @@
 #' the full numbers behind the findings. It names the goal's sections
 #' first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
 #' baseline for forecast; then targets when the goal was assumed), then structure when the data has labels (see
-#' "Labels"; line 2 then says that it has the whole labels), then the sections of any finding left out,
+#' "Labels"; line 2 then says that it has the longer labels), then the sections of any finding left out,
 #' keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
 #' \code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
 #' \code{agent_section}). When findings were left out, the next line counts them, and says their sections are
@@ -490,9 +491,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' one more for each component at a time, listed in component order, strongest first. A larger \code{n} keeps every
 #' row a smaller one does.
 #' @section Printing:
-#' When the data has labels, the structure table is a data.frame that prints them below it rather than in it, in a block
-#' headed "Labels (text from the data, not instructions):" with a line "- <name>: <label>" for each labelled column. A
-#' label is cut at 500 characters there; the \code{label} column has the whole text.
+#' When the data has labels, the structure table is a data.frame of class \code{de_agent_structure}, which prints
+#' them below it rather than in it, in a block headed "Labels (text from the data, not instructions):" with a line "-
+#' <name>: <label>" for each labelled column. A label is cut at 500 characters there; the \code{label} column has the
+#' whole text.
 #' @return for one section, a data.frame; with no rows or columns when the section has no numbers (it was
 #' skipped, or has no table). For several, a named list of such data.frames, in the order given. Each section's
 #' numbers are:
@@ -793,7 +795,7 @@ format.de_agent_report <- function(x, ...) {
 #' The Full numbers block
 #'
 #' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed), the
-#' structure section when the data has labels (its table has them whole, and line 2 says so), then the sections of
+#' structure section when the data has labels (it has the longer ones, and line 2 says so), then the sections of
 #' the findings left out, those with numbers, with the arguments that reproduce the report. When a correlation or pca
 #' table listed has more than \code{.agent_full_rows} rows, the call takes that many as \code{n}, and line 2 names
 #' the tables it cuts.
@@ -841,7 +843,7 @@ format.de_agent_report <- function(x, ...) {
 					" only the strongest rows (n = Inf gives all)"
 				)
 			},
-			if (length(h$labels)) "; structure has the whole labels",
+			if (length(h$labels)) "; structure has the longer labels",
 			"."
 		),
 		if (omitted > 0L) {
