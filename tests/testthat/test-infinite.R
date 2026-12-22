@@ -194,3 +194,118 @@ test_that("create_report finishes, and says why principal components are skipped
 		}
 	}
 })
+
+## A daily series with one cell of its time column set to `value`
+dated_data <- function(n, value, row = 5L, class = "Date", series = 1L) {
+	set.seed(1)
+	when <- if (class == "Date") as.Date("2020-01-01") + seq_len(n) - 1L else {
+		as.POSIXct("2020-01-01", tz = "UTC") + 3600 * (seq_len(n) - 1L)
+	}
+	d <- data.frame(t = rep(when, series), y = stats::rnorm(n * series), x = stats::rnorm(n * series))
+	if (series > 1L) d$site <- rep(letters[seq_len(series)], each = n)
+	d$t[row] <- if (is.na(value)) NA else .POSIXct(value, tz = "UTC")
+	if (class == "Date") d$t <- structure(as.numeric(d$t) / if (inherits(d$t, "POSIXt")) 86400 else 1, class = "Date")
+	d
+}
+
+test_that("an infinite time does not stop the forecast baseline (#294)", {
+	for (class in c("Date", "POSIXct")) {
+		for (value in c(Inf, -Inf)) {
+			for (row in c(1L, 100L, 400L)) {
+				info <- paste(class, value, row)
+				d <- dated_data(400L, value, row, class)
+				b <- agent_baseline(d, "y", goal = "forecast")
+				missing <- agent_baseline(dated_data(400L, NA, row, class), "y", goal = "forecast")
+				expect_identical(b$metrics, missing$metrics, info = info)
+				expect_identical(b$rows_dropped, 1L, info = info)
+				r <- agent_report(d, "y", goal = "forecast")
+				expect_false("baseline" %in% r$skipped$section, info = info)
+			}
+		}
+	}
+})
+
+test_that("an infinite date does not stop the predict baseline (#294)", {
+	for (class in c("Date", "POSIXct")) {
+		for (value in c(Inf, -Inf)) {
+			b <- agent_baseline(dated_data(100L, value, class = class), "y")
+			missing <- agent_baseline(dated_data(100L, NA, class = class), "y")
+			expect_identical(b$metrics, missing$metrics, info = paste(class, value))
+			expect_identical(b$recipe, missing$recipe, info = paste(class, value))
+		}
+	}
+	## Date-times at midnight only: whether they have an hour must not come out as NA
+	d <- data.frame(t = as.POSIXct("2020-01-01", tz = "UTC") + 86400 * 0:99, y = stats::rnorm(100))
+	d$t[5L] <- .POSIXct(Inf, tz = "UTC")
+	expect_no_error(agent_baseline(d, "y"))
+})
+
+## Everything a report says about dates and seasons
+date_statements <- function(d) {
+	r <- agent_report(d, "y", goal = "forecast", max_findings = 100L, data_expr = "d")
+	f <- r$findings
+	f <- f[f$section %in% c("forecast", "baseline") | f$rule %in% c("date_range", "date_gaps", "response_time_trend")]
+	f <- f[order(f$rule, f$statement)]
+	dates <- agent_section(r, "distribution")
+	dates <- dates[dates$kind == "date", setdiff(names(dates), "n_missing")]
+	rownames(dates) <- NULL
+	list(
+		statements = f$statement, evidence = f$evidence, calls = f$call, dates = dates,
+		forecast = agent_section(r, "forecast"), skipped = r$skipped[r$skipped$section %in% c("forecast", "baseline")]
+	)
+}
+
+test_that("date and season statements read an infinite date as a missing one (#294)", {
+	cases <- list(
+		list(n = 10L), list(n = 400L), list(n = 24L * 40L, class = "POSIXct"), list(n = 120L, series = 3L)
+	)
+	for (case in cases) {
+		for (value in c(Inf, -Inf)) {
+			info <- paste(value, paste(case, collapse = " "))
+			with_value <- function(v) date_statements(do.call(dated_data, c(case, list(value = v))))
+			got <- with_value(value)
+			expect_false(any(grepl("Inf", c(got$statements, unlist(got$evidence)))), info = info)
+			expect_equal(got, with_value(NA), info = info)
+		}
+	}
+})
+
+test_that("a date column with no finite value has no span (#294)", {
+	d <- data.frame(t = structure(rep(c(Inf, -Inf), 20L), class = "Date"), y = stats::rnorm(40))
+	r <- expect_no_warning(agent_report(d, "y", goal = "forecast"))
+	expect_false(any(grepl("Inf", r$findings$statement)))
+	expect_true("forecast" %in% r$skipped$section)
+})
+
+test_that("a 0/1 response with an infinite value stays binary (#294)", {
+	d <- infinite_data("none")
+	d$z <- rep(c(0, 1), 30L)
+	missing <- d
+	d$z[3L] <- Inf
+	missing$z[3L] <- NA
+	b <- agent_baseline(d, "z")
+	expect_identical(b$type, "binary")
+	expect_identical(b[c("type", "metrics", "rows_dropped")], agent_baseline(missing, "z")[c("type", "metrics", "rows_dropped")])
+})
+
+test_that("an all-infinite response has a reason for having no forecast baseline (#294)", {
+	d <- dated_data(100L, NA)
+	d$y <- rep(c(Inf, -Inf), 50L)
+	expect_error(agent_baseline(d, "y", goal = "forecast"),
+	             "agent_baseline(goal = \"forecast\") has no series with enough data: the response has no finite values.",
+	             fixed = TRUE)
+})
+
+test_that("the forecast baseline leaves out an infinite response, in training or held out (#294)", {
+	for (row in c(50L, 390L)) {
+		for (value in c(Inf, -Inf)) {
+			d <- dated_data(400L, NA, row = 1L)
+			d$t[1L] <- as.Date("2019-12-31") + 1L
+			d$y[row] <- value
+			b <- agent_baseline(d, "y", goal = "forecast")
+			expect_identical(b$rows_dropped, 1L, info = paste(row, value))
+			expect_true(all(is.finite(unlist(b$metrics[c("mae_last", "mae_model", "mae_mean", "skill_model")]))),
+			            info = paste(row, value))
+		}
+	}
+})

@@ -547,8 +547,14 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' @import data.table
 .baseline_run <- function(dt, response, seed, max_rows) {
 	y_all <- dt[[response]]
-	meta <- .col_meta(dt[, response, with = FALSE])
-	n_unique <- meta$n_unique
+	keep <- if (is.numeric(y_all)) is.finite(y_all) else !.is_na(y_all)
+	rows_dropped <- sum(!keep)
+	## Infinite values count as distinct ones, but their rows are left out (#294)
+	if (is.numeric(y_all) && any(is.infinite(y_all)) && data.table::uniqueN(y_all[keep]) < 2L) {
+		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
+	}
+	## The model's type is that of the rows it can use
+	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
 	type <- if (.is_date(y_all)) {
 		NA_character_
 	} else if (is.numeric(y_all) && n_unique > 10L) {
@@ -561,15 +567,13 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		NA_character_
 	}
 	if (is.na(type)) stop("agent_baseline() needs a numeric response or one with 2-10 classes: ", response, call. = FALSE)
-	keep <- if (is.numeric(y_all)) is.finite(y_all) else !.is_na(y_all)
-	rows_dropped <- sum(!keep)
-	## Infinite values count as distinct ones, but their rows are left out (#294)
-	if (type != "regression" && data.table::uniqueN(y_all[keep]) < 2L) {
-		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
-	}
 	dt <- dt[keep]
 	if (nrow(dt) < 10L) stop("agent_baseline() needs at least 10 rows with a response.", call. = FALSE)
 	features <- setdiff(names(dt), response)
+	## An infinite date or time has no parts: it is missing (#294)
+	for (f in features[vapply(dt[, features, with = FALSE], .is_date, TRUE)]) {
+		data.table::set(dt, i = which(is.infinite(as.numeric(dt[[f]]))), j = f, value = NA)
+	}
 	has_date <- any(vapply(dt[, features, with = FALSE], .is_date, TRUE))
 	dt <- .sample_rows(dt, max_rows, seed)$dt
 	n <- nrow(dt)
