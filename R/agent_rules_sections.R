@@ -1,18 +1,6 @@
 ## Rules of the missing, distribution and categories sections: one finding per column (per pair for
 ## missing_together). They read the statistics through ctx$stats and quote data values only when ctx$values.
 
-#' A table of the report's statistics
-#' @param ctx the report's context.
-#' @param stat name of the statistics (see \code{.agent_context}).
-#' @param table name of the table.
-#' @return the table as a data.table, or \code{NULL} when the statistics are skipped.
-#' @noRd
-.agent_table <- function(ctx, stat, table) {
-	if (!ncol(ctx$dt)) return(NULL)
-	s <- ctx$stats(stat)
-	if (is.character(s)) NULL else s$tables[[table]]
-}
-
 #' The shape table without flags
 #' @param ctx the report's context.
 #' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
@@ -21,23 +9,6 @@
 .shape_table <- function(ctx) {
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t)) NULL else t[t$n_unique > 2L]
-}
-
-#' Round a number for a statement
-#' @param x a number.
-#' @param digits the significant digits, 3 when \code{NULL}.
-#' @return the number to those digits, in full (see \code{.in_digits}).
-#' @noRd
-.num <- function(x, digits = NULL) .in_digits(signif(as.numeric(x), if (is.null(digits)) 3 else digits), digits)
-
-#' Findings of one rule, one per row of a table
-#' @param t the table; rows are the findings' columns.
-#' @param make a function of a row's index giving that row's finding.
-#' @return a data.table of findings.
-#' @noRd
-.per_row <- function(t, make) {
-	if (is.null(t) || !nrow(t)) return(.no_findings())
-	rbindlist(lapply(seq_len(nrow(t)), make))
 }
 
 ## Missing
@@ -156,10 +127,6 @@
 	if (!is.null(t) && any(is.finite(t[[column]]))) return(t)
 	.not_checked("No date column, and no numeric column with 3 or more distinct values and enough of them to describe.")
 }
-
-#' Did a helper find nothing to check?
-#' @noRd
-.is_not_checked <- function(x) !is.null(attr(x, "not_checked", exact = TRUE))
 
 .rule_skewed <- function(ctx) {
 	t <- .shape_to_check(ctx, "skewness")
@@ -679,6 +646,10 @@
 	if (is.null(ctx$response)) return(NULL)
 	.agent_table(ctx, "association", "association")
 }
+
+#' Words naming the association measures
+#' @noRd
+.agent_measure_words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
 
 #' An association in words
 #' @param t rows of the association table.

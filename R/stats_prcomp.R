@@ -218,16 +218,3 @@
 	x <- as.numeric(x[!is.na(x)])
 	length(x) > 1L && any(x != x[1L]) && isTRUE(stats::sd(x) == 0)
 }
-
-#' Differences from the mean, for moments
-#'
-#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite, and that
-#' of one of about 1e-81 is 0 (#307).
-#' @param x a numeric vector without missing values.
-#' @return \code{x} less its mean, divided by the largest difference when that is huge or tiny.
-#' @noRd
-.centered <- function(x) {
-	x <- x - mean(x)
-	most <- if (length(x)) max(abs(x)) else 0
-	if (is.finite(most) && (most > 1e50 || (most > 0 && most < 1e-75))) x / most else x
-}

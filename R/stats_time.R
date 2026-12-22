@@ -43,3 +43,7 @@
 #' Format a date or a date-time
 #' @noRd
 .format_time <- function(v) if (inherits(v, "POSIXt")) format(v, "%Y-%m-%d %H:%M:%S") else format(v)
+
+#' Time in days
+#' @noRd
+.time_days <- function(x) as.numeric(x) / (if (inherits(x, "POSIXt")) 86400 else 1)

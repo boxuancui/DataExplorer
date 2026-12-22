@@ -96,6 +96,16 @@
 #' @noRd
 .no_findings <- function() .finding("overview", "", 0, "")[0L]
 
+#' Findings of one rule, one per row of a table
+#' @param t the table; rows are the findings' columns.
+#' @param make a function of a row's index giving that row's finding.
+#' @return a data.table of findings.
+#' @noRd
+.per_row <- function(t, make) {
+	if (is.null(t) || !nrow(t)) return(.no_findings())
+	rbindlist(lapply(seq_len(nrow(t)), make))
+}
+
 #' Nothing a rule could check
 #'
 #' What a rule gives, instead of \code{.no_findings}, when the data has nothing for it to compute: its section is then not
@@ -108,6 +118,10 @@
 	setattr(f, "not_checked", reason)
 	f
 }
+
+#' Did a helper find nothing to check?
+#' @noRd
+.is_not_checked <- function(x) !is.null(attr(x, "not_checked", exact = TRUE))
 
 #' Were columns given with names that are not valid UTF-8?
 #'
@@ -300,6 +314,18 @@
 		})
 	}
 	ctx
+}
+
+#' A table of the report's statistics
+#' @param ctx the report's context.
+#' @param stat name of the statistics (see \code{.agent_context}).
+#' @param table name of the table.
+#' @return the table as a data.table, or \code{NULL} when the statistics are skipped.
+#' @noRd
+.agent_table <- function(ctx, stat, table) {
+	if (!ncol(ctx$dt)) return(NULL)
+	s <- ctx$stats(stat)
+	if (is.character(s)) NULL else s$tables[[table]]
 }
 
 #' Columns the principal components leave out
@@ -690,58 +716,4 @@
 .section_pointer <- function(ctx, section) {
 	if (isTRUE(ctx$tool)) return(paste0("profile_section with section ", deparse1(section), " and the same arguments"))
 	paste0("DataExplorer::agent_section(", paste(c(ctx$data_expr, deparse1(section), ctx$call_args), collapse = ", "), ")")
-}
-
-#' Format a count
-#' @param n a number.
-#' @return the number in full, without big marks.
-#' @noRd
-.count <- function(n) format(n, scientific = FALSE, trim = TRUE)
-
-#' Format a share as a percentage
-#' @param x a share in [0, 1].
-#' @return e.g. "33.3\%".
-#' @noRd
-.pct <- function(x) paste0(signif(100 * x, 3), "%")
-
-#' List column names
-#' @param x column names.
-#' @param max how many to name; the rest are counted.
-#' @return e.g. "a, b, c, d, e and 3 more".
-#' @noRd
-.name_list <- function(x, max = .agent_thresholds$per_rule) {
-	if (length(x) <= max) return(paste(x, collapse = ", "))
-	paste0(paste(x[seq_len(max)], collapse = ", "), " and ", .count(length(x) - max), " more")
-}
-
-#' Write numbers in full
-#' @param x numbers.
-#' @param digits the significant digits, or \code{NULL} for the default.
-#' @return strings without an exponent, unless a number is over 20 digits long: 160 zeros cannot be read.
-#' @noRd
-.in_digits <- function(x, digits = NULL) {
-	format(x, digits = digits, scientific = any(is.finite(x) & abs(x) >= 1e20), trim = TRUE, drop0trailing = TRUE)
-}
-
-#' Format evidence
-#'
-#' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
-#' platforms. A vector is joined by commas: its first \code{.agent_thresholds$evidence_values} values, then how many
-#' more, such as "... (290 more)". A number with an attribute \code{digits} keeps that many digits.
-#' @param evidence a named list.
-#' @return a string, e.g. "rows=153; share=0.333".
-#' @noRd
-.format_evidence <- function(evidence) {
-	max_values <- .agent_thresholds$evidence_values
-	value <- function(x) {
-		more <- length(x) - max_values
-		if (more > 0L) x <- x[seq_len(max_values)]
-		digits <- attr(x, "digits")
-		if (is.double(x)) x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
-		if (is.numeric(x)) x <- .in_digits(x, digits)
-		x <- as.character(x)
-		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
-		paste(x, collapse = ", ")
-	}
-	paste(paste0(names(evidence), "=", vapply(evidence, value, "", USE.NAMES = FALSE)), collapse = "; ")
 }

@@ -161,26 +161,6 @@
 	paste0("; ", who, if (k > 1L) " may be too" else " may be one too")
 }
 
-#' Count things in words
-#' @param n counts.
-#' @param what the singular.
-#' @return e.g. "1 row" or "2 rows".
-#' @noRd
-.n_of <- function(n, what) paste0(vapply(n, .count, ""), " ", what, ifelse(n == 1, "", "s"))
-
-#' A number for the evidence, in full
-#'
-#' Evidence is rounded to 3 digits, which would make 9999 into 10000. Integers and strings are not.
-#' @param x a number.
-#' @return an integer, or for other numbers a string.
-#' @noRd
-.in_full <- function(x) {
-	whole <- x == round(x) && abs(x) < 1e15
-	if (whole && abs(x) <= .Machine$integer.max) return(as.integer(x))
-	## Tiny and huge numbers would be hundreds of zeros; the 5 keeps 0.0001 as it is, whatever the session's scipen
-	format(x, digits = if (whole) 15L else 7L, scientific = if (whole) FALSE else 5L)
-}
-
 #' A score that grows with the share of rows concerned
 #' @param share the share.
 #' @param from,to the scores of a share near 0, and of one of \code{.agent_thresholds$missing_full} or more.
@@ -289,33 +269,6 @@
 			t[order(-t$n, t$value, method = "radix")]
 		})
 	})
-}
-
-#' A level's text
-#'
-#' For a statement or a table: a note of thousands of characters would leave no room for other findings.
-#' @param x strings, or \code{NULL}.
-#' @return \code{x} as \code{.shown_text} shows it, with the first 100 characters and "..." of longer ones.
-#' @noRd
-.short_level <- function(x) .shown_text(x, .agent_thresholds$level_chars)
-
-#' Quote texts from the data
-#' @param x a character vector.
-#' @return each text in double quotes, on one line, cut to 40 characters, without the characters that cannot be seen. All its
-#' spaces stay, outer and repeated ones too, as they may be what tells it from another; white space outside ASCII, such as
-#' a no-break space, becomes a plain space, except the full-width one, which stays. Tabs and line breaks are escaped.
-#' @noRd
-.quote_text <- function(x) {
-	x <- vapply(x, function(text) {
-		points <- utf8ToInt(enc2utf8(text))
-		hidden <- .is_hidden(points)
-		points[points %in% .space_points & points > 127] <- 32L
-		## encodeString escapes the control characters of ASCII
-		intToUtf8(points[!hidden | points <= 127])
-	}, "", USE.NAMES = FALSE)
-	long <- nchar(x) > 40L
-	x[long] <- paste0(substr(x[long], 1L, 40L), "...")
-	encodeString(x, quote = "\"")
 }
 
 #' Texts that may stand for missing, of every text column

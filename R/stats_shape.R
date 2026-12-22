@@ -50,3 +50,25 @@
 	set(tbl, j = "n", value = as.integer(tbl$n))
 	new_de_stats("shape", tables = list(numeric = tbl))
 }
+
+#' Differences from the mean, for moments
+#'
+#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite, and that
+#' of one of about 1e-81 is 0 (#307).
+#' @param x a numeric vector without missing values.
+#' @return \code{x} less its mean, divided by the largest difference when that is huge or tiny.
+#' @noRd
+.centered <- function(x) {
+	x <- x - mean(x)
+	most <- if (length(x)) max(abs(x)) else 0
+	if (is.finite(most) && (most > 1e50 || (most > 0 && most < 1e-75))) x / most else x
+}
+
+#' Skewness (g1) of the values
+#' @noRd
+.skew <- function(x) {
+	z <- .centered(x)
+	m2 <- mean(z^2)
+	if (!is.finite(m2) || m2 <= 0) return(0)
+	mean(z^3) / m2^1.5
+}
