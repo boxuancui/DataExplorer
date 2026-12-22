@@ -15,8 +15,9 @@
 #'   \item{dropped: \code{name} of the features dropped for zero variance}
 #' }
 #' and, when features are dropped, the zero-variance warning as a note.
-#' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, or when
-#' prcomp fails on missing values; other prcomp errors are not caught.
+#' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, when a
+#' feature that has variance has infinite values, or when prcomp fails on missing values; other prcomp errors are
+#' not caught.
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
@@ -41,6 +42,9 @@
 	dropped <- if (any(zv_search)) names(zv_search)[which(zv_search)] else character(0)
 	## Nothing left to analyse (#226). The planner's twin is .nothing_to_analyse(variance = TRUE): change them together.
 	if (ncol(pc_data) == 0) .stats_skip("No features with variance left for PCA", call, "prcomp", notes)
+	## prcomp cannot use infinite values (#294). The planner's twin is .nothing_to_analyse(variance = TRUE).
+	reason <- .infinite_reason(pc_data)
+	if (!is.null(reason)) .stats_skip(reason, call, "prcomp", notes)
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
@@ -75,4 +79,15 @@
 		tables = list(variance = pc_var, rotation = rotation_dt, dropped = data.table(name = dropped)),
 		notes = notes
 	)
+}
+
+#' Why infinite values stop principal components
+#'
+#' @param data a data.frame or list of features.
+#' @return \code{NULL} when no numeric feature has an infinite value, otherwise the reason, naming up to 5 of them.
+#' @noRd
+.infinite_reason <- function(data) {
+	infinite <- names(data)[vapply(data, function(x) is.numeric(x) && any(is.infinite(x)), TRUE)]
+	if (!length(infinite)) return(NULL)
+	paste0("Infinite values in ", .name_list(infinite, 5L), ". Replace them with NA to include them.")
 }

@@ -63,6 +63,8 @@ Discrete features will be \link{dummify}-ed first before passing to \link[stats]
 Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
 
 Features with zero variance are dropped.
+
+Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
 }
 \examples{
 plot_prcomp(na.omit(airquality), nrow = 2L, ncol = 2L)

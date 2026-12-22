@@ -563,6 +563,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	if (is.na(type)) stop("agent_baseline() needs a numeric response or one with 2-10 classes: ", response, call. = FALSE)
 	keep <- if (is.numeric(y_all)) is.finite(y_all) else !.is_na(y_all)
 	rows_dropped <- sum(!keep)
+	## Infinite values count as distinct ones, but their rows are left out (#294)
+	if (type != "regression" && data.table::uniqueN(y_all[keep]) < 2L) {
+		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
+	}
 	dt <- dt[keep]
 	if (nrow(dt) < 10L) stop("agent_baseline() needs at least 10 rows with a response.", call. = FALSE)
 	features <- setdiff(names(dt), response)

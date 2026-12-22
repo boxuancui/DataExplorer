@@ -21,6 +21,7 @@
 #' @note Discrete features will be \link{dummify}-ed first before passing to \link[stats]{prcomp}.
 #' @note Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
 #' @note Features with zero variance are dropped.
+#' @note Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
 #' @import data.table
 #' @import ggplot2
 #' @importFrom scales percent

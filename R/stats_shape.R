@@ -8,7 +8,8 @@
 #' \code{n} (non-missing values), \code{n_missing}, \code{mean}, \code{sd}, \code{min}, \code{q1}, \code{median},
 #' \code{q3}, \code{max}, \code{skewness} (g1) and \code{kurtosis} (excess, g2) from population moments (\code{NA}
 #' when \code{sd} is 0 or \code{n < 3}), \code{pct_zero}, \code{pct_outlier} (share of values outside
-#' \code{[q1 - 3 * IQR, q3 + 3 * IQR]}) and \code{n_unique}. Missing values are excluded.
+#' \code{[q1 - 3 * IQR, q3 + 3 * IQR]}) and \code{n_unique}. Missing values are excluded. With infinite values,
+#' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
 #' Skips when there are no continuous columns.
 #' @noRd
 #' @import data.table
@@ -28,6 +29,11 @@
 		if (moments_ok) {
 			skew <- mean((x - mu)^3) / m2^1.5
 			kurt <- mean((x - mu)^4) / m2^2 - 3
+		}
+		## Infinite values leave no mean or spread (#294)
+		if (any(is.infinite(x))) {
+			mu <- sd <- NA_real_
+			q[is.nan(q)] <- NA_real_
 		}
 		fence <- 3 * (q[3] - q[1])
 		list(
