@@ -416,12 +416,23 @@
 	})
 }
 
-#' Pairs without some columns
-#' @param p the pairs of \code{.correlation_pairs}.
-#' @param out names of columns.
-#' @return the pairs with none of \code{out}: the clustering leaves these columns out, so they repeat nothing in it.
+#' Which pairs have one of some columns?
+#' @param p pairs of \code{.correlation_pairs}.
+#' @param columns names of columns.
 #' @noRd
-.without_pairs <- function(p, out) p[!(p$feature_1 %in% out | p$feature_2 %in% out), , drop = FALSE]
+.pairs_with <- function(p, columns) p$feature_1 %in% columns | p$feature_2 %in% columns
+
+#' Which pairs are near duplicates?
+#'
+#' One of two near duplicates can be left out. A column that the clustering leaves out anyway repeats nothing in it, so to
+#' cluster by its pairs are only strongly correlated, however strong the correlation (#323).
+#' @param ctx the report's context.
+#' @param p pairs of \code{.correlation_pairs}.
+#' @noRd
+.near_duplicates <- function(ctx, p) {
+	near <- abs(p$r) >= .agent_thresholds$near_duplicate
+	if (.when_cluster(ctx)) near & !.pairs_with(p, .cluster_left_out(ctx)) else near
+}
 
 #' P-values of pairs of columns on ranks
 #'
@@ -477,15 +488,14 @@
 #' Findings of a correlation rule
 #' @param ctx the report's context.
 #' @param rule the rule's id.
-#' @param keep a function of absolute correlations telling which pairs the rule reports.
+#' @param keep a function of the pairs of \code{.correlation_pairs} telling which the rule reports.
 #' @param score a function of the absolute correlations giving scores.
 #' @param describe the words after the two columns, with the correlation.
 #' @noRd
 .correlation_rule <- function(ctx, rule, keep, score, describe) {
 	p <- .correlation_pairs(ctx)
 	if (!any(!is.na(p$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
-	if (.when_cluster(ctx)) p <- .without_pairs(p, .cluster_left_out(ctx))
-	p <- p[keep(abs(p$r)) & .beyond_chance(p$p_adjusted), , drop = FALSE]
+	p <- p[keep(p) & .beyond_chance(p$p_adjusted), , drop = FALSE]
 	.per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])
 		.finding(
@@ -500,15 +510,13 @@
 }
 
 .rule_strong_correlation <- function(ctx) {
-	th <- .agent_thresholds
-	.correlation_rule(ctx, "strong_correlation", function(r) r >= th$strong_correlation & r < th$near_duplicate,
-	                  function(r) .score("strong_correlation", r), "are strongly correlated")
+	strong <- function(p) abs(p$r) >= .agent_thresholds$strong_correlation & !.near_duplicates(ctx, p)
+	.correlation_rule(ctx, "strong_correlation", strong, function(r) .score("strong_correlation", r), "are strongly correlated")
 }
 
 .rule_near_duplicate <- function(ctx) {
-	th <- .agent_thresholds
-	.correlation_rule(ctx, "near_duplicate", function(r) r >= th$near_duplicate,
-	                  function(r) .score("near_duplicate"), "are near duplicates")
+	.correlation_rule(ctx, "near_duplicate", function(p) .near_duplicates(ctx, p), function(r) .score("near_duplicate"),
+	                  "are near duplicates")
 }
 
 ## Principal components

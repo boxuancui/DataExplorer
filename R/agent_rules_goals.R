@@ -574,7 +574,7 @@
 		if (is.null(p)) return(list())
 		th <- .agent_thresholds
 		p <- p[abs(p$r) >= th$correlated_groups & .beyond_chance(p$p_adjusted), , drop = FALSE]
-		p <- .without_pairs(p, c(ctx$response, .cluster_left_out(ctx)))
+		p <- p[!.pairs_with(p, c(ctx$response, .cluster_left_out(ctx))), , drop = FALSE]
 		if (!nrow(p)) return(list())
 		cols <- unique(c(p$feature_1, p$feature_2))
 		cols <- cols[order(match(cols, names(ctx$dt)))]

@@ -269,9 +269,9 @@
 #'   \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
 #'   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). To cluster by, pairs with a column of
-#'   ids_to_drop are left out. Call: \code{plot_correlation} on the pair.}
-#'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Pairs left
-#'   out and call as above.}
+#'   ids_to_drop are here also with a higher |r|. Call: \code{plot_correlation} on the pair.}
+#'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance, but to
+#'   cluster by not those with a column of ids_to_drop. Call as above.}
 #'   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
 #'   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
 #'   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
@@ -356,7 +356,8 @@
 #'   unless they are real measures, as a day of the year may be. They are whole numbers of which at least 95\% of the steps
 #'   from one row to the next are exactly 1, in runs of at least 32 rows on average (days of the month have runs of at most
 #'   31). It goes by the order of the rows, all of them also when the data is sampled. The clustering, the comparison of
-#'   scales, the correlated columns and the principal components of this goal leave all these columns out.}
+#'   scales, the near duplicates, the groups of correlated columns and the principal components of this goal leave all these
+#'   columns out.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
 #'   of the variance that leaves out. Call:
 #'   \code{plot_prcomp}.}

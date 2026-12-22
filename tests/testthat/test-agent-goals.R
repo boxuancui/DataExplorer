@@ -556,30 +556,51 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
 })
 
-test_that("no other finding uses a column that the clustering leaves out (#323)", {
+test_that("a column that the clustering leaves out is in no group and no near duplicate (#323)", {
 	d <- counted_rows()
 	n <- nrow(d)
 	noise <- withr::with_seed(2, matrix(stats::rnorm(4 * n), n))
 	d$x <- d$no + noise[, 1]
 	d$y <- d$no + 20 * noise[, 2]
-	pairs <- c("near_duplicate", "strong_correlation", "correlated_groups")
+	advice <- c("near_duplicate", "correlated_groups")
 	report <- function(d, goal = "cluster", ...) agent_report(d, goal = goal, max_findings = 100L, data_expr = "d", ...)$findings
 	f <- report(d)
-	expect_identical(f$columns[f$rule %in% pairs], list(c("x", "y")))
+	expect_false(any(f$rule %in% advice))
+	## A plain fact, once per pair, however strong
+	strong <- f[f$rule == "strong_correlation"]
+	expect_identical(strong$columns, list(c("no", "x"), c("no", "y"), c("x", "y")))
+	expect_gt(abs(strong$evidence[[1]]$r), .agent_thresholds$near_duplicate)
+	expect_match(strong$statement[1L], "^no and x are strongly correlated \\(r = [0-9.]+\\)[.]$")
+	expect_equal(strong$score[1L], 1.3 * 0.7 * abs(strong$evidence[[1]]$r))
+	expect_false(any(grepl("near duplicate|keep one", f$statement)))
 	## Two columns and the counter were a group of three
 	expect_true(all(is.na(agent_section(d, "cluster", goal = "cluster")$correlated_group)))
 	d$z <- d$x + noise[, 3]
 	f <- report(d)
 	expect_identical(f$columns[f$rule == "correlated_groups"], list(c("x", "y", "z")))
 	expect_identical(agent_section(d, "cluster", goal = "cluster")$correlated_group, c(NA, NA, NA, 1L, 1L, 1L))
-	expect_identical(unique(unlist(f$columns[f$rule %in% pairs])), c("x", "z", "y"))
-	## Nor an identifier, but the other goals have every pair
+	expect_identical(f$columns[f$rule == "near_duplicate"], list(c("x", "z")))
+	expect_true(all(lengths(lapply(f$columns[f$rule == "strong_correlation"], intersect, c("no", "y"))) > 0L))
+	## Nor an identifier, but for the other goals nothing is left out
 	d$no <- seq_len(n)
 	d$x <- d$no + noise[, 1]
 	f <- report(d)
 	expect_identical(f$columns[f$rule == "ids_to_drop"], list("no"))
-	expect_false("no" %in% unlist(f$columns[f$rule %in% pairs]))
-	expect_true("no" %in% unlist(report(d, "explore")$columns[report(d, "explore")$rule %in% pairs]))
+	expect_false("no" %in% unlist(f$columns[f$rule %in% advice]))
+	expect_true(list(c("no", "x")) %in% f$columns[f$rule == "strong_correlation"])
+	f <- report(d, "explore")
+	expect_true(list(c("no", "x")) %in% f$columns[f$rule == "near_duplicate"])
+	expect_false(list(c("no", "x")) %in% f$columns[f$rule == "strong_correlation"])
+	## With a response its own finding has the pair, and says no more about it
+	f <- report(d[c("no", "x", "a")], response = "x")
+	pair <- f[vapply(f$columns, setequal, TRUE, c("no", "x"))]
+	expect_identical(pair$rule, "response_strongest")
+	expect_no_match(pair$statement, "near duplicate")
+	expect_match(report(d[c("no", "x", "a")], "explore", response = "x")[rule == "response_strongest"]$statement[1L], "near duplicates")
+	## The report doesn't say that the correlations hold nothing notable
+	r <- agent_report(infert, goal = "cluster", max_findings = 100L)
+	expect_true(list(c("stratum", "pooled.stratum")) %in% r$findings$columns[r$findings$rule == "strong_correlation"])
+	expect_false("correlation" %in% r$checked)
 	## A call that cannot name columns would cluster by it, but not by text
 	call <- function(no) {
 		d <- as.data.table(replace(counted_rows(), "no", no))
