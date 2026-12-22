@@ -20,8 +20,10 @@
 #' it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
 #'
 #' Paths are confined to \code{root}: a path outside it, including one that reaches it through a symbolic link, is
-#' refused, and so is a URL. \code{root} is fixed when \code{agent_tools()} is called, and a relative path is read
-#' against it, not against the working directory. A tool's errors are plain messages, which the agent reads.
+#' refused, and so is a URL. A network path (one starting with two slashes or backslashes) outside \code{root} is
+#' refused before it is looked up, so that its host is not contacted. \code{root} is fixed when \code{agent_tools()}
+#' is called, and a relative path is read against it, not against the working directory. A tool's errors are plain
+#' messages, which the agent reads.
 #'
 #' The tools write nothing, and both say so in their annotations (\code{ellmer::tool_annotations()}): read-only, not
 #' destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to decide whether
@@ -35,8 +37,8 @@
 #' @return a list of two \code{ellmer::tool()} objects, \code{profile_data} and \code{profile_section}.
 #' @section Requirements:
 #' The \pkg{ellmer} package (version 0.3.0 or later), which is not installed with DataExplorer. Reading Parquet needs
-#' the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package (1.0.0 or later, the first to pass the
-#' annotations on).
+#' the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package
+#' (1.0.0 or later, the first to pass the annotations on).
 #' @export
 #' @seealso \link{agent_report} and \link{agent_section}, whose text the tools return.
 #' @examples
@@ -213,7 +215,6 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		}
 	}
 	if (grepl("^[A-Za-z][A-Za-z0-9+.-]*://", data)) stop("URLs are not supported; download the file first.", call. = FALSE)
-	full <- if (grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", data)) data else file.path(root, data)
 	inside <- function(x, self = FALSE) startsWith(x, paste0(sub("/$", "", root), "/")) || (self && x == root)
 	outside <- function() {
 		stop(
@@ -221,6 +222,18 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 			call. = FALSE
 		)
 	}
+	# Looking up a network path contacts the host it names, so one is judged by its text alone, before anything
+	# touches the file system: it goes on only when root is a network path too, lies over it, and it has no "..".
+	if (grepl("^[/\\\\]{2}", data)) {
+		slashed <- function(x) gsub("\\", "/", x, fixed = TRUE)
+		network_root <- sub("/+$", "", slashed(root))
+		data <- slashed(data)
+		if (!(startsWith(network_root, "//") && startsWith(data, paste0(network_root, "/")) &&
+			!".." %in% strsplit(data, "/", fixed = TRUE)[[1]])) {
+			outside()
+		}
+	}
+	full <- if (grepl("^(/|~|[A-Za-z]:)", data)) data else file.path(root, data)
 	# Judge where the path points by its deepest existing ancestor, as the operating system resolves it, so that
 	# nothing is learnt about what lies outside root and ".." over a missing folder cannot reach a link.
 	ancestor <- full

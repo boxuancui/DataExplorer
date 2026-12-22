@@ -260,3 +260,51 @@ test_that("profile_section cuts long correlation and pca tables, and says so und
 	expect_false(any(grepl("Showing", run(section = "overview", n = 1L), fixed = TRUE)))
 	expect_error(tools[[2]](data = "d", section = "correlation", n = 0L), "`n` must be a positive number.", fixed = TRUE)
 })
+
+## The file functions .agent_data() reaches while finding `data`, and the error it ends with
+file_calls <- function(data, root) {
+	calls <- character()
+	record <- function(name) function(...) {
+		calls <<- c(calls, name)
+		stop("touched the file system")
+	}
+	message <- local({
+		local_mocked_bindings(
+			file.exists = record("file.exists"), dir.exists = record("dir.exists"), file.info = record("file.info"),
+			normalizePath = record("normalizePath"), path.expand = record("path.expand"),
+			Sys.readlink = record("Sys.readlink"), .package = "base"
+		)
+		tryCatch(.agent_data(data, NULL, root), error = conditionMessage)
+	})
+	list(calls = calls, message = message)
+}
+
+test_that("a network path is refused before anything looks it up", {
+	root <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
+	paths <- c(
+		"//host/share/x.csv", "\\\\host\\share\\x.csv", "/\\host\\share\\x.csv", "\\/host/share/x.csv",
+		"//", "\\\\?\\C:\\x.csv", paste0("/", root, "/sales.csv")
+	)
+	for (p in paths) {
+		out <- file_calls(p, root)
+		expect_identical(out$calls, character(), label = p)
+		expect_match(out$message, "Path is outside the allowed folder", fixed = TRUE, label = p)
+		expect_error(agent_tools(root = root)[[1]](data = p), "outside the allowed folder", fixed = TRUE, label = p)
+	}
+})
+
+test_that("under a network root, only paths that lie under it as text are looked up", {
+	for (root in c("//host/share", "//host/share/")) {
+		for (p in c("//host/share/x.csv", "\\\\host\\share\\sub\\x.csv", "/\\host/share/x.csv", "\\/host\\share/a..b.csv")) {
+			expect_identical(file_calls(p, root)$calls, "file.exists", label = p)
+		}
+		for (p in c(
+			"//host/other/x.csv", "//other/share/x.csv", "//host/shared/x.csv", "//host/share",
+			"//host/share/../other/x.csv", "\\\\host\\share\\..\\other\\x.csv", "//host/share/sub/.."
+		)) {
+			out <- file_calls(p, root)
+			expect_identical(out$calls, character(), label = p)
+			expect_match(out$message, "Path is outside the allowed folder", fixed = TRUE, label = p)
+		}
+	}
+})
