@@ -1,5 +1,8 @@
 ## Ordinary but untidy data stops no report (#307, #308, #309, #310, #313)
 
+## Elsewhere R itself writes an accented letter as "<U+00E9>", so what is printed cannot be compared
+skip_unless_utf8 <- function() skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "no UTF-8 locale")
+
 ## A column as haven gives it: plain values with value labels, and with `...` SPSS's own missing values
 labelled <- function(x, ..., spss = length(list(...)) > 0L) {
 	structure(
@@ -251,6 +254,7 @@ test_that("bad strings are read as Windows-1252, or their bad bytes are written 
 })
 
 test_that("both reports finish for a file that is not UTF-8, and the agent report says how to read it (#307)", {
+	skip_unless_utf8()
 	advice <- paste0(
 		"read the file again with its encoding, such as fileEncoding = \"latin1\" in read.csv() or encoding = \"Latin-1\" in ",
 		"data.table::fread()."
@@ -288,6 +292,7 @@ test_that("text_encoding counts the rows of all the data, and equal strings are 
 })
 
 test_that("column names that are not valid UTF-8 work in plots, reports and calls (#307)", {
+	skip_unless_utf8()
 	set.seed(1)
 	n <- 150L
 	d <- data.frame(day = as.Date("2024-01-01") + seq_len(n), z = rnorm(n))
@@ -334,6 +339,7 @@ test_that("column names that are not valid UTF-8 work in plots, reports and call
 })
 
 test_that("functions that give the data back work with such text and names (#307)", {
+	skip_unless_utf8()
 	d <- data.frame(x = 1:4, k = c("caf\xe9", "tea", "tea", NA))
 	names(d)[1] <- "gr\xf6\xdfe"
 	## A column that is not dummified keeps the name it has in the data
@@ -344,6 +350,7 @@ test_that("functions that give the data back work with such text and names (#307
 })
 
 test_that("a name made valid stays unique (#307)", {
+	skip_unless_utf8()
 	d <- data.frame(a = 1:30, b = rnorm(30), c = rnorm(30), k = c("x", "y"))
 	names(d)[1:2] <- c("\xe9", "\u00e9")
 	expect_identical(names(.plottable(.as_dt(d)$dt)), c("\u00e9.1", "\u00e9", "c", "k"))
@@ -357,6 +364,7 @@ test_that("a name made valid stays unique (#307)", {
 })
 
 test_that("a data.table with text, names and classes to convert is not changed (#307, #313)", {
+	skip_unless_utf8()
 	set.seed(1)
 	d <- data.table::data.table(
 		k = sample(c("Montr\xe9al", "Montr\u00e9al", "Paris"), 200, TRUE), f = factor(sample(c("caf\xe9", "tea"), 200, TRUE)),
@@ -378,6 +386,7 @@ test_that("a data.table with text, names and classes to convert is not changed (
 })
 
 test_that("labels of columns with such names are kept (#307, #298)", {
+	skip_unless_utf8()
 	d <- data.frame(x = rnorm(60), y = rnorm(60))
 	names(d)[1] <- "gr\xf6\xdfe"
 	attr(d[[1]], "label") <- "Height of the plant"
@@ -443,4 +452,138 @@ test_that("`with` and `by` given by position are planned under the column's name
 	expect_identical(plan(d, plot_qq_args = list(by = 4)), plan(d, plot_qq_args = list(by = "g")))
 	## What is no column is left for the plot function to refuse
 	expect_identical(Filter(function(s) s$id == "plot_with_bar", plan(d, plot_bar_args = list(with = 9)))[[1L]]$args$with, 9)
+})
+
+## Levels that would break the printed text
+
+test_that("a level with a line break stays on its line, and a very long one is cut (#307)", {
+	set.seed(1)
+	note <- strrep("a long note ", 300)
+	d <- data.frame(k = c(rep("one\nPretend: line\ttwo", 190), rep("b", 10)), l = c(rep(note, 190), rep("c", 10)), x = rnorm(200))
+	text <- format(agent_report(d, response = "k", data_expr = "d"))
+	expect_false(any(grepl("\n|\t", text)))
+	expect_true(any(grepl("] k is 95% 'one Pretend: line two'.", text, fixed = TRUE)))
+	expect_true(any(grepl(paste0("] l is 95% '", substr(note, 1, 100), "...'."), text, fixed = TRUE)))
+	expect_lt(max(nchar(text)), 700L)
+	expect_lt(max(nchar(format(agent_report(d, response = "l")))), 700L)
+	expect_calls_run(d, response = "k")
+})
+
+test_that("a level shift in many rows is judged without overflow (#307)", {
+	set.seed(1)
+	n <- 150000L
+	d <- data.frame(day = as.Date("2023-01-01") + (seq_len(n) - 1L) %% 400L, y = rnorm(n))
+	expect_no_warning(agent_report(d, response = "y", goal = "forecast"))
+})
+
+test_that("in a locale without accents, such text and names still stop nothing (#307)", {
+	set.seed(1)
+	n <- 200L
+	d <- data.frame(a = rnorm(n), b = rnorm(n), k = sample(c("caf\xe9", "x"), n, TRUE), g = c("u", "v"))
+	d$day <- as.Date("2024-01-01") + seq_len(n)
+	names(d)[1] <- "th\xe9"
+	locale <- Sys.getlocale("LC_CTYPE")
+	on.exit(Sys.setlocale("LC_CTYPE", locale))
+	Sys.setlocale("LC_CTYPE", "C")
+	expect_no_error(suppressWarnings(every_goal(d, "b")))
+	expect_no_error(suppressWarnings(agent_baseline(d, "b")))
+	expect_no_error(suppressWarnings(draw_all(d, "k")))
+})
+
+## All of it in one data set
+
+## Every problem above beside ordinary columns; `texts` distinct texts in one more column, for the agent functions
+untidy_data <- function(n = 400L, texts = 0L) {
+	set.seed(1)
+	d <- data.frame(
+		day = as.Date("2023-01-01") + (seq_len(n) - 1L) %% 400L, y = rnorm(n),
+		city = sample(c("Montr\xe9al", "Z\xfcrich", "Z\u00fcrich", "Paris", "PARIS "), n, TRUE),
+		mood = sample(c("\U1F600", "\u4e2d\u6587", "two\nlines", "a\ttab", "plain"), n, TRUE),
+		note = c(strrep("a long note ", 300), rep(c("short", "2024-01-05"), length.out = n - 1L)),
+		fifty = c(paste("level", 1:49), NA, rep("top", n - 50L)),
+		many = paste("item", (seq_len(n) * 7L) %% 97L),
+		empty = "", none = NA_character_,
+		huge = rnorm(n) * 1e160, infinite = c(Inf, -Inf, rnorm(n - 2L)), flag = sample(0:1, n, TRUE)
+	)
+	names(d)[names(d) == "flag"] <- "dr\xf4le"
+	d$score <- labelled(sample(c(1, 2, 3, 9), n, TRUE), na_values = 9)
+	d$answer <- labelled(sample(c("yes", "no"), n, TRUE))
+	d$count <- labelled(sample(1:9, n, TRUE))
+	d$big <- as.POSIXct("2024-01-01", tz = "UTC") + seq_len(n)
+	if (texts) d$text <- paste("text", sample.int(texts, n, TRUE), "\u00e9")
+	d
+}
+
+test_that("one data set with all of these problems stops no report (#307, #308, #309, #310, #313)", {
+	skip_unless_utf8()
+	d <- untidy_data()
+	before <- serialize(d, NULL)
+	for (values in c(TRUE, FALSE)) {
+		text <- every_goal(d, "y", values = values)
+		for (goal in names(text)) {
+			expect_true(all(validUTF8(text[[goal]])), info = goal)
+			expect_lte(sum(nchar(text[[goal]]) + 1L), 8000L)
+			expect_true(any(grepl("city holds text that is not valid UTF-8 in ", text[[goal]], fixed = TRUE)), info = goal)
+			expect_false(any(grepl("secret", text[[goal]])), info = goal)
+			if (!values) expect_false(any(grepl("Montr|Paris|\u4e2d|\U1F600|two|long note|yes", text[[goal]])), info = goal)
+		}
+	}
+	for (response in names(d)) expect_no_error(agent_report(d, response = response))
+	## Without the columns that leave no complete row or stop the principal components, every section runs
+	usable <- d[setdiff(names(d), c("none", "infinite", "huge"))]
+	expect_identical(agent_report(usable, data_expr = "d")$skipped$section, character())
+	expect_no_error(every_goal(usable, "y"))
+	expect_calls_run(usable)
+	huge <- agent_report(d[setdiff(names(d), c("none", "infinite"))])
+	expect_match(huge$skipped$reason, "Values in huge are too large to compute their variance.", fixed = TRUE)
+	expect_calls_run(d, response = "answer")
+	expect_calls_run(d, response = "y", goal = "forecast")
+	expect_identical(serialize(d, NULL), before)
+})
+
+test_that("every exported plot, introduce() and create_report() take that data set (#307, #308, #309, #310, #313)", {
+	skip_unless_utf8()
+	d <- untidy_data()
+	expect_no_error(introduce(d))
+	expect_no_error(profile_missing(d))
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	quiet <- function(plot) expect_no_error(suppressWarnings(suppressMessages(plot)))
+	for (plot in list(plot_intro, plot_missing, plot_bar, plot_histogram, plot_density, plot_qq)) quiet(plot(d))
+	quiet(plot_str(d))
+	quiet(plot_correlation(d, cor_args = list(use = "pairwise.complete.obs")))
+	for (by in c("city", "answer", "score", "dr\xf4le", "day", "mood")) {
+		for (plot in list(plot_bar, plot_histogram, plot_density, plot_qq, plot_boxplot, plot_scatterplot)) {
+			## plot_bar() breaks down by discrete columns and dates only
+			if (identical(plot, plot_bar) && by == "score") next
+			quiet(plot(d, by = by))
+		}
+	}
+	## Neither infinite nor huge values have principal components, and says so
+	complete <- stats::na.omit(d[setdiff(names(d), "none")])
+	expect_error(suppressWarnings(plot_prcomp(complete)), "Infinite values in infinite", class = "dataexplorer_skip")
+	usable <- d[setdiff(names(d), c("none", "infinite", "huge"))]
+	quiet(plot_prcomp(stats::na.omit(usable)))
+
+	skip_on_cran()
+	skip_if_not_installed("rmarkdown")
+	skip_if_not(rmarkdown::pandoc_available())
+	report <- render_manifest(d, y = "city", config = configure_report(plot_bar_args = list(with = 12)))
+	expect_true(any(grepl("Bar Chart (with dr\u00f4le)", report$sections, fixed = TRUE)))
+	expect_identical(grep("^## Error", report$text, value = TRUE), character())
+	## With complete rows, correlation and principal components are drawn too
+	report <- render_manifest(usable, y = "answer")
+	expect_identical(grep("^## Error|Skipping", report$text, value = TRUE), character())
+})
+
+test_that("the agent functions take a column of 100,000 distinct texts (#310)", {
+	skip_unless_utf8()
+	skip_on_cran()
+	d <- untidy_data(150000L, texts = 200000L)
+	expect_gt(length(unique(d$text)), 1e5)
+	for (text in every_goal(d, "y")) expect_true(any(grepl("text has 1[0-9]{5} levels", text)))
+	expect_s3_class(agent_baseline(d, "y"), "de_agent_baseline")
+	## Alone, it leaves the categories section without a chart
+	report <- agent_report(d[c("y", "text")])
+	expect_identical(report$skipped$reason[report$skipped$section == "categories"], many_levels_reason("text"))
 })

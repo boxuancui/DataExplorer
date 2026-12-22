@@ -65,6 +65,7 @@ Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{
 Features with zero variance are dropped.
 
 Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
+So do values from about 1e155 on, whose variance is infinite: rescale them first.
 }
 \examples{
 plot_prcomp(na.omit(airquality), nrow = 2L, ncol = 2L)

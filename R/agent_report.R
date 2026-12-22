@@ -43,11 +43,11 @@
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 #' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-#' holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing, infinite values, the levels of
-#' discrete columns and the steps, gaps and months of date columns. Moments and quantiles, correlations, principal
-#' components, associations, missing-value patterns, trend and seasonality, and which sections run, read the sample.
-#' Associations with the response leave infinite values out, and correlation pairs with an infinite value are not
-#' reported. Calls are written against the whole data.
+#' holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
+#' infinite values, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
+#' quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
+#' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
+#' an infinite value are not reported. Calls are written against the whole data.
 #' @section Labels:
 #' Some data carries a label for each column, a short description in the column's \code{label} attribute: data read
 #' from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After
@@ -69,9 +69,9 @@
 #' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
 #' its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
 #' report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
-#' still given, and of its rules only spelling_variants runs. The last five are about the goal: targets has the likely targets, and predict, baseline,
-#' cluster and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
-#' text altogether.
+#' still given, and of its rules only spelling_variants runs. The last five are about the goal: targets has the likely
+#' targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section whose rules do not run
+#' for the goal is left out of the text altogether.
 #' @section Full numbers:
 #' The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
@@ -198,8 +198,8 @@
 #'   \item{text_encoding (missing, score 0.75)}{Columns whose text, or name, is not valid UTF-8, as in a file saved in
 #'   Latin-1 or Windows-1252 and read without naming its encoding, with the rows of such text. The report, like the
 #'   plots, reads it as Windows-1252, and writes out a byte it cannot read, as "<81>"; the data itself is not changed.
-#'   Two texts that become equal are one level. The calls select a column with such a name by its position. No call, as a
-#'   chart shows the text as it was read.}
+#'   Two texts that become equal are one level. The calls select a column with such a name by its position. No call, as
+#'   a chart shows the text as it was read.}
 #'   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
 #'   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
 #'   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
@@ -744,11 +744,12 @@ format.de_agent_report <- function(x, ...) {
 		}
 	)
 	finding_lines <- lapply(seq_len(n), function(i) {
-		c(
+		text <- c(
 			paste0(i, ". [", f$section[i], "] ", f$statement[i]),
-			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]])),
-			if (!is.na(f$call[i])) paste0("   Call: ", f$call[i])
+			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]]))
 		)
+		## A level or a name with a line break must not pass for another line of the report
+		c(gsub("[\r\n\t\v\f]+", " ", text), if (!is.na(f$call[i])) paste0("   Call: ", f$call[i]))
 	})
 	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
 	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))

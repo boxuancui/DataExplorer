@@ -1,8 +1,9 @@
 #' Text as valid UTF-8
 #'
 #' A file saved in Latin-1 or Windows-1252 and read without naming its encoding gives strings that are not valid UTF-8,
-#' which stop pandoc and many functions of R (#307). Each such string is read as Windows-1252, whose printable characters
-#' include those of Latin-1. Strings marked as latin1 are fine, and are only translated. Valid strings stay as they are.
+#' which stop pandoc and many functions of R (#307). Each such string is read as Windows-1252, whose printable
+#' characters include those of Latin-1. Strings marked as latin1 are fine, and are only translated. Valid strings stay
+#' as they are.
 #' @param x a character vector or a factor.
 #' @return \code{x} with every string valid UTF-8; two levels of a factor that become equal are one.
 #' @noRd

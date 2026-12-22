@@ -342,6 +342,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		owner <- c(owner, rep(f, length(fc)))
 	}
 	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+	## Making the data frame translates the names, which a C locale cannot do for accents
+	names(out) <- names(cols)
 	attr(out, "owner") <- owner
 	out
 }
@@ -768,7 +770,8 @@ print.de_agent_baseline <- function(x, ...) {
 	m <- b$metrics
 	k <- length(b$features)
 	values <- isTRUE(ctx$values)
-	guess <- if (values) b$majority else "the majority class"
+	guess <- if (values) .short_level(b$majority) else "the majority class"
+	positive <- if (values) .short_level(b$positive)
 	evidence <- c(
 		list(type = b$type), as.list(m[setdiff(names(m), c("n_train", "n_test"))]),
 		list(features = k, n_train = m$n_train, n_test = m$n_test)
@@ -781,10 +784,10 @@ print.de_agent_baseline <- function(x, ...) {
 			" on held-out rows (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
 		),
 		binary = {
-			evidence$positive <- if (values) b$positive
+			evidence$positive <- positive
 			paste0(
 				"A logistic regression on ", k, " cleaned features reaches AUC ", .num(m$auc), " for ",
-				if (values) paste0(y, " = ", b$positive) else paste0("the less frequent class of ", y),
+				if (values) paste0(y, " = ", positive) else paste0("the less frequent class of ", y),
 				" on held-out rows (accuracy ", .num(m$accuracy), " vs ", .num(m$accuracy_majority), " always guessing ",
 				guess, ")."
 			)

@@ -163,7 +163,8 @@
 .second_jump <- function(t, r, side, first) {
 	th <- .agent_thresholds
 	side <- match(side, unique(side))
-	n <- tabulate(side)
+	## As doubles: the products below exceed the largest integer from about 92,000 rows
+	n <- as.numeric(tabulate(side))
 	explained <- .break_gain(r, side)
 	last <- which(c(t[-1L] != t[-length(t)] | side[-1L] != side[-length(side)], TRUE))
 	of_side <- side[last]

@@ -150,6 +150,7 @@
 			x <- ctx$dt[[y]]
 			level <- unique(x[!a$na])[j]
 			level <- if (is.list(level)) paste(format(level[[1L]]), collapse = ",") else as.character(level)
+			level <- .short_level(level)
 			evidence$smallest_class <- level
 			paste0(y, " is imbalanced: its smallest class, '", level, "', holds ", .pct(share[j]), " of rows.")
 		} else {

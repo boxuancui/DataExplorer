@@ -218,8 +218,8 @@
 
 #' Columns whose text, or name, is not valid UTF-8
 #'
-#' The report reads them as Windows-1252 (see \code{.plottable}, which counts their rows in all the data), so this is the
-#' only finding about it (#307).
+#' The report reads them as Windows-1252 (see \code{.plottable}, which counts their rows in all the data), so this is
+#' the only finding about it (#307).
 #' @noRd
 .rule_text_encoding <- function(ctx) {
 	rows <- attr(ctx$dt, "invalid_text", exact = TRUE)
@@ -283,6 +283,18 @@
 			t[order(-t$n, t$value, method = "radix")]
 		})
 	})
+}
+
+#' Cut a level's text
+#'
+#' For a statement: a note of thousands of characters would leave no room for other findings.
+#' @param x strings, or \code{NULL}.
+#' @return \code{x}, with the first 100 characters and "..." of longer ones.
+#' @noRd
+.short_level <- function(x) {
+	long <- which(nchar(x) > 100L)
+	if (length(long)) x[long] <- paste0(substr(x[long], 1L, 100L), "...")
+	x
 }
 
 #' Quote texts from the data

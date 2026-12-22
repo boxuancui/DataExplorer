@@ -268,8 +268,8 @@
 
 #' Does plot_bar keep a discrete column?
 #'
-#' It leaves out a column with more than \code{.agent_thresholds$bar_maxcat} categories, and counts a missing value as one
-#' (#308), so its own count is used.
+#' It leaves out a column with more than \code{.agent_thresholds$bar_maxcat} categories, and counts a missing value as
+#' one (#308), so its own count is used.
 #' @param ctx the report's context.
 #' @param col the column.
 #' @noRd
@@ -295,8 +295,8 @@
 		col <- t$feature[i]
 		evidence <- list(top_share = t$top_share[i], levels = t$n_levels[i])
 		statement <- if (isTRUE(ctx$values)) {
-			evidence$top_level <- t$top_level[i]
-			paste0(col, " is ", .pct(t$top_share[i]), " '", t$top_level[i], "'.")
+			evidence$top_level <- .short_level(t$top_level[i])
+			paste0(col, " is ", .pct(t$top_share[i]), " '", evidence$top_level, "'.")
 		} else {
 			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of rows.")
 		}
@@ -590,7 +590,7 @@
 	rbindlist(lapply(pcs, function(j) {
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
-		labels <- feat$label[top]
+		labels <- .short_level(feat$label[top])
 		.finding(
 			"pca", "pca_drivers", 0.3,
 			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),

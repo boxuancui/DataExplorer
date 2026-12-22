@@ -16,8 +16,8 @@
 #' }
 #' and, when features are dropped, the zero-variance warning as a note.
 #' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, when a
-#' feature that has variance has infinite values or values too large for it, or when prcomp fails on missing values; other prcomp errors are
-#' not caught.
+#' feature that has variance has infinite values or values too large for it, or when prcomp fails on missing values;
+#' other prcomp errors are not caught.
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp

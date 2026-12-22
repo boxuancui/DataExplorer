@@ -354,7 +354,8 @@
 
 #' Say that no discrete column is within plot_bar's limit
 #'
-#' \code{create_report} then leaves its bar chart out without a word, so the plan has no section to give a reason (#310).
+#' \code{create_report} then leaves its bar chart out without a word, so the plan has no section to give a reason
+#' (#310).
 #' @param status output of \code{.agent_section_status}.
 #' @param dt,meta the data and its columns, as in \code{.agent_context}.
 #' @return \code{status}, with the categories section skipped when that is why it does not run. Its rules that work with
@@ -382,7 +383,8 @@
 #' @param run sections that run.
 #' @param partial sections of which only the rules with \code{many_levels} run (see \code{.skip_many_levels}).
 #' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
-#' found nothing (without the \code{partial} ones), \code{skipped}, the reasons (named by section) of sections whose statistics skipped, and
+#' found nothing (without the \code{partial} ones), \code{skipped}, the reasons (named by section) of sections whose
+#' statistics skipped, and
 #' \code{ran}, the sections that ran rules.
 #' @noRd
 #' @import data.table
