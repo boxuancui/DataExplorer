@@ -494,13 +494,13 @@ counted_rows <- function() {
 	))
 }
 
-test_that("a column that only counts the rows is left out of the clustering, and named (#323)", {
+test_that("a column that counts up row by row is left out of the clustering, and named (#323)", {
 	d <- counted_rows()
 	report <- function(d, ...) agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d", ...)
 	r <- report(d)
 	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
 	ids <- of(r, "ids_to_drop")
-	expect_identical(ids$statement, "no only counts the rows; leave it out of the clustering.")
+	expect_identical(ids$statement, "no counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
 	expect_identical(ids$columns, list("no"))
 	expect_identical(ids$evidence[[1]], list(columns = 1L))
 	t <- of(r, "cluster_tendency")
@@ -524,16 +524,23 @@ test_that("a column that only counts the rows is left out of the clustering, and
 
 	## With identifiers, and with more columns than are named
 	d$id <- paste0("bird", 1:340)
-	expect_identical(of(report(d), "ids_to_drop")$statement,
-	                 "id looks like an identifier (unique per row) and no only counts the rows; leave them out of the clustering.")
+	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+		"id looks like an identifier (unique per row); leave it out of the clustering.",
+		"no counts up by one from row to row; leave it out of the clustering unless it is a real measure."
+	))
 	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
-	d[paste0("n", 1:6)] <- d$no
+	d$n1 <- d$no
+	expect_match(of(report(d), "ids_to_drop")$statement, paste(
+		"no and n1 count up by one from row to row; leave them out of the clustering unless they are real measures."
+	), fixed = TRUE)
+	d[paste0("n", 2:6)] <- d$no
 	d$key <- rev(d$id)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
-		"id, key look like identifiers (unique per row) and no, n1, n2, n3, n4 and 2 more only count the rows;",
-		"leave them out of the clustering."
+		"id, key look like identifiers (unique per row); leave them out of the clustering.",
+		"no, n1, n2, n3, n4 and 2 more count up by one from row to row;",
+		"leave them out of the clustering unless they are real measures."
 	))
-	## An identifier that counts the rows is named once
+	## An identifier that counts up is named once
 	d <- cbind(row = 1:340, counted_rows()[c("a", "b")])
 	expect_match(of(report(d), "ids_to_drop")$statement, "^row looks like an identifier \\(unique per row\\); leave it out")
 	expect_identical(nrow(of(report(d), "scale_spread")), 0L)
@@ -549,7 +556,41 @@ test_that("a column that only counts the rows is left out of the clustering, and
 	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
 })
 
-test_that("only long runs of steps of one count the rows (#323)", {
+test_that("no other finding uses a column that the clustering leaves out (#323)", {
+	d <- counted_rows()
+	n <- nrow(d)
+	noise <- withr::with_seed(2, matrix(stats::rnorm(4 * n), n))
+	d$x <- d$no + noise[, 1]
+	d$y <- d$no + 20 * noise[, 2]
+	pairs <- c("near_duplicate", "strong_correlation", "correlated_groups")
+	report <- function(d, goal = "cluster", ...) agent_report(d, goal = goal, max_findings = 100L, data_expr = "d", ...)$findings
+	f <- report(d)
+	expect_identical(f$columns[f$rule %in% pairs], list(c("x", "y")))
+	## Two columns and the counter were a group of three
+	expect_true(all(is.na(agent_section(d, "cluster", goal = "cluster")$correlated_group)))
+	d$z <- d$x + noise[, 3]
+	f <- report(d)
+	expect_identical(f$columns[f$rule == "correlated_groups"], list(c("x", "y", "z")))
+	expect_identical(agent_section(d, "cluster", goal = "cluster")$correlated_group, c(NA, NA, NA, 1L, 1L, 1L))
+	expect_identical(unique(unlist(f$columns[f$rule %in% pairs])), c("x", "z", "y"))
+	## Nor an identifier, but the other goals have every pair
+	d$no <- seq_len(n)
+	d$x <- d$no + noise[, 1]
+	f <- report(d)
+	expect_identical(f$columns[f$rule == "ids_to_drop"], list("no"))
+	expect_false("no" %in% unlist(f$columns[f$rule %in% pairs]))
+	expect_true("no" %in% unlist(report(d, "explore")$columns[report(d, "explore")$rule %in% pairs]))
+	## A call that cannot name columns would cluster by it, but not by text
+	call <- function(no) {
+		d <- as.data.table(replace(counted_rows(), "no", no))
+		.rule_cluster_tendency(.agent_context(d, .col_meta(d), NULL, "cluster", TRUE, "d", select = FALSE))$call
+	}
+	expect_identical(call(counted_rows()$no), NA_character_)
+	expect_identical(call(seq_len(n)), NA_character_)
+	expect_match(call(paste0("bird", seq_len(n))), "Filter(is.numeric", fixed = TRUE)
+})
+
+test_that("only long runs of steps of one count up row by row (#323)", {
 	withr::local_options(warn = 2)
 	th <- .agent_thresholds
 	expect_true(.counts_rows(1:th$counter_run))
@@ -570,7 +611,7 @@ test_that("only long runs of steps of one count the rows (#323)", {
 	expect_false(.counts_rows(seq(1, 800, by = 2)))
 	expect_false(.counts_rows(1:400 + 0.5))
 	expect_false(.counts_rows(rep(5, 400)))
-	expect_false(.counts_rows(c(-.Machine$integer.max, .Machine$integer.max)))
+	expect_false(.counts_rows(rep(c(-.Machine$integer.max, .Machine$integer.max), th$counter_run)))
 	## Missing values break a run, and 95% of the steps must be of one
 	x <- 1:1001
 	expect_true(.counts_rows(replace(x, seq(20, 1000, by = 40), NA)))

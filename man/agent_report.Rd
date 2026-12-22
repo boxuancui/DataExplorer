@@ -79,8 +79,8 @@ always give the same text: there is no model inside.
 Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
 leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
-read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that only
-count the rows, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
+read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that count
+up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
 infinite values, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
 quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
 sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
@@ -120,7 +120,7 @@ report draws no bar chart: the categories section is then listed as skipped, nam
 still given, and of its rules only high_cardinality and spelling_variants run. A section is also skipped, saying why,
 when none of its rules could compute anything, as the baseline with too few rows, and pca when the categories, as one
 column each, are more than 1,000 columns or more than the complete rows. So is pca when only one column varies besides the
-response (or, to cluster by, the identifiers and the columns that only count the rows). The categories section is
+response (or, to cluster by, the identifiers and the columns that count up row by row). The categories section is
 not mentioned without a discrete column. The last five are about the goal:
 targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 whose rules do not run for the goal is left out of the text altogether.
@@ -159,8 +159,8 @@ only while the text with it still fits.
   features explain of the response on held-out rows, which ones matter, and whether one carries nearly all of it,
   which suggests it leaks the answer. A response that is neither numeric nor has 2 to 10 classes cannot be fitted:
   the baseline section is then skipped, with the error's message as its reason.}
-  \item{cluster}{Differences of scale, groups of correlated columns, identifiers and columns that only count the
-  rows to leave out, the principal components and whether k-means finds cluster structure at all, all without the response.}
+  \item{cluster}{Differences of scale, groups of correlated columns, identifiers and columns that count up row
+  by row to leave out, the principal components and whether k-means finds cluster structure at all, all without the response.}
   \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
   uneven steps, repeated times and the column telling them apart (several series in one table), and with a numeric
   response its trend and seasonality, by month, weekday or hour of the day. Without a date column the forecast section
@@ -316,9 +316,10 @@ the jump does the work of a test: random values, random walks and straight lines
   look the same once cut to 40 characters. Call:
   \code{plot_bar}, left out for more than 50 levels.}
   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
-  beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the
-  pair.}
-  \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Call as above.}
+  beyond chance, one finding per pair; r is the plot's (pairwise complete rows). To cluster by, pairs with a column of
+  ids_to_drop are left out. Call: \code{plot_correlation} on the pair.}
+  \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Pairs left
+  out and call as above.}
   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
@@ -395,14 +396,15 @@ the jump does the work of a test: random values, random walks and straight lines
   the statement then says.}
   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those of
   ids_to_drop aside, is at least 100 times the smallest above 0.}
-  \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
-  absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the
-  group.}
+  \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, those of ids_to_drop
+  aside, each linked to another by an absolute correlation of at least 0.8, beyond chance (connected components).
+  Call: \code{plot_correlation} on the group.}
   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
-  columns that only count the rows, such as a sample number that starts again for each species: whole numbers of which at
-  least 95\% of the steps from one row to the next are exactly 1, in runs of at least 32 rows on average (days of the month
-  have runs of at most 31). It goes by the order of the rows, all of them also when the data is sampled. The clustering, the
-  comparison of scales and the principal components of this goal leave all these columns out.}
+  columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
+  unless they are real measures, as a day of the year may be. They are whole numbers of which at least 95\% of the steps
+  from one row to the next are exactly 1, in runs of at least 32 rows on average (days of the month have runs of at most
+  31). It goes by the order of the rows, all of them also when the data is sampled. The clustering, the comparison of
+  scales, the correlated columns and the principal components of this goal leave all these columns out.}
   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
   of the variance that leaves out. Call:
   \code{plot_prcomp}.}

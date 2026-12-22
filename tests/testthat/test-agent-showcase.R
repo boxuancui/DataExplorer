@@ -41,7 +41,9 @@ test_that("penguins_raw: every call runs on its non-syntactic names, and cluster
 	f <- agent_report(d, goal = "cluster")$findings
 	expect_true("scale_spread" %in% f$rule)
 	## Sample Number counts the birds of each species
-	expect_identical(f$statement[f$rule == "ids_to_drop"], "Sample Number only counts the rows; leave it out of the clustering.")
+	expect_identical(f$statement[f$rule == "ids_to_drop"], paste(
+		"Sample Number counts up by one from row to row; leave it out of the clustering unless it is a real measure."
+	))
 	tendency <- f[f$rule == "cluster_tendency"]
 	expect_identical(tendency$evidence[[1]]$k, 2L)
 	expect_false("Sample Number" %in% tendency$columns[[1]])

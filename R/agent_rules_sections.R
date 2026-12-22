@@ -416,6 +416,13 @@
 	})
 }
 
+#' Pairs without some columns
+#' @param p the pairs of \code{.correlation_pairs}.
+#' @param out names of columns.
+#' @return the pairs with none of \code{out}: the clustering leaves these columns out, so they repeat nothing in it.
+#' @noRd
+.without_pairs <- function(p, out) p[!(p$feature_1 %in% out | p$feature_2 %in% out), , drop = FALSE]
+
 #' P-values of pairs of columns on ranks
 #'
 #' All at once by the t test, on each column's own ranks; the few it may be wrong for (see \code{.p_spearman}) one at a
@@ -477,6 +484,7 @@
 .correlation_rule <- function(ctx, rule, keep, score, describe) {
 	p <- .correlation_pairs(ctx)
 	if (!any(!is.na(p$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
+	if (.when_cluster(ctx)) p <- .without_pairs(p, .cluster_left_out(ctx))
 	p <- p[keep(abs(p$r)) & .beyond_chance(p$p_adjusted), , drop = FALSE]
 	.per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])

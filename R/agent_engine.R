@@ -328,8 +328,7 @@
 
 #' Columns the principal components leave out
 #' @param ctx the report's context.
-#' @return the response and, to cluster by, the identifiers and the columns that only count the rows, which the cluster section
-#' says to leave out.
+#' @return the response and, to cluster by, those of \code{.cluster_left_out}.
 #' @noRd
 .pca_left_out <- function(ctx) {
 	intersect(names(ctx$dt), c(ctx$response, if (.when_cluster(ctx)) .cluster_left_out(ctx)))
@@ -351,6 +350,11 @@
 .agent_prcomp <- function(ctx) {
 	th <- .agent_thresholds
 	out <- .pca_left_out(ctx)
+	if (length(out) && length(out) == ncol(ctx$dt)) {
+		.stats_skip(paste0(
+			"No column is left besides those to leave out (", .name_list(out), "), and components need two or more."
+		), section = "prcomp")
+	}
 	data <- ctx$sample
 	data <- stats::na.omit(if (length(out)) data[, setdiff(names(data), out), with = FALSE] else data)
 	columns <- .drop_dates(data)

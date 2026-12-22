@@ -513,6 +513,14 @@ test_that("components need two columns besides the response, and the report says
 	r <- agent_report(data.frame(id = 1:80, a = d$a), goal = "cluster", max_findings = 100L)
 	expect_identical(skipped(r), sub("besides y", "besides id", reason))
 	expect_identical(skipped(agent_report(d["a"])), sub(" besides y", "", reason))
+	## Nothing beside the columns to leave out
+	no <- data.frame(no = rep(1:80, 2), n2 = rep(1:80, 2) + 5)
+	reason <- function(out) paste0("No column is left besides those to leave out (", out, "), and components need two or more. ",
+	                               "Skipping principal component analysis.")
+	expect_identical(skipped(agent_report(no, goal = "cluster")), reason("no, n2"))
+	expect_identical(skipped(agent_report(no["no"], goal = "cluster")), reason("no"))
+	no$y <- rep(d$y, 2)
+	expect_identical(skipped(agent_report(no, response = "y", goal = "cluster")), reason("no, n2, y"))
 	## Nothing beside the response
 	for (goal in c("predict", "forecast", "explore")) expect_length(skipped(agent_report(d["y"], response = "y", goal = goal)), 1L)
 })
