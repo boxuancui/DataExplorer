@@ -513,7 +513,43 @@ test_that("agent_section(n =) gives each component's 10 largest loadings, in com
 		got <- abs(top$loading[top$component == cmp])
 		expect_identical(got, sort(abs(all$loading[all$component == cmp]), decreasing = TRUE)[seq_along(got)])
 	}
-	expect_identical(nrow(agent_section(r, "pca", n = 1e6)), 10L * length(comps))
+})
+
+test_that("a table with n rows or fewer comes back whole and in its own order", {
+	r <- agent_report(long_data(), goal = "explore")
+	for (s in c("correlation", "pca")) {
+		all <- agent_section(r, s)
+		expect_identical(agent_section(r, s, n = nrow(all)), all)
+		expect_identical(agent_section(r, s, n = 1e6), all)
+	}
+	## A short pca table with more than 10 features per component
+	short <- agent_report(as.data.frame(matrix(stats::rnorm(20 * 100), 100, 20)), goal = "explore")
+	short$sections$pca <- short$sections$pca[1:40, ]
+	expect_identical(agent_section(short, "pca", n = 50), short$sections$pca)
+})
+
+test_that("a larger n gives at least the same rows, up to all of them", {
+	r <- agent_report(long_data(), goal = "explore")
+	for (s in c("correlation", "pca")) {
+		all <- agent_section(r, s)
+		key <- function(t) do.call(paste, t[1:2])
+		before <- character()
+		for (n in c(50, 200, nrow(all) - 1L, nrow(all))) {
+			got <- agent_section(r, s, n = n)
+			expect_identical(nrow(got), as.integer(n))
+			expect_true(all(before %in% key(got)))
+			before <- key(got)
+		}
+	}
+	## Past 10 per component, the rows are shared evenly, still component by component
+	all <- agent_section(r, "pca")
+	comps <- unique(all$component)
+	n <- 12L * length(comps) + 3L
+	got <- agent_section(r, "pca", n = n)
+	expect_identical(got$component, rep(comps, c(rep(13L, 3), rep(12L, length(comps) - 3L))))
+	first <- abs(got$loading[got$component == comps[1]])
+	expect_identical(first, sort(abs(all$loading[all$component == comps[1]]), decreasing = TRUE)[1:13])
+	expect_true(all(do.call(paste, got[1:2]) %in% do.call(paste, agent_section(r, "pca", n = n + 1L)[1:2])))
 })
 
 test_that("agent_section ignores n for other sections, and takes it with several sections or data", {

@@ -320,9 +320,11 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' response, targets, predict, baseline, cluster and forecast.
 #' @param \dots arguments to \link{agent_report} when \code{x} is data.
 #' @param n most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
-#' ignore it. With the default, \code{Inf}, both come whole. With a number, correlation gives the \code{n} pairs with
-#' the largest \code{|r|}, strongest first, and pca gives, component by component, each component's 10 largest
-#' \code{|loading|}, strongest first, up to \code{n} rows in all.
+#' ignore it. A table with \code{n} rows or fewer comes whole, in its own order, as both do with the default,
+#' \code{Inf}. A longer one is cut to \code{n} rows: correlation gives the pairs with the largest \code{|r|}, strongest
+#' first; pca gives each component's 10 largest \code{|loading|}, component by component, then, when \code{n} allows,
+#' one more for each component at a time, listed in component order, strongest first. A larger \code{n} keeps every
+#' row a smaller one does.
 #' @return for one section, a data.frame; with no rows or columns when the section has no numbers (it was
 #' skipped, or has no table). For several, a named list of such data.frames, in the order given. Each section's
 #' numbers are:
@@ -401,7 +403,7 @@ agent_section <- function(x, section, ..., n = Inf) {
 #' @noRd
 .agent_full_rows <- 50L
 
-#' Most features of each component when the pca table is cut
+#' Features of each component a cut pca table keeps before any component gets more
 #' @noRd
 .agent_component_rows <- 10L
 
@@ -409,22 +411,26 @@ agent_section <- function(x, section, ..., n = Inf) {
 #'
 #' @param numbers the section's table.
 #' @param section its name.
-#' @param n most rows, or \code{Inf} for the table as it is.
-#' @return for correlation, the \code{n} rows with the largest \code{|r|}, strongest first; for pca, component by
-#' component, each one's \code{.agent_component_rows} largest \code{|loading|}, strongest first, up to \code{n}
-#' rows; any other table as it is.
+#' @param n most rows.
+#' @return the table as it is when it has \code{n} rows or fewer, or the section holds a row per column. Otherwise
+#' \code{n} rows: for correlation, those with the largest \code{|r|}, strongest first; for pca, each component's
+#' \code{.agent_component_rows} largest \code{|loading|}, component by component, and past those one more for each
+#' component at a time, so a larger \code{n} keeps every row a smaller one does. They come in component order,
+#' strongest first.
 #' @noRd
 .strongest_rows <- function(numbers, section, n) {
-	if (is.infinite(n) || !(section %in% .agent_long_sections) || nrow(numbers) == 0L) return(numbers)
+	if (!(section %in% .agent_long_sections) || nrow(numbers) <= n) return(numbers)
 	rows <- if (section == "correlation") {
-		order(-abs(numbers$r))
+		order(-abs(numbers$r))[seq_len(n)]
 	} else {
-		components <- factor(numbers$component, levels = unique(numbers$component))
-		unlist(lapply(split(seq_len(nrow(numbers)), components), function(i) {
-			i[order(-abs(numbers$loading[i]))][seq_len(min(length(i), .agent_component_rows))]
-		}), use.names = FALSE)
+		component <- match(numbers$component, unique(numbers$component))
+		## Each row's place by |loading| within its component
+		place <- integer(nrow(numbers))
+		place[order(component, -abs(numbers$loading))] <- sequence(tabulate(component))
+		keep <- order(pmax(place, .agent_component_rows), component, place)[seq_len(n)]
+		keep[order(component[keep], place[keep])]
 	}
-	out <- numbers[rows[seq_len(min(length(rows), n))], ]
+	out <- numbers[rows, ]
 	rownames(out) <- NULL
 	out
 }
@@ -607,9 +613,7 @@ format.de_agent_report <- function(x, ...) {
 	if (!length(sections)) return(NULL)
 	max_rows <- !is.null(h$max_rows) && !identical(as.numeric(h$max_rows), as.numeric(formals(agent_report)$max_rows))
 	long <- intersect(.agent_long_sections, sections)
-	rows <- vapply(long, function(s) nrow(x$sections[[s]]), 0L)
-	limit <- any(rows > .agent_full_rows)
-	cut <- if (limit) long[vapply(long, function(s) nrow(.strongest_rows(x$sections[[s]], s, .agent_full_rows)), 0L) < rows]
+	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > .agent_full_rows, TRUE)]
 	args <- c(
 		h$data_expr,
 		deparse1(sections),
@@ -617,12 +621,12 @@ format.de_agent_report <- function(x, ...) {
 		if (!is.null(h$response)) paste0("response = ", deparse1(h$response)),
 		if (isFALSE(h$values)) "values = FALSE",
 		if (max_rows) paste0("max_rows = ", .count(h$max_rows)),
-		if (limit) paste0("n = ", .agent_full_rows)
+		if (length(cut)) paste0("n = ", .agent_full_rows)
 	)
 	c(
 		paste0("Full numbers: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(
-			"Run it before you suggest next steps. It prints ", if (limit) "the numbers" else "every row",
+			"Run it before you suggest next steps. It prints ", if (length(cut)) "the numbers" else "every row",
 			" behind the findings above",
 			if ("baseline" %in% sections) {
 				if (h$goal == "forecast") {

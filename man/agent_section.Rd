@@ -15,9 +15,11 @@ response, targets, predict, baseline, cluster and forecast.}
 \item{\dots}{arguments to \link{agent_report} when \code{x} is data.}
 
 \item{n}{most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
-ignore it. With the default, \code{Inf}, both come whole. With a number, correlation gives the \code{n} pairs with
-the largest \code{|r|}, strongest first, and pca gives, component by component, each component's 10 largest
-\code{|loading|}, strongest first, up to \code{n} rows in all.}
+ignore it. A table with \code{n} rows or fewer comes whole, in its own order, as both do with the default,
+\code{Inf}. A longer one is cut to \code{n} rows: correlation gives the pairs with the largest \code{|r|}, strongest
+first; pca gives each component's 10 largest \code{|loading|}, component by component, then, when \code{n} allows,
+one more for each component at a time, listed in component order, strongest first. A larger \code{n} keeps every
+row a smaller one does.}
 }
 \value{
 for one section, a data.frame; with no rows or columns when the section has no numbers (it was
