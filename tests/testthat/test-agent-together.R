@@ -189,6 +189,29 @@ test_that("a covered finding goes with the same columns only, and leaves its oth
 	}
 })
 
+test_that("a finding that stands for another says what a reader would miss", {
+	skip_on_cran()
+	set.seed(1)
+	n <- 2000L
+	d <- data.frame(dest = c(sprintf("d%02d", rep(1:60, length.out = n - 80L)), sprintf("r%02d", rep(1:16, 5))), x = stats::rnorm(n), g = c("a", "b"))
+	d$y <- -d$x + stats::rnorm(n, sd = 0.01)
+	r <- agent_report(d, response = "y", goal = "explore", max_findings = 100L)
+	expect_length(intersect(c("rare_levels", "near_duplicate"), r$findings$rule), 0L)
+	expect_identical(
+		rule_of(r, "high_cardinality")$statement,
+		"dest has 76 levels (3.8% of its values are distinct); 16 of them are rare (under 1% of rows each) and hold 4% of rows: group_category() can pool them."
+	)
+	expect_identical(rule_of(r, "response_strongest")$statement, "x goes with y (correlation -1); they are near duplicates.")
+	## One rare level
+	d$dest <- c(sprintf("d%02d", rep(1:51, length.out = n - 1L)), "rare")
+	f <- .drop_repeats(rbind(.finding("categories", "high_cardinality", 0.45, "dest has 52 levels (2.6% of its values are distinct).", list(), "dest"),
+	                         .finding("categories", "rare_levels", 0.35, "", list(rare_levels = 1L, rare_share = 0.0005), "dest")))$findings
+	expect_match(f$statement, "; 1 of them is rare (under 1% of rows) and holds 0.05% of rows: group_category() can pool it.", fixed = TRUE)
+	## A strong correlation that is no near duplicate is not called one
+	d$y <- d$x + stats::rnorm(n, sd = 0.4)
+	expect_match(rule_of(agent_report(d, response = "y", goal = "explore", max_findings = 100L), "response_strongest")$statement, "^x goes with y \\([^;]*\\)\\.$")
+})
+
 test_that("a leak and a near-duplicate pair of two other columns both stay", {
 	set.seed(1)
 	d <- data.frame(a = stats::rnorm(200), u = stats::rnorm(200))
@@ -379,6 +402,41 @@ test_that("names that would look the same are kept distinct, and ordinary ones p
 	expect_true(any(grepl("\u6536\u5165", format(agent_report(d)), fixed = TRUE)))
 })
 
+test_that("characters that real text needs stay in names, levels, labels and calls", {
+	skip_if_not(isTRUE(l10n_info()[["UTF-8"]]))
+	real <- c(
+		"\u0645\u06cc\u200c\u0634\u0648\u062f", "\u0915\u094d\u200d\u0937", "\U1F468\u200d\U1F469\u200d\U1F467", "\u2764\ufe0f\u200d\U1F525",
+		"\u2764\ufe0f", "\u2602\ufe0e", "1\ufe0f\u20e3", "\u5e74\u9f62\u3000\u6027\u5225", "\U1F44D\U1F3FD"
+	)
+	expect_identical(.shown_text(real, 60L), real)
+	expect_identical(vapply(real, .clean_text, "", USE.NAMES = FALSE), real)
+	expect_identical(.quote_text(real), paste0("\"", real, "\""))
+	expect_identical(.code_text(real), deparse1(real))
+	## Beside something hidden only that goes
+	expect_identical(vapply(paste0("\u202e", real, "\ufeff"), .clean_text, "", USE.NAMES = FALSE), real)
+	expect_identical(.shown_text(paste0(real, "\u200b"), 60L), real)
+	## Joiners that join nothing, or are more than one, and all that only hides
+	gone <- c(
+		"a\u200d\u200db", "a\u200c\u200d\u200cb", "\u200dab", "ab\u200c", "a\ufe0f\ufe0fb", "a\u200bb", "a\u202eb", "a\u00adb", "a\ufeffb", "a\U000E0041b",
+		"a\u200b\u200db", "a\u200d\u202eb"
+	)
+	expect_identical(vapply(gone, .clean_text, "", USE.NAMES = FALSE), ifelse(gone == "a\ufe0f\ufe0fb", "a\ufe0fb", "ab"))
+	expect_identical(.clean_text("a \u200d b"), "a b")
+	expect_identical(.clean_text("\ufe0fa"), "a")
+	expect_identical(.clean_text("\u3000 \u3000"), "")
+	expect_identical(.code_text(gone[1:3]), "c(\"a\\U0000200D\\U0000200Db\", \"a\\U0000200C\\U0000200D\\U0000200Cb\", \"\\U0000200Dab\")")
+	skip_on_cran()
+	set.seed(1)
+	d <- data.frame(stats::rexp(200)^2, c(rep(real[1L], 190), rep(real[3L], 10)))
+	names(d) <- c(real[8L], real[4L])
+	attr(d[[1L]], "label") <- paste0(real[1L], "\u202e ", real[8L])
+	out <- format(agent_report(d, data_expr = "d", max_findings = 100L))
+	for (text in c(paste0(real[4L], " is 95% '", real[1L], "'"), paste0("- ", real[8L], ": ", real[1L], " ", real[8L]))) {
+		expect_true(any(grepl(text, out, fixed = TRUE)), info = text)
+	}
+	expect_false(any(grepl("\\U0000", out, fixed = TRUE)))
+})
+
 ## Smaller things
 
 test_that("counts of one read as one", {
@@ -517,4 +575,159 @@ test_that("NaN in a 0/1 response is a missing value", {
 	expect_identical(a[c("metrics", "importance", "positive")], b[c("metrics", "importance", "positive")])
 	fit <- function(d) rule_of(agent_report(d, response = "y"), "baseline_fit")$statement
 	expect_identical(fit(with_nan), fit(with_na))
+})
+
+test_that("NaN is a missing value everywhere, and the data given stays as it is", {
+	set.seed(1)
+	n <- 240L
+	d <- data.table::data.table(
+		id = 1:n, when = as.Date("2024-01-01") + 1:n, x = stats::rnorm(n), flag = as.numeric(stats::rbinom(n, 1, 0.4)), few = sample(c(1, 2, 3), n, TRUE),
+		odd = c(Inf, -Inf, stats::rexp(n - 2L)), none = NA_real_, same = 5, g = sample(c("a", "b", "c"), n, TRUE)
+	)
+	d$y <- d$x + d$flag + stats::rnorm(n, sd = 0.3)
+	d$when <- as.Date(as.numeric(d$when), origin = "1970-01-01")
+	fill <- function(value) {
+		out <- data.table::copy(d)
+		for (column in c("x", "flag", "few", "odd", "same", "y", "when")) {
+			data.table::set(out, i = switch(column, x = 11:40, flag = 21:50, few = 5L, odd = 9:19, same = 1:3, y = 200:210, when = 100L), j = column, value = value)
+		}
+		data.table::set(out, j = "none", value = value)
+		out
+	}
+	with_na <- fill(NA_real_)
+	with_nan <- fill(NaN)
+	keyed <- data.table::setkeyv(data.table::copy(with_nan), c("g", "id"))
+	expect_true(is.nan(as.numeric(with_nan$when[with_nan$id == 100L])))
+	before <- data.table::copy(keyed)
+	where <- vapply(keyed, data.table::address, "")
+	runs <- list(list(), list(response = "flag"), list(response = "y"), list(goal = "cluster"), list(response = "y", goal = "forecast"), list(response = "few"))
+	if (!identical(Sys.getenv("NOT_CRAN"), "true")) runs <- runs[2:3]
+	for (args in runs) {
+		reports <- lapply(list(with_nan, with_na), function(data) do.call(agent_report, c(list(data, data_expr = "d", max_findings = 100L), args)))
+		expect_equal(reports[[1L]], reports[[2L]], info = paste(unlist(args), collapse = ", "))
+	}
+	expect_equal(agent_section(with_nan, "structure")$n_missing, agent_section(with_na, "structure")$n_missing)
+	for (goal in c("predict", "forecast")) {
+		expect_equal(agent_baseline(with_nan, "y", goal = goal), agent_baseline(with_na, "y", goal = goal))
+	}
+	expect_match(grep("odd", agent_report(with_nan, max_findings = 100L)$findings$statement, value = TRUE), "infinite", all = FALSE)
+	## Nothing changed by reference
+	agent_report(keyed, response = "y")
+	agent_section(keyed, "pca")
+	agent_baseline(keyed, "y")
+	expect_identical(keyed, before)
+	expect_identical(vapply(keyed, data.table::address, ""), where)
+	expect_identical(data.table::key(keyed), c("g", "id"))
+	expect_identical(which(is.nan(keyed$x)), which(is.nan(before$x)))
+	expect_identical(sum(is.nan(keyed$x)), 30L)
+})
+
+## Column names that are not plain R names
+
+## The names of variables in the package's own code
+inner_names <- c("x", "dt", "cols", "finite", "v", "data", "i", "keep", "n", "feature", "t", "d", "N", "variable", "complete")
+awkward_names <- c("x z", "a-b", "a.b", "a b", "Mother's education", "1st", "if", "\"q\"", "`t`", "c,d", "$z", "back\\slash", "x z_2", "(k)", "%")
+
+test_that("components led by categories name the real columns, whatever the names are", {
+	set.seed(12)
+	n <- 200L
+	g <- sample(letters[1:3], n, TRUE)
+	d <- data.frame(a = stats::rnorm(n), b = stats::rnorm(n), g = g, h = ifelse(stats::runif(n) < 0.8, g, sample(letters[1:3], n, TRUE)))
+	leads <- function(r) vapply(rule_of(r, "pca_drivers")$columns, function(x) x[1L], "")
+	runs <- list(list(), list(response = "a"), list(goal = "cluster"), list(response = "a", goal = "forecast"), list(response = "g"))
+	for (names in list(c("a", "b", "x y", "a-b"), c("a", "it's", "a.b", "a-b"), c("a", "b", "g", "Mother's education"), c("a", "b", "g", "g_a"))) {
+		named <- stats::setNames(d, names)
+		for (args in runs) {
+			info <- paste(c(names, unlist(args)), collapse = ", ")
+			if (identical(args$response, "g")) args$response <- names[3L]
+			r <- do.call(agent_report, c(list(named, max_findings = 100L, data_expr = "d"), args))
+			expect_true(all(unlist(r$findings$columns) %in% names), info = info)
+			expect_true(any(leads(r) %in% names[3:4]), info = info)
+			numbers <- do.call(agent_section, c(list(named, "pca"), args))
+			expect_false(anyDuplicated(numbers[c("component", "feature")]) > 0L, info = info)
+		}
+	}
+	## Both components are led by such a category, and the statement names it as the data does
+	named <- stats::setNames(d, c("a", "b", "x y", "Mother's education"))
+	r <- agent_report(named)
+	expect_true(all(leads(r) %in% names(named)[3:4]))
+	expect_true(all(grepl("driven by (x y|Mother's education)_[abc],", rule_of(r, "pca_drivers")$statement)))
+	## One component led by a category, the other by a number
+	mixed <- data.frame(a = d$a, b = d$a + stats::rnorm(n, sd = 0.1), c = d$a + stats::rnorm(n, sd = 0.1), g = g)
+	names(mixed)[4L] <- "x y"
+	expect_setequal(leads(agent_report(mixed)) == "x y", c(TRUE, FALSE))
+	skip_if_not_installed("ellmer")
+	expect_match(paste(agent_tools(envir = environment())[[1L]](data = "named"), collapse = "\n"), "PC1 [^\n]* is driven by (x y|Mother's education)_[abc],")
+})
+
+test_that("encoded names that clash keep their columns", {
+	set.seed(1)
+	n <- 120L
+	d <- data.table::data.table(1 * (stats::runif(n) < 0.5), sample(c("a", "b"), n, TRUE), sample(c("a", "b"), n, TRUE), sample(c("x", "b_a"), n, TRUE), sample(c("a", "x"), n, TRUE))
+	data.table::setnames(d, c("a.b_a", "a-b", "a.b", "a", "level1"))
+	d[["level1_a"]] <- stats::rnorm(n)
+	ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d", list())
+	f <- .pca_features(ctx)
+	expect_identical(f$source, c("a.b_a", "level1_a", rep(c("a-b", "a.b", "a", "level1"), each = 2L)))
+	expect_identical(anyDuplicated(f$label), 0L)
+	expect_identical(f$label[1:4], c("a.b_a", "level1_a", "a-b_a", "a-b_b"))
+	expect_identical(f$label[5L], "a.b_a (a category of a.b)")
+	## The loadings are those of the encoded columns, by hand
+	hand <- data.frame(d[[1L]], d[[6L]], d[[2L]] == "a", d[[2L]] == "b", d[[3L]] == "a", d[[3L]] == "b", d[[4L]] == "b_a", d[[4L]] == "x", d[[5L]] == "a", d[[5L]] == "x")
+	hand <- stats::prcomp(1 * as.matrix(hand), scale. = TRUE)
+	expect_equal(abs(ctx$stats("prcomp")$tables$rotation$PC1), abs(unname(hand$rotation[, 1L])))
+	expect_identical(.pca_features(.agent_context(d, .col_meta(d), NULL, "explore", FALSE, "d", list()))$label[3:6],
+	                 c("a-b [level 1]", "a-b [level 2]", "a.b [level 1]", "a.b [level 2]"))
+})
+
+test_that("a finding whose first column is not in the data does not stop the report", {
+	ctx <- .agent_context(data.table::as.data.table(iris), .col_meta(iris), NULL, "explore", TRUE, "iris", list())
+	f <- rbind(.finding("pca", "pca_drivers", 0.3, "one", list(), "gone"), .finding("pca", "pca_drivers", 0.3, "two", list(), "Species"),
+	           .finding("pca", "pca_drivers", 0.3, "three", list(), "gone too"))
+	for (in_order in c(TRUE, FALSE)) {
+		out <- .cap_rule(f, list(id = "pca_drivers", section = "pca", in_order = in_order), ctx)
+		expect_identical(out$statement, f$statement)
+		expect_false(anyNA(out$place))
+	}
+	expect_identical(.cap_rule(f, list(in_order = TRUE), ctx)$place, c(5L, 6L, 6L))
+})
+
+test_that("a report does not depend on how the columns are named", {
+	set.seed(5)
+	n <- 400L
+	x <- stats::rnorm(n)
+	g <- sample(c("u", "v", "w"), n, TRUE)
+	d <- data.frame(
+		as.Date("2023-01-01") + seq_len(n), x, x * 2 + stats::rnorm(n, sd = 0.01), x + stats::rnorm(n, sd = 0.5), stats::rexp(n)^3,
+		g, ifelse(stats::runif(n) < 0.95, g, "u"), sprintf("k%03d", seq_len(n)), sample(sprintf("c%02d", 1:70), n, TRUE), 1,
+		c("n/a", "?", sample(c("1", "2.5"), n - 2L, TRUE)), c(rep(NA, 230), stats::rnorm(n - 230)), sample(0:1, n, TRUE), rep(c("yes", "yes", "yes", "no"), n / 4),
+		x + (g == "u") * 2 + stats::rnorm(n)
+	)
+	plain <- sprintf("v%02d", seq_along(d))
+	drawn <- identical(Sys.getenv("NOT_CRAN"), "true")
+	runs <- list(list(), list(response = 15L), list(goal = "cluster"), list(response = 15L, goal = "forecast"), list(response = 13L), list(response = 6L))
+	for (args in if (drawn) runs else runs[2L]) {
+		report <- function(names) {
+			if (!is.null(args$response)) args$response <- names[args$response]
+			named <- stats::setNames(d, names)
+			r <- do.call(agent_report, c(list(named, max_findings = 100L, data_expr = "d"), args))
+			if (drawn) {
+				local_device()
+				for (call in unique(stats::na.omit(r$findings$call))) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = named)))))
+			}
+			r
+		}
+		a <- report(plain)
+		position <- function(r, names) lapply(r$findings$columns, match, names)
+		numbers <- function(r) lapply(r$findings$evidence, function(e) unlist(e[vapply(e, is.numeric, TRUE)]))
+		for (names in list(awkward_names, inner_names)) {
+			b <- report(names)
+			expect_identical(b$findings$rule, a$findings$rule)
+			expect_identical(b$findings$score, a$findings$score)
+			expect_identical(position(b, names), position(a, plain))
+			expect_equal(numbers(b), numbers(a))
+			expect_identical(b[c("checked", "covered", "omitted")], a[c("checked", "covered", "omitted")])
+			expect_identical(lapply(b$sections, nrow), lapply(a$sections, nrow))
+		}
+	}
 })

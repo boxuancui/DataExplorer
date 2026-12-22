@@ -471,6 +471,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	data <- given$data
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
+	nan <- length(.nan_columns(dt)) > 0L
+	dt <- .without_nan(dt)
 	## From the data as given: the conversions here, and sampling, drop attributes
 	labels <- .col_labels(data, names(dt))
 	exact <- names(dt)
@@ -480,8 +482,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. Both
 	## samples are the same rows: they draw as many from as many rows with the same seed.
 	sample <- .sample_rows(dt, max_rows)
-	## The plan's reasons name columns, so it reads the names the report shows
-	plan_data <- if (!identical(names(dt), exact)) sample$dt else if (is.null(sample$sampled)) data else .sample_rows(input, max_rows)$dt
+	## The plan's reasons name columns, so it reads the names the report shows, and it reads the values the rules do
+	plan_data <- if (nan || !identical(names(dt), exact)) sample$dt else if (is.null(sample$sampled)) data else .sample_rows(input, max_rows)$dt
 	plan <- .plan_sections(plan_data, response, configure_report())
 	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
 	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))

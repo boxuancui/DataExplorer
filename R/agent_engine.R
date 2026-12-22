@@ -332,9 +332,15 @@
 #'
 #' Those of the complete rows of the sample, as \code{plot_prcomp} computes them. A category is one 0/1 column per level, so
 #' a few of them can make more columns than can be told apart, or computed in seconds (#317): the section is then skipped.
+#'
+#' \code{dummify} names the column of a level "<column>_<level>" and makes that a plain R name, so two of them can be the same
+#' (columns "a-b" and "a.b") and none says which column it is of. So the categories get names of their own first.
 #' @param ctx the report's context.
-#' @return the statistics of \code{.stats_prcomp}.
+#' @return the statistics of \code{.stats_prcomp}, with \code{features}: a data.table with a row per row of the rotation, the
+#' \code{source} column and \code{level}, the level as \code{dummify} writes it (\code{NA} for a numeric column). The
+#' rotation's \code{Feature} is "<column>_<level>", or the numeric column.
 #' @noRd
+#' @import data.table
 .agent_prcomp <- function(ctx) {
 	th <- .agent_thresholds
 	out <- .pca_left_out(ctx)
@@ -358,7 +364,23 @@
 	}
 	## dummify's message about columns with too many levels is for people; the agent report prints only itself.
 	## variance_cap 2 keeps every component's rotation: rules choose the components they describe
-	suppressMessages(.stats_prcomp(data, th$bar_maxcat, list(scale. = TRUE), 2, wide = TRUE))
+	coded <- which(!numeric)
+	stem <- "level"
+	while (any(startsWith(names(columns), stem))) stem <- paste0(stem, "s")
+	real <- copy(names(columns))
+	if (length(coded)) setnames(columns, coded, paste0(stem, coded))
+	s <- suppressMessages(.stats_prcomp(columns, th$bar_maxcat, list(scale. = TRUE), 2, wide = TRUE))
+	rotation <- s$tables$rotation
+	feature <- rotation$Feature
+	source <- feature
+	level <- rep(NA_character_, length(feature))
+	of_level <- startsWith(feature, stem)
+	end <- regexpr("_", feature[of_level], fixed = TRUE)
+	source[of_level] <- real[as.integer(substr(feature[of_level], nchar(stem) + 1L, end - 1L))]
+	level[of_level] <- substring(feature[of_level], end + 1L)
+	set(rotation, j = "Feature", value = ifelse(of_level, paste0(source, "_", level), source))
+	s$features <- data.table(source = source, level = level)
+	s
 }
 
 #' Column facts of a sample
@@ -555,19 +577,26 @@
 #' \code{covered}, only the first is reported. \code{same} says what must match: "columns" (the same column, or pair of
 #' columns), "among" (the covered finding's column is one the covering finding names) or "nothing" (both are about the whole
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
-#' as they are there. A covering rule is never covered itself.
+#' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
+#' statement of the other lacks. A covering rule is never covered itself.
 #' @noRd
 .agent_repeats <- list(
 	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "top_predictors", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
-	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
+	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
+	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
 	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
 	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
 	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
 	list(covering = "ids_to_drop", covered = "id_like", same = "among", adds = c("unique_values", "rows")),
 	list(covering = "time_column", covered = "date_range", same = "columns"),
 	list(covering = "irregular_time", covered = "date_gaps", same = "columns"),
-	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"))
+	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"),
+	     says = list(rare_levels = function(evidence) {
+	     	one <- evidence$rare_levels == 1L
+	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under 1% of rows", if (!one) " each", ") and ",
+	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), " of rows: group_category() can pool ", if (one) "it" else "them")
+	     }))
 )
 
 #' Drop the findings that another one repeats
@@ -579,6 +608,7 @@
 	columns <- findings$columns
 	evidence <- findings$evidence
 	call <- findings$call
+	statement <- findings$statement
 	gone <- logical(nrow(findings))
 	for (repeats in .agent_repeats) {
 		for (i in which(findings$rule == repeats$covering)) {
@@ -591,12 +621,15 @@
 				## Numbers of one of several columns would not say whose they are
 				if (length(columns[[i]]) == length(columns[[j]])) evidence[[i]][adds] <- evidence[[j]][adds]
 				if (is.na(call[i])) call[i] <- call[j]
+				says <- repeats$says[[findings$rule[j]]]
+				if (!is.null(says)) statement[i] <- paste0(sub("[.]$", "", statement[i]), "; ", says(evidence[[j]]), ".")
 			}
 		}
 	}
 	findings <- copy(findings)
 	set(findings, j = "evidence", value = list(evidence))
 	set(findings, j = "call", value = call)
+	set(findings, j = "statement", value = statement)
 	list(findings = findings[!gone], rows = which(!gone))
 }
 
@@ -625,13 +658,14 @@
 #' @param rule the rule (see \code{.agent_rules}): its \code{summary} phrase describes the rest.
 #' @param ctx the report's context.
 #' @return the findings, with a logical column \code{summary} and an integer column \code{place}, which orders findings
-#' with the same score: the position of their first column, 0 without one. A rule with \code{in_order} has its findings in
-#' their order, so they share out their places in that order.
+#' with the same score: the position of their first column, 0 without one, and after all columns for one that is not in the
+#' data. A rule with \code{in_order} has its findings in their order, so they share out their places in that order.
 #' @noRd
 #' @import data.table
 .cap_rule <- function(f, rule, ctx) {
 	f$summary <- rep(FALSE, nrow(f))
 	f$place <- vapply(f$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)
+	f$place[is.na(f$place)] <- ncol(ctx$dt) + 1L
 	if (isTRUE(rule$in_order)) f$place <- sort(f$place)
 	keep <- .agent_thresholds$per_rule
 	if (nrow(f) <= keep) return(f)

@@ -104,7 +104,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	goal <- match.arg(goal)
 	.check_count(max_rows, "max_rows")
 	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
-	dt <- .with_shown_names(.plottable(.as_dt(.without_posixlt(data, "data")$data)$dt))
+	dt <- .with_shown_names(.without_nan(.plottable(.as_dt(.without_posixlt(data, "data")$data)$dt)))
 	if (is.null(response)) stop("`response` must be one column name.", call. = FALSE)
 	response <- .check_shown_column(dt, response, "response")
 	if (goal == "forecast") return(.forecast_baseline_standalone(dt, response, time, as.integer(seed)))
@@ -1065,7 +1065,9 @@ print.de_agent_numbers <- function(x, ...) {
 #' @noRd
 .cluster_fit <- function(x) {
 	th <- .agent_thresholds
-	x <- x[stats::complete.cases(x)]
+	## Not inside the brackets, where `x` would be a column of that name
+	complete <- stats::complete.cases(x)
+	x <- x[complete]
 	if (nrow(x) < th$cluster_min_rows) return(NULL)
 	cols <- names(x)[vapply(x, stats::sd, 0) > 0]
 	if (!length(cols)) return(NULL)

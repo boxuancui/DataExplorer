@@ -537,36 +537,26 @@
 
 #' The features of the principal components, with their source columns
 #' @param ctx the report's context.
-#' @return a data.frame with the \code{feature} names of the rotation (a discrete column's dummies are named by
-#' level, such as "Species_setosa"), the \code{source} column of each, and \code{label}, the name the report uses:
-#' the feature itself (cut to 100 characters when a level makes it longer), or with \code{values = FALSE} the source and
-#' the level's index, such as "Species [level 1]", as levels are values from the data. \code{NULL} when the statistics are
-#' skipped.
+#' @return a data.frame with a row per row of the rotation: \code{source}, the column of the data, and \code{label}, the name
+#' the report uses. For a level of a category it is the column and the level, such as "Species_setosa", cut to 100
+#' characters, with the column again when another feature has that name. With \code{values = FALSE} it is the column and the
+#' level's index, such as "Species [level 1]", as levels are values from the data. \code{NULL} when the statistics are skipped.
 #' @noRd
 .pca_features <- function(ctx) {
 	ctx$memo("pca_features", function() {
 		rot <- .pca_table(ctx, "rotation")
 		if (is.null(rot)) return(NULL)
-		f <- as.character(rot$Feature)
-		discrete <- ctx$meta$name[ctx$meta$kind == "discrete"]
-		own <- f %in% ctx$meta$name[ctx$meta$kind == "continuous"]
-		source <- f
-		for (i in which(!own)) {
-			hit <- discrete[startsWith(f[i], paste0(discrete, "_"))]
-			if (length(hit)) source[i] <- hit[which.max(nchar(hit))]
-		}
-		index <- integer(length(f))
-		for (s in unique(source)) index[source == s] <- seq_len(sum(source == s))
-		label <- if (isTRUE(ctx$values)) {
-			## A dummy of a very long level is cut as findings cut it, and stays distinct
-			cut <- ifelse(source == f, f, .short_level(f))
-			long <- cut != f
-			cut[long] <- make.unique(c(cut[!long], cut[long]), sep = " ")[sum(!long) + seq_len(sum(long))]
-			cut
+		source <- ctx$stats("prcomp")$features$source
+		coded <- !is.na(ctx$stats("prcomp")$features$level)
+		label <- source
+		label[coded] <- if (isTRUE(ctx$values)) {
+			.short_level(rot$Feature[coded])
 		} else {
-			ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+			paste0(source[coded], " [level ", stats::ave(which(coded), source[coded], FUN = seq_along), "]")
 		}
-		data.frame(feature = f, source = source, label = label, stringsAsFactors = FALSE)
+		same <- coded & label %in% label[duplicated(label)]
+		label[same] <- paste0(label[same], " (a category of ", source[same], ")")
+		data.frame(source = source, label = label, stringsAsFactors = FALSE)
 	})
 }
 
@@ -636,8 +626,6 @@
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
 		labels <- feat$label[top]
-		own <- labels == feat$source[top]
-		labels[own] <- .short_level(labels[own])
 		.finding(
 			"pca", "pca_drivers", 0.3,
 			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),

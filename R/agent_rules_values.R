@@ -307,9 +307,10 @@
 .quote_text <- function(x) {
 	x <- vapply(x, function(text) {
 		points <- utf8ToInt(enc2utf8(text))
+		hidden <- .is_hidden(points)
 		points[points %in% .space_points & points > 127] <- 32L
 		## encodeString escapes the control characters of ASCII
-		intToUtf8(points[!(points > 127 & .is_odd_point(points))])
+		intToUtf8(points[!hidden | points <= 127])
 	}, "", USE.NAMES = FALSE)
 	long <- nchar(x) > 40L
 	x[long] <- paste0(substr(x[long], 1L, 40L), "...")

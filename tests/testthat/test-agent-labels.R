@@ -79,7 +79,7 @@ test_that("a label becomes one line of visible text", {
 	expect_identical(.clean_text("  Total \r\n\t income\u00a0\u2028(net)\u3000 "), "Total income (net)")
 	expect_identical(.clean_text("a\u0001b\u001bc\u007fd\u009fe"), "abcde")
 	## Zero-width, direction-changing, tag and other invisible characters
-	expect_identical(.clean_text("a\u{200b}b\u{202e}c\u{2066}d\u{2069}e\u{feff}f\u{00ad}g\u{2060}h\u{3164}i\U{E0041}j\u{fe0f}k\u{061c}l"), "abcdefghijkl")
+	expect_identical(.clean_text("a\u{200b}b\u{202e}c\u{2066}d\u{2069}e\u{feff}f\u{00ad}g\u{2060}h\u{3164}i\U{E0041}j\u{180e}k\u{061c}l"), "abcdefghijkl")
 	expect_identical(.clean_text("\u200b\u200e"), "")
 	expect_identical(.clean_text("a\U{13430}b\U{1343F}c\U{13440}"), "abc\U{13440}")
 	expect_identical(.clean_text("Gr\u00f6\u00dfe \u5e74\u9f62 \U{1F600}"), "Gr\u00f6\u00dfe \u5e74\u9f62 \U{1F600}")
