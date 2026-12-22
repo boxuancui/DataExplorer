@@ -1,4 +1,5 @@
 ## Infinite values must not stop a report or a plot (#294)
+## Each test checks its behaviour once, and after skip_on_cran() for every kind of infinite column and goal
 infinite_data <- function(kind) {
 	set.seed(1)
 	n <- 60L
@@ -40,7 +41,9 @@ test_that("plot_prcomp skips infinite values, naming the columns (#294)", {
 })
 
 test_that("plot_prcomp drops a column holding only one infinite value for zero variance, as before (#294)", {
-	for (kind in c("allinf", "allneg")) expect_warning(plot_prcomp(infinite_data(kind)), "zero variance")
+	expect_warning(plot_prcomp(infinite_data("allinf")), "zero variance")
+	skip_on_cran()
+	expect_warning(plot_prcomp(infinite_data("allneg")), "zero variance")
 })
 
 test_that("the reason names up to 5 columns (#294)", {
@@ -71,6 +74,15 @@ test_that("the planner gives plot_prcomp's reason (#294)", {
 test_that("every plot function draws data with infinite values (#294)", {
 	grDevices::pdf(NULL)
 	on.exit(grDevices::dev.off())
+	expect_no_error(suppressWarnings(suppressMessages({
+		d <- infinite_data("both")
+		build(plot_bar(d, with = "a"))
+		build(plot_histogram(d))
+		build(plot_density(d))
+		build(plot_boxplot(d, by = "y"))
+		build(plot_scatterplot(d, by = "a"))
+	})))
+	skip_on_cran()
 	for (kind in infinite_kinds) {
 		d <- infinite_data(kind)
 		expect_no_error(suppressWarnings(suppressMessages({
@@ -94,13 +106,14 @@ test_that("every plot function draws data with infinite values (#294)", {
 test_that("a feature with infinite values can break the plots down (#294)", {
 	grDevices::pdf(NULL)
 	on.exit(grDevices::dev.off())
-	## a is a number with too many values to be a bar chart's `by` unless it has at most two
-	for (kind in infinite_kinds) {
-		d <- infinite_data(kind)
-		for (fun in list(plot_histogram, plot_density, plot_qq, plot_boxplot)) {
-			expect_no_error(suppressWarnings(build(fun(d, by = "a"))))
-		}
+	broken_down <- function(kind, funs) {
+		for (fun in funs) expect_no_error(suppressWarnings(build(fun(infinite_data(kind), by = "a"))))
 	}
+	broken_down("both", list(plot_histogram, plot_boxplot))
+	broken_down("binary", list(plot_bar))
+	skip_on_cran()
+	for (kind in infinite_kinds) broken_down(kind, list(plot_histogram, plot_density, plot_qq, plot_boxplot))
+	## a is a number with too many values to be a bar chart's `by` unless it has at most two
 	for (kind in c("allinf", "allneg", "allboth", "binary")) {
 		expect_no_error(build(plot_bar(infinite_data(kind), by = "a")))
 	}
@@ -133,10 +146,10 @@ test_that("numbers with fewer than two finite values are grouped by value (#294)
 })
 
 test_that("agent_report finishes for every goal, and lists pca as skipped (#294)", {
-	for (kind in infinite_kinds) {
+	finishes <- function(kind, goals, responses) {
 		d <- infinite_data(kind)
-		for (goal in c("explore", "predict", "cluster", "forecast")) {
-			for (y in list(NULL, "y", "a", "b")) {
+		for (goal in goals) {
+			for (y in responses) {
 				if (goal == "predict" && is.null(y)) next
 				info <- paste(kind, goal, y)
 				r <- suppressWarnings(agent_report(d, response = y, goal = goal, data_expr = "d"))
@@ -156,6 +169,11 @@ test_that("agent_report finishes for every goal, and lists pca as skipped (#294)
 		expect_no_error(suppressWarnings(agent_report(d)))
 		expect_no_error(suppressWarnings(agent_report(d, response = "a")))
 	}
+	goals <- c("explore", "predict", "cluster", "forecast")
+	finishes("both", goals, "y")
+	finishes("binary", goals, "a")
+	skip_on_cran()
+	for (kind in infinite_kinds) finishes(kind, goals, list(NULL, "y", "a", "b"))
 })
 
 test_that("moments of a column with infinite values are NA (#294)", {
@@ -209,18 +227,21 @@ dated_data <- function(n, value, row = 5L, class = "Date", series = 1L) {
 }
 
 test_that("an infinite time does not stop the forecast baseline (#294)", {
+	as_missing <- function(class, value, row) {
+		info <- paste(class, value, row)
+		d <- dated_data(400L, value, row, class)
+		b <- agent_baseline(d, "y", goal = "forecast")
+		missing <- agent_baseline(dated_data(400L, NA, row, class), "y", goal = "forecast")
+		expect_identical(b$metrics, missing$metrics, info = info)
+		expect_identical(b$rows_dropped, 1L, info = info)
+		r <- agent_report(d, "y", goal = "forecast")
+		expect_false("baseline" %in% r$skipped$section, info = info)
+	}
+	for (class in c("Date", "POSIXct")) as_missing(class, Inf, 400L)
+	skip_on_cran()
 	for (class in c("Date", "POSIXct")) {
 		for (value in c(Inf, -Inf)) {
-			for (row in c(1L, 100L, 400L)) {
-				info <- paste(class, value, row)
-				d <- dated_data(400L, value, row, class)
-				b <- agent_baseline(d, "y", goal = "forecast")
-				missing <- agent_baseline(dated_data(400L, NA, row, class), "y", goal = "forecast")
-				expect_identical(b$metrics, missing$metrics, info = info)
-				expect_identical(b$rows_dropped, 1L, info = info)
-				r <- agent_report(d, "y", goal = "forecast")
-				expect_false("baseline" %in% r$skipped$section, info = info)
-			}
+			for (row in c(1L, 100L, 400L)) as_missing(class, value, row)
 		}
 	}
 })
