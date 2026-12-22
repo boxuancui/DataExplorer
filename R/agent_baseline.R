@@ -32,7 +32,9 @@
 #'
 #' Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
 #' and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-#' its share of the total rise, columns whose loss fell counting as 0.
+#' its share of the total rise, columns whose loss fell counting as 0. A column of noise has a share too: some loss
+#' rises by chance. So the rise in each test row's loss (the squared error for a regression) is tested for a mean
+#' above 0 with a one-sided t test, adjusted over the columns (Benjamini-Hochberg).
 #' @section Forecast:
 #' With \code{goal = "forecast"} the response must be numeric and the data must have a date or date-time column. If
 #' repeated times are told apart by a column or pair of columns (the series key of \code{agent_report}), each series
@@ -74,8 +76,9 @@
 #'   the correlation between predictions and response for a regression, the Wilcoxon test behind the AUC for a binary
 #'   response, and the binomial test of the accuracy against the more frequent class's for "multiclass". \code{NULL} for a
 #'   forecast.}
-#'   \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
-#'   are shares and sum to 1.}
+#'   \item{importance: a data.frame of \code{feature}, \code{importance} and \code{p_adjusted}, in decreasing order of
+#'   importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
+#'   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response.}
 #'   \item{seed, split: the seed, and "random 80/20".}
@@ -369,10 +372,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	(sum(rank(p)[y]) - n1 * (n1 + 1) / 2) / (n1 * n0)
 }
 
-#' Log loss
+#' Log loss of each row
 #' @param p probabilities of the true classes.
 #' @noRd
-.log_loss <- function(p) -mean(log(pmin(pmax(p, 1e-15), 1 - 1e-15)))
+.log_loss <- function(p) -log(pmin(pmax(p, 1e-15), 1 - 1e-15))
 
 #' Predict with a fitted lm or glm
 #'
@@ -473,7 +476,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' @param lv,positive,majority the classes, the positive class and the most frequent one (\code{NULL} for a
 #' regression).
 #' @return a list with \code{model}, \code{metrics} (without the row counts), \code{p_value}, \code{note}, \code{loss} (a function
-#' of encoded test rows), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
+#' of encoded test rows giving the loss of each: the squared error, or the log loss), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
 #' \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
 #' @noRd
 .baseline_fit <- function(type, specs, train, test, y_train, y_test, lv, positive, majority) {
@@ -502,7 +505,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 			rmse_mean = sqrt(mean((yt - mean(as.numeric(y_train)))^2))
 		)
 		p_value <- .p_better(suppressWarnings(stats::cor(pred, yt)), length(yt))
-		loss <- function(X) sqrt(mean((yt - predict_fun(X))^2))
+		loss <- function(X) (yt - predict_fun(X))^2
 		models <- list(model)
 	} else if (type == "binary") {
 		model <- .fit_glm(y_train == positive, X_train)
@@ -662,17 +665,20 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	metrics$n_test <- length(test_rows)
 
 	## Permutation importance on the test rows, one shuffle of each original column
+	total <- if (type == "regression") function(loss) sqrt(mean(loss)) else mean
 	base <- fit$loss(fit$X_test)
 	used <- names(specs)
-	rise <- .with_seed(seed, vapply(used, function(f) {
+	rises <- .with_seed(seed, vapply(used, function(f) {
 		shuffled <- copy(test)
 		set(shuffled, j = f, value = test[[f]][sample.int(nrow(test))])
-		fit$loss(fit$prep(shuffled)) - base
-	}, 0))
-	rise <- pmax(rise, 0)
+		loss <- fit$loss(fit$prep(shuffled))
+		c(total(loss) - total(base), .p_rise(loss - base))
+	}, c(0, 0)))
+	rise <- pmax(rises[1L, ], 0)
 	share <- if (sum(rise) > 0) rise / sum(rise) else rise
 	importance <- data.frame(
-		feature = c(used, zero), importance = c(unname(share), rep(0, length(zero))), stringsAsFactors = FALSE
+		feature = c(used, zero), importance = c(unname(share), rep(0, length(zero))),
+		p_adjusted = c(.adjust_p(unname(rises[2L, ])), rep(NA_real_, length(zero))), stringsAsFactors = FALSE
 	)
 	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
 	rownames(importance) <- NULL
@@ -698,6 +704,7 @@ print.de_agent_baseline <- function(x, ...) {
 	cat("\nTop features by share of permutation importance\n")
 	top <- utils::head(x$importance, 10L)
 	top$importance <- signif(top$importance, 3)
+	top$p_adjusted <- signif(top$p_adjusted, 3)
 	print(top, row.names = FALSE)
 	cat("\nRecipe\n")
 	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
@@ -784,8 +791,9 @@ print.de_agent_baseline <- function(x, ...) {
 	b <- .report_baseline(ctx)
 	## Importances of a model that predicts nothing are noise
 	if (is.null(b) || .baseline_weak(b) || !.beyond_chance(b$p_value)) return(.no_findings())
-	t <- utils::head(b$importance, .agent_thresholds$predictors_top)
-	t <- t[t$importance >= .agent_thresholds$baseline_share, , drop = FALSE]
+	t <- b$importance
+	t <- t[t$importance >= .agent_thresholds$baseline_share & .beyond_chance(t$p_adjusted), , drop = FALSE]
+	t <- utils::head(t, .agent_thresholds$predictors_top)
 	.per_row(t, function(i) {
 		.finding(
 			"baseline", "baseline_importance", 0.5 + 0.4 * t$importance[i],
@@ -798,7 +806,7 @@ print.de_agent_baseline <- function(x, ...) {
 .rule_baseline_dominant <- function(ctx) {
 	b <- .report_baseline(ctx)
 	if (is.null(b) || !nrow(b$importance) || b$importance$importance[1L] < .agent_thresholds$baseline_dominant ||
-	    .baseline_weak(b) || !.beyond_chance(b$p_value)) {
+	    !.beyond_chance(b$importance$p_adjusted[1L]) || .baseline_weak(b) || !.beyond_chance(b$p_value)) {
 		return(.no_findings())
 	}
 	f <- b$importance$feature[1L]
@@ -865,7 +873,8 @@ print.de_agent_baseline <- function(x, ...) {
 	rbind(
 		part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
 		part("metric", "p_value", b$p_value, NA_character_),
-		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
+		part("importance", b$importance$feature, b$importance$importance,
+		     ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))),
 		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
 	)
 }

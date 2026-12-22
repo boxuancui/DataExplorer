@@ -41,8 +41,9 @@ an object of class \code{de_agent_baseline}, a list with
   the correlation between predictions and response for a regression, the Wilcoxon test behind the AUC for a binary
   response, and the binomial test of the accuracy against the more frequent class's for "multiclass". \code{NULL} for a
   forecast.}
-  \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
-  are shares and sum to 1.}
+  \item{importance: a data.frame of \code{feature}, \code{importance} and \code{p_adjusted}, in decreasing order of
+  importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
+  loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
   \item{rows_dropped: rows without a response.}
   \item{seed, split: the seed, and "random 80/20".}
@@ -86,7 +87,9 @@ that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "per
 
 Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
 and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-its share of the total rise, columns whose loss fell counting as 0.
+its share of the total rise, columns whose loss fell counting as 0. A column of noise has a share too: some loss
+rises by chance. So the rise in each test row's loss (the squared error for a regression) is tested for a mean
+above 0 with a one-sided t test, adjusted over the columns (Benjamini-Hochberg).
 }
 \section{Forecast}{
 

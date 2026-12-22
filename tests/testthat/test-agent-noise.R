@@ -23,7 +23,7 @@ with_missing <- function(d, share) {
 ## The rules of a report on each of `reps` data sets
 rules_of <- function(make, ..., reps = 20L) {
 	lapply(seq_len(reps), function(i) {
-		set.seed(i)
+		set.seed(100 + i)
 		agent_report(make(), ..., max_findings = 500L)$findings$rule
 	})
 }
@@ -44,6 +44,7 @@ test_that("pure noise gives no predictors, and the report says so", {
 	for (name in names(settings)) {
 		rules <- rules_of(settings[[name]], response = "y", goal = "predict")
 		claims <- vapply(rules, function(r) any(relationship_rules %in% r), TRUE)
+		## Measured over 600 other seeds, 0.2% to 5% of reports (5% for the 3 classes)
 		expect_lte(sum(claims), 3L, label = paste(name, "reports with a relationship finding"))
 		expect_true(all(vapply(rules[!claims], function(r) "no_predictors" %in% r, TRUE)), label = name)
 	}
@@ -71,7 +72,7 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 		expect_lte(count_any(rules, relationship_rules), 3L, label = paste(name, "reports with a relationship finding"))
 	}
 	structure <- vapply(seq_len(20L), function(i) {
-		set.seed(i)
+		set.seed(100 + i)
 		f <- agent_report(noise_numbers(200, 2), goal = "cluster")$findings
 		!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"])
 	}, TRUE)
@@ -98,6 +99,82 @@ test_that("planted signal is found among noise", {
 		cbind(noise_numbers(300, 20), signal = signal,
 		      y = sqrt(0.25) * level[match(signal, letters)] + sqrt(0.75) * rnorm(300), stringsAsFactors = FALSE)
 	}), 18L)
+})
+
+test_that("a noise column is not named beside a real one in a working baseline", {
+	skip_on_cran()
+	reports <- function(make) {
+		vapply(seq_len(20L), function(i) {
+			set.seed(300 + i)
+			f <- agent_report(make(), response = "y", goal = "predict", max_findings = 500L)$findings
+			named <- vapply(f$columns[f$rule %in% c("baseline_importance", "baseline_dominant")], `[`, "", 1L)
+			found <- c(named, vapply(f$columns[f$rule %in% c("top_predictors", "leakage")], `[`, "", 1L))
+			c(signal = "signal" %in% named, found = "signal" %in% found, noise = any(named != "signal"))
+		}, c(TRUE, TRUE, TRUE))
+	}
+	numeric <- reports(function() {
+		signal <- rnorm(300)
+		cbind(noise_numbers(300, 20), signal = signal, y = 0.6 * signal + 0.8 * rnorm(300))
+	})
+	expect_gte(sum(numeric["found", ]), 19L)
+	expect_lte(sum(numeric["noise", ]), 2L)
+	classes <- reports(function() {
+		signal <- rnorm(400)
+		cbind(noise_numbers(400, 20), signal = signal, y = ifelse(runif(400) < stats::plogis(1.5 * signal), "a", "b"))
+	})
+	expect_gte(sum(classes["found", ]), 19L)
+	expect_lte(sum(classes["noise", ]), 2L)
+	## The baseline itself names the real column once there are rows enough held out
+	many <- reports(function() {
+		signal <- rnorm(1000)
+		cbind(noise_numbers(1000, 5), signal = signal, y = 0.5 * signal + sqrt(0.75) * rnorm(1000))
+	})
+	expect_gte(sum(many["signal", ]), 19L)
+	expect_lte(sum(many["noise", ]), 2L)
+})
+
+test_that("importances have p-values of the rise in each held-out row's loss", {
+	set.seed(6)
+	d <- data.frame(x = rnorm(200), z = rnorm(200), k = 1)
+	d$y <- d$x + rnorm(200)
+	d$copy <- d$x
+	b <- agent_baseline(d, "y")
+	i <- b$importance
+	expect_identical(names(i), c("feature", "importance", "p_adjusted"))
+	## Again by hand: the split and the shuffles of seed 1
+	set.seed(1)
+	test <- d[sort(sample.int(200)[1:40]), ]
+	set.seed(1)
+	p <- vapply(b$features, function(f) {
+		shuffled <- test
+		shuffled[[f]] <- test[[f]][sample.int(40)]
+		error <- function(rows) {
+			X <- vapply(b$features, function(f) (rows[[f]] - b$cleaning[[f]]$center) / b$cleaning[[f]]$scale, rows[[1L]])
+			(test$y - drop(cbind(1, X) %*% stats::coef(b$model)))^2
+		}
+		stats::t.test(error(shuffled) - error(test), alternative = "greater")$p.value
+	}, 0)
+	expect_equal(i$p_adjusted[match(b$features, i$feature)], unname(stats::p.adjust(p, "BH")))
+	## Dropped as a duplicate, so not tested
+	dropped <- setdiff(c("x", "copy"), b$features)
+	expect_identical(i$p_adjusted[i$feature == dropped], NA_real_)
+	n <- agent_section(d, "baseline", response = "y", goal = "predict")
+	n <- n[n$part == "importance", ]
+	expect_identical(n$detail[n$name == dropped], "not tested")
+	expect_match(n$detail[n$name == "z"], "^p_adjusted = [0-9.e-]+$")
+})
+
+test_that("a baseline's column needs a share and a p-value to be named", {
+	b <- agent_baseline(iris, "Petal.Length")
+	named <- function(share, p) {
+		b$importance <- data.frame(feature = c("Petal.Width", "Species", "Sepal.Length"), importance = share, p_adjusted = p)
+		testthat::local_mocked_bindings(.baseline_run = function(...) b, .package = "DataExplorer")
+		f <- agent_report(iris, response = "Petal.Length", goal = "predict", max_findings = 100L)$findings
+		lapply(c(importance = "baseline_importance", dominant = "baseline_dominant"),
+		       function(rule) vapply(f$columns[f$rule == rule], `[`, "", 1L))
+	}
+	expect_identical(named(c(0.85, 0.11, 0.04), c(0, 0.2, 0)), list(importance = "Petal.Width", dominant = "Petal.Width"))
+	expect_identical(named(c(0.85, 0.11, 0.04), c(0.06, 0.01, NA)), list(importance = "Species", dominant = character()))
 })
 
 ## Measures
@@ -180,7 +257,7 @@ test_that("a slow drift is not a season, and a season on top of one is", {
 	skip_on_cran()
 	seasonal <- function(season) {
 		sum(vapply(seq_len(20L), function(i) {
-			set.seed(i)
+			set.seed(100 + i)
 			d <- data.frame(day = as.Date("2015-01-01") + 0:1094)
 			d$y <- cumsum(rnorm(1095, sd = 0.1)) + season(as.POSIXlt(d$day)$mon)
 			"seasonality" %in% agent_report(d, response = "y", goal = "forecast")$findings$rule
@@ -188,6 +265,17 @@ test_that("a slow drift is not a season, and a season on top of one is", {
 	}
 	expect_lte(seasonal(function(month) 0), 3L)
 	expect_gte(seasonal(function(month) 4 * sin(2 * pi * month / 12)), 18L)
+})
+
+test_that("days that differ are not weekdays that differ", {
+	skip_on_cran()
+	## Hourly values over 5 weeks, each day at a level of its own
+	weekday <- vapply(seq_len(20L), function(i) {
+		set.seed(100 + i)
+		d <- data.frame(time = as.POSIXct("2024-01-01", tz = "UTC") + 3600 * (0:839), y = rep(rnorm(35), each = 24) + rnorm(840))
+		any(grepl("day of the week|weekday", agent_report(d, response = "y", goal = "forecast")$findings$statement))
+	}, TRUE)
+	expect_lte(sum(weekday), 3L)
 })
 
 test_that("correlation pairs have p-values from their own rows, adjusted over all pairs", {
@@ -203,6 +291,10 @@ test_that("p-values of degenerate data are missing or 0, never NaN", {
 	expect_identical(.p_ratio(0.5, 3, 3), NA_real_)
 	expect_identical(.p_ratio(0.5, 10, 1), NA_real_)
 	expect_identical(.adjust_p(c(NA_real_, NA_real_)), c(NA_real_, NA_real_))
+	expect_identical(.p_rise(c(0, 0, 0)), 1)
+	expect_identical(.p_rise(c(1, 1, 1)), 0)
+	expect_identical(.p_rise(1), NA_real_)
+	expect_identical(.p_rise(c(1, Inf, 1)), NA_real_)
 	expect_identical(.beyond_chance(c(0, 0.05, 0.051, NA)), c(TRUE, TRUE, FALSE, FALSE))
 })
 

@@ -216,10 +216,11 @@
 #'   response goes) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
 #'   Call: \code{agent_baseline}.}
 #'   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
-#'   importance on the held-out rows, each with a share of at least 5\% of the total. Not when baseline_weak fires:
+#'   importance on the held-out rows, each with a share of at least 5\% of the total and a rise in the held-out rows'
+#'   loss that is beyond chance (a one-sided paired t test, adjusted over the features). Not when baseline_weak fires:
 #'   shares of nothing say nothing.}
-#'   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance: check
-#'   that it is known at prediction time. Not when baseline_weak fires.}
+#'   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance,
+#'   beyond chance as for baseline_importance: check that it is known at prediction time. Not when baseline_weak fires.}
 #'   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
 #'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
 #'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which the
@@ -400,7 +401,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
 #'   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
 #'   \link{agent_baseline}), those of "importance" each feature's share
-#'   of the importance, by share, and those of "recipe" what was done to each column (\code{detail}).}
+#'   of the importance, by share (for the predict goal with its \code{p_adjusted} as text in \code{detail}, or "not
+#'   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}).}
 #'   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
 #'   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
 #'   \code{NA}) and \code{id_like}.}

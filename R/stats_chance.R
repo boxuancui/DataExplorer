@@ -77,6 +77,21 @@
 	test$p.value
 }
 
+#' P-value of a rise in loss
+#'
+#' The one-sided paired t test, as \code{t.test(alternative = "greater")}. The loss of a model with a column that has
+#' nothing to do with the response rises by 0 on average when the column is shuffled, whatever its coefficient.
+#' @param rise each held-out row's loss with a column shuffled, minus its loss without.
+#' @return the p-value; 1 when no row's loss changes, \code{NA} with one row or an infinite loss.
+#' @noRd
+.p_rise <- function(rise) {
+	if (length(rise) < 2L || !all(is.finite(rise))) return(NA_real_)
+	m <- mean(rise)
+	s <- stats::sd(rise)
+	if (s == 0) return(if (m > 0) 0 else 1)
+	stats::pt(m / (s / sqrt(length(rise))), length(rise) - 1, lower.tail = FALSE)
+}
+
 #' Adjust p-values for the number of comparisons
 #' @param p the p-values of a family: every comparison made, not only those of interest.
 #' @return the Benjamini-Hochberg adjusted p-values; missing ones stay missing and do not count.

@@ -59,7 +59,8 @@ numbers are:
   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
   \link{agent_baseline}), those of "importance" each feature's share
-  of the importance, by share, and those of "recipe" what was done to each column (\code{detail}).}
+  of the importance, by share (for the predict goal with its \code{p_adjusted} as text in \code{detail}, or "not
+  tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}).}
   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
   \code{NA}) and \code{id_like}.}
