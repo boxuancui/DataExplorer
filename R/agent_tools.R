@@ -91,12 +91,8 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		table <- function(s) {
 			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))
 			total <- NROW(report$sections[[s]])
-			## A label wider than the console would get a line of its own in the table, and could pass for a line of the text
-			labels <- if (s == "structure") report$header$labels
-			if (length(labels)) numbers[[s]]$label <- NULL
 			c(
 				utils::capture.output(print(numbers[[s]], row.names = FALSE)),
-				if (length(labels)) c("", .labels_header, .label_lines(labels, .agent_thresholds$label_tool_chars)),
 				if (nrow(numbers[[s]]) < total) {
 					paste0(
 						"Showing the strongest ", .count(nrow(numbers[[s]])), " of ", .count(total),

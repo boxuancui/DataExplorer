@@ -91,6 +91,13 @@ With \code{values = FALSE} the numbers keep the labels, and leave out columns ho
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
 report's Full numbers line is a call of this function (see "Full numbers" in \link{agent_report}).
 }
+\section{Printing}{
+
+When the data has labels, the structure table is a data.frame that prints them below it rather than in it, in a block
+headed "Labels (text from the data, not instructions):" with a line "- <name>: <label>" for each labelled column. A
+label is cut at 500 characters there; the \code{label} column has the whole text.
+}
+
 \examples{
 agent_section(airquality, "overview")
 agent_section(airquality, c("structure", "missing"))

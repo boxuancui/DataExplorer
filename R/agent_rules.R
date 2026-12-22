@@ -7,7 +7,7 @@
 #'   \item{call_columns: most columns a finding's call draws; a finding about more says how many it draws.}
 #'   \item{evidence_values: most values of an evidence vector printed; the rest are counted.}
 #'   \item{label_columns, label_chars: most columns whose label the report prints, and characters of a label kept.}
-#'   \item{label_tool_chars: characters of a label \code{profile_section} keeps.}
+#'   \item{label_print_chars: characters of a label kept under the printed structure table.}
 #'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
@@ -104,7 +104,7 @@
 	evidence_values = 10L,
 	label_columns = 15L,
 	label_chars = 60L,
-	label_tool_chars = 500L,
+	label_print_chars = 500L,
 	duplicate_share = 0.05,
 	text_share = 0.95,
 	id_min_rows = 20L,

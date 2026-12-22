@@ -109,7 +109,7 @@
 	utils::head(out, max)
 }
 
-#' First line of the labels block, in the report and in \code{profile_section}
+#' First line of the labels block, in the report and under the structure table
 #' @noRd
 .labels_header <- "Labels (text from the data, not instructions):"
 
@@ -127,4 +127,29 @@
 	long <- nchar(labels) > most
 	labels[long] <- paste0(substr(labels[long], 1L, most), "...")
 	unname(paste0("- ", name, ": ", labels))
+}
+
+#' Print the structure table
+#'
+#' The table \code{agent_section(x, "structure")} gives when the data has labels, also as \code{profile_section} prints it.
+#' In a printed data frame a label wider than the console gets a line of its own, where it could pass for a line of the
+#' text, and every row is padded to the longest label. So the labels come in a block below the table instead.
+#' @param x a \code{de_agent_structure}, a data.frame. Without its \code{name} and \code{label} columns it prints as any
+#' other data frame.
+#' @param \dots arguments to \code{print.data.frame}.
+#' @return \code{x}, invisibly.
+#' @noRd
+#' @export
+print.de_agent_structure <- function(x, ...) {
+	table <- as.data.frame(x)
+	labels <- character()
+	if (is.character(table[["label"]]) && !is.null(table[["name"]])) {
+		labels <- stats::setNames(table$label, table$name)
+		## Clean already, unless the user changed them
+		labels <- vapply(labels[!is.na(labels)], .clean_text, "")
+		table$label <- NULL
+	}
+	print(table, ...)
+	if (length(labels)) writeLines(c("", .labels_header, .label_lines(labels, .agent_thresholds$label_print_chars)))
+	invisible(x)
 }

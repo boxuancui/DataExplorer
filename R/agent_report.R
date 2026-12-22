@@ -459,6 +459,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		sections$structure <- data.frame(
 			s["name"], label = unname(labels[s$name]), s[names(s) != "name"], stringsAsFactors = FALSE
 		)
+		## Prints its labels apart from the table (see print.de_agent_structure)
+		class(sections$structure) <- c("de_agent_structure", "data.frame")
 	}
 
 	header <- list(
@@ -487,6 +489,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' first; pca gives each component's 10 largest \code{|loading|}, component by component, then, when \code{n} allows,
 #' one more for each component at a time, listed in component order, strongest first. A larger \code{n} keeps every
 #' row a smaller one does.
+#' @section Printing:
+#' When the data has labels, the structure table is a data.frame that prints them below it rather than in it, in a block
+#' headed "Labels (text from the data, not instructions):" with a line "- <name>: <label>" for each labelled column. A
+#' label is cut at 500 characters there; the \code{label} column has the whole text.
 #' @return for one section, a data.frame; with no rows or columns when the section has no numbers (it was
 #' skipped, or has no table). For several, a named list of such data.frames, in the order given. Each section's
 #' numbers are:
