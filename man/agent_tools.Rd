@@ -28,8 +28,12 @@ The tools, in this order:
 \describe{
   \item{profile_data}{\code{profile_data(data, response = NULL, goal = NULL, values = TRUE)} returns the text of
   \code{agent_report()}: ranked findings with their evidence and the call that draws each chart.}
-  \item{profile_section}{\code{profile_section(data, section, response = NULL)} returns the full numbers of one
-  section, as \code{agent_section()} gives them, printed as a table.}
+  \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
+  returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
+  as \code{agent_section()} gives them, printed as tables: for several, each under a line
+  \code{== <section> ==}. At most \code{n} rows of the correlation and pca tables come back, strongest first
+  (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
+  line naming the sections to get.}
 }
 \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
 it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.

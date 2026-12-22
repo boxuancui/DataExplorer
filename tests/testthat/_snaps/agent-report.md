@@ -6,7 +6,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
@@ -37,6 +38,9 @@
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
       Checked, nothing notable: structure, correlation
+      
+      Full numbers: DataExplorer::agent_section(airquality, "targets")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 
 ---
 
@@ -47,7 +51,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)
@@ -78,4 +83,7 @@
       - pca: Insufficient complete rows! Skipping principal component analysis.
       
       Checked, nothing notable: missing, distribution, categories, targets
+      
+      Full numbers: DataExplorer::agent_section(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA), "targets")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 

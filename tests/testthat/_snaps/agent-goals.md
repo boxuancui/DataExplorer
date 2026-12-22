@@ -6,7 +6,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: iris
@@ -49,6 +50,9 @@
          Call: DataExplorer::plot_intro(iris)
       
       Checked, nothing notable: structure, missing, distribution, categories
+      
+      Full numbers: DataExplorer::agent_section(iris, "cluster", goal = "cluster")
+      Run it before you suggest next steps. It prints every row behind the findings above.
 
 ---
 
@@ -58,7 +62,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line.
-      Never state a number that is not in this report.
+      Before you suggest next steps, run the Full numbers line at the end.
+      Never state a number that is not in this report or its full numbers.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
@@ -108,4 +113,7 @@
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       
       Checked, nothing notable: structure, correlation, response
+      
+      Full numbers: DataExplorer::agent_section(airquality, c("response", "predict", "baseline"), response = "Ozone")
+      Run it before you suggest next steps. It prints every row behind the findings above, including the baseline's scores, every column's importance and the cleaning recipe.
 

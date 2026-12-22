@@ -15,7 +15,17 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(args$goal, "description"), "cluster: group the rows")
 	expect_equal(S7::prop(args$goal, "values"), c("explore", "predict", "cluster", "forecast"))
 	expect_false(S7::prop(args$goal, "required"))
-	expect_equal(S7::prop(S7::prop(S7::prop(tools[[2]], "arguments"), "properties")$section, "values"), .agent_sections)
+	args2 <- S7::prop(S7::prop(tools[[2]], "arguments"), "properties")
+	expect_identical(names(args2), c("data", "section", "response", "goal", "values", "n"))
+	expect_identical(S7::prop(args2$n, "description"), paste(
+		"Optional, 50 by default. Most rows to return for the correlation and pca sections, strongest first;",
+		"the other sections always come whole."
+	))
+	expect_false(S7::prop(args2$n, "required"))
+	expect_match(S7::prop(args2$section, "description"), paste(.agent_sections, collapse = ", "), fixed = TRUE)
+	expect_identical(S7::prop(args2$goal, "description"), S7::prop(args$goal, "description"))
+	expect_identical(S7::prop(args2$values, "description"), S7::prop(args$values, "description"))
+	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
 })
 
 test_that("tools can be called directly, with paths resolved against root", {
@@ -185,4 +195,57 @@ test_that("paths are resolved as the operating system does", {
 	expect_match(out, paste0("Data: data.table::fread(file = \"", normalizePath(root, winslash = "/"), "/my sales.csv\")"), fixed = TRUE)
 	out <- tools[[1]](data = "sub/../my sales.csv")
 	expect_match(out, "/root/my sales.csv\")", fixed = TRUE)
+})
+
+test_that("profile_section gives several sections, with the goal and values passed through", {
+	set.seed(5)
+	d <- data.frame(x1 = stats::rnorm(200), x2 = stats::rnorm(200), g = sample(c("a", "b", "c"), 200, TRUE))
+	d$y <- 2 * d$x1 + stats::rnorm(200)
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	out <- tools[[2]](data = "d", section = "predict, baseline", response = "y", goal = "predict")
+	lines <- strsplit(out, "\n", fixed = TRUE)[[1]]
+	expect_true(all(c("== predict ==", "== baseline ==") %in% lines))
+	expect_lt(match("== predict ==", lines), match("== baseline ==", lines))
+	expect_true(any(grepl("importance", lines, fixed = TRUE)))
+	## The goal is passed: without it, the cluster section has no numbers
+	out <- tools[[2]](data = "d", section = "cluster,forecast", goal = "cluster")
+	lines <- strsplit(out, "\n", fixed = TRUE)[[1]]
+	expect_true("== cluster ==" %in% lines)
+	expect_true("No numbers for section forecast." %in% lines)
+	expect_identical(tools[[2]](data = "d", section = "cluster"), "No numbers for section cluster.")
+	## values = FALSE leaves out the columns holding values
+	expect_false(grepl("top_level", tools[[2]](data = "d", section = "categories", values = FALSE), fixed = TRUE))
+	expect_true(grepl("top_level", tools[[2]](data = "d", section = "categories"), fixed = TRUE))
+	expect_error(tools[[2]](data = "d", section = "overview, nope"), "Unknown section: nope")
+})
+
+test_that("profile_section prints every row, whatever max.print is", {
+	d <- data.frame(a = seq_len(300), b = stats::rnorm(300))
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	withr::local_options(max.print = 10)
+	lines <- strsplit(tools[[2]](data = "d", section = "structure, distribution"), "\n", fixed = TRUE)[[1]]
+	expect_false(any(grepl("max.print", lines, fixed = TRUE)))
+	expect_equal(getOption("max.print"), 10)
+})
+
+test_that("profile_section cuts long correlation and pca tables, and says so under each", {
+	set.seed(7)
+	d <- as.data.frame(matrix(stats::rnorm(20 * 100), 100, 20))
+	tools <- agent_tools(envir = environment(), root = fixture_dir)
+	run <- function(...) strsplit(tools[[2]](data = "d", ...), "\n", fixed = TRUE)[[1]]
+	lines <- run(section = "correlation")
+	expect_length(lines, 52L)
+	expect_identical(lines[52], "Showing the strongest 50 of 190 rows; pass a larger n for more.")
+	expect_identical(run(section = "correlation", n = NULL), lines)
+	expect_length(run(section = "correlation", n = 200L), 191L)
+	expect_length(run(section = "correlation", n = 190L), 191L)
+	total <- nrow(agent_section(d, "pca"))
+	expect_false(any(grepl("Showing", run(section = "pca", n = total), fixed = TRUE)))
+	lines <- run(section = "pca", n = total - 1L)
+	expect_identical(lines[length(lines)], paste0("Showing the strongest ", total - 1L, " of ", total, " rows; pass a larger n for more."))
+	lines <- run(section = "correlation,overview,pca", n = 3L)
+	expect_identical(sum(grepl("^Showing the strongest 3 of [0-9]+ rows; pass a larger n for more\\.$", lines)), 2L)
+	expect_identical(lines[match("== overview ==", lines) - 2L], "Showing the strongest 3 of 190 rows; pass a larger n for more.")
+	expect_false(any(grepl("Showing", run(section = "overview", n = 1L), fixed = TRUE)))
+	expect_error(tools[[2]](data = "d", section = "correlation", n = 0L), "`n` must be a positive number.", fixed = TRUE)
 })

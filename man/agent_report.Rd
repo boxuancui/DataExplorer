@@ -27,7 +27,8 @@ and statistics, for sensitive data.}
 
 \item{max_findings}{most findings to print; the header of the findings says how many there are in all. The
 printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
-findings in rank order as long as each still fits, and counts those left out with the others.}
+findings in rank order as long as each still fits, and counts those left out with the others (see "Full
+numbers").}
 
 \item{max_rows}{most rows to sample for correlations, distributions and models (see "Sampling").}
 
@@ -40,7 +41,8 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
 \itemize{
   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-  \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal} and \code{goal_assumed}.}
+  \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
+  \code{values} and \code{max_rows}.}
   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -80,6 +82,22 @@ of \link{create_report}, under the same rules: a section the report would skip i
 its rules do not run. The last five are about the goal: targets has the likely targets, and predict, baseline,
 cluster and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
 text altogether.
+}
+
+\section{Full numbers}{
+
+The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
+expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
+\code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
+the full numbers behind the findings. It names the goal's sections
+first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
+baseline for forecast; then targets when the goal was assumed), then the sections of any finding left out,
+keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
+\code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
+\code{agent_section}). When findings were left out, the next line counts them, and says their sections are
+included when every one of them is. A report naming no section, such as an explore report
+showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
+only while the text with it still fits.
 }
 
 \section{Goals}{
@@ -229,9 +247,9 @@ column. A rule finding more than 5 columns gives the 5 most important and one fi
   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
   \code{plot_prcomp}.}
-  \item{cluster_tendency (cluster, score 0.7)}{With at least 2 numeric columns (the response aside) with a
-  standard deviation above 0 and at least 30 complete rows: the columns scaled, sampled to 2,000 rows with seed 1,
-  and k-means (\code{nstart} = 5) for k from 2 to 6. The best k has the highest mean silhouette, which says whether
+  \item{cluster_tendency (cluster, score 0.7)}{With at least 2 numeric columns (the response and identifier-like
+  columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns scaled, sampled to
+  2,000 rows with seed 1, and k-means (\code{nstart} = 5) for k from 2 to 6. The best k has the highest mean silhouette, which says whether
   the cluster structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). Call: a
   \code{stats::kmeans} on the scaled columns with that k.}
   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time

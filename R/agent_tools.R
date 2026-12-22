@@ -9,8 +9,12 @@
 #' \describe{
 #'   \item{profile_data}{\code{profile_data(data, response = NULL, goal = NULL, values = TRUE)} returns the text of
 #'   \code{agent_report()}: ranked findings with their evidence and the call that draws each chart.}
-#'   \item{profile_section}{\code{profile_section(data, section, response = NULL)} returns the full numbers of one
-#'   section, as \code{agent_section()} gives them, printed as a table.}
+#'   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
+#'   returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
+#'   as \code{agent_section()} gives them, printed as tables: for several, each under a line
+#'   \code{== <section> ==}. At most \code{n} rows of the correlation and pca tables come back, strongest first
+#'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
+#'   line naming the sections to get.}
 #' }
 #' \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
 #' it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
@@ -58,12 +62,54 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
 		paste(format(report), collapse = "\n")
 	}
-	profile_section <- function(data, section, response = NULL) {
+	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_full_rows) {
+		if (!(is.character(section) && length(section) >= 1L && !anyNA(section))) {
+			stop("`section` must be one or more section names, separated by commas.", call. = FALSE)
+		}
+		sections <- trimws(unlist(strsplit(section, ",", fixed = TRUE)))
+		sections <- sections[nzchar(sections)]
 		d <- .agent_data(data, envir, root)
 		response <- .agent_arg(response)
-		numbers <- agent_section(d$data, section, response = response, data_expr = d$data_expr)
-		if (NROW(numbers) == 0L) return(paste0("No numbers for section ", section, "."))
-		paste(utils::capture.output(print(numbers, row.names = FALSE)), collapse = "\n")
+		goal <- .agent_arg(goal)
+		if (is.null(values) || is.na(values)) values <- TRUE
+		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_full_rows
+		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
+		numbers <- agent_section(report, sections, n = n)
+		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
+		## Every row: print() stops at getOption("max.print") entries
+		op <- options(max.print = .Machine$integer.max)
+		on.exit(options(op), add = TRUE)
+		table <- function(s) {
+			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))
+			total <- NROW(report$sections[[s]])
+			c(
+				utils::capture.output(print(numbers[[s]], row.names = FALSE)),
+				if (nrow(numbers[[s]]) < total) {
+					paste0(
+						"Showing the strongest ", .count(nrow(numbers[[s]])), " of ", .count(total),
+						" rows; pass a larger n for more."
+					)
+				}
+			)
+		}
+		if (length(sections) == 1L) return(paste(table(sections), collapse = "\n"))
+		out <- lapply(seq_along(sections), function(i) c(if (i > 1L) "", paste0("== ", sections[i], " =="), table(sections[i])))
+		paste(unlist(out), collapse = "\n")
+	}
+	goal_type <- function() {
+		ellmer::type_enum(c("explore", "predict", "cluster", "forecast"), paste(
+			"Optional purpose of the analysis. explore: a general look at the data. predict: model the",
+			"response, adding class balance, leakage and best predictors. cluster: group the rows, adding",
+			"scale differences, correlated groups and identifiers to leave out. forecast: predict over time,",
+			"adding the time column, its gaps and the response's trend and seasonality. Leave out to get",
+			"the general findings, plus the columns that look like outcomes."
+		), required = FALSE)
+	}
+	values_type <- function() {
+		ellmer::type_boolean(paste(
+			"Optional, true by default. Set to false to leave out every value taken from the data (level",
+			"names, minimums, maximums, dates, outlier values), keeping column names, counts and statistics."
+		), required = FALSE)
 	}
 
 	list(
@@ -85,37 +131,37 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 					"Optional name of the column to predict, explain or forecast. Leave out when there is no such",
 					"column; with a response and no goal, the goal is predict."
 				), required = FALSE),
-				goal = ellmer::type_enum(c("explore", "predict", "cluster", "forecast"), paste(
-					"Optional purpose of the analysis. explore: a general look at the data. predict: model the",
-					"response, adding class balance, leakage and best predictors. cluster: group the rows, adding",
-					"scale differences, correlated groups and identifiers to leave out. forecast: predict over time,",
-					"adding the time column, its gaps and the response's trend and seasonality. Leave out to get",
-					"the general findings, plus the columns that look like outcomes."
-				), required = FALSE),
-				values = ellmer::type_boolean(paste(
-					"Optional, true by default. Set to false to leave out every value taken from the data (level",
-					"names, minimums, maximums, dates, outlier values), keeping column names, counts and statistics."
-				), required = FALSE)
+				goal = goal_type(),
+				values = values_type()
 			)
 		),
 		ellmer::tool(
 			profile_section,
 			name = "profile_section",
 			description = paste(
-				"Get the full numbers behind one section of the profile, as a table, when the findings of",
-				"profile_data are not enough, e.g., every column's missing share or every pair's correlation.",
-				"Call profile_data first: it says which sections have more, and the goal sections (predict, cluster,",
-				"forecast) have numbers only when profile_data was given that goal or a response."
+				"Get the full numbers behind the profile, as tables: the numbers the findings summarise, such as each",
+				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full numbers line",
+				"naming the sections to get; pass those sections (comma-separated) with the same response, goal and",
+				"values. Call it after profile_data, before suggesting next steps."
 			),
 			arguments = list(
 				data = ellmer::type_string(paste(
 					"The same data as given to profile_data: a path to a CSV, TSV or Parquet file under the",
 					"server's working folder, or, in an R chat, the name of a data frame."
 				)),
-				section = ellmer::type_enum(.agent_sections, "The section whose numbers to return."),
+				section = ellmer::type_string(paste0(
+					"The sections whose numbers to return: one, or several separated by commas, from ",
+					paste(.agent_sections, collapse = ", "), "."
+				)),
 				response = ellmer::type_string(
 					"Optional name of the response column, the same as given to profile_data.", required = FALSE
-				)
+				),
+				goal = goal_type(),
+				values = values_type(),
+				n = ellmer::type_integer(paste(
+					"Optional, 50 by default. Most rows to return for the correlation and pca sections, strongest first;",
+					"the other sections always come whole."
+				), required = FALSE)
 			)
 		)
 	)

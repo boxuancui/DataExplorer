@@ -4,19 +4,27 @@
 \alias{agent_section}
 \title{A section's full numbers}
 \usage{
-agent_section(x, section, ...)
+agent_section(x, section, ..., n = Inf)
 }
 \arguments{
 \item{x}{a report from \link{agent_report}, or data to build one from.}
 
-\item{section}{one of overview, structure, missing, distribution, categories, correlation, pca, response,
-targets, predict, baseline, cluster and forecast.}
+\item{section}{one or more of overview, structure, missing, distribution, categories, correlation, pca,
+response, targets, predict, baseline, cluster and forecast.}
 
 \item{\dots}{arguments to \link{agent_report} when \code{x} is data.}
+
+\item{n}{most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
+ignore it. A table with \code{n} rows or fewer comes whole, in its own order, as both do with the default,
+\code{Inf}. A longer one is cut to \code{n} rows: correlation gives the pairs with the largest \code{|r|}, strongest
+first; pca gives each component's 10 largest \code{|loading|}, component by component, then, when \code{n} allows,
+one more for each component at a time, listed in component order, strongest first. A larger \code{n} keeps every
+row a smaller one does.}
 }
 \value{
-a data.frame; with no rows or columns when the section has no numbers (it was skipped, or has no
-table).
+for one section, a data.frame; with no rows or columns when the section has no numbers (it was
+skipped, or has no table). For several, a named list of such data.frames, in the order given. Each section's
+numbers are:
 \itemize{
   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
@@ -63,8 +71,10 @@ With \code{values = FALSE} the numbers leave out columns holding values from the
 \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
 }
 \description{
-The numbers behind the findings of one section of \link{agent_report}, for every column.
+The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
+report's Full numbers line is a call of this function (see "Full numbers" in \link{agent_report}).
 }
 \examples{
 agent_section(airquality, "overview")
+agent_section(airquality, c("structure", "missing"))
 }

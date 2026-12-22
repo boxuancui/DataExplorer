@@ -339,6 +339,22 @@ test_that("three blobs give strong structure at k = 3, and noise gives none", {
 	expect_false("cluster_tendency" %in% agent_report(d["a"], goal = "cluster", max_findings = 100L)$findings$rule)
 })
 
+test_that("cluster tendency leaves out identifier-like columns", {
+	set.seed(1)
+	blob <- function(cx, cy) data.frame(a = rnorm(100, cx, 0.5), b = rnorm(100, cy, 0.5))
+	d <- rbind(blob(0, 0), blob(6, 6))
+	d <- cbind(row = seq_len(nrow(d)), d)
+	r <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")
+	expect_true(agent_section(r, "cluster")$id_like[1])
+	t <- r$findings[r$findings$rule == "cluster_tendency"]
+	expect_identical(t$columns[[1]], c("a", "b"))
+	expect_false(grepl("row", t$call, fixed = TRUE))
+	expect_identical(t$evidence[[1]]$k, 2L)
+	## Fewer than 2 columns left: no cluster tendency
+	f <- agent_report(d[c("row", "a")], goal = "cluster", max_findings = 100L)$findings
+	expect_false("cluster_tendency" %in% f$rule)
+})
+
 test_that("a cluster tendency call over more than 10 columns says how many it draws", {
 	set.seed(1)
 	d <- as.data.frame(matrix(rnorm(100 * 12), 100))
