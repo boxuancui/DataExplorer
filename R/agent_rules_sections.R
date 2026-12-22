@@ -269,10 +269,25 @@
 	t[!(t$feature %in% s$name[s$id_like])]
 }
 
-#' Call drawing a discrete column, when plot_bar keeps it
+#' Does plot_bar keep a discrete column?
+#'
+#' It leaves out a column with more than \code{.agent_thresholds$bar_maxcat} categories, and counts a missing value as one
+#' (#308), so its own count is used.
+#' @param ctx the report's context.
+#' @param col the column.
 #' @noRd
-.bar_call <- function(ctx, col, n_levels) {
-	if (n_levels > .agent_thresholds$bar_maxcat) NA_character_ else .finding_call("plot_bar", ctx, col)
+.bar_keeps <- function(ctx, col) {
+	.n_categories(ctx$dt[, col, with = FALSE])[[1L]] <= .agent_thresholds$bar_maxcat
+}
+
+#' Call drawing discrete columns, those plot_bar keeps
+#' @param ctx the report's context.
+#' @param cols the columns.
+#' @return a call, or \code{NA} when \code{plot_bar} keeps none.
+#' @noRd
+.bar_call <- function(ctx, cols) {
+	cols <- cols[vapply(cols, function(col) .bar_keeps(ctx, col), TRUE)]
+	if (length(cols)) .finding_call("plot_bar", ctx, cols) else NA_character_
 }
 
 .rule_dominant_level <- function(ctx) {
@@ -289,7 +304,7 @@
 			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of rows.")
 		}
 		.finding("categories", "dominant_level", t$top_share[i] * 0.6, statement, evidence, col,
-		         call = .bar_call(ctx, col, t$n_levels[i]))
+		         call = .bar_call(ctx, col))
 	})
 }
 
@@ -319,7 +334,7 @@
 			paste0(col, " has ", .count(t$n_rare[i]), " rare levels (under 1% of rows each) holding ", .pct(t$rare_share[i]),
 			       " of rows; group_category() can pool them."),
 			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
-			call = .bar_call(ctx, col, t$n_levels[i])
+			call = .bar_call(ctx, col)
 		)
 	})
 }
@@ -616,7 +631,7 @@
 	} else if (!fd && yd) {
 		.finding_call("plot_boxplot", ctx, cols, by(y))
 	} else if (fd && yd) {
-		if (n_levels(f) > maxcat) NA_character_ else .finding_call("plot_bar", ctx, cols, by(y))
+		if (.bar_keeps(ctx, f)) .finding_call("plot_bar", ctx, cols, by(y)) else NA_character_
 	} else {
 		## A boxplot cannot draw a date against a discrete feature
 		date_y <- ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")

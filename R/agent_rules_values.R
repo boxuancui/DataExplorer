@@ -269,15 +269,6 @@
 	encodeString(x, quote = "\"")
 }
 
-#' Call drawing a text column, when plot_bar keeps it
-#'
-#' As \code{.bar_call}, but a missing value counts as one of the categories, as \code{plot_bar} counts it.
-#' @noRd
-.text_call <- function(ctx, col) {
-	i <- match(col, ctx$meta$name)
-	.bar_call(ctx, col, ctx$meta$n_unique[i] + (ctx$meta$n_missing[i] > 0L))
-}
-
 #' Texts that may stand for missing, of every text column
 #' @param ctx the report's context.
 #' @return a list with, for each text column, its rows of \code{.text_values} that say one of
@@ -310,7 +301,7 @@
 		.finding(
 			"missing", "text_missing", 0.7,
 			paste0(col, " has ", .n_of(n, "row"), " (", .pct(share), ") holding text", such, " that may mean missing."),
-			evidence, col, call = .text_call(ctx, col)
+			evidence, col, call = .bar_call(ctx, col)
 		)
 	}))
 }
@@ -354,7 +345,7 @@
 			"categories", "spelling_variants", 0.7,
 			paste0(col, " has ", .n_of(groups, "group"), " of levels that differ only in case or spacing", such, " (",
 			       .n_of(sum(t$n), "row"), if (groups > 1L) " in all", "): merge them if they mean the same."),
-			list(groups = groups, levels = nrow(t), rows = sum(t$n)), col, call = .text_call(ctx, col)
+			list(groups = groups, levels = nrow(t), rows = sum(t$n)), col, call = .bar_call(ctx, col)
 		)
 	}))
 }

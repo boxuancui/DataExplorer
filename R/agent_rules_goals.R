@@ -155,7 +155,7 @@
 		} else {
 			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), " of rows.")
 		}
-		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y, length(counts))))
+		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y)))
 	}
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
@@ -1084,11 +1084,11 @@
 	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
 	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
 	call <- if (!length(k$whole)) {
-		.finding_call("plot_bar", ctx, k$key)
+		.bar_call(ctx, k$key)
 	} else if (length(k$whole) == length(k$key)) {
 		.finding_call("plot_histogram", ctx, k$key)
 	} else {
-		.finding_call("plot_bar", ctx, setdiff(k$key, k$whole))
+		.bar_call(ctx, setdiff(k$key, k$whole))
 	}
 	.finding(
 		"forecast", "series_key", 0.75,

@@ -130,3 +130,54 @@ test_that("a text longer than a date can be is not a date (#309)", {
 	expect_true("text_number" %in% agent_report(d)$findings$rule)
 	expect_calls_run(d)
 })
+
+## Calls of plot_bar() (#308)
+
+test_that("a call of plot_bar() is given only when it draws, a missing value being a category (#308)", {
+	set.seed(1)
+	top <- c(paste0("l", 1:49), NA, rep("top", 950))
+	call_of <- function(d, rule_id, ...) {
+		f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
+		expect_true(rule_id %in% f$rule, info = rule_id)
+		f$call[f$rule == rule_id][1L]
+	}
+	## The bar charts alone, as the many levels make those of the principal components slow
+	expect_bars_run <- function(d, ...) {
+		calls <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings$call
+		for (call in grep("plot_bar", calls, value = TRUE)) expect_no_error(suppressMessages(eval(parse(text = call), list(d = d))))
+	}
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	for (convert in list(identity, factor)) {
+		## The other column keeps the section
+		d <- data.frame(k = convert(top), g = c("a", "b"))
+		expect_error(suppressMessages(plot_bar(d["k"])), "Nothing to plot")
+		for (rule_id in c("dominant_level", "rare_levels")) expect_identical(call_of(d, rule_id), NA_character_)
+		expect_bars_run(d)
+		## A level less, and it draws
+		d <- data.frame(k = convert(top[-1L]), g = c("a", rep(c("a", "b"), 499)))
+		for (rule_id in c("dominant_level", "rare_levels")) {
+			expect_identical(call_of(d, rule_id), "DataExplorer::plot_bar(as.data.frame(d)[\"k\"])")
+		}
+		expect_bars_run(d)
+	}
+	## A missing value that is a level of the factor is a category too
+	d <- data.frame(k = addNA(factor(top)), g = c("a", "b"))
+	expect_identical(call_of(d, "dominant_level"), NA_character_)
+	expect_bars_run(d)
+
+	## A discrete feature against a discrete response, for both goals
+	levels <- sprintf("level %02d", 1:50)
+	d <- data.frame(k = c(rep(levels, 40), rep(NA, 20)), g = c("a", "a", "b", "b"))
+	d$y <- ifelse(as.integer(factor(d$k)) %% 2L == 0L & !is.na(d$k), "yes", "no")
+	for (goal in c("predict", "cluster")) {
+		rule_id <- if (goal == "predict") "leakage" else "response_strongest"
+		expect_identical(call_of(d, rule_id, response = "y", goal = goal), NA_character_)
+		expect_bars_run(d, response = "y", goal = goal)
+	}
+
+	## The key of several series
+	d <- data.frame(day = rep(as.Date("2024-01-01") + 0:19, each = 51), k = rep(c(levels, NA), 20), y = rnorm(1020))
+	expect_identical(call_of(d, "series_key", response = "y", goal = "forecast"), NA_character_)
+	expect_bars_run(d, response = "y", goal = "forecast")
+})
