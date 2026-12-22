@@ -175,7 +175,7 @@ a real but modest relationship in few rows may be missed: uncertain_predictors n
   too, is not, the p-value is that of the ranks. Pairs of numeric columns are confirmed in the same way;}
   \item{for reversal, the t test of the pooled correlation within groups: the correlation left after taking out each
   group's means, with a degree of freedom less for each group (the test of the predictor's slope in a linear model with
-  the groups). A reversal is confirmed on ranks taken within each group, which must also go the same way;}
+  the groups). A reversal is confirmed on ranks taken within each group;}
   \item{for missing_by_target, the t test on the response's ranks, or the chi-squared test of its classes. Only
   differences of at least 0.2 are tested, but all the columns with missing values count in the adjustment.}
 }
@@ -257,15 +257,19 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   an association of at least 0.2, beyond chance, leakage suspects aside. The evidence says how many columns were
   compared. Call as for response_strongest.}
   \item{reversal (predict, score 0.85)}{For a numeric response with more than 2 distinct values: a numeric feature
-  related to it one way overall and the other way within every group of a category (Simpson's paradox), so comparing
-  across groups misleads. The features are those with an absolute correlation of at least 0.2, beyond chance; the
-  categories are the discrete columns with 2 to 20 levels. The groups that count are the levels with at least 30 rows
-  where both numbers are present (the statement says so when others were left out): at least 2 of them, holding at
-  least 80\% of such rows. Every one must have a correlation of the opposite sign, and the pooled correlation within
-  them (\code{within}) must be at least 0.2 in absolute value and beyond chance. One finding per feature, with the
-  category where the pooled correlation is strongest, for at most 3 features, those most associated with the
-  response first. The groups' names are not given. A category that is itself a result of both numbers can reverse their
-  relationship too, and then the overall one is right. Call: \code{plot_scatterplot} of the pair, coloured by group.}
+  related to it one way overall and the other way within every group of a category (Simpson's paradox), so
+  comparing across groups misleads. The features are those with an absolute correlation of at least 0.2, beyond
+  chance; the categories are the discrete columns with 2 to 20 levels. The groups that count are the levels with
+  at least 30 rows where both numbers are present (the statement says so when others were left out): at least 2 of
+  them, holding at least 80\% of such rows. Every one must have a correlation of the opposite sign and of at least
+  0.1 in absolute value, and the pooled correlation within them (\code{within}) must be at least 0.2 in absolute
+  value and beyond chance. The rows of these groups together must have the overall sign, so that rows without a
+  group or in a small one do not make a reversal, and the correlations of ranks, overall and in every group, must
+  go the same ways (at least 0.1 in each group), so that a few extreme values do not either. One finding per
+  feature, with the category where the pooled correlation is strongest, for at most 3 features, those most
+  associated with the response first. The groups' names are not given. A category computed from both numbers, such
+  as bands of their sum, can reverse their relationship too, and then the overall one is right: the data cannot
+  tell, so the statement asks. Call: \code{plot_scatterplot} of the pair, coloured by group.}
   \item{no_predictors (predict, score 0.7)}{No feature is a top predictor or a leakage suspect: none is related to
   the response beyond chance, or those that are have an association under 0.2, and the strongest is named. Each
   feature is tested on its own, so features that matter only together are not ruled out.}

@@ -109,3 +109,25 @@ test_that("reversal checks 100 columns x 1e5 rows with 10 categories within its 
 	message("reversal timing (s): ", format(time, digits = 3))
 	expect_lte(time, 3)
 })
+
+test_that("reversal checks 89 x 10 pairs that all reverse within its time budget", {
+	skip_if_not(identical(Sys.getenv("DATAEXPLORER_PERF"), "true"), "Set DATAEXPLORER_PERF=true to run.")
+	set.seed(1)
+	n <- 1e5
+	k <- sample(5L, n, TRUE)
+	u <- stats::rnorm(n)
+	## Each category is k with a few rows of another level
+	d <- data.table::as.data.table(c(
+		stats::setNames(lapply(1:89, function(j) 4 * k + u + stats::rnorm(n, sd = 0.3)), paste0("x", 1:89)),
+		stats::setNames(lapply(1:10, function(j) {
+			paste0("L", ifelse(stats::runif(n) < 0.002, sample(5L, n, TRUE), k))
+		}), paste0("g", 1:10)),
+		list(y = -3 * k + 0.7 * u + 0.7 * stats::rnorm(n))
+	))
+	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d", list())
+	ctx$stats("association")
+	time <- elapsed(f <- .rule_reversal(ctx))
+	expect_identical(nrow(f), 3L)
+	message("reversal timing, all reversing (s): ", format(time, digits = 3))
+	expect_lte(time, 3)
+})

@@ -662,6 +662,7 @@ test_that("reversal's test on ranks within groups is the Spearman test, and hold
 	within <- .spearman_within(x * 10^g + g, exp(y) * g, g)
 	expect_equal(within$value, stats::weighted.mean(each, c(39, 59, 99)))
 	expect_equal(within$p, .p_correlation(within$value, 200 - 3 + 1))
+	expect_equal(within$groups, each)
 	## A group with one value says nothing
 	expect_identical(.spearman_within(rep(1:2, each = 5), rnorm(10), rep(1:2, each = 5))$value, 0)
 	skip_on_cran()
@@ -697,6 +698,97 @@ test_that("a few extreme rows make no reversal", {
 	expect_identical(fires(20 * k + u + far, y), only_extreme)
 	## Without them there is a reversal
 	expect_identical(fires(20 * k + u, -20 * k + 0.6 * u + 0.8 * rnorm(200)), c(looks = TRUE, reversal = TRUE))
+	## One row far out in one group of three, whose other rows go the overall way or nowhere
+	for (slope in c(-0.5, 0)) {
+		k <- rep(1:3, c(200, 200, 60))
+		u <- rnorm(460)
+		y <- -20 * k + ifelse(k == 3, slope, 0.7) * u + 0.7 * rnorm(460)
+		far <- 15 * (seq_len(460) == 460)
+		expect_identical(fires(20 * k + u + far, y + far), only_extreme)
+		## Pooled over the groups, ranks are sure
+		expect_lt(.spearman_within(u + far, y + far, k)$p, 0.001)
+	}
+})
+
+test_that("rows outside the groups, and a small group far away, make no reversal", {
+	reversals <- function(d) nrow(.rule_reversal(rule_context(d, "y")))
+	for (seed in 51:55) {
+		set.seed(seed)
+		x <- rnorm(600)
+		d <- data.frame(x = x, g = sample(c("a", "b", "c"), 600, TRUE), y = 0.6 * x + 0.8 * rnorm(600))
+		far <- d
+		far$x[1:5] <- 20 + rnorm(5)
+		far$y[1:5] <- -20 + rnorm(5)
+		## Codes for missing values in 1% of the rows
+		coded <- transform(d, y = -y)
+		coded$x[1:6] <- -999
+		coded$y[1:6] <- -99
+		for (case in list(far, coded)) {
+			## No category there, or a rare level: the overall correlation turns around, and not within the groups
+			for (outside in c(NA, "z")) {
+				case$g[1:6] <- outside
+				within <- vapply(split(case, case$g)[c("a", "b", "c")], function(s) stats::cor(s$x, s$y), 0)
+				expect_true(all(sign(within) == -sign(stats::cor(case$x, case$y))))
+				expect_identical(reversals(case), 0L)
+			}
+			case$g[1:6] <- d$g[1:6]
+			expect_identical(reversals(case), 0L)
+		}
+		## Enough rows outside the groups turn the overall ranks around too, but not the groups together
+		many <- transform(d, y = 0.5 * x + 0.9 * rnorm(600))
+		outside <- 1:115
+		many$x[outside] <- 5 + rnorm(115)
+		many$y[outside] <- -5 + rnorm(115)
+		many$g[outside] <- NA
+		expect_lt(stats::cor(many$x, many$y, method = "spearman"), 0)
+		expect_gt(stats::cor(many$x[-outside], many$y[-outside]), 0.2)
+		expect_identical(reversals(many), 0L)
+		## The correlation of the groups together turns around, but not that of their ranks
+		k <- rep(1:2, c(560, 40))
+		d <- data.frame(x = x + 30 * (k == 2), g = letters[k], y = 0.6 * x + 0.8 * rnorm(600) - 30 * (k == 2))
+		expect_lt(stats::cor(d$x, d$y), -0.2)
+		expect_gt(stats::cor(d$x, d$y, method = "spearman"), 0.2)
+		expect_identical(reversals(d), 0L)
+	}
+})
+
+test_that("only reversals that can become findings are confirmed on ranks, best category first", {
+	w <- data.frame(row = c(1, 1, 2, 2, 3, 4, 5), p_adjusted = 1e-9)
+	run <- function(p) {
+		tested <- integer()
+		out <- .confirm_first(w, c(1:5, 7L), function(k) {
+			tested <<- c(tested, k)
+			p[k]
+		}, 3L)
+		list(reversed = which(out$reversed), tested = tested, p = out$p_adjusted)
+	}
+	expect_identical(run(rep(0, 7))[1:2], list(reversed = c(1L, 3L, 5L), tested = c(1L, 3L, 5L)))
+	## The first predictor's best category fails, and both of the second's; row 6 never looked like one
+	r <- run(c(1, 0, 1, 1, 0, 0, 0))
+	expect_identical(r[1:2], list(reversed = c(2L, 5L, 7L), tested = c(1L, 3L, 5L, 2L, 4L, 7L)))
+	expect_identical(r$p, c(1, 0, 1, 1, 0, 0, 0) + c(0, 1e-9, 0, 0, 1e-9, 1e-9, 1e-9))
+	expect_identical(run(rep(1, 7))$reversed, integer())
+})
+
+test_that("reversal needs a relationship in every group", {
+	## A correlation of exactly r in the second group
+	pair <- function(r) {
+		k <- rep(1:2, each = 300)
+		u <- rnorm(600)
+		e <- rnorm(600)
+		for (i in 1:2) {
+			u[k == i] <- scale(u[k == i])
+			e[k == i] <- scale(stats::resid(stats::lm(e[k == i] ~ u[k == i])))
+		}
+		r <- c(0.7, r)[k]
+		data.frame(x = 4 * k + u, g = letters[k], y = -4 * k + r * u + sqrt(1 - r^2) * e)
+	}
+	for (seed in 1:5) {
+		set.seed(seed)
+		expect_identical(nrow(.rule_reversal(rule_context(pair(0.09), "y"))), 0L)
+		expect_identical(nrow(.rule_reversal(rule_context(pair(0.2), "y"))), 1L)
+	}
+	expect_identical(.agent_thresholds$reversal_each, 0.1)
 })
 
 test_that("planted reversals are found among noise", {

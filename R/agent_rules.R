@@ -33,7 +33,8 @@
 #'   \code{uncertain_predictors}), and most listed.}
 #'   \item{reversal_levels, reversal_group_rows, reversal_share: most levels of a category whose groups
 #'   \code{reversal} compares, least pairs of values of a group that counts, and least share of the pairs those hold.}
-#'   \item{reversal_within, reversal_top: least absolute pooled correlation within groups, and most predictors listed.}
+#'   \item{reversal_within, reversal_each, reversal_top: least absolute correlation within groups, pooled and in each
+#'   group, and most predictors listed.}
 #'   \item{missing_by_target: least difference of the response where a feature is missing.}
 #'   \item{scale_spread: least ratio of the largest to the smallest standard deviation of numeric columns.}
 #'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
@@ -112,6 +113,7 @@
 	reversal_group_rows = 30L,
 	reversal_share = 0.8,
 	reversal_within = 0.2,
+	reversal_each = 0.1,
 	reversal_top = 3L,
 	missing_by_target = 0.2,
 	scale_spread = 100,

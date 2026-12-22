@@ -99,8 +99,8 @@
 #' @param least fewest pairs of values of a group that counts; smaller ones are left out.
 #' @return for each grouping a list with, for each column of \code{x}, \code{groups} (how many count), \code{pairs} (the
 #' pairs of values in them), \code{min} and \code{max} of their correlations (\code{NA} when one of them cannot be
-#' computed) and \code{within}, the pooled one: the correlation of what is left of both columns after taking out the
-#' groups' means.
+#' computed), \code{within}, the pooled one: the correlation of what is left of both columns after taking out the
+#' groups' means, and \code{across}, the correlation of all the rows of those groups together.
 #' @noRd
 .within_correlations <- function(x, y, groups, least) {
 	there <- !is.na(x) & !is.na(y)
@@ -129,9 +129,14 @@
 		extreme <- function(sign) {
 			sign * apply(ifelse(counts, sign * r, -Inf), 2L, max)
 		}
+		counted <- lapply(s, function(part) colSums(part * counts))
+		n <- pmax(counted$n, 1)
+		across <- (counted$xy - counted$x * counted$y / n) /
+			sqrt(pmax(0, counted$xx - counted$x^2 / n) * pmax(0, counted$yy - counted$y^2 / n))
 		list(
 			groups = colSums(counts), pairs = colSums(s$n * counts), min = extreme(-1), max = extreme(1),
-			within = colSums(xy * counts) / sqrt(colSums(xx * counts) * colSums(yy * counts))
+			within = colSums(xy * counts) / sqrt(colSums(xx * counts) * colSums(yy * counts)),
+			across = across
 		)
 	})
 }

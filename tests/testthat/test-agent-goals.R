@@ -262,7 +262,7 @@ test_that("reversal: bill depth and flipper length of penguins", {
 	f <- f[vapply(f$columns, `[`, "", 1L) == "bill_dep"]
 	expect_identical(f$statement, paste0(
 		"bill_dep goes with lower flipper_len overall (correlation -0.584) but with higher flipper_len within every group ",
-		"of species (0.308 to 0.707): compare within species before using it."
+		"of species (0.308 to 0.707): compare within species before using it, unless species was computed from them."
 	))
 	expect_identical(f$columns, list(c("bill_dep", "flipper_len", "species")))
 	## The predictor's own finding stays, after it
@@ -296,7 +296,7 @@ test_that("reversal finds both directions, with the numbers of a regression with
 		words <- if (direction == 1) c("lower", "higher") else c("higher", "lower")
 		expect_identical(f$statement, paste0(
 			"x goes with ", words[1L], " y overall (correlation ", .num(e$overall), ") but with ", words[2L],
-			" y within every group of g (", .num(min(within)), " to ", .num(max(within)), "): compare within g before using it."
+			" y within every group of g (", .num(min(within)), " to ", .num(max(within)), "): compare within g before using it, unless g was computed from them."
 		))
 		expect_identical(sign(e$overall), -direction)
 	}
@@ -335,16 +335,19 @@ test_that("reversal needs the opposite sign in every group, and groups that hold
 
 test_that("reversal leaves small groups out and says so", {
 	set.seed(44)
-	d <- reversed(c(100, 100, 30, 29))
+	d <- reversed(c(100, 100, 60, 29))
 	## The smallest group keeps the overall sign: it does not count
 	d$y[d$g == "d"] <- -d$x[d$g == "d"]
+	## Nor does one of 100 rows, 29 of them with both numbers
+	d <- rbind(d, data.frame(x = c(rnorm(29), rep(NA, 71)), g = "e", y = 0))
+	d$y[d$g == "e"] <- -c(d$x[d$g == "e"][1:29], rnorm(71))
 	f <- goal_findings(d, "reversal", response = "y")
-	expect_match(f$statement, " within every group of g with 30 rows or more (", fixed = TRUE)
+	expect_match(f$statement, " within every group of g with 30 or more rows where both are present (", fixed = TRUE)
 	expect_identical(f$evidence[[1L]]$groups, 3L)
-	large <- d[d$g != "d", ]
+	large <- d[d$g %in% c("a", "b", "c"), ]
 	residual <- function(v) stats::resid(stats::lm(v ~ large$g))
 	expect_equal(f$evidence[[1L]]$within, stats::cor(residual(large$x), residual(large$y)))
-	expect_equal(f$evidence[[1L]]$overall, stats::cor(d$x, d$y))
+	expect_equal(f$evidence[[1L]]$overall, stats::cor(d$x, d$y, use = "complete.obs"))
 })
 
 test_that("reversal counts the pairs that are there: missing and infinite values are left out", {
