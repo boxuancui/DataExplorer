@@ -42,7 +42,7 @@
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 #' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-#' holding numbers or dates, duplicated rows, the levels of discrete columns and the steps, gaps and months of date
+#' holding numbers or dates, duplicated rows, codes and text that may mean missing, infinite values, the levels of discrete columns and the steps, gaps and months of date
 #' columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend
 #' and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
 #' and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
@@ -157,6 +157,18 @@
 #'   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
 #'   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
 #'   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
+#'   \item{coded_missing (missing, score 0.75)}{Numeric columns with a likely code for missing: -9, -99, -999, -9999,
+#'   -99999, 99, 999, 9999 or 99999, in at least 3 rows, as the column's least or greatest value, and further from the
+#'   next value than the whole range of the other values, or than 3 times their IQR when that is larger. -1 counts only
+#'   when no other value is negative, 9 only as the greatest value, and neither when it is the next step of a scale of
+#'   whole numbers. Infinite values are left out. A code closer to the other values is not found, such as -999 in a
+#'   column running to 5,000, and only the outermost of several codes is. The value may also be a cap or a price: the
+#'   statement asks to check. \code{values = TRUE} names the code. Call: \code{plot_histogram}, or \code{plot_bar} for
+#'   at most two distinct values.}
+#'   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
+#'   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
+#'   "none" counts only beside another of these, as it is often a real category. \code{values = TRUE} quotes the most
+#'   common ones. Call: \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
 #'   at least 10 distinct values. Call: \code{plot_histogram}.}
 #'   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
@@ -166,6 +178,11 @@
 #'   \code{plot_histogram}.}
 #'   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
 #'   Call: \code{plot_histogram}.}
+#'   \item{infinite_values (distribution, score 0.8)}{Numeric columns with infinite values. Their mean, standard
+#'   deviation, skewness and kurtosis are \code{NA}, a correlation over rows holding one is left out, and the
+#'   principal component analysis is skipped while a complete row has one (a column of one infinite value is dropped
+#'   from it instead). Associations with a response and the baselines read them as missing. No call, as the plots leave
+#'   them out.}
 #'   \item{date_range (distribution, score 0.35)}{Each date column: its span in days, and with \code{values = TRUE}
 #'   its first and last date. Call: \code{plot_histogram}.}
 #'   \item{date_gaps (distribution, score 0.5)}{Date columns with differences over twice their usual step: the
@@ -177,6 +194,10 @@
 #'   \code{plot_bar} drops such columns.}
 #'   \item{rare_levels (categories, score 0.35)}{Discrete columns, except identifier-like ones, whose levels under 1\%
 #'   of rows hold at least 5\% of rows or number at least 10; the statement suggests \code{group_category}. Call:
+#'   \code{plot_bar}, left out for more than 50 levels.}
+#'   \item{spelling_variants (categories, score 0.7)}{Text and factor columns, except identifier-like ones, with levels
+#'   that become the same without their case, outer spaces and repeated inner spaces. The statement counts the groups of
+#'   such levels and their rows; \code{values = TRUE} quotes up to 3 levels of the group with the most rows. Call:
 #'   \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
 #'   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the
@@ -409,16 +430,20 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
 #'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
 #'   of values that are numbers and dates.}
-#'   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing} and
+#'   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
 #'   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
-#'   commas.}
+#'   commas, \code{n_coded}, the rows with a likely code for missing, the \code{code} (as \code{coded_missing} finds it),
+#'   and \code{n_missing_text}, the rows with text that may mean missing (as \code{text_missing} counts them).
+#'   \code{n_coded} is \code{NA} for columns that are not numeric, \code{n_missing_text} for those that are not text.}
 #'   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
 #'   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
-#'   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero} and
-#'   \code{pct_outlier}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
+#'   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero},
+#'   \code{pct_outlier} and \code{n_infinite}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
 #'   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
-#'   \code{top_share}, \code{n_rare}, \code{rare_share} and \code{high_cardinality}.}
+#'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
+#'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
+#'   that are not text).}
 #'   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
 #'   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
 #'   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
@@ -454,7 +479,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' }
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
-#' \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
+#' \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level} and \code{code}.
 #' @export
 #' @examples
 #' agent_section(airquality, "overview")

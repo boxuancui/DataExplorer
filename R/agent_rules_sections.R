@@ -333,6 +333,17 @@
 		""
 	}, "", USE.NAMES = FALSE)
 	p$missing_with <- with
+	## NA where a column's type has no such check
+	codes <- .coded_values(ctx)
+	p$n_coded <- ifelse(p$feature %in% .cols(ctx$meta, "continuous"), 0L, NA_integer_)
+	i <- match(codes$feature, p$feature)
+	p$n_coded[i] <- codes$rows
+	if (isTRUE(ctx$values)) {
+		p$code <- NA_real_
+		p$code[i] <- codes$code
+	}
+	texts <- vapply(.missing_texts(ctx), function(t) sum(t$n), 0L)
+	p$n_missing_text <- unname(texts[p$feature])
 	p[match(names(ctx$dt), p$feature), , drop = FALSE]
 }
 
@@ -340,7 +351,10 @@
 	s <- .agent_table(ctx, "shape", "numeric")
 	d <- .agent_table(ctx, "time", "dates")
 	parts <- list()
-	if (!is.null(s)) parts$s <- cbind(data.table(kind = rep("continuous", nrow(s))), s)
+	if (!is.null(s)) {
+		parts$s <- cbind(data.table(kind = rep("continuous", nrow(s))), s)
+		set(parts$s, j = "n_infinite", value = unname(.infinite_counts(ctx)[s$feature]))
+	}
 	if (!is.null(d)) {
 		d <- copy(d)
 		set(d, j = "date_min", value = as.character(d$min))
@@ -359,6 +373,10 @@
 	if (is.null(t)) return(data.frame())
 	t <- as.data.frame(t)
 	if (!isTRUE(ctx$values)) t$top_level <- NULL
+	## NA for columns that are not text, such as TRUE and FALSE
+	variants <- .spelling_variants(ctx)
+	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
+	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
 	t
 }
 

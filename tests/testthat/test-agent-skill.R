@@ -27,6 +27,8 @@ test_that("the instructions have every step and no note block", {
 	expect_match(predict, paste("A finding that a relationship reverses within groups comes before the predictor it names:",
 	                            "report the within-group direction, or the overall one if the group was computed from",
 	                            "the predictor and the response."), fixed = TRUE)
+	explore <- text[startsWith(text, "- `explore`:")]
+	expect_match(explore, "missing values, values that may stand for missing or are spelled several ways, skew and outliers", fixed = TRUE)
 	expect_lt(length(text), 260L)
 })
 

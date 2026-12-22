@@ -131,3 +131,26 @@ test_that("reversal checks 89 x 10 pairs that all reverse within its time budget
 	message("reversal timing, all reversing (s): ", format(time, digits = 3))
 	expect_lte(time, 3)
 })
+
+test_that("the rules about bad values are quick on wide and long data", {
+	skip_if_not(identical(Sys.getenv("DATAEXPLORER_PERF"), "true"), "Set DATAEXPLORER_PERF=true to run.")
+	set.seed(1)
+	n <- 1e5
+	## 100 columns of 1e5 rows, half with a code; then a text column of 1e5 distinct values
+	wide <- data.table::as.data.table(stats::setNames(lapply(1:100, function(j) {
+		x <- round(stats::rnorm(n, 50, 10), 1)
+		if (j %% 2L) x[1:50] <- -999
+		x
+	}), paste0("x", 1:100)))
+	long <- data.table::data.table(t = paste("Road", c("Main  St", "main st"), seq_len(n)), g = rep(c("a", "b"), n / 2))
+	long$t[1:2] <- "N/A"
+	for (d in list(wide, long)) {
+		ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d", list())
+		.agent_structure(ctx)
+		rules <- c(".rule_coded_missing", ".rule_text_missing", ".rule_spelling_variants", ".rule_infinite_values")
+		time <- elapsed(f <- lapply(rules, function(rule) get(rule)(ctx))) # 0.11 and 0.15
+		message("bad values timing (s): ", format(time, digits = 3))
+		expect_gt(sum(vapply(f, nrow, 0L)), 0L)
+		expect_lte(time, 3)
+	}
+})

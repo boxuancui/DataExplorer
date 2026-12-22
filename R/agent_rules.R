@@ -13,6 +13,11 @@
 #'   \item{missing_heavy: least share of a column missing.}
 #'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
 #'   share missing of each column.}
+#'   \item{coded_missing, coded_scale: numbers that may be codes for missing, and those that count only beside values
+#'   they do not continue.}
+#'   \item{coded_rows, coded_iqr: least rows with the code, and how many IQRs of the other values it is away from them,
+#'   when that is more than their range.}
+#'   \item{missing_text: texts that may mean missing, in lower case; "none" counts only beside another.}
 #'   \item{skewed, skewed_unique: least absolute skewness, and least distinct values.}
 #'   \item{heavy_tails: least excess kurtosis.}
 #'   \item{outliers: least share of values beyond 3 IQR from the quartiles.}
@@ -85,6 +90,11 @@
 	missing_heavy = 0.2,
 	missing_together = 0.9,
 	missing_together_share = 0.05,
+	coded_missing = c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999),
+	coded_scale = c(-1, 9),
+	coded_rows = 3L,
+	coded_iqr = 3,
+	missing_text = c("", "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--", ".", "none"),
 	skewed = 1,
 	skewed_unique = 10L,
 	heavy_tails = 7,
@@ -356,15 +366,20 @@
 	list(id = "id_like", section = "structure", fun = ".rule_id_like", summary = "unique per row, likely identifiers"),
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
 	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
+	list(id = "coded_missing", section = "missing", fun = ".rule_coded_missing", summary = "with likely codes for missing"),
+	list(id = "text_missing", section = "missing", fun = ".rule_text_missing", summary = "with text that may mean missing"),
 	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
 	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),
 	list(id = "outliers", section = "distribution", fun = ".rule_outliers", summary = "with outliers"),
 	list(id = "many_zeros", section = "distribution", fun = ".rule_many_zeros", summary = "mostly zeros"),
+	list(id = "infinite_values", section = "distribution", fun = ".rule_infinite_values", summary = "with infinite values"),
 	list(id = "date_range", section = "distribution", fun = ".rule_date_range", summary = "date ranges"),
 	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
 	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
 	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
 	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
+	list(id = "spelling_variants", section = "categories", fun = ".rule_spelling_variants",
+	     summary = "with levels spelled several ways"),
 	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated pairs"),
 	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near-duplicate pairs"),
 	list(id = "pca_compact", section = "pca", fun = ".rule_pca_compact", summary = NA_character_),
