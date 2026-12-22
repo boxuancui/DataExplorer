@@ -113,7 +113,8 @@ dropped and the model refitted (negative rises counting as 0), as shares of the 
 \code{type = "forecast"}; \code{metrics} holds \code{mae_last}, \code{mae_seasonal}, \code{mae_model},
 \code{mae_mean}, \code{skill_seasonal} and \code{skill_model} (one minus the error over \code{mae_last}),
 \code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
-\code{model} is the list of fitted models, and \code{series} the held-out times and errors of each.
+\code{model} is the list of fitted models, and \code{series} the held-out times and errors of each, with the validation
+errors with and without the trend (\code{val_trend}, \code{val_level}), the choice (\code{use_trend}) and the slope.
 }
 
 \examples{

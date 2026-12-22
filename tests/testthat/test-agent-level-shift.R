@@ -126,6 +126,22 @@ test_that("a jump needs 10 points and 10% of them on each side, 3 standard devia
 	expect_false(fires(d))
 	d$y[71:100] <- d$y[71:100] + 8
 	expect_false(fires(d))
+	## It goes back for the last 4 days; 2 are too few to tell
+	back <- function(rows) {
+		d <- shift_data(100, 5, 0.6, noise[1:100])
+		d$y[rows] <- d$y[rows] - 5
+		d
+	}
+	expect_true(fires(back(integer())))
+	expect_false(fires(back(97:100)))
+	expect_true(fires(back(99:100)))
+	## In one of several series
+	set.seed(9)
+	d <- shift_series(rep(5, 4))
+	expect_true(fires(d))
+	late <- d$site == "b" & d$when > as.Date("2020-02-24")
+	d$y[late] <- d$y[late] - 6
+	expect_false(fires(d))
 	expect_identical(.agent_thresholds$level_shift_jump, 3)
 })
 
@@ -208,22 +224,69 @@ test_that("with a date response, each column that jumps is a change of level", {
 	expect_match(f$statement[6], "^3 more columns: jumping with the response; ")
 })
 
+with_trend <- "; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
+without_trend <- paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
+                        "so do not extend it")
+
 test_that("a trend that does not help the forecast says not to extend it", {
-	caveat <- "; but a model with this trend forecasts no better than repeating the last value, so do not extend it."
-	## A random walk that trends
-	set.seed(1)
-	d <- data.frame(when = shift_day(400), y = cumsum(rnorm(400)))
-	f <- shift_findings(d, c("trend", "forecast_weak"))
+	yearly <- function(x) data.frame(when = as.Date(paste0(floor(time(x)), "-07-01")), y = as.numeric(x))
+	## The model has the trend and does worse than the last value
+	f <- shift_findings(yearly(datasets::nhtemp), c("trend", "forecast_weak"))
 	expect_setequal(f$rule, c("trend", "forecast_weak"))
-	expect_match(f$statement[f$rule == "trend"], paste0("^y trends (up|down)ward over when \\(Spearman rho [-0-9.]+\\)", caveat, "$"))
-	expect_match(shift_findings(d, "trend", values = FALSE)$statement, caveat, fixed = TRUE)
+	expect_identical(f$statement[f$rule == "trend"], paste0("y trends upward over when (Spearman rho 0.51)", with_trend, "."))
+	## The validation left the trend out
+	d <- yearly(datasets::Nile)
+	nile <- paste0("y trends downward over when (Spearman rho -0.437)", without_trend, ".")
+	expect_identical(shift_findings(d, "trend")$statement, nile)
+	expect_identical(shift_findings(d, "trend", values = FALSE)$statement, nile)
 	## A trend the model gains from has none
-	d$y <- 1:400 / 5 + rnorm(400)
+	set.seed(1)
+	d <- data.frame(when = shift_day(400), y = 1:400 / 5 + rnorm(400))
 	f <- shift_findings(d, c("trend", "forecast_weak"))
 	expect_identical(f$rule, "trend")
 	expect_match(f$statement, "\\(Spearman rho [0-9.]+\\)\\.$")
 	## Too short for a baseline
 	expect_match(shift_findings(d[1:30, ], "trend")$statement, "\\(Spearman rho [0-9.]+\\)\\.$")
+})
+
+test_that("the trend's caveat says only what the baseline tested", {
+	series <- function(use, slope = 1, val_trend = 2, val_level = if (use) 3 else 1) {
+		list(use_trend = use, trend_slope = slope, val_trend = val_trend, val_level = val_level)
+	}
+	caveat <- function(..., skill = -0.1, seasonal = NA_real_, rho = 0.5) {
+		.trend_caveat(list(metrics = data.frame(skill_model = skill, skill_seasonal = seasonal), series = list(...)), rho)
+	}
+	expect_identical(caveat(series(TRUE)), with_trend)
+	expect_identical(caveat(series(FALSE)), without_trend)
+	expect_identical(caveat(series(TRUE), skill = 0), with_trend)
+	expect_identical(caveat(series(TRUE, -1), rho = -0.5), with_trend)
+	expect_null(.trend_caveat(NULL, 0.5))
+	## A little better than the last value is better
+	expect_null(caveat(series(TRUE), skill = 0.05))
+	expect_null(caveat(series(FALSE), skill = 0.05))
+	expect_null(caveat(series(TRUE), seasonal = 0.2))
+	## The trend was not compared, or was no worse
+	expect_null(caveat(series(FALSE, NA_real_, NA_real_, NA_real_)))
+	expect_null(caveat(series(FALSE, val_level = 2)))
+	## The training part goes the other way
+	expect_null(caveat(series(TRUE, -1)))
+	expect_null(caveat(series(FALSE, -1)))
+	## Several series that disagree
+	expect_identical(caveat(series(TRUE), series(TRUE)), with_trend)
+	expect_identical(caveat(series(FALSE), series(FALSE)), without_trend)
+	expect_null(caveat(series(TRUE), series(FALSE)))
+})
+
+test_that("beside a jump, the weak forecast points to the values since the jump", {
+	set.seed(1)
+	d <- shift_data()
+	since <- paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ",
+	                "forecast y from its values since the jump, or from other columns.")
+	expect_identical(shift_findings(d, "forecast_weak")$statement, since)
+	expect_identical(shift_findings(d, "forecast_weak", values = FALSE)$statement, since)
+	set.seed(1)
+	d <- data.frame(when = shift_day(400), y = cumsum(rnorm(400)))
+	expect_match(shift_findings(d, "forecast_weak")$statement, "y behaves close to a random walk at this horizon; forecast it from its recent values")
 })
 
 test_that("rows left out of the forecast baseline are counted beside the span they are out of", {

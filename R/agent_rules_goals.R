@@ -808,13 +808,10 @@
 	if (!is.null(.forecast_shift(ctx))) return(.no_findings())
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
-	b <- .report_forecast_baseline(ctx)
-	caveat <- if (!is.null(b) && .forecast_weak(b$metrics)) {
-		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
-	}
 	.finding(
 		"forecast", "trend", 0.6,
-		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")", caveat, "."),
+		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")",
+		       .trend_caveat(.report_forecast_baseline(ctx), tr$rho), "."),
 		list(rho = tr$rho, n = tr$n), c(y, col),
 		call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
 	)

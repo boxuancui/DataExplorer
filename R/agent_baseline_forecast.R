@@ -89,14 +89,17 @@
 	} else {
 		diff(range(s$t[inner])) >= th$forecast_train_seasons * .forecast_season_info$days[match(season, .forecast_season_info$period)]
 	}
-	val_trend <- val_level <- NA_real_
+	val_trend <- val_level <- trend_slope <- NA_real_
 	use_trend <- FALSE
 	if (trend && n_val >= 1L && long_enough) {
-		val_trend <- fit_mae(c("trend", seasons), inner, validation)$mae
+		checked <- fit_mae(c("trend", seasons), inner, validation)
+		val_trend <- checked$mae
+		trend_slope <- stats::coef(checked$model)[["t"]]
 		val_level <- fit_mae(seasons, inner, validation)$mae
 		use_trend <- isTRUE(val_trend < val_level)
 	}
 	full <- fit_mae(c(if (use_trend) "trend", seasons), train, test)
+	if (use_trend) trend_slope <- stats::coef(full$model)[["t"]]
 	terms <- full$terms
 	y_test <- s$y[test]
 	mae <- function(p) mean(abs(y_test - p))
@@ -114,7 +117,7 @@
 	list(
 		mae_last = mae(rep(s$y[max(train)], length(test))), mae_seasonal = seasonal, mae_model = full$mae,
 		mae_mean = mae(rep(mean(s$y[train]), length(test))), increase = increase, model = full$model,
-		use_trend = use_trend, val_trend = val_trend, val_level = val_level,
+		use_trend = use_trend, val_trend = val_trend, val_level = val_level, trend_slope = trend_slope,
 		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
 		train_time = s$t[train], test_time = s$t[test]
 	)
@@ -303,7 +306,8 @@
 		rows_dropped = as.integer(rows_dropped), seed = 1L, split = "time-based: the last 20% of each series",
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
-		                                         "train_time", "test_time")]),
+		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",
+		                                         "trend_slope")]),
 		positive = NULL, majority = NULL, note = NULL, has_date = TRUE
 	), class = "de_agent_baseline")
 }
@@ -457,6 +461,26 @@
 	isTRUE(m$skill_model < weak) && (is.na(m$skill_seasonal) || m$skill_seasonal < weak)
 }
 
+#' What the forecast baseline says against extending a trend
+#'
+#' Only what it tested: its model has the trend and does no better than the last value on the held-out points, or its
+#' validation, on the last part of the training data, compared a model with and one without the trend and the latter won.
+#' With several series that holds in each one. The trend it fitted must go the same way as the one found in all the data.
+#' @param b the report's forecast baseline, or \code{NULL}.
+#' @param rho the trend's Spearman correlation.
+#' @return the end of the trend's statement, or \code{NULL}.
+#' @noRd
+.trend_caveat <- function(b, rho) {
+	if (is.null(b) || !.forecast_weak(b$metrics) || b$metrics$skill_model > 0) return(NULL)
+	every <- function(test) all(vapply(b$series, function(s) isTRUE(sign(s$trend_slope) == sign(rho)) && isTRUE(test(s)), TRUE))
+	if (every(function(s) s$use_trend)) {
+		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
+	} else if (every(function(s) !s$use_trend && s$val_level < s$val_trend)) {
+		paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
+		       "so do not extend it")
+	}
+}
+
 .rule_forecast_weak <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
@@ -465,8 +489,11 @@
 	y <- ctx$response
 	.finding(
 		"baseline", "forecast_weak", 0.7,
-		paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ", y,
-		       " behaves close to a random walk at this horizon; forecast it from its recent values or from other columns."),
+		paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ", if (is.null(.forecast_shift(ctx))) {
+			paste0(y, " behaves close to a random walk at this horizon; forecast it from its recent values or from other columns.")
+		} else {
+			paste0("forecast ", y, " from its values since the jump, or from other columns.")
+		}),
 		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
 		c(y, b$time), call = .forecast_baseline_call(ctx)
 	)

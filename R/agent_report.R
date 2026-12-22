@@ -321,18 +321,21 @@
 #'   10 times and 10\% of the values on each side: the break that leaves the least variance around the two means. The jump
 #'   must be at least 3 standard deviations within the levels (\code{jump_sd}, below 0 for a jump down), the variance
 #'   around the levels at most 0.7 of that around a straight line, and both sides flat: no trend as the trend rule asks
-#'   (adjusted for the two sides), and an autocorrelation of neighbouring times under 0.45, corrected for its bias in short
-#'   series. Seasons that are beyond chance around the levels are taken out first. The trend finding is then left out. The
+#'   (adjusted for the two sides), no second jump of that size with at least 3 times on each side of it, beyond chance,
+#'   and an autocorrelation of neighbouring times under 0.45, corrected for its bias in short series. Seasons that are beyond chance around the levels are taken out first. The trend finding is then left out. The
 #'   levels are means, and the date is the first one after the break; a change spread over up to about a fifth of the time
-#'   span can count as a jump too, and one that goes back near the end of the data can be missed for one that stays. With
+#'   span can count as a jump too, and so can one that went back only for the last one or two times. With
 #'   several series (see series_key), each around its own levels, they must jump together: at the same time, by 3 standard
 #'   deviations on average and each by at least 1.5 the same way, with at least 80\% of the values in series that have 10
 #'   points on both sides. With \code{values = FALSE} the date and the levels are left out. When the response is a date or
-#'   a date-time, the numeric columns that response_time_trend would name are checked in the same way, as one series
-#'   each, with their findings in the response section. Call: \code{plot_scatterplot}.}
+#'   a date-time, the numeric columns that response_time_trend would name are checked in the same way, with their findings
+#'   in the response section. The rows are then pooled: several series in one table are not told apart, so a jump is one of
+#'   the column's mean, which not every series need share. Call: \code{plot_scatterplot}.}
 #'   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
-#'   value with the time column, beyond chance, unless level_shift describes it. When forecast_weak fires too, the
-#'   statement says not to extend the trend. Call: \code{plot_scatterplot}.}
+#'   value with the time column, beyond chance, unless level_shift describes it. The statement says not to
+#'   extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
+#'   that model has the trend or left it out because its validation was better without it (in every series, and with a
+#'   trend going the same way). Call: \code{plot_scatterplot}.}
 #'   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
 #'   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
 #'   time and column, as the key of several series in one table: the one making the fewest series, counted on the
@@ -368,7 +371,8 @@
 #'   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
 #'   below 0 counting as 0, as shares of the total (a model of one term gives it 1).}
 #'   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
-#'   behaves close to a random walk at this horizon.}
+#'   behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
+#'   jump instead.}
 #' }
 #' @export
 #' @seealso \link{agent_section} for a section's full numbers.

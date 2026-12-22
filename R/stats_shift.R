@@ -21,7 +21,7 @@
 #'   \item{least_sd: the smallest jump of a series, counted in the direction of \code{jump_sd}.}
 #'   \item{line_ratio: the variance left around the levels, over that left around the lines.}
 #'   \item{autocorrelation: that of neighbouring times around the levels, corrected for its bias in short series.}
-#'   \item{flat: does no level hold a trend (see \code{.flat_levels})?}
+#'   \item{flat: does no level hold a trend or a second jump (see \code{.flat_levels} and \code{.second_jump})?}
 #'   \item{series, series_total, share: the series compared, all of them, and the share of the values in those compared.}
 #' }
 #' @noRd
@@ -40,18 +40,14 @@
 	breaks <- last[pmin(times, length(last) - times) >= th$level_shift_points & pmin(last, n - last) >= th$level_shift_share * n]
 	if (!length(breaks)) return(NULL)
 
-	size <- tabulate(series)[series]
 	center <- stats::ave(y, series)
 	spread <- sqrt(stats::ave((y - center)^2, series))
 	## A constant series has nothing but rounding errors around its mean
 	spread[spread <= 1e-10 * abs(center)] <- Inf
 	z <- (y - center) / spread
-	at <- stats::ave(z, series, FUN = seq_along)
 	best_break <- function(z) {
-		sums <- stats::ave(z - stats::ave(z, series), series, FUN = cumsum)
-		## The variance a break after each value explains in its series, and over all the series up to that time
-		explained <- ifelse(at < size, sums^2 * size / (at * (size - at)), 0)
-		gain <- stats::ave(explained, series, FUN = function(e) c(e[1L], diff(e)))
+		## What a break explains in each series, summed over all of them up to each time
+		gain <- stats::ave(.break_gain(z, series), series, FUN = function(e) c(e[1L], diff(e)))
 		breaks[which.max(cumsum(gain)[breaks])]
 	}
 	side_of <- function(k) 2L * series - (seq_len(n) <= k)
@@ -110,9 +106,56 @@
 	list(
 		time = x[k + 1L], share_before = k / n, before = unscaled(level[1L, ]), after = unscaled(level[2L, ]),
 		jump_sd = mean(jump_sd), least_sd = min(jump_sd * sign(mean(jump_sd))), line_ratio = sum(left) / line,
-		autocorrelation = neighbours, flat = .flat_levels(when, r, code, side %% 2L == 0L),
+		autocorrelation = neighbours, flat = .flat_levels(when, r, code, side %% 2L == 0L) && !.second_jump(when, r, side),
 		series = m, series_total = max(series), share = length(rows) / n
 	)
+}
+
+#' The variance a break after each value explains
+#' @param z the values, in time order within each group.
+#' @param group integer codes from 1 of the groups, each with its own break.
+#' @return for each value, the drop of its group's sum of squares when it is split after that value into two levels; 0
+#' for the last one.
+#' @noRd
+.break_gain <- function(z, group) {
+	size <- tabulate(group)[group]
+	at <- stats::ave(z, group, FUN = seq_along)
+	sums <- stats::ave(z - stats::ave(z, group), group, FUN = cumsum)
+	ifelse(at < size, sums^2 * size / (at * (size - at)), 0)
+}
+
+#' Does a side of a shift jump again?
+#'
+#' Such as a bump that goes back near the end, whose few last values make no trend. The second jump is as large as the
+#' first must be, with at least \code{.agent_thresholds$level_shift_second} times on each side of it, and beyond chance
+#' for the breaks and the sides tried: with many short series, one of them jumps in noise too.
+#' @param t the times.
+#' @param r the values around their level.
+#' @param side integer codes of a series and a side, one after the other, each in time order.
+#' @noRd
+.second_jump <- function(t, r, side) {
+	th <- .agent_thresholds
+	side <- match(side, unique(side))
+	n <- tabulate(side)
+	explained <- .break_gain(r, side)
+	last <- which(c(t[-1L] != t[-length(t)] | side[-1L] != side[-length(side)], TRUE))
+	of_side <- side[last]
+	before <- sequence(tabulate(of_side))
+	last <- last[pmin(before, tabulate(of_side)[of_side] - before) >= th$level_shift_second]
+	if (!length(last)) return(FALSE)
+	total <- rowsum(r^2, side)[, 1L]
+	tried <- tabulate(side[last], length(n))
+	## The best break of each side
+	k <- last[order(side[last], -explained[last])]
+	k <- k[!duplicated(side[k])]
+	s <- side[k]
+	at <- k - (cumsum(n) - n)[s]
+	left <- pmax(0, total[s] - explained[k]) / (n[s] - 2)
+	left[left <= 1e-20 * total[s]] <- 0
+	size <- explained[k] * n[s] / (at * (n[s] - at))
+	jump <- ifelse(size > 0, sqrt(size / left), 0)
+	p <- 2 * stats::pt(-jump * sqrt(at * (n[s] - at) / n[s]), n[s] - 2)
+	any(jump >= th$level_shift_jump & .beyond_chance(pmin(1, p * tried[s] * length(n))))
 }
 
 #' Are the levels of a shift flat?
@@ -138,7 +181,7 @@
 #' Is it a change of level?
 #' @param s output of \code{.level_shift}.
 #' @return \code{TRUE} for a jump that is large enough, in every series, that two levels fit clearly better than a
-#' straight line, and that leaves both sides flat and without strong autocorrelation (as a random walk's would have).
+#' straight line, and that leaves both sides flat, without a second jump and without strong autocorrelation (as a random walk's would have).
 #' @noRd
 .is_level_shift <- function(s) {
 	th <- .agent_thresholds

@@ -626,9 +626,13 @@ test_that("a level shift is found in a jump, and hardly ever without one", {
 	}
 	months <- function(y) data.frame(when = seq(as.Date("2010-01-01"), by = "month", length.out = length(y)), y = y)
 	expect_lte(fires(function() months(4 * sin(2 * pi * (1:72) / 12) + rnorm(72))), 1L)
+	## A bump that is over for the last 5% of the days: under 3 of them would be too few to tell
+	for (n in c(100, 400)) {
+		expect_lte(fires(function() days(5 * (at(n) > 0.6 & at(n) <= 0.95) + rnorm(n))), 1L, label = paste("late bump", n))
+	}
 	jump <- list(
 		middle = function() days(4 * (1:100 > 50) + rnorm(100)), early = function() days(4 * (1:100 > 15) + rnorm(100)),
-		late = function() days(-4 * (1:100 > 85) + rnorm(100)), week = function() days(4 * (1:100 > 50) + week(100) + rnorm(100)),
+		late = function() days(-4 * (1:1000 > 850) + rnorm(1000)), week = function() days(4 * (1:100 > 50) + week(100) + rnorm(100)),
 		months = function() months(4 * (1:120 > 40) + 3 * sin(2 * pi * (1:120) / 12) + rnorm(120))
 	)
 	for (name in names(jump)) expect_gte(fires(jump[[name]]), 18L, label = name)
