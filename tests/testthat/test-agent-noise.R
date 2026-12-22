@@ -92,6 +92,8 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 	clusters <- list(
 		numbers = function() noise_numbers(200, 2),
 		lognormal = function() noise_lognormal(100, 5),
+		lognormal_wide = function() noise_lognormal(100, 20),
+		heavy_tails = function() as.data.frame(matrix(stats::rt(2500, 2), 500)),
 		zeros = function() noise_zeros(100, 5),
 		counts = function() as.data.frame(matrix(stats::rpois(500, 0.3), 100)),
 		grid = function() as.data.frame(matrix(sample(5, 1000, TRUE), 500)),
@@ -101,41 +103,86 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 		structure <- vapply(seq_len(20L), function(i) {
 			set.seed(100 + i)
 			f <- agent_report(clusters[[name]](), goal = "cluster", max_findings = 100L)$findings
-			any(!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"]))
+			any(grepl("(weak|strong) cluster structure", f$statement[f$rule == "cluster_tendency"]))
 		}, TRUE)
 		expect_lte(sum(structure), 3L, label = paste(name, "reports with cluster structure"))
 	}
 })
 
-test_that("groups that only separate zeros or extreme values are not called clusters", {
-	tendency <- function(d) {
-		f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
-		f[f$rule == "cluster_tendency"]
-	}
+cluster_finding <- function(d) {
+	f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
+	f[f$rule == "cluster_tendency"]
+}
+
+test_that("groups that may only separate zeros or extreme values are not called clusters", {
+	only <- function(what) paste0(", but it may only separate ", what, " in V1, V2: plot it before calling the groups clusters.")
 	set.seed(18)
-	z <- noise_zeros(200, 2)
-	f <- tendency(z)
-	expect_match(f$statement, ": no clear cluster structure, as it may only separate zeros from non-zeros in V1, V2.", fixed = TRUE)
+	f <- cluster_finding(noise_zeros(200, 2))
+	expect_match(f$statement, only("zeros from non-zeros"), fixed = TRUE)
 	expect_match(f$statement, "The best k-means split on log1p of V1, V2 is k = ", fixed = TRUE)
+	expect_no_match(f$statement, "cluster structure")
 	expect_identical(f$evidence[[1L]]$log1p, c("V1", "V2"))
 	expect_identical(f$evidence[[1L]]$shape_only, c("V1", "V2"))
-	expect_match(tendency(as.data.frame(matrix(sample(5, 1000, TRUE), 500)))$statement,
-	             "as it may only separate repeated values from the rest in V1, V2.", fixed = TRUE)
-	expect_match(tendency(noise_lognormal(500, 2))$statement,
-	             "as it may only separate extreme values from the rest in V1, V2.", fixed = TRUE)
-	## Groups in the other columns still count
-	z$a <- rep(c(0, 4), 100) + rnorm(200)
-	z$b <- rep(c(0, 4), 100) + rnorm(200)
-	expect_match(tendency(z)$statement, "(weak|strong) cluster structure\\.$")
-	expect_null(tendency(z)$evidence[[1L]]$shape_only)
+	expect_equal(f$score, 0.4 * 1.5)
+	f <- cluster_finding(as.data.frame(matrix(sample(5, 1000, TRUE), 500)))
+	expect_match(f$statement, only("repeated values from the rest"), fixed = TRUE)
+	f <- cluster_finding(noise_lognormal(500, 2))
+	expect_match(f$statement, only("extreme values from the rest"), fixed = TRUE)
+	## A real group of few rows is one too
+	small <- rep(c(0, 5), c(255, 45))
+	f <- cluster_finding(data.frame(V1 = small + rnorm(300), V2 = small + rnorm(300)))
+	expect_match(f$statement, "k = 2 with mean silhouette [0-9.]+, but it may only separate extreme values from the rest in V1, V2: ")
+})
+
+test_that("clusters beside columns that form groups by themselves are found and described without them", {
+	purity <- function(a, b) sum(apply(table(a, b), 1L, max)) / length(a)
+	## 3 groups in a and b, and columns with the share of non-zeros given
+	planted <- function(columns, share) {
+		group <- sample(3, 300, TRUE)
+		d <- data.frame(a = c(0, 6, 0)[group] + rnorm(300), b = c(0, 0, 6)[group] + rnorm(300))
+		for (j in seq_len(columns)) d[[paste0("z", j)]] <- ifelse(runif(300) < share, rexp(300), 0)
+		list(data = d, group = group)
+	}
+	set.seed(22)
+	## With half the values non-zero the columns together have no structure to see
+	for (case in list(c(3, 0.3), c(4, 0.5), c(6, 0.6))) {
+		p <- planted(case[1L], case[2L])
+		d <- p$data
+		d$z1[1:20] <- NA
+		f <- cluster_finding(d)
+		z <- paste0("z", seq_len(case[1L]))
+		listed <- paste0(paste(utils::head(z, 3L), collapse = ", "), if (case[1L] > 3) paste0(" and ", case[1L] - 3, " more"))
+		expect_match(f$statement, paste0(
+			"^The best k-means split of a, b is k = 3 with mean silhouette [0-9.]+: strong cluster structure\\. ",
+			"Left out, as k-means may only separate zeros from non-zeros in ", listed, "\\.$"
+		))
+		expect_identical(f$columns[[1L]], c("a", "b"))
+		e <- f$evidence[[1L]]
+		expect_identical(e$k, 3L)
+		expect_identical(e$left_out, z)
+		expect_null(e$shape_only)
+		expect_null(e$log1p)
+		expect_equal(f$score, 0.7 * 1.5)
+		expect_identical(f$call, "stats::kmeans(scale(na.omit(as.data.frame(d)[c(\"a\", \"b\")])), centers = 3, nstart = 5)")
+		## The call clusters all the rows, those with a missing z1 too
+		expect_gt(purity(eval(parse(text = f$call))$cluster, p$group), 0.98)
+	}
+	## The numbers are those of the two columns alone
+	alone <- cluster_finding(d[c("a", "b")])$evidence[[1L]]
+	expect_identical(e[names(alone)], alone)
+	## One column left, and the transformed ones of those left are named
+	d$b <- NULL
+	expect_match(cluster_finding(d)$statement, "^The best k-means split of a is k = 2 with mean silhouette [0-9.]+: strong")
+	d$a <- exp(rep(c(0, 6), 150) + rnorm(300))
+	expect_match(cluster_finding(d)$statement, "^The best k-means split of a, on log1p of a, is k = 2 with mean silhouette [0-9.]+: strong")
+	expect_match(cluster_finding(d)$call, "transform(as.data.frame(d)[\"a\"], a = log1p(a))", fixed = TRUE)
 })
 
 test_that("clusters are found on the log scale of skewed columns, and the call repeats it", {
 	set.seed(19)
 	d <- data.frame(exp(rep(c(0, 4), c(60, 60)) + rnorm(120)), rep(c(0, 4), c(60, 60)) + rnorm(120))
 	names(d) <- c("a b", "c")
-	f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
-	f <- f[f$rule == "cluster_tendency"]
+	f <- cluster_finding(d)
 	expect_match(f$statement, "^The best k-means split on log1p of a b is k = 2 with mean silhouette [0-9.]+: strong cluster structure\\.$")
 	expect_identical(f$call, paste0(
 		"stats::kmeans(scale(na.omit(transform(as.data.frame(d)[c(\"a b\", \"c\")], `a b` = log1p(`a b`)))), ",
@@ -152,7 +199,7 @@ test_that("real and planted groups are found", {
 		sum(vapply(seq_len(20L), function(i) {
 			set.seed(200 + i)
 			f <- agent_report(make(), goal = "cluster", max_findings = 100L)$findings
-			!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"])
+			grepl("(weak|strong) cluster structure", f$statement[f$rule == "cluster_tendency"])
 		}, TRUE))
 	}
 	for (groups in 2:3) {

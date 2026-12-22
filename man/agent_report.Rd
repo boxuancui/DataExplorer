@@ -71,7 +71,8 @@ leaving the session's random numbers as they were, so the same data always gives
 read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
 holding numbers or dates, duplicated rows, the levels of discrete columns and the steps, gaps and months of date
 columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend
-and seasonality, and which sections run, read the sample. Calls are written against the whole data.
+and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
+and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
 }
 
 \section{Sections}{
@@ -288,18 +289,21 @@ check, not a guarantee: a random walk trends too.
   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
   \code{plot_prcomp}.}
-  \item{cluster_tendency (cluster, score 0.7)}{With at least 2 numeric columns (the response and identifier-like
-  columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled to 2,000 rows
-  with seed 1 and scaled, and k-means (\code{nstart} = 5) for k from 2 to 6. Columns without negative values and with
-  an absolute skewness of at least 1 are first transformed by \code{log1p}, as for the baseline; the statement and
-  the call name them. The best k has the highest mean silhouette, which says whether the cluster structure is strong
-  (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the silhouette beats
-  \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly over the range of
-  the data's principal components (seed 1). A column with one value in at least 20\% of the rows, or with an absolute
-  skewness still at least 1, forms groups by itself, such as zeros and non-zeros. With such columns the structure
-  must also show in the others alone; if not, the statement says what the groups may only separate, and
-  \code{shape_only} names the columns. A real group with under about 20\% of the rows can be such a case. Call: a
-  \code{stats::kmeans} on the scaled columns with that k.}
+  \item{cluster_tendency (cluster, score 0.7 or 0.4)}{With at least 2 numeric columns (the response and
+  identifier-like columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled
+  to 2,000 rows with seed 1 and scaled, and k-means (\code{nstart} = 5) for k from 2 to 6. Columns without negative
+  values and with an absolute skewness of at least 1 are first transformed by \code{log1p}, as for the baseline; the
+  statement and the call name them. The best k has the highest mean silhouette, which says whether the cluster
+  structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the
+  silhouette beats \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly
+  over the range of the data's principal components (seed 1). A column with one value in at least 20\% of the rows,
+  or with an absolute skewness of at least 1 (0.7 after \code{log1p}) or an excess kurtosis of at least 7, forms
+  groups by itself, such as zeros and non-zeros. The other columns are therefore clustered without such columns
+  first: when they have structure, the finding is about them alone, and names the columns left out (\code{left_out}).
+  Otherwise all the columns are clustered, and structure found then is not called clusters: the statement says what
+  the groups may only separate (\code{shape_only} names the columns) and to plot it first, with score 0.4. Real
+  groups of unequal size can be such a case: one with under about 20\% of the rows, or 40\% in transformed columns.
+  Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
   \code{plot_histogram}.}

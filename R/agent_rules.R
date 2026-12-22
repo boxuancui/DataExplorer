@@ -65,7 +65,8 @@
 #'   clustered (the rest are sampled) and the numbers of clusters tried.}
 #'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
 #'   \item{cluster_references: data sets without clusters whose silhouettes the data's must beat.}
-#'   \item{cluster_repeated: least share of the rows with one value for a column to form groups by itself.}
+#'   \item{cluster_repeated, cluster_log_skewed: least share of the rows with one value, and least absolute skewness
+#'   left after \code{log1p}, for a column to form groups by itself (\code{skewed} for a column not transformed).}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -141,7 +142,8 @@
 	cluster_strong = 0.5,
 	cluster_weak = 0.25,
 	cluster_references = 19L,
-	cluster_repeated = 0.2
+	cluster_repeated = 0.2,
+	cluster_log_skewed = 0.7
 )
 
 #' Date formats \code{text_date} reads
