@@ -67,12 +67,15 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   if (!is.null(by) && by %in% names(continuous)) nplots <- nplots - 1L
   ## Create list of ggplot objects
   pages <- .paginate(feature_names[seq_len(nplots)], nrow, ncol, function(features) {
+    page <- .page_rows(dt2, features)
+    ## ggplot2 cannot compute quantiles for panels none of which has a finite value: leave them empty (#294)
+    if (!any(is.finite(page$value))) return(ggplot(page) + geom_blank())
     if (is.null(by)) {
-      ggplot(.page_rows(dt2, features), aes(sample = value)) +
+      ggplot(page, aes(sample = value)) +
         do.call("geom_qq", geom_qq_args) +
         do.call("geom_qq_line", geom_qq_line_args)
     } else {
-      ggplot(.page_rows(dt2, features), aes(sample = value, color = group)) +
+      ggplot(page, aes(sample = value, color = group)) +
         do.call("geom_qq", geom_qq_args) +
         do.call("geom_qq_line", geom_qq_line_args)
     }

@@ -21,7 +21,7 @@ group_category(
 
 \item{threshold}{the bottom x\% categories to be grouped, e.g., if set to 20\%, categories with cumulative frequency of the bottom 20\% will be grouped}
 
-\item{measure}{name of feature to be used as an alternative measure.}
+\item{measure}{name of feature to be used as an alternative measure. Infinite values in it stop with an error; missing values are left out of its sums.}
 
 \item{update}{logical, indicating if the data should be modified. The default is \code{FALSE}. Setting to \code{TRUE} will modify the input \link[data.table]{data.table} object directly. Otherwise, input class will be returned.}
 

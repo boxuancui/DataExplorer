@@ -141,7 +141,7 @@
 	yv <- as.numeric(dt[[y]])
 	k <- .series_key(ctx)
 	key <- if (is.null(k)) character() else k$key
-	ok <- !is.na(x) & is.finite(yv)
+	ok <- is.finite(as.numeric(x)) & is.finite(yv)
 	sid <- rep(1L, length(x))
 	if (length(key)) {
 		parts <- lapply(key, function(col) as.character(dt[[col]]))
@@ -172,7 +172,9 @@
 			message = paste0("agent_baseline(goal = \"forecast\") has no series with enough data: ", why, "."), call = NULL
 		)))
 	}
-	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
+	if (!length(series)) {
+		none(if (any(is.finite(yv))) paste(unique(skipped), collapse = "; ") else "the response has no finite values")
+	}
 
 	## The season: the strongest the existing detector finds in the training rows (each series around its own mean)
 	train_of <- function(s) seq_len(s$n - s$n_test)

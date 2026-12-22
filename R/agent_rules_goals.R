@@ -388,7 +388,7 @@
 .time_steps <- function(ctx, col) {
 	ctx$memo(paste0("time_steps:", col), function() {
 		x <- ctx$dt[[col]]
-		days <- sort(unique(as.numeric(x[!is.na(x)]))) / (if (inherits(x, "POSIXt")) 86400 else 1)
+		days <- sort(unique(as.numeric(x[is.finite(as.numeric(x))]))) / (if (inherits(x, "POSIXt")) 86400 else 1)
 		steps <- diff(days)
 		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
 		step <- stats::median(steps)
@@ -499,10 +499,10 @@
 		## The months of data are counted in all of it, the shares of variance read the sample
 		x <- ctx$sample[[t$feature[1L]]]
 		yv <- as.numeric(ctx$sample[[y]])
-		ok <- !is.na(x) & is.finite(yv)
+		ok <- is.finite(as.numeric(x)) & is.finite(yv)
 		months <- if (nrow(ctx$sample) < nrow(ctx$dt)) {
 			full <- ctx$dt[[t$feature[1L]]]
-			full <- full[!is.na(full) & is.finite(as.numeric(ctx$dt[[y]]))]
+			full <- full[is.finite(as.numeric(full)) & is.finite(as.numeric(ctx$dt[[y]]))]
 			length(unique(.month_of(as.POSIXlt(unique(full)))))
 		} else {
 			NA_integer_
@@ -615,7 +615,7 @@
 		th <- .agent_thresholds
 		col <- t$feature[1L]
 		dt <- ctx$dt
-		ok <- !is.na(dt[[col]])
+		ok <- is.finite(as.numeric(dt[[col]]))
 		rows <- sum(ok)
 		distinct <- uniqueN(dt[[col]][ok])
 		if (distinct >= rows) return(NULL)

@@ -31,6 +31,10 @@
 	discrete <- .select_cols(dt, meta, "discrete")
 	## Split a date `by` feature into time periods
 	if (!is.null(by) && .isDate(dt[[by]])) set(discrete, j = by, value = .groupBy(dt[[by]]))
+	## A colour scale of numbers cannot place infinite values, so they are categories (#294)
+	if (!is.null(by) && is.numeric(discrete[[by]]) && any(is.infinite(discrete[[by]]))) {
+		set(discrete, j = by, value = factor(discrete[[by]]))
+	}
 	if (ncol(discrete) == 0) .stats_skip("No discrete features found!", call, "bar", notes)
 	## Drop features with categories greater than `maxcat`, except `by` (#223).
 	## The report planner has a twin of this rule, .bar_draws() in plan_sections.R: change them together.

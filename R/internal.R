@@ -11,6 +11,8 @@
 #' Prepare the \code{by} feature for plots that break down distributions.
 #' Numeric and date features are split into 5 equal ranges; other features are returned as is.
 #' A numeric or date feature with one value is one group, labelled like a range: \code{[2.5,2.5]} (#226).
+#' The ranges cover the finite values, and infinite ones are in no group, unless there are fewer than two distinct
+#' finite values: then each distinct value is a group (#294).
 #' @param x input vector.
 #' @return a factor for numeric and date features, otherwise \code{x}.
 #' @noRd
@@ -18,16 +20,23 @@
 .groupBy <- function(x) {
 	if (!is.numeric(x) && !.isDate(x)) return(x)
 	values <- x[!is.na(x)]
-	if (length(values) && all(values == values[1L])) {
-		## cut_interval stops on a range of zero width ("'breaks' are not unique")
+	finite <- values[is.finite(as.numeric(values))]
+	few_finite <- length(finite) < length(values) && length(unique(finite)) < 2L
+	if (length(values) && (all(values == values[1L]) || few_finite)) {
+		## cut_interval stops on a range of zero width ("'breaks' are not unique") and without finite values
+		groups <- sort(unique(values))
 		## Numbers are formatted as cut_interval does, with 3 significant digits (#251)
-		value <- if (is.numeric(x)) formatC(as.numeric(values[1L]), digits = 3, width = 1) else format(values[1L])
-		label <- paste0("[", value, ",", value, "]")
-		return(factor(ifelse(is.na(x), NA_character_, label), levels = label))
+		value <- if (is.numeric(x)) {
+			trimws(formatC(as.numeric(groups), digits = 3, width = 1))
+		} else {
+			vapply(seq_along(groups), function(i) format(groups[i]), "")
+		}
+		labels <- paste0("[", value, ",", value, "]")
+		return(factor(labels[match(x, groups)], levels = labels))
 	}
 	if (is.numeric(x)) return(cut_interval(x, 5))
 	groups <- cut_interval(as.numeric(x), 5)
-	breaks <- format(seq(min(x, na.rm = TRUE), max(x, na.rm = TRUE), length.out = 6))
+	breaks <- format(seq(min(finite), max(finite), length.out = 6))
 	levels(groups) <- paste0(c("[", rep("(", 4)), breaks[-6], ",", breaks[-1], "]")
 	groups
 }
