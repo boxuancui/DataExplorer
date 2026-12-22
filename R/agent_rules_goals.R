@@ -223,6 +223,123 @@
 	}, compared)
 }
 
+#' Predictors against the response within the groups of each category
+#'
+#' Every numeric predictor beyond chance and of at least \code{.agent_thresholds$top_predictors}, with every category of 2
+#' to \code{reversal_levels} levels in which at least 2 levels have \code{reversal_group_rows} pairs of values and
+#' together hold \code{reversal_share} of them. No identifier has so few levels with so many rows.
+#' @param ctx the report's context.
+#' @return a data.frame with a row per predictor and category compared, the predictors in the order of the association
+#' table: \code{feature}, \code{category}, \code{overall} (the correlation), \code{within} (the pooled one within
+#' groups), \code{within_min} and \code{within_max} (over the groups), \code{groups} (how many), \code{all_groups}
+#' (were none left out?), \code{reversed} (does every group have the opposite sign to \code{overall}?) and
+#' \code{p_adjusted} (of \code{within}, over all the rows; on ranks for a reversal that they do not confirm). \code{NULL}
+#' without a numeric response of more than 2 values, or nothing to compare.
+#' @noRd
+.within_groups <- function(ctx) {
+	th <- .agent_thresholds
+	meta <- ctx$sample_meta
+	y <- match(ctx$response, meta$name)
+	if (meta$kind[y] != "continuous" || meta$n_unique[y] <= 2L) return(NULL)
+	t <- .response_table(ctx)
+	if (is.null(t)) return(NULL)
+	t <- t[t$measure == "pearson" & t$value >= th$top_predictors & .beyond_chance(t$p_adjusted)]
+	categories <- setdiff(which(.assoc_discrete(meta, meta$name) & meta$n_unique %in% 2:th$reversal_levels), y)
+	if (!nrow(t) || !length(categories)) return(NULL)
+	column <- function(i) .assoc_column(ctx$sample[[meta$name[i]]], meta$kind[i], meta$n_unique[i])
+	numbers <- function(i) {
+		x <- column(i)
+		ifelse(x$na, NA_real_, x$value)
+	}
+	unit <- function(x) (x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
+	codes <- lapply(categories, function(i) {
+		g <- column(i)
+		ifelse(g$na, NA_integer_, g$value)
+	})
+	response <- numbers(y)
+	## A few columns at a time, as each takes 6 columns of the same length
+	size <- max(1, 2e6 %/% length(response))
+	rows <- lapply(split(seq_len(nrow(t)), (seq_len(nrow(t)) - 1) %/% size), function(at) {
+		x <- vapply(match(t$feature[at], meta$name), function(i) unit(numbers(i)), numeric(length(response)))
+		found <- .within_correlations(matrix(x, ncol = length(at)), unit(response), codes, th$reversal_group_rows)
+		rbindlist(lapply(seq_along(categories), function(j) {
+			w <- found[[j]]
+			data.frame(
+				row = at, category = categories[j], within = w$within, within_min = w$min, within_max = w$max,
+				groups = as.integer(w$groups), pairs = w$pairs, n = t$n[at], overall = (t$sign * t$value)[at]
+			)
+		}))
+	})
+	w <- as.data.frame(rbindlist(rows))
+	w <- w[w$groups >= 2L & w$pairs >= th$reversal_share * w$n, , drop = FALSE]
+	if (!nrow(w)) return(NULL)
+	w <- w[order(w$row, w$category), , drop = FALSE]
+	w$reversed <- ifelse(w$overall < 0, w$within_min > 0, w$within_max < 0) %in% TRUE
+	w$p_adjusted <- .adjust_p(.p_correlation(w$within, w$pairs - w$groups + 1))
+	i <- which(w$reversed & abs(w$within) >= th$reversal_within & .beyond_chance(w$p_adjusted))
+	p <- vapply(i, function(k) {
+		x <- numbers(match(t$feature[w$row[k]], meta$name))
+		g <- codes[[match(w$category[k], categories)]]
+		g[is.na(x) | is.na(response)] <- NA
+		keep <- g %in% which(tabulate(g) >= th$reversal_group_rows)
+		ranks <- .spearman_within(x[keep], response[keep], g[keep])
+		## Ranks going the other way confirm nothing, however sure they are
+		if (sign(ranks$value) == sign(w$within[k])) ranks$p else 1
+	}, 0)
+	w$p_adjusted <- .confirm_p(w$p_adjusted, i, p)
+	data.frame(
+		feature = t$feature[w$row], category = meta$name[w$category],
+		w[c("overall", "within", "within_min", "within_max", "groups")],
+		all_groups = w$groups == meta$n_unique[w$category], w[c("reversed", "p_adjusted")], stringsAsFactors = FALSE
+	)
+}
+
+#' Call drawing a feature against the response, coloured by group
+#' @param ctx the report's context.
+#' @param f the feature.
+#' @param g the groups' column.
+#' @return a \code{plot_scatterplot} call; without the colours when the data's columns cannot be selected by name (see
+#' \code{.finding_call}).
+#' @noRd
+.grouped_call <- function(ctx, f, g) {
+	call <- .response_call(ctx, f)
+	if (isFALSE(ctx$select)) return(call)
+	name <- deparse1(as.name(g), backtick = TRUE)
+	## Columns of the plot's own data come before the caller's
+	if (g %in% c("variable", "value", "PANEL")) name <- paste0(".env$", name)
+	## As text, so that a 0/1 flag gets two colours rather than a scale, and a list column works
+	paste0(sub("\\)$", "", call), ", geom_point_args = with(as.data.frame(", ctx$data_expr, "), ",
+	       "list(ggplot2::aes(colour = as.character(", name, ")))))")
+}
+
+.rule_reversal <- function(ctx) {
+	w <- .within_groups(ctx)
+	if (is.null(w)) return(.no_findings())
+	th <- .agent_thresholds
+	y <- ctx$response
+	w <- w[w$reversed & abs(w$within) >= th$reversal_within & .beyond_chance(w$p_adjusted), , drop = FALSE]
+	## The category showing it best for each predictor, and the predictors by their association with the response
+	w <- w[order(match(w$feature, unique(w$feature)), -abs(w$within)), , drop = FALSE]
+	w <- w[!duplicated(w$feature), , drop = FALSE]
+	w <- w[seq_len(min(nrow(w), th$reversal_top)), , drop = FALSE]
+	.per_row(w, function(i) {
+		f <- w$feature[i]
+		g <- w$category[i]
+		words <- if (w$overall[i] < 0) c("lower", "higher") else c("higher", "lower")
+		.finding(
+			"predict", "reversal", 0.85,
+			paste0(f, " goes with ", words[1L], " ", y, " overall (correlation ", .num(w$overall[i]), ") but with ", words[2L],
+			       " ", y, " within every group of ", g,
+			       if (!w$all_groups[i]) paste0(" with ", th$reversal_group_rows, " rows or more"), " (", .num(w$within_min[i]),
+			       " to ", .num(w$within_max[i]), "): compare within ", g, " before using it."),
+			list(overall = w$overall[i], within = w$within[i], within_min = w$within_min[i], within_max = w$within_max[i],
+			     groups = w$groups[i], group_column = g),
+			c(f, y, g),
+			call = .grouped_call(ctx, f, g)
+		)
+	})
+}
+
 .rule_no_predictors <- function(ctx) {
 	t <- .response_table(ctx)
 	if (is.null(t) || !nrow(t)) return(.no_findings())

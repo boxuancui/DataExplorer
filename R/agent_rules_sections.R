@@ -570,7 +570,7 @@
 #' @noRd
 .assoc_discrete <- function(meta, col) {
 	i <- match(col, meta$name)
-	meta$kind[i] == "discrete" || (meta$kind[i] == "continuous" && meta$n_unique[i] <= 2L)
+	meta$kind[i] == "discrete" | (meta$kind[i] == "continuous" & meta$n_unique[i] <= 2L)
 }
 
 #' Call drawing a feature against the response

@@ -90,3 +90,22 @@ test_that("agent_report profiles 1e6 rows x 30 columns within its time budgets",
 	message("agent_report timings (s): ", paste(names(times), format(times, digits = 3), sep = " = ", collapse = ", "))
 	for (name in names(budgets)) expect_lte(times[[name]], budgets[[name]], label = paste(name, "time"))
 })
+
+test_that("reversal checks 100 columns x 1e5 rows with 10 categories within its time budget", {
+	skip_if_not(identical(Sys.getenv("DATAEXPLORER_PERF"), "true"), "Set DATAEXPLORER_PERF=true to run.")
+	set.seed(1)
+	n <- 1e5
+	y <- stats::rnorm(n)
+	## Every number is related to the response, so all 89 x 10 pairs are compared
+	d <- data.table::as.data.table(c(
+		stats::setNames(lapply(1:89, function(j) 0.5 * y + stats::rnorm(n)), paste0("x", 1:89)),
+		stats::setNames(lapply(1:10, function(j) sample(paste0("L", seq_len(2 * j)), n, TRUE)), paste0("g", 1:10)),
+		list(y = y)
+	))
+	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d", list())
+	ctx$stats("association")
+	time <- elapsed(w <- .within_groups(ctx)) # 0.55
+	expect_identical(dim(w)[1L], 890L)
+	message("reversal timing (s): ", format(time, digits = 3))
+	expect_lte(time, 3)
+})

@@ -31,6 +31,9 @@
 #'   least rows per level of the feature for Cramer's V to count without its correction.}
 #'   \item{top_predictors, predictors_top: least association of a predictor (also for \code{no_predictors} and
 #'   \code{uncertain_predictors}), and most listed.}
+#'   \item{reversal_levels, reversal_group_rows, reversal_share: most levels of a category whose groups
+#'   \code{reversal} compares, least pairs of values of a group that counts, and least share of the pairs those hold.}
+#'   \item{reversal_within, reversal_top: least absolute pooled correlation within groups, and most predictors listed.}
 #'   \item{missing_by_target: least difference of the response where a feature is missing.}
 #'   \item{scale_spread: least ratio of the largest to the smallest standard deviation of numeric columns.}
 #'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
@@ -105,6 +108,11 @@
 	leakage_level_rows = 3,
 	top_predictors = 0.2,
 	predictors_top = 5L,
+	reversal_levels = 20L,
+	reversal_group_rows = 30L,
+	reversal_share = 0.8,
+	reversal_within = 0.2,
+	reversal_top = 3L,
 	missing_by_target = 0.2,
 	scale_spread = 100,
 	correlated_groups = 0.8,
@@ -367,6 +375,7 @@
 	list(id = "likely_targets", section = "targets", fun = ".rule_likely_targets", summary = NA_character_, when = ".when_targets"),
 	list(id = "target_balance", section = "predict", fun = ".rule_target_balance", summary = NA_character_, when = ".when_predict"),
 	list(id = "leakage", section = "predict", fun = ".rule_leakage", summary = "that may leak the response", when = ".when_predict"),
+	list(id = "reversal", section = "predict", fun = ".rule_reversal", summary = NA_character_, when = ".when_predict"),
 	list(id = "top_predictors", section = "predict", fun = ".rule_top_predictors", summary = NA_character_, when = ".when_predict"),
 	list(id = "no_predictors", section = "predict", fun = ".rule_no_predictors", summary = NA_character_, when = ".when_predict"),
 	list(id = "uncertain_predictors", section = "predict", fun = ".rule_uncertain_predictors", summary = NA_character_,

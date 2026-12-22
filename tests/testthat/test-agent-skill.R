@@ -23,6 +23,9 @@ test_that("the instructions have every step and no note block", {
 	for (h in headings) expect_true(h %in% text, info = h)
 	expect_true(any(grepl("conda install -y -c conda-forge r-base r-dataexplorer", text, fixed = TRUE)))
 	expect_true(any(grepl("AI-written summary", text, fixed = TRUE)))
+	predict <- text[startsWith(text, "- `predict`: the response's balance")]
+	expect_match(predict, paste("A finding that a relationship reverses within groups comes before the predictor it names:",
+	                            "report the within-group direction."), fixed = TRUE)
 	expect_lt(length(text), 260L)
 })
 

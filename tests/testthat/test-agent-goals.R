@@ -246,6 +246,165 @@ test_that("missing_by_target fires when the response differs where a feature is 
 	expect_identical(nrow(goal_findings(d, "missing_by_target", response = "y")), 0L)
 })
 
+## Reversal within groups
+
+## y falls (direction 1) or rises (-1) with x overall, and the other way within each of `groups` groups of the sizes given
+reversed <- function(sizes = c(100, 100, 100), direction = 1) {
+	k <- rep(seq_along(sizes), sizes)
+	x <- rnorm(length(k))
+	data.frame(x = 4 * k + x, g = letters[k], y = direction * (0.7 * x - 3 * k + 0.7 * rnorm(length(k))))
+}
+
+test_that("reversal: bill depth and flipper length of penguins", {
+	skip_if(getRversion() < "4.5", "datasets::penguins needs R 4.5")
+	r <- agent_report(datasets::penguins, response = "flipper_len", max_findings = 100L, data_expr = "datasets::penguins")
+	f <- r$findings[r$findings$rule == "reversal"]
+	f <- f[vapply(f$columns, `[`, "", 1L) == "bill_dep"]
+	expect_identical(f$statement, paste0(
+		"bill_dep goes with lower flipper_len overall (correlation -0.584) but with higher flipper_len within every group ",
+		"of species (0.308 to 0.707): compare within species before using it."
+	))
+	expect_identical(f$columns, list(c("bill_dep", "flipper_len", "species")))
+	## The predictor's own finding stays, after it
+	top <- which(r$findings$rule == "top_predictors" & vapply(r$findings$columns, `[`, "", 1L) == "bill_dep")
+	expect_length(top, 1L)
+	expect_lt(which(r$findings$id == f$id), top)
+	expect_identical(f$call, paste0(
+		"DataExplorer::plot_scatterplot(as.data.frame(datasets::penguins)[c(\"bill_dep\", \"flipper_len\")], ",
+		"by = \"flipper_len\", geom_point_args = with(as.data.frame(datasets::penguins), ",
+		"list(ggplot2::aes(colour = as.character(species)))))"
+	))
+})
+
+test_that("reversal finds both directions, with the numbers of a regression within groups", {
+	for (direction in c(1, -1)) {
+		set.seed(41)
+		d <- reversed(direction = direction)
+		f <- goal_findings(d, "reversal", response = "y")
+		expect_identical(nrow(f), 1L)
+		expect_identical(f$section, "predict")
+		expect_equal(f$score, 0.85 * 1.5)
+		within <- vapply(split(d, d$g), function(s) stats::cor(s$x, s$y), 0)
+		residual <- function(v) stats::resid(stats::lm(v ~ d$g))
+		e <- f$evidence[[1L]]
+		expect_identical(names(e), c("overall", "within", "within_min", "within_max", "groups", "group_column"))
+		expect_equal(e$overall, stats::cor(d$x, d$y))
+		expect_equal(e$within, stats::cor(residual(d$x), residual(d$y)))
+		expect_equal(c(e$within_min, e$within_max), range(within))
+		expect_identical(e$groups, 3L)
+		expect_identical(e$group_column, "g")
+		words <- if (direction == 1) c("lower", "higher") else c("higher", "lower")
+		expect_identical(f$statement, paste0(
+			"x goes with ", words[1L], " y overall (correlation ", .num(e$overall), ") but with ", words[2L],
+			" y within every group of g (", .num(min(within)), " to ", .num(max(within)), "): compare within g before using it."
+		))
+		expect_identical(sign(e$overall), -direction)
+	}
+	## The pooled correlation's test is that of the slope beside the groups
+	p <- .p_correlation(e$within, nrow(d) - 3 + 1)
+	expect_equal(p, summary(stats::lm(y ~ g + x, d))$coefficients["x", 4L])
+})
+
+test_that("reversal needs the opposite sign in every group, and groups that hold most of the rows", {
+	none <- function(d, ...) expect_identical(nrow(goal_findings(d, "reversal", response = "y", ...)), 0L)
+	set.seed(42)
+	d <- reversed()
+	expect_identical(nrow(goal_findings(d, "reversal", response = "y")), 1L)
+	## The same sign within groups as overall
+	none(transform(d, y = -y - 6 * match(g, letters)))
+	## One group keeps the overall sign
+	none(transform(d, y = ifelse(g == "c", -(x - 12) - 9, y)))
+	## A group where the correlation cannot be computed
+	none(transform(d, y = ifelse(g == "c", -9, y)))
+	## No relationship within groups
+	none(transform(d, y = -3 * match(g, letters) + rnorm(300)))
+	## Groups hold under 80% of the rows: too small, or missing
+	none(transform(d, g = ifelse(g == "c", paste0("c", rep(1:10, 30)), g)))
+	none(transform(d, g = ifelse(seq_len(300) %% 4 == 0, NA, g)))
+	## Not a category of 2 to 20 levels
+	none(transform(d, g = "a"))
+	set.seed(43)
+	none(reversed(rep(40, 21)))
+	expect_identical(nrow(goal_findings(reversed(rep(40, 20)), "reversal", response = "y")), 1L)
+	## Only a numeric response, for the predict goal
+	none(transform(d, y = ifelse(y > mean(y), "high", "low")))
+	none(transform(d, y = as.numeric(y > mean(y))))
+	none(d, goal = "explore")
+	expect_identical(nrow(goal_findings(d, "reversal", response = "y", goal = "predict")), 1L)
+})
+
+test_that("reversal leaves small groups out and says so", {
+	set.seed(44)
+	d <- reversed(c(100, 100, 30, 29))
+	## The smallest group keeps the overall sign: it does not count
+	d$y[d$g == "d"] <- -d$x[d$g == "d"]
+	f <- goal_findings(d, "reversal", response = "y")
+	expect_match(f$statement, " within every group of g with 30 rows or more (", fixed = TRUE)
+	expect_identical(f$evidence[[1L]]$groups, 3L)
+	large <- d[d$g != "d", ]
+	residual <- function(v) stats::resid(stats::lm(v ~ large$g))
+	expect_equal(f$evidence[[1L]]$within, stats::cor(residual(large$x), residual(large$y)))
+	expect_equal(f$evidence[[1L]]$overall, stats::cor(d$x, d$y))
+})
+
+test_that("reversal counts the pairs that are there: missing and infinite values are left out", {
+	set.seed(45)
+	d <- reversed()
+	d$x[1:10] <- NA
+	d$x[101:103] <- c(Inf, -Inf, NaN)
+	d$y[c(11:15, 201)] <- c(NA, NA, NA, NA, Inf, -Inf)
+	d$g[c(16:20, 299)] <- NA
+	f <- goal_findings(d, "reversal", response = "y")
+	pairs <- d[is.finite(d$x) & is.finite(d$y), ]
+	kept <- pairs[!is.na(pairs$g), ]
+	residual <- function(v) stats::resid(stats::lm(v ~ kept$g))
+	expect_equal(f$evidence[[1L]]$overall, stats::cor(pairs$x, pairs$y))
+	expect_equal(f$evidence[[1L]]$within, stats::cor(residual(kept$x), residual(kept$y)))
+	## 30 pairs, not 30 rows
+	d <- reversed(c(100, 100, 30))
+	d$x[230] <- NA
+	expect_identical(goal_findings(d, "reversal", response = "y")$evidence[[1L]]$groups, 2L)
+})
+
+test_that("reversal names no level, one category per predictor and at most 3 predictors", {
+	set.seed(46)
+	d <- reversed()
+	d$g <- c(a = "secret1", b = "secret2", c = "secret3")[d$g]
+	## Groups that explain less, and a flag that is a category too
+	d$noisy <- ifelse(runif(300) < 0.03, sample(d$g), d$g)
+	d$flag <- as.numeric(d$g == "secret3")
+	for (j in 2:4) d[[paste0("x", j)]] <- d$x + rnorm(300, sd = 0.1 * j)
+	f <- goal_findings(d, "reversal", response = "y", values = FALSE)
+	expect_identical(nrow(f), 3L)
+	expect_identical(anyDuplicated(vapply(f$columns, `[`, "", 1L)), 0L)
+	expect_true(all(vapply(f$evidence, `[[`, "", "group_column") == "g"))
+	r <- agent_report(d, response = "y", values = FALSE, max_findings = 100L)
+	expect_false(any(grepl("secret", c(format(r), unlist(lapply(r$findings$evidence, unlist))))))
+})
+
+test_that("reversal's calls colour the groups, whatever the columns are called", {
+	set.seed(47)
+	d <- reversed()
+	colours <- function(d) {
+		f <- goal_findings(d, "reversal", response = names(d)[3L])
+		grDevices::pdf(NULL)
+		on.exit(grDevices::dev.off())
+		p <- eval(parse(text = f$call), list(d = d))
+		length(unique(ggplot2::layer_data(p[[1L]])$colour))
+	}
+	expect_identical(colours(d), 3L)
+	expect_identical(colours(stats::setNames(d, c("my x", "a group", "the y"))), 3L)
+	## Names the plot uses itself
+	for (name in c("value", "variable", "PANEL")) expect_identical(colours(stats::setNames(d, c("x", name, "y"))), 3L)
+	listed <- d
+	listed$g <- as.list(d$g)
+	expect_identical(colours(listed), 3L)
+	d <- d[d$g != "c", ]
+	d$g <- as.numeric(d$g == "a")
+	expect_identical(colours(d), 2L)
+	expect_goal_calls_run(d, response = "y")
+})
+
 ## Cluster
 
 test_that("scale_spread fires when standard deviations differ 100-fold", {
