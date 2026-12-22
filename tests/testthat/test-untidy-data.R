@@ -110,3 +110,23 @@ test_that("other atomic classes of vctrs are read by their values too, and lists
 	expect_no_error(draw_all(d, "g"))
 	expect_no_error(every_goal(d, "y"))
 })
+
+## Long texts (#309)
+
+test_that("a text longer than a date can be is not a date (#309)", {
+	set.seed(1)
+	d <- data.frame(note = rep("short", 200), x = rnorm(200), y = rnorm(200), day = rep(c("2024-01-05", "2024/02/06"), 100))
+	d$note[1] <- strrep("a long note ", 200)
+	d$log <- paste(d$day, strrep("called, and wrote it all down ", 100))
+	for (text in every_goal(cbind(d, when = as.Date("2024-01-01") + 1:200), "y")) {
+		expect_true(any(grepl("day is text but holds dates.", text, fixed = TRUE)))
+		expect_false(any(grepl("(note|log) is text but holds dates", text)))
+	}
+	## A date with its time and zone is still one
+	d$day <- "2024-01-05T12:30:15.123456789+02:00 [America/Argentina/Buenos_Aires]"
+	expect_true("text_date" %in% agent_report(d)$findings$rule)
+	## Digits without end are a number
+	d$note <- strrep("1", 3000)
+	expect_true("text_number" %in% agent_report(d)$findings$rule)
+	expect_calls_run(d)
+})

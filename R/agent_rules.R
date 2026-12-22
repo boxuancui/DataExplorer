@@ -11,6 +11,7 @@
 #'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
+#'   \item{date_chars: most characters of a text that may be a date, with its time and zone (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
 #'   \item{missing_heavy: least share of a column missing.}
 #'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
@@ -107,6 +108,7 @@
 	label_print_chars = 500L,
 	duplicate_share = 0.05,
 	text_share = 0.95,
+	date_chars = 80L,
 	id_min_rows = 20L,
 	missing_heavy = 0.2,
 	missing_together = 0.9,
@@ -272,7 +274,10 @@
 		number_share <- share(function(u) !is.na(suppressWarnings(as.numeric(u))))
 		## Each format is tried on every value, so a first value that is not a date does not hide the others
 		date_share <- share(function(u) {
-			Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u, format = f))))
+			## strptime stops for a text of over 1,000 characters (#309)
+			short <- nchar(u, "bytes") <= th$date_chars
+			short[short] <- Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u[short], format = f))))
+			short
 		})
 		above <- function(x) !is.na(x) & x >= th$text_share
 		data.table(

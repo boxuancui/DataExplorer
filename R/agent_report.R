@@ -167,7 +167,7 @@
 #'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
 #'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
 #'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-#'   "2020-01-31" or "2020/01/31".}
+#'   "2020-01-31" or "2020/01/31"; a text of over 80 characters is not a date.}
 #'   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
