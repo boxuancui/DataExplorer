@@ -51,8 +51,9 @@ test_that("a data expression of up to 60 characters prints as it did", {
 })
 
 test_that("the setup line takes a name that the data expression does not use", {
+	few <- data.frame(x = 1:3, g = c("a", "b", "b"))
 	name <- function(expr) {
-		r <- agent_report(iris, data_expr = expr)
+		r <- agent_report(few, data_expr = expr)
 		assigned <- sub("^([^ ]+) <- .*", "\\1", r$header$setup)
 		expect_identical(r$header$call_data, assigned)
 		expect_identical(r$header$setup, paste(assigned, "<-", expr))
@@ -68,6 +69,7 @@ test_that("the setup line takes a name that the data expression does not use", {
 	expect_identical(name(paste0("merge(d1, d2, by = ", pad, ")")), "d")
 	expect_identical(name(paste0("not code at all ", pad)), "d")
 	## So the line can be run before each call, and the calls work after it
+	skip_on_cran()
 	set.seed(1)
 	d <- data.frame(x = stats::rexp(80), g = c("a", "b"))
 	r <- agent_report(d[d$x > 0 & !is.na(d$x) & d$g %in% c("a", "b", "a value that is not there"), ], max_findings = 100L)
@@ -659,6 +661,11 @@ test_that("NaN is a missing value everywhere, and the data given stays as it is"
 		expect_equal(agent_baseline(with_nan, "y", goal = goal), agent_baseline(with_na, "y", goal = goal))
 	}
 	expect_match(grep("odd", agent_report(with_nan, max_findings = 100L)$findings$statement, value = TRUE), "infinite", all = FALSE)
+	## Columns of other classes keep them
+	odd <- data.table::data.table(a = as.difftime(c(1, NaN), units = "mins"), b = structure(c(NaN, 2), class = "no_such_class", note = "x"), c = as.POSIXct(c(NaN, 1), origin = "1970-01-01"))
+	clean <- .without_nan(odd)
+	expect_identical(lapply(clean, attributes), lapply(odd, attributes))
+	expect_false(any(vapply(clean, function(x) any(is.nan(unclass(x))), TRUE)))
 	## Nothing changed by reference
 	agent_report(keyed, response = "y")
 	agent_section(keyed, "pca")
@@ -683,7 +690,12 @@ test_that("components led by categories name the real columns, whatever the name
 	d <- data.frame(a = stats::rnorm(n), b = stats::rnorm(n), g = g, h = ifelse(stats::runif(n) < 0.8, g, sample(letters[1:3], n, TRUE)))
 	leads <- function(r) vapply(rule_of(r, "pca_drivers")$columns, function(x) x[1L], "")
 	runs <- list(list(), list(response = "a"), list(goal = "cluster"), list(response = "a", goal = "forecast"), list(response = "g"))
-	for (names in list(c("a", "b", "x y", "a-b"), c("a", "it's", "a.b", "a-b"), c("a", "b", "g", "Mother's education"), c("a", "b", "g", "g_a"))) {
+	names_of <- list(c("a", "b", "x y", "a-b"), c("a", "it's", "a.b", "a-b"), c("a", "b", "g", "Mother's education"), c("a", "b", "g", "g_a"))
+	if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
+		runs <- runs[2L]
+		names_of <- names_of[1:2]
+	}
+	for (names in names_of) {
 		named <- stats::setNames(d, names)
 		for (args in runs) {
 			info <- paste(c(names, unlist(args)), collapse = ", ")

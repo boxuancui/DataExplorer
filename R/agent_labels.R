@@ -183,7 +183,11 @@
 	if (!length(nan)) return(dt)
 	cols <- lapply(dt, identity)
 	cols[nan] <- lapply(cols[nan], function(x) {
-		x[is.nan(as.vector(unclass(x)))] <- NA
+		## Without its class, whose own way to assign may refuse this
+		given <- attributes(x)
+		attributes(x) <- NULL
+		x[is.nan(x)] <- NA_real_
+		attributes(x) <- given
 		x
 	})
 	.same_facts(cols, dt)
