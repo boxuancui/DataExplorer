@@ -1076,3 +1076,30 @@ test_that("infinite values are left out of the tests, and every p-value is a num
 		expect_false(any(grepl("NaN", k$statement)))
 	}
 })
+
+test_that("the counts of large data do not overflow (#321)", {
+	withr::local_options(warn = 2)
+	## Half of 100,000 rows times half of them is above the largest integer
+	n <- 1e5
+	x <- rep(c(0, 0, 1, 2), n / 4)
+	y <- rep(1:2, each = n / 2)
+	expect_equal(.p_rank_ratio(x + y * (x > 0), y), .eta_test(frank(x + y * (x > 0)), y)$p)
+	expect_equal(.auc(rep(c(0.2, 0.8), each = n), rep(c(FALSE, TRUE), each = n)), 1)
+	expect_equal(.auc(rep(0.5, 2 * n), rep(c(FALSE, TRUE), n)), 0.5)
+	## Made-up counts of missing values: 600 columns of 5 million rows
+	d <- data.table(a = 1:3, b = 4:6)
+	meta <- .col_meta(d)
+	set(meta, j = "n_missing", value = rep(1500000000L, 2L))
+	expect_identical(.stats_intro(d, meta)$tables$intro$total_missing_values, 3e9)
+})
+
+test_that("a two-class response and a column of many zeros in 100,000 rows are reported (#321)", {
+	skip_on_cran()
+	withr::local_options(warn = 2)
+	n <- 1e5
+	y <- rep(0:1, n / 2)
+	d <- withr::with_seed(1, data.frame(x = ifelse(runif(n) < 0.52, 0, rexp(n) + y), z = rnorm(n), y = y))
+	f <- agent_report(d, "y", goal = "predict")$findings
+	expect_true("x" %in% unlist(f$columns[f$rule == "top_predictors"]))
+	expect_lt(agent_section(d, "predict", response = "y")$p_adjusted[1L], 1e-10)
+})

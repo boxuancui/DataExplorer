@@ -8,15 +8,17 @@
 #' @import data.table
 #' @importFrom utils object.size
 .stats_intro <- function(dt, meta) {
+	## 5 million rows of 430 columns have more values than the largest integer
+	count <- function(n) if (n <= .Machine$integer.max) as.integer(n) else n
 	intro <- data.table(
 		"rows" = nrow(dt),
 		"columns" = ncol(dt),
 		"discrete_columns" = length(.cols(meta, c("discrete", "date", "datetime"))),
 		"continuous_columns" = length(.cols(meta, "continuous")),
 		"all_missing_columns" = length(.cols(meta, "all_missing")),
-		"total_missing_values" = sum(meta$n_missing),
+		"total_missing_values" = count(sum(as.numeric(meta$n_missing))),
 		"complete_rows" = sum(.complete_cases(dt)),
-		"total_observations" = nrow(dt) * ncol(dt),
+		"total_observations" = count(as.numeric(nrow(dt)) * ncol(dt)),
 		"memory_usage" = as.numeric(object.size(dt))
 	)
 	new_de_stats("intro", tables = list(intro = intro))
