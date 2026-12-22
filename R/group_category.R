@@ -50,11 +50,13 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
   input <- .as_dt(data)
   is_data_table <- is.data.table(data)
   data <- input$dt
+  feature <- .given_names(data, feature)
+  if (!missing(measure)) measure <- .given_names(data, measure)
   ## A feature or measure that is not a column would be added as one, or fail obscurely (#251)
   unknown <- setdiff(c(feature, if (!missing(measure)) measure), names(data))
   if (length(unknown) > 0L) .stop_unknown_columns(unknown)
   ## Shares of an infinite total are NaN. Stop before `data` is changed (#294)
-  if (!missing(measure) && any(is.infinite(data[[measure]]))) {
+  if (!missing(measure) && any(is.infinite(.plain_values(data[[measure]])))) {
     stop("Infinite values in ", measure, ". Replace them with NA to use it as the measure.", call. = FALSE)
   }
   ## Set feature to discrete
@@ -65,7 +67,7 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
     ## Count frequency of each category and order in descending order
     var <- values[, list(cnt = .N), by = "category"][order(-cnt)]
   } else {
-    set(values, j = "amount", value = data[[measure]])
+    set(values, j = "amount", value = .plain_values(data[[measure]]))
     var <- values[, list(cnt = sum(amount, na.rm = TRUE)), by = "category"][order(-cnt)]
   }
   ## Calcualte cumulative frequency for each category

@@ -102,9 +102,9 @@ correlation, pca, response, targets, predict, baseline, cluster and forecast. Th
 of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
 its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
 report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
-still given, and of its rules only spelling_variants runs. The last five are about the goal: targets has the likely
-targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section whose rules do not run
-for the goal is left out of the text altogether.
+still given, and of its rules only high_cardinality and spelling_variants run. The last five are about the goal:
+targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
+whose rules do not run for the goal is left out of the text altogether.
 }
 
 \section{Full numbers}{
@@ -217,7 +217,8 @@ the jump does the work of a test: random values, random walks and straight lines
   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-  "2020-01-31" or "2020/01/31"; a text of over 80 characters is not a date.}
+  "2020-01-31" or "2020/01/31"; a text of over 80 bytes, without the
+  spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
   every row, in data with at least 20 rows.}
   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except

@@ -285,8 +285,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	z <- ifelse(is.na(x), med, x)
 	if (log) z <- log1p(z)
 	sdz <- stats::sd(z)
-	## Values too large for a standard deviation are brought to a size the model can use all the same (#307)
-	if (is.infinite(sdz)) sdz <- max(abs(z))
+	## Values too large or too small for a standard deviation are brought to a size the model can use all the same (#307)
+	if (is.infinite(sdz) || (isTRUE(sdz == 0) && any(z != z[1L]))) sdz <- max(abs(z))
 	list(type = "numeric", median = med, log = log, center = mean(z), scale = if (is.finite(sdz) && sdz > 0) sdz else 1, flag = FALSE)
 }
 
@@ -509,7 +509,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 			r2 = if (sst > 0) 1 - sse / sst else NA_real_, rmse = sqrt(mean((yt - pred)^2)),
 			rmse_mean = sqrt(mean((yt - mean(as.numeric(y_train)))^2))
 		)
-		p_value <- .p_better(suppressWarnings(stats::cor(pred, yt)), length(yt))
+		p_value <- .p_better(suppressWarnings(stats::cor(.near_one(pred), .near_one(yt))), length(yt))
 		loss <- function(X) (yt - predict_fun(X))^2
 		models <- list(model)
 	} else if (type == "binary") {
@@ -710,12 +710,12 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 print.de_agent_baseline <- function(x, ...) {
 	if (identical(x$type, "forecast")) return(.print_forecast_baseline(x))
 	cat("Baseline ", switch(x$type, regression = "linear regression", binary = "logistic regression",
-	                        multiclass = "one-vs-rest logistic regressions"), " for ", x$response, " (",
+	                        multiclass = "one-vs-rest logistic regressions"), " for ", .one_line(x$response), " (",
 	    x$split, ", seed ", x$seed, ")\n\n", sep = "")
 	cat("Metrics on ", x$metrics$n_test, " held-out rows (", x$metrics$n_train, " to train)\n", sep = "")
 	m <- x$metrics[setdiff(names(x$metrics), c("n_train", "n_test"))]
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
-	if (!is.null(x$note)) cat("Note: ", x$note, "\n", sep = "")
+	if (!is.null(x$note)) cat("Note: ", .one_line(x$note), "\n", sep = "")
 	cat("\nTop features by share of permutation importance\n")
 	top <- utils::head(x$importance, 10L)
 	top$importance <- signif(top$importance, 3)
@@ -1071,12 +1071,13 @@ print.de_agent_baseline <- function(x, ...) {
 	} else {
 		.select_expr(ctx, cols)
 	}
-	logged <- vapply(intersect(cols, r$logged), function(col) deparse1(as.name(col), backtick = TRUE), "")
+	if (!isFALSE(ctx$select)) data <- .plain_expr(ctx, data, cols)
+	logged <- vapply(intersect(cols, r$logged), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
 	## Without column names in the calls, none can name the columns to transform or to leave out
 	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
-	if (length(logged) && .renamed(ctx, intersect(cols, r$logged))) call <- NA_character_
+	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
 		"cluster", "cluster_tendency", if (shape) 0.4 else 0.7,

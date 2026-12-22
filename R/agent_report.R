@@ -69,9 +69,9 @@
 #' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
 #' its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
 #' report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
-#' still given, and of its rules only spelling_variants runs. The last five are about the goal: targets has the likely
-#' targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section whose rules do not run
-#' for the goal is left out of the text altogether.
+#' still given, and of its rules only high_cardinality and spelling_variants run. The last five are about the goal:
+#' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
+#' whose rules do not run for the goal is left out of the text altogether.
 #' @section Full numbers:
 #' The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
@@ -169,7 +169,8 @@
 #'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
 #'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
 #'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-#'   "2020-01-31" or "2020/01/31"; a text of over 80 characters is not a date.}
+#'   "2020-01-31" or "2020/01/31"; a text of over 80 bytes, without the
+#'   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
 #'   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
@@ -424,6 +425,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	if (!(is.character(data_expr) && length(data_expr) == 1L && !is.na(data_expr))) {
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
+	data_expr <- .one_line_code(data_expr)
 
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
@@ -525,12 +527,13 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
-#'   that are not text).}
+#'   that are not text or look like identifiers, where they are not looked for).}
 #'   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
 #'   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
 #'   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
 #'   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
-#'   are named by source column and level index.}
+#'   are named by source column and level index; otherwise by source column and level, cut to 100 characters when
+#'   longer.}
 #'   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
 #'   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
 #'   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
@@ -744,12 +747,11 @@ format.de_agent_report <- function(x, ...) {
 		}
 	)
 	finding_lines <- lapply(seq_len(n), function(i) {
-		text <- c(
+		c(
 			paste0(i, ". [", f$section[i], "] ", f$statement[i]),
-			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]]))
+			if (length(f$evidence[[i]])) paste0("   Evidence: ", .format_evidence(f$evidence[[i]])),
+			if (!is.na(f$call[i])) paste0("   Call: ", f$call[i])
 		)
-		## A level or a name with a line break must not pass for another line of the report
-		c(gsub("[\r\n\t\v\f]+", " ", text), if (!is.na(f$call[i])) paste0("   Call: ", f$call[i]))
 	})
 	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
 	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))
@@ -761,7 +763,9 @@ format.de_agent_report <- function(x, ...) {
 		full <- .format_full_numbers(x, omitted, omitted_sections)
 		blocks <- list(x$note, header, if (length(labels)) c(.labels_header, labels), findings, skipped, quiet, full)
 		blocks <- blocks[lengths(blocks) > 0L]
-		unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
+		## A name or a level with a line break must not pass for another line of the report. Calls hold none: deparsed names
+		## write it as an escape, and data_expr is one line.
+		.one_line(unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]]))))
 	}
 	size <- function(lines) sum(nchar(lines)) + length(lines)
 	fits <- function(lines) size(lines) <= .agent_max_chars

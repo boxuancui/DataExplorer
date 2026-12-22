@@ -118,6 +118,37 @@
 	paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(index), "]")
 }
 
+#' Read columns with value labels by their plain values in a call
+#'
+#' When haven is loaded, base R's functions follow its classes: \code{na.omit} drops SPSS's user-defined missing values,
+#' which the report counts as values. When it is not, some functions stop (#313).
+#' @param ctx the report's context.
+#' @param data an expression of the call, as a string.
+#' @param columns the columns it holds.
+#' @return \code{data}, with a conversion around it only when one of the columns has such a class.
+#' @noRd
+.plain_expr <- function(ctx, data, columns = names(ctx$dt)) {
+	labelled <- attr(ctx$dt, "labelled", exact = TRUE)
+	labelled <- labelled[names(labelled) %in% columns]
+	if (!length(labelled)) return(data)
+	## A vector is one column
+	if (isFALSE(ctx$select)) return(paste0("unclass(", data, ")"))
+	## Every haven_labelled is a vctrs_vctr
+	class <- if (all(labelled == "haven_labelled")) "haven_labelled" else "vctrs_vctr"
+	paste0("rapply(", data, ", unclass, ", deparse1(class), ", how = \"replace\")")
+}
+
+#' Write a column's name as a variable in a call
+#' @param name the name.
+#' @return the name, in backticks when it needs them, or \code{NA} when R cannot read it back: no \code{\\u} escape may
+#' stand between backticks.
+#' @noRd
+.name_expr <- function(name) {
+	code <- deparse1(as.name(name), backtick = TRUE)
+	read <- tryCatch(parse(text = code, keep.source = FALSE)[[1L]], error = function(e) NULL)
+	if (is.name(read)) code else NA_character_
+}
+
 #' Write a finding's call
 #'
 #' One line of R drawing the finding's chart, written against the report's data expression.
@@ -359,16 +390,23 @@
 #' @param status output of \code{.agent_section_status}.
 #' @param dt,meta the data and its columns, as in \code{.agent_context}.
 #' @return \code{status}, with the categories section skipped when that is why it does not run. Its rules that work with
-#' many levels still do: \code{partial} then names it.
+#' many levels still do: \code{partial} then names it. The reason says in which columns \code{.spelling_variants} looks.
 #' @noRd
 .skip_many_levels <- function(status, dt, meta) {
 	columns <- .cols(meta, "discrete")
 	if (!length(columns) || "categories" %in% c(status$run, status$skipped$section)) return(status)
 	maxcat <- .agent_thresholds$bar_maxcat
 	if (any(.n_categories(dt[, columns, with = FALSE]) <= maxcat)) return(status)
+	is_text <- vapply(columns, function(col) is.character(dt[[col]]) || is.factor(dt[[col]]), TRUE)
+	looked <- setdiff(columns[is_text], meta$name[.id_like(dt, meta)])
 	status <- .skip_sections(status, "categories", paste0(
 		"Every discrete column has more than ", maxcat, " categories (", .name_list(columns), "): bar charts and checks of ",
-		"common and rare levels are skipped, and only levels that differ in case or spacing were looked for."
+		"common and rare levels are skipped. Levels that differ only in case or spacing were ",
+		if (!length(looked)) {
+			"not looked for, as columns that look like identifiers or are not text are left out."
+		} else {
+			paste0("looked for", if (length(looked) < length(columns)) paste0(" in ", .name_list(looked)), ".")
+		}
 	))
 	status$partial <- "categories"
 	status

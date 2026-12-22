@@ -43,7 +43,9 @@
 		}
 	}
 
-	## Calculate correlation
+	## Calculate correlation: it does not depend on the scale, but fails for huge and tiny values (#307)
+	scaled <- lapply(final_data, .near_one)
+	if (!identical(scaled, as.list(final_data))) final_data <- setDT(scaled)
 	cor_args_list <- list("x" = final_data)
 	new_de_stats("correlation", tables = list(matrix = do.call("cor", c(cor_args_list, cor_args))))
 }

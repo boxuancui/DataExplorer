@@ -32,6 +32,19 @@
 	}
 }
 
+#' Bring huge or tiny values near 1, for a correlation
+#'
+#' A correlation does not depend on the scale, but the squares of values from about 1e154 on are infinite, and those of
+#' values under about 1e-162 are 0 (#307).
+#' @param x a numeric vector.
+#' @return \code{x}, divided by its largest absolute value when that is above 1e150, or below 1e-150 and not 0.
+#' @noRd
+.near_one <- function(x) {
+	if (!is.double(x) || !length(x)) return(x)
+	most <- suppressWarnings(max(abs(as.numeric(x)), na.rm = TRUE))
+	if (is.finite(most) && (most > 1e150 || (most > 0 && most < 1e-150))) x / most else x
+}
+
 #' Correlation ratio
 #'
 #' The square root of epsilon squared: eta squared (the share of the variance between groups) corrected for what
@@ -47,6 +60,7 @@
 #' @noRd
 .eta_test <- function(x, g, absorbed = 0) {
 	none <- list(value = NA_real_, p = NA_real_)
+	x <- .near_one(x)
 	x <- x - mean(x)
 	total <- sum(x^2)
 	if (!is.finite(total) || total <= 0) return(none)
@@ -205,7 +219,7 @@
 			out[c("value", "p_adjusted")] <- if (ft$discrete) .eta_test(tv, fv) else .eta_test(fv, tv)
 		} else {
 			out$measure <- "pearson"
-			r <- suppressWarnings(stats::cor(fv, tv))
+			r <- suppressWarnings(stats::cor(.near_one(fv), .near_one(tv)))
 			out$value <- abs(r)
 			out$sign <- sign(r)
 			out$p_adjusted <- .p_correlation(r, n)

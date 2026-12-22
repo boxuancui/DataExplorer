@@ -16,8 +16,8 @@
 #' }
 #' and, when features are dropped, the zero-variance warning as a note.
 #' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, when a
-#' feature that has variance has infinite values or values too large for it, or when prcomp fails on missing values;
-#' other prcomp errors are not caught.
+#' feature that has variance has infinite values or values too large or too small for it, or when prcomp fails on
+#' missing values; other prcomp errors are not caught.
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
@@ -96,9 +96,13 @@
 	if (length(infinite)) {
 		return(paste0("Infinite values in ", .name_list(infinite, 5L), ". Replace them with NA to include them."))
 	}
-	large <- names(data)[vapply(data, .too_large, TRUE)]
-	if (!length(large)) return(NULL)
-	paste0("Values in ", .name_list(large, 5L), " are too large to compute their variance. Rescale them to include them.")
+	large <- vapply(data, .too_large, TRUE)
+	small <- vapply(data, .too_small, TRUE)
+	if (!any(large, small)) return(NULL)
+	paste0(
+		"Values in ", .name_list(names(data)[if (any(large)) large else small], 5L), " are too ",
+		if (any(large)) "large" else "small", " to compute their variance. Rescale them to include them."
+	)
 }
 
 #' Are values too large to compute their variance?
@@ -109,14 +113,25 @@
 	!is.finite(sum((x - mean(x))^2))
 }
 
+#' Are values that vary too small to compute their variance?
+#'
+#' From about 1e-162 down the squares are 0, and \code{prcomp} stops at a standard deviation of 0.
+#' @param x a numeric vector without infinite values.
+#' @noRd
+.too_small <- function(x) {
+	x <- as.numeric(x[!is.na(x)])
+	length(x) > 1L && any(x != x[1L]) && isTRUE(stats::sd(x) == 0)
+}
+
 #' Differences from the mean, for moments
 #'
-#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite (#307).
+#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite, and that
+#' of one of about 1e-81 is 0 (#307).
 #' @param x a numeric vector without missing values.
-#' @return \code{x} less its mean, divided by the largest difference when that is huge.
+#' @return \code{x} less its mean, divided by the largest difference when that is huge or tiny.
 #' @noRd
 .centered <- function(x) {
 	x <- x - mean(x)
 	most <- if (length(x)) max(abs(x)) else 0
-	if (is.finite(most) && most > 1e50) x / most else x
+	if (is.finite(most) && (most > 1e50 || (most > 0 && most < 1e-75))) x / most else x
 }

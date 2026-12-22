@@ -45,12 +45,13 @@ numbers are:
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
-  that are not text).}
+  that are not text or look like identifiers, where they are not looked for).}
   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
-  are named by source column and level index.}
+  are named by source column and level index; otherwise by source column and level, cut to 100 characters when
+  longer.}
   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is

@@ -11,7 +11,8 @@
 #'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
-#'   \item{date_chars: most characters of a text that may be a date, with its time and zone (\code{text_date}).}
+#'   \item{date_chars: most bytes, without outer spaces, of a text that may be a date, with its time and zone
+#'   (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
 #'   \item{missing_heavy: least share of a column missing.}
 #'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
@@ -274,7 +275,8 @@
 		number_share <- share(function(u) !is.na(suppressWarnings(as.numeric(u))))
 		## Each format is tried on every value, so a first value that is not a date does not hide the others
 		date_share <- share(function(u) {
-			## strptime stops for a text of over 1,000 characters (#309)
+			## strptime stops for a text of over 1,000 characters (#309). It skips leading spaces, and none count here.
+			u <- gsub("^ +| +$", "", u)
 			short <- nchar(u, "bytes") <= th$date_chars
 			short[short] <- Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u[short], format = f))))
 			short
@@ -422,7 +424,8 @@
 	     summary_one = "a date range"),
 	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
 	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
-	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
+	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels",
+	     many_levels = TRUE),
 	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
 	list(id = "spelling_variants", section = "categories", fun = ".rule_spelling_variants",
 	     summary = "with levels spelled several ways", many_levels = TRUE),

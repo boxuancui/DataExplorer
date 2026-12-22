@@ -1,16 +1,31 @@
+#' Can every function read these strings?
+#' @param x a character vector.
+#' @return \code{FALSE} for a string that is not valid UTF-8 or is marked as "bytes", which R refuses to translate.
+#' @noRd
+.is_valid_text <- function(x) validUTF8(x) & Encoding(x) != "bytes"
+
 #' Text as valid UTF-8
 #'
 #' A file saved in Latin-1 or Windows-1252 and read without naming its encoding gives strings that are not valid UTF-8,
 #' which stop pandoc and many functions of R (#307). Each such string is read as Windows-1252, whose printable
-#' characters include those of Latin-1. Strings marked as latin1 are fine, and are only translated. Valid strings stay
-#' as they are.
+#' characters include those of Latin-1. Strings marked as latin1 are fine, and are only translated. Those marked
+#' as "bytes" are read like the others. Valid strings stay as they are.
 #' @param x a character vector or a factor.
 #' @return \code{x} with every string valid UTF-8; two levels of a factor that become equal are one.
 #' @noRd
 .valid_text <- function(x) {
 	if (is.factor(x)) {
-		if (!all(validUTF8(levels(x)))) levels(x) <- .valid_text(levels(x))
+		if (!all(.is_valid_text(levels(x)))) levels(x) <- .valid_text(levels(x))
 		return(x)
+	}
+	bytes <- which(Encoding(x) == "bytes")
+	if (length(bytes)) {
+		text <- x[bytes]
+		Encoding(text) <- "unknown"
+		## Bytes that are valid UTF-8 only lacked the mark
+		valid <- validUTF8(text)
+		Encoding(text[valid]) <- "UTF-8"
+		x[bytes] <- text
 	}
 	bad <- which(!validUTF8(x))
 	if (!length(bad)) return(x)
@@ -55,8 +70,23 @@
 #' other names stay as they are.
 #' @noRd
 .valid_names <- function(x) {
-	for (i in which(!validUTF8(x))) x[i] <- .unused_names(x[-i], .valid_text(x[i]))[[1L]]
+	for (i in which(!.is_valid_text(x))) x[i] <- .unused_names(x[-i], .valid_text(x[i]))[[1L]]
 	x
+}
+
+#' Find columns by the readable form of their names
+#' @param dt input data.table.
+#' @param columns names of columns, or anything else.
+#' @return \code{columns}, where a name that is no column but the valid form of one (see \code{.valid_names}) is the name
+#' that column has in \code{dt}.
+#' @noRd
+.given_names <- function(dt, columns) {
+	given <- names(dt)
+	if (!is.character(columns) || all(.is_valid_text(given))) return(columns)
+	i <- match(columns, .valid_names(given))
+	readable <- !(columns %in% given) & !is.na(i)
+	columns[readable] <- given[i[readable]]
+	columns
 }
 
 #' Give the data's columns valid names
@@ -65,7 +95,7 @@
 #' @noRd
 #' @import data.table
 .with_valid_names <- function(dt) {
-	if (all(validUTF8(names(dt)))) return(dt)
+	if (all(.is_valid_text(names(dt)))) return(dt)
 	cols <- lapply(dt, identity)
 	names(cols) <- .valid_names(names(dt))
 	setDT(cols)

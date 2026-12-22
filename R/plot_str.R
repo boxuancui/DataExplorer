@@ -154,7 +154,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 		}
 	}
 	nm <- names(y)
-	if (length(nm) && !all(validUTF8(nm))) {
+	if (length(nm) && !all(.is_valid_text(nm))) {
 		nm <- .valid_text(nm)
 		names(y) <- nm
 		changed <- TRUE

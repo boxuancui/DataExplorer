@@ -147,8 +147,9 @@
 #' }
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
-#' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid, and
-#' an attribute \code{invalid_text}, the rows of each column whose text was not, when there are any.
+#' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid,
+#' \code{invalid_text}, the rows of each column whose text was not, and \code{labelled}, the class of each column with
+#' value labels (or another class of vctrs), when there are any.
 #' @noRd
 #' @import data.table
 .plottable <- function(dt) {
@@ -164,15 +165,24 @@
 	unusable <- vapply(dt, function(x) is.list(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
 	cols <- lapply(dt, function(x) x)
 	if (any(unusable)) cols[unusable] <- lapply(cols[unusable], convert)
-	valid <- vapply(cols, function(x) !(is.character(x) || is.factor(x)) || all(validUTF8(if (is.factor(x)) levels(x) else x)), TRUE)
+	valid <- vapply(cols, function(x) {
+		if (is.factor(x)) x <- levels(x)
+		!is.character(x) || all(.is_valid_text(x))
+	}, TRUE)
 	given <- names(dt)
-	valid_names <- all(validUTF8(given))
+	valid_names <- all(.is_valid_text(given))
 	if (!any(unusable) && all(valid) && valid_names) return(dt)
 	if (!valid_names) names(cols) <- .valid_names(given)
 	invalid <- vapply(cols[!valid], .invalid_rows, 0L)
 	if (!all(valid)) cols[!valid] <- lapply(cols[!valid], .valid_text)
 	setDT(cols)
 	if (!valid_names) setattr(cols, "given_names", given)
+	labelled <- vapply(dt, function(x) {
+		if (inherits(x, "haven_labelled")) return("haven_labelled")
+		if (inherits(x, "vctrs_vctr") && !is.list(x)) "vctrs_vctr" else ""
+	}, "")
+	names(labelled) <- names(cols)
+	if (any(nzchar(labelled))) setattr(cols, "labelled", labelled[nzchar(labelled)])
 	if (any(invalid > 0L)) setattr(cols, "invalid_text", invalid[invalid > 0L])
 	cols
 }

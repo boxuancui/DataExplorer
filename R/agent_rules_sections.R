@@ -396,6 +396,9 @@
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
 	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
+	## Nor were identifier-like columns looked at
+	s <- .agent_structure(ctx)
+	t[t$feature %in% s$name[s$id_like], c("variant_groups", "variant_rows")] <- NA
 	t
 }
 
@@ -507,8 +510,9 @@
 #' @param ctx the report's context.
 #' @return a data.frame with the \code{feature} names of the rotation (a discrete column's dummies are named by
 #' level, such as "Species_setosa"), the \code{source} column of each, and \code{label}, the name the report uses:
-#' the feature itself, or with \code{values = FALSE} the source and the level's index, such as "Species [level 1]",
-#' as levels are values from the data. \code{NULL} when the statistics are skipped.
+#' the feature itself (cut to 100 characters when a level makes it longer), or with \code{values = FALSE} the source and
+#' the level's index, such as "Species [level 1]", as levels are values from the data. \code{NULL} when the statistics are
+#' skipped.
 #' @noRd
 .pca_features <- function(ctx) {
 	ctx$memo("pca_features", function() {
@@ -524,7 +528,15 @@
 		}
 		index <- integer(length(f))
 		for (s in unique(source)) index[source == s] <- seq_len(sum(source == s))
-		label <- if (isTRUE(ctx$values)) f else ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+		label <- if (isTRUE(ctx$values)) {
+			## A dummy of a very long level is cut as findings cut it, and stays distinct
+			cut <- ifelse(source == f, f, .short_level(f))
+			long <- cut != f
+			cut[long] <- make.unique(c(cut[!long], cut[long]), sep = " ")[sum(!long) + seq_len(sum(long))]
+			cut
+		} else {
+			ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+		}
 		data.frame(feature = f, source = source, label = label, stringsAsFactors = FALSE)
 	})
 }
@@ -559,7 +571,9 @@
 		.finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
 	}
 	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
-	sub("plot_prcomp\\((.*)\\)$", "plot_prcomp(stats::na.omit(\\1))", call)
+	data <- sub("^DataExplorer::plot_prcomp\\((.*)\\)$", "\\1", call)
+	data <- .plain_expr(ctx, data, if (is.null(cols)) names(ctx$dt) else cols)
+	paste0("DataExplorer::plot_prcomp(stats::na.omit(", data, "))")
 }
 
 #' Components plot_prcomp keeps
@@ -590,7 +604,9 @@
 	rbindlist(lapply(pcs, function(j) {
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
-		labels <- .short_level(feat$label[top])
+		labels <- feat$label[top]
+		own <- labels == feat$source[top]
+		labels[own] <- .short_level(labels[own])
 		.finding(
 			"pca", "pca_drivers", 0.3,
 			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),

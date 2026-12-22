@@ -253,7 +253,10 @@
 		x <- column(i)
 		ifelse(x$na, NA_real_, x$value)
 	}
-	unit <- function(x) (x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
+	unit <- function(x) {
+		x <- .near_one(x)
+		(x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
+	}
 	codes <- lapply(categories, function(i) {
 		g <- column(i)
 		ifelse(g$na, NA_integer_, g$value)
@@ -353,9 +356,11 @@
 .grouped_call <- function(ctx, f, g) {
 	call <- .response_call(ctx, f)
 	if (isFALSE(ctx$select) || .renamed(ctx, g)) return(call)
-	name <- deparse1(as.name(g), backtick = TRUE)
+	name <- .name_expr(g)
+	if (is.na(name)) return(call)
 	## Columns of the plot's own data come before the caller's
 	if (g %in% c("variable", "value", "PANEL")) name <- paste0(".env$", name)
+	name <- if (g %in% names(attr(ctx$dt, "labelled", exact = TRUE))) paste0("unclass(", name, ")") else name
 	## As text, so that a 0/1 flag gets two colours rather than a scale, and a list column works
 	paste0(sub("\\)$", "", call), ", geom_point_args = with(as.data.frame(", ctx$data_expr, "), ",
 	       "list(ggplot2::aes(colour = as.character(", name, ")))))")
