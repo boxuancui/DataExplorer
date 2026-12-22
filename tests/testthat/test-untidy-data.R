@@ -1,0 +1,112 @@
+## Ordinary but untidy data stops no report (#307, #308, #309, #310, #313)
+
+## A column as haven gives it: plain values with value labels, and with `...` SPSS's own missing values
+labelled <- function(x, ..., spss = length(list(...)) > 0L) {
+	structure(
+		x, labels = stats::setNames(x[1L], "secret value label"), label = "Satisfaction with local services", ...,
+		class = c(if (spss) "haven_labelled_spss", "haven_labelled", "vctrs_vctr", typeof(x))
+	)
+}
+
+## Every exported plot of `d`, with no graphics file; `by` breaks down those that can be
+draw_all <- function(d, by) {
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	complete <- stats::na.omit(as.data.frame(d))
+	suppressWarnings(suppressMessages(list(
+		intro = plot_intro(d), missing = plot_missing(d), str = plot_str(d, print_network = FALSE), bar = plot_bar(d),
+		bar_by = plot_bar(d, by = by), histogram = plot_histogram(d), density = plot_density(d), qq = plot_qq(d),
+		qq_by = plot_qq(d, by = by), boxplot = plot_boxplot(d, by = by), scatterplot = plot_scatterplot(d, by = by),
+		correlation = plot_correlation(complete), prcomp = plot_prcomp(complete)
+	)))
+}
+
+## The text of a report for every goal, with a date column for the forecast
+every_goal <- function(d, response, ...) {
+	list(
+		explore = format(agent_report(d, data_expr = "d", ...)),
+		predict = format(agent_report(d, response = response, data_expr = "d", ...)),
+		cluster = format(agent_report(d, goal = "cluster", data_expr = "d", ...)),
+		forecast = format(agent_report(d, response = response, goal = "forecast", data_expr = "d", ...))
+	)
+}
+
+## Columns with value labels (#313)
+
+labelled_data <- function(n = 120L) {
+	set.seed(1)
+	d <- data.frame(y = rnorm(n), z = rnorm(n), g = sample(c("a", "b"), n, TRUE), day = as.Date("2024-01-01") + seq_len(n))
+	d$score <- sample(c(1, 2, 3, 9), n, TRUE)
+	d$count <- sample(1:4, n, TRUE)
+	d$code <- sample(c("x", "y", "z"), n, TRUE)
+	d
+}
+
+with_labels <- function(d) {
+	d$score <- labelled(d$score, na_values = 9, na_range = c(9, 10))
+	d$count <- labelled(d$count)
+	d$code <- labelled(d$code)
+	d
+}
+
+test_that("columns with value labels are read by their plain values (#313)", {
+	plain <- labelled_data()
+	d <- with_labels(plain)
+	before <- serialize(d, NULL)
+	expect_identical(introduce(d)[1:8], introduce(plain)[1:8])
+	expect_identical(profile_missing(d), profile_missing(plain))
+	expect_identical(as.list(.plottable(.as_dt(d)$dt)), as.list(plain))
+	drawn <- draw_all(d, "g")
+	expected <- draw_all(plain, "g")
+	expect_identical(drawn$str$children, expected$str$children)
+	for (name in setdiff(names(drawn), c("intro", "str"))) {
+		data_of <- function(p) lapply(if (inherits(p, "ggplot")) list(p) else p, ggplot2::layer_data)
+		expect_identical(data_of(drawn[[name]]), data_of(expected[[name]]), info = name)
+	}
+	expect_identical(serialize(d, NULL), before)
+})
+
+test_that("agent_report() keeps the column label and prints no value label (#313)", {
+	plain <- labelled_data()
+	d <- with_labels(plain)
+	for (values in c(TRUE, FALSE)) {
+		text <- every_goal(d, "y", values = values)
+		for (goal in names(text)) {
+			expect_false(any(grepl("secret", text[[goal]])), info = goal)
+		}
+	}
+	report <- agent_report(d, data_expr = "d")
+	expect_identical(names(report$header$labels), c("score", "count", "code"))
+	expect_identical(report$findings$statement, agent_report(plain, data_expr = "d")$findings$statement)
+	expect_calls_run(d, response = "score")
+	expect_calls_run(d, response = "code")
+	expect_s3_class(agent_baseline(d, "score"), "de_agent_baseline")
+})
+
+test_that("dates and times keep their class, and functions giving the data back keep every class (#313)", {
+	day <- structure(19000 + 1:3, labels = c(a = 19001), class = c("haven_labelled", "vctrs_vctr", "Date"))
+	expect_identical(.plain_values(day), as.Date("1970-01-01") + 19000 + 1:3)
+	time <- structure(c(1, 2), tzone = "UTC", labels = c(a = 1), class = c("haven_labelled", "vctrs_vctr", "POSIXct", "POSIXt"))
+	expect_identical(.plain_values(time), structure(c(1, 2), tzone = "UTC", class = c("POSIXct", "POSIXt")))
+	expect_identical(.plain_values(1:3), 1:3)
+	d <- with_labels(labelled_data())
+	expect_s3_class(split_columns(d)$continuous$score, "haven_labelled_spss")
+	expect_s3_class(drop_columns(d, "y")$count, "haven_labelled")
+	expect_s3_class(d$count, "haven_labelled")
+	expect_identical(as.list(suppressMessages(dummify(d)))[-(1:4)], as.list(suppressMessages(dummify(labelled_data())))[-(1:4)])
+	for (feature in c("score", "count", "code")) {
+		expect_identical(group_category(d, feature, 0.2), group_category(labelled_data(), feature, 0.2))
+		expect_type(group_category(d, feature, 0.2, update = TRUE)[[feature]], "character")
+	}
+})
+
+test_that("other atomic classes of vctrs are read by their values too, and lists as lists (#313)", {
+	plain <- labelled_data()
+	d <- plain
+	d$share <- structure(runif(120), class = c("my_percent", "vctrs_vctr"))
+	d$parts <- structure(rep(list(1L, 2:3), 60), ptype = integer(), class = c("vctrs_list_of", "vctrs_vctr", "list"))
+	expect_identical(introduce(d)$continuous_columns, 5L)
+	expect_identical(introduce(d)$discrete_columns, 4L)
+	expect_no_error(draw_all(d, "g"))
+	expect_no_error(every_goal(d, "y"))
+})

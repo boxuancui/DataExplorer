@@ -58,9 +58,9 @@ group_category <- function(data, feature, threshold, measure, update = FALSE, ca
     stop("Infinite values in ", measure, ". Replace them with NA to use it as the measure.", call. = FALSE)
   }
   ## Set feature to discrete
-  if (update) set(data, j = feature, value = as.character(data[[feature]]))
+  if (update) set(data, j = feature, value = as.character(.plain_values(data[[feature]])))
   ## Count under names of our own: inside `[`, a column with the name of a variable here is read instead (#304)
-  values <- data.table(category = as.character(data[[feature]]))
+  values <- data.table(category = as.character(.plain_values(data[[feature]])))
   if (missing(measure)) {
     ## Count frequency of each category and order in descending order
     var <- values[, list(cnt = .N), by = "category"][order(-cnt)]

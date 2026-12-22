@@ -127,7 +127,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 #' Replace ":", "$" and spaces in the names of a list, and of the lists nested in it, with
 #' \code{.name_placeholders}, so the parser in plot_str splits a str line only where str does (#230). Lists are
 #' read without their class, so no method (such as POSIXlt's \code{[[}) runs; a list is returned as it is unless a
-#' name changed.
+#' name changed. Columns with value labels are given as their plain values (see \code{.plain_values}).
 #' @param x any object.
 #' @return \code{x}, with those characters in its names replaced.
 #' @noRd
@@ -137,6 +137,12 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 	changed <- FALSE
 	for (i in seq_along(y)) {
 		el <- y[[i]]
+		## str would print the values and value labels of such a column (#313)
+		plain <- .plain_values(el)
+		if (!identical(class(plain), class(el))) {
+			y[[i]] <- plain
+			changed <- TRUE
+		}
 		if (is.list(el) && !isS4(el)) {
 			hidden <- .hide_name_chars(el)
 			if (!identical(hidden, el)) {
