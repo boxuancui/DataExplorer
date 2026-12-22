@@ -341,7 +341,7 @@ test_that("section numbers are one data.frame per section, with data values only
 	d <- data.frame(level = c(rep("SECRET_LEVEL_42", 95), letters[1:5]), x = c(rnorm(99), 987654.321),
 	                when = as.Date("1999-12-31") + c(0:49, 80:129), m1 = c(rep(NA, 10), 1:90), m2 = c(rep(NA, 10), 90:1))
 	r <- agent_report(d, data_expr = "d")
-	expect_identical(names(agent_section(r, "missing")), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "n_missing_text"))
+	expect_identical(names(agent_section(r, "missing")), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "code_rows", "n_missing_text"))
 	expect_identical(agent_section(r, "missing")$missing_with[4:5], c("m2", "m1"))
 	dist <- agent_section(r, "distribution")
 	expect_identical(dist$kind[dist$feature == "when"], "date")

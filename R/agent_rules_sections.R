@@ -336,12 +336,15 @@
 	## NA where a column's type has no such check
 	codes <- .coded_values(ctx)
 	p$n_coded <- ifelse(p$feature %in% .cols(ctx$meta, "continuous"), 0L, NA_integer_)
-	i <- match(codes$feature, p$feature)
-	p$n_coded[i] <- codes$rows
+	i <- match(names(codes), p$feature)
+	p$n_coded[i] <- vapply(codes, function(found) sum(found$codes$rows), 0L)
+	each <- function(name) vapply(codes, function(found) paste(vapply(found$codes[[name]], .count, ""), collapse = ", "), "")
 	if (isTRUE(ctx$values)) {
-		p$code <- NA_real_
-		p$code[i] <- codes$code
+		p$code <- NA_character_
+		p$code[i] <- each("code")
 	}
+	p$code_rows <- NA_character_
+	p$code_rows[i] <- each("rows")
 	texts <- vapply(.missing_texts(ctx), function(t) sum(t$n), 0L)
 	p$n_missing_text <- unname(texts[p$feature])
 	p[match(names(ctx$dt), p$feature), , drop = FALSE]

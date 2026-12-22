@@ -203,15 +203,16 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
   \item{coded_missing (missing, score 0.75)}{Numeric columns with a likely code for missing: -9, -99, -999, -9999,
-  -99999, 99, 999, 9999 or 99999, in at least 3 rows, as the column's least or greatest value, and further from the
-  next value than the whole range of the other values, or than 3 times their IQR when that is larger. The negative
-  ones need no such gap when no other value is negative; the statement then gives that as the reason. -1 counts only
-  when no other value is negative, 9 only as the greatest value, and neither when it is the next step of a scale of
-  whole numbers. -1 does not count when 1 is the only other value, as in labels, nor does a positive code when at
-  least half of the other values end in 9, as prices do. Infinite values are left out. Positive codes near the other
-  values, such as 999 in credit scores or 9 beside answers from 1 to 5, are not found, and only one of several codes
-  is. The value may also be a cap or a price: the statement asks to check. \code{values = TRUE} names the code. Call:
-  \code{plot_histogram}, or \code{plot_bar} for at most two distinct values.}
+  -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values, and further from them than their whole
+  range, or than 3 times their IQR when that is larger. The negative ones do not count as other values, and need no
+  such gap when no other value is negative; the statement then gives that as the reason. A column with several codes
+  gets one finding, which names each. -1 counts only when no other value is negative, 9 only as the greatest value, and
+  neither when it is the next step of a scale of whole numbers. -1 does not count when 1 is the only other value, as in
+  labels, nor does a positive code when at least half of the other values end in 9, as prices do. Infinite values are
+  left out. Not found: positive codes near the other values, such as 999 in credit scores or 9 beside answers from 1 to
+  5, and negative ones near negative numbers not listed here, such as -99 beside -98. The value may also be a cap or a
+  price: the statement asks to check. \code{values = TRUE} names the codes. Call: \code{plot_histogram}, or
+  \code{plot_bar} for at most two distinct values.}
   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood

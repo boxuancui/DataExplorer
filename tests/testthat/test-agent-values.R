@@ -22,7 +22,7 @@ test_that("coded_missing fires for a repeated code far from the other values", {
 		"age has 4 rows (4%) equal to -999, far from its other values: likely a code for missing, so check and set it to NA ",
 		"before using the column."
 	))
-	expect_identical(f$evidence[[1L]][c("rows", "share", "code")], list(rows = 4L, share = 0.04, code = -999))
+	expect_identical(f$evidence[[1L]][c("rows", "share", "code")], list(rows = 4L, share = 0.04, code = -999L))
 	expect_identical(f$evidence[[1L]][c("other_min", "other_max")], as.list(c(other_min = min(d$age[5:100]), other_max = max(d$age[5:100]))))
 	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["age"])')
 	expect_calls_run(d)
@@ -31,7 +31,7 @@ test_that("coded_missing fires for a repeated code far from the other values", {
 test_that("coded_missing knows every code, at its own end of the column", {
 	for (code in c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999)) {
 		d <- data.frame(x = c(rep(c(1, 2, 3), 20), rep(code, 3)))
-		expect_identical(value_findings(d, "coded_missing")$evidence[[1L]]$code, code, info = code)
+		expect_identical(value_findings(d, "coded_missing")$evidence[[1L]]$code, as.integer(code), info = code)
 		## An integer column too
 		expect_identical(flagged(data.frame(x = as.integer(d$x)), "coded_missing"), "x", info = code)
 	}
@@ -48,9 +48,11 @@ test_that("coded_missing needs 3 rows, an end of the column and a gap wider than
 	## 99 is as far from 60 as the range of 21 to 60 (39): not further
 	expect_identical(flagged(data.frame(x = c(rep(60, 30), 21, rep(99, 3))), "coded_missing"), character())
 	expect_identical(flagged(data.frame(x = c(rep(60, 30), 22, rep(99, 3))), "coded_missing"), "x")
-	## 3 IQR is larger than the range when most values are at the ends: 50 and 69 (IQR 19), 99 is 30 away
-	expect_identical(flagged(data.frame(x = c(rep(c(50, 69), each = 30), rep(99, 3))), "coded_missing"), character())
-	expect_identical(flagged(data.frame(x = c(rep(50, 57), rep(69, 3), rep(99, 3))), "coded_missing"), "x")
+	## 3 IQR is larger than the range when most values are at the ends: 50 and 68 (IQR 18), 99 is 31 away
+	expect_identical(flagged(data.frame(x = c(rep(c(50, 68), each = 30), rep(99, 3))), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = c(rep(50, 57), rep(68, 3), rep(99, 3))), "coded_missing"), "x")
+	## A negative code above the other values
+	expect_identical(flagged(data.frame(x = c(rep(-1020:-1000, 3), rep(-9, 3))), "coded_missing"), "x")
 })
 
 test_that("coded_missing takes -1 and 9 only beside values they do not continue", {
@@ -82,10 +84,8 @@ test_that("a negative code needs no gap when it is the column's only negative va
 		expect_identical(flagged(data.frame(x = add(income, code)), "coded_missing"), "x", info = code)
 		expect_identical(flagged(data.frame(x = add(age, code)), "coded_missing"), "x", info = code)
 	}
-	## Far away, the distance is the reason; the code of the other end comes first when only it is far
+	## Far away, the distance is the reason
 	expect_match(value_findings(data.frame(x = add(age, -999)), "coded_missing")$statement, "far from its other values", fixed = TRUE)
-	f <- value_findings(data.frame(x = add(add(age, -9), 999)), "coded_missing")
-	expect_identical(f$evidence[[1L]]$code, 999)
 	## Beside other negative values the gap counts, infinite ones included
 	temperature <- round(rnorm(300, 0, 25))
 	expect_identical(flagged(data.frame(x = add(temperature, -99)), "coded_missing"), character())
@@ -96,6 +96,92 @@ test_that("a negative code needs no gap when it is the column's only negative va
 	expect_identical(flagged(data.frame(x = add(sample(1:871, 300, TRUE), -1)), "coded_missing"), character())
 	expect_identical(flagged(data.frame(x = add(sample(300:850, 300, TRUE), 999)), "coded_missing"), character())
 	expect_identical(flagged(data.frame(x = c(-999, -999, income)), "coded_missing"), character())
+})
+
+test_that("several codes in a column are one finding that names each", {
+	set.seed(1)
+	add <- function(x, code, n = 3L) c(rep(code, n), x)
+	income <- round(rlnorm(300, 10.8, 0.5))
+	age <- sample(18:90, 300, TRUE)
+	statement <- function(x, ...) value_findings(data.frame(x = x), "coded_missing", ...)$statement
+	na <- ": likely codes for missing, so check and set them to NA before using the column."
+	## Neither code hides the other
+	expect_identical(statement(add(add(income, -9), -999, 5L)), paste0(
+		"x has 8 rows (2.6%) equal to -999 (5 rows) or -9 (3 rows), the column's only negative values", na
+	))
+	expect_identical(statement(add(add(age, -9), -99)), paste0(
+		"x has 6 rows (1.96%) equal to -99 (3 rows) or -9 (3 rows), the column's only negative values", na
+	))
+	## Both far from the rest, beside negative values too
+	temperature <- round(rnorm(300, 0, 25))
+	expect_identical(statement(add(add(temperature, -999), -9999, 4L)), paste0(
+		"x has 7 rows (2.28%) equal to -9999 (4 rows) or -999 (3 rows), far from its other values", na
+	))
+	expect_identical(flagged(data.frame(x = add(add(temperature, -99), -9)), "coded_missing"), character())
+	## At both ends, each with its reason
+	expect_identical(statement(add(add(age, -9), 999, 4L)), paste0(
+		"x has 7 rows (2.28%) equal to 999 (4 rows), far from its other values, or -9 (3 rows), the column's only negative value", na
+	))
+	expect_identical(statement(add(add(rep(1:5, 60), -99), 999)), paste0(
+		"x has 6 rows (1.96%) equal to -99 (3 rows) or 999 (3 rows), far from its other values", na
+	))
+	expect_identical(statement(c(rep(5, 20), rep(-1, 3), rep(999, 3))), paste0(
+		"x has 6 rows (23.1%) equal to -1 (3 rows) or 999 (3 rows), far from its other values", na
+	))
+	## Only -999 is far from ages, and one reason holds for both
+	expect_identical(statement(add(add(age, -9), -999)), paste0(
+		"x has 6 rows (1.96%) equal to -999 (3 rows) or -9 (3 rows), the column's only negative values", na
+	))
+	## More than three are named without their counts
+	expect_identical(statement(add(add(add(add(income, -9), -99), -999), -9999)), paste0(
+		"x has 12 rows (3.85%) equal to -9999, -999, -99 or -9, the column's only negative values", na
+	))
+	## A code in under 3 rows is not reported, and does not hide the other
+	one <- ": likely a code for missing, so check and set it to NA before using the column."
+	expect_identical(statement(add(add(income, -9, 2L), -999)), paste0(
+		"x has 3 rows (0.984%) equal to -999, the column's only negative value in 3 or more rows", one
+	))
+	expect_identical(statement(add(add(income, -9), -999, 2L)), paste0(
+		"x has 3 rows (0.984%) equal to -9, the column's only negative value in 3 or more rows", one
+	))
+	expect_identical(statement(add(add(add(income, -9), -99), -999, 1L)), paste0(
+		"x has 6 rows (1.95%) equal to -99 (3 rows) or -9 (3 rows), the column's only negative values in 3 or more rows", na
+	))
+	## Numbers next to a code are not codes, and still count as negative values
+	expect_identical(flagged(data.frame(x = add(add(add(age, -99), -98), -97)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = add(add(income, -Inf), c(-999, -9), 6L)), "coded_missing"), character())
+	expect_identical(flagged(data.frame(x = rep(c(-9, -99), 5)), "coded_missing"), character())
+})
+
+test_that("several codes: evidence and numbers hold each code and its rows, and values = FALSE none of the codes", {
+	d <- data.frame(x = c(rep(-999, 5), rep(-9, 3), rep(1000:1099, 2)), y = rep(1:104, 2), z = c(rep(999, 3), rep(1:5, 41)))
+	r <- agent_report(d, max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$rule == "coded_missing"]
+	expect_identical(f$evidence[[1L]], list(rows = 8L, share = 8 / 208, code = c(-999L, -9L), code_rows = c(5L, 3L), other_min = 1000, other_max = 1099))
+	expect_identical(names(f$evidence[[2L]]), c("rows", "share", "code", "other_min", "other_max"))
+	m <- agent_section(r, "missing")
+	expect_identical(m$n_coded, c(8L, 0L, 3L))
+	expect_identical(m$code, c("-999, -9", NA, "999"))
+	expect_identical(m$code_rows, c("5, 3", NA, "3"))
+	## Evidence is rounded to 3 digits, codes are not
+	printed <- format(agent_report(data.frame(x = c(rep(c(-9999, -99999), 3), 1:100))))
+	expect_true(any(grepl("code=-99999, -9999; code_rows=3, 3", printed, fixed = TRUE)))
+	r <- agent_report(d, max_findings = 100L, data_expr = "d", values = FALSE)
+	f <- r$findings[r$findings$rule == "coded_missing"]
+	expect_identical(f$statement[1L], paste0(
+		"x has 8 rows (3.85%) equal to one of 2 values, far from its other values: likely codes for missing, so check and set them ",
+		"to NA before using the column."
+	))
+	expect_identical(f$evidence[[1L]], list(rows = 8L, share = 8 / 208, code_rows = c(5L, 3L)))
+	m <- agent_section(r, "missing")
+	expect_false("code" %in% names(m))
+	expect_identical(m$code_rows, c("5, 3", NA, "3"))
+	expect_false(any(grepl("-9|999", c(format(r), utils::capture.output(print(m))))))
+	## With codes at both ends, the reasons are not told apart
+	d <- data.frame(x = c(rep(-9, 3), rep(999, 3), 18:90))
+	expect_match(value_findings(d, "coded_missing", values = FALSE)$statement,
+	             "equal to one of 2 values, far from its other values or its only negative value: likely codes", fixed = TRUE)
+	expect_calls_run(d)
 })
 
 test_that("prices ending in 9 and labels of -1 and 1 hold no codes", {
@@ -342,9 +428,9 @@ test_that("the section numbers hold every column's counts, and the code only wit
 	d$all <- NA
 	r <- agent_report(d, data_expr = "d")
 	m <- agent_section(r, "missing")
-	expect_identical(names(m), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "n_missing_text"))
+	expect_identical(names(m), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "code_rows", "n_missing_text"))
 	expect_identical(m$n_coded, c(12L, NA, 0L, 0L, NA))
-	expect_identical(m$code, c(-9999, NA, NA, NA, NA))
+	expect_identical(m$code, c("-9999", NA, NA, NA, NA))
 	expect_identical(m$n_missing_text, c(NA, 8L, NA, NA, NA))
 	cats <- agent_section(r, "categories")
 	expect_identical(cats$variant_groups, 1L)

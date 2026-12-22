@@ -3,84 +3,134 @@
 
 ## Coded missing values
 
-#' Find a code for missing in a column of numbers
+#' Find the codes for missing in a column of numbers
 #'
-#' Only the column's least and greatest values are candidates, so most columns cost one pass.
+#' Codes beyond the column's other values, so most columns cost one pass. The negative numbers of
+#' \code{.agent_thresholds$coded_missing} are not among those other values: several of them often stand side by side.
 #' @param x a numeric vector.
-#' @return \code{NULL}, or a list with the \code{code}, its \code{rows}, the least and greatest of the other finite
-#' values, \code{other_min} and \code{other_max}, and \code{far}: is it far from them, or only the one negative value?
-#' A far code comes first. See \code{coded_missing} in \code{?agent_report}.
+#' @return \code{NULL}, or a list with \code{codes}, a data.table of each \code{code}, its \code{rows} and
+#' \code{far}: is it far from the other values, or only negative where they are not? The most common comes first. Also
+#' the least and greatest of the other finite values, \code{other_min} and \code{other_max}, and \code{rare}: is there
+#' another negative number of the list, in too few rows? See \code{coded_missing} in \code{?agent_report}.
 #' @noRd
-.missing_code <- function(x) {
+.missing_codes <- function(x) {
 	th <- .agent_thresholds
 	x <- as.numeric(x)
 	x <- x[!is.na(x)]
 	finite <- x[is.finite(x)]
 	if (!length(finite)) return(NULL)
+	negative <- th$coded_missing[th$coded_missing < 0]
 	ends <- range(finite)
-	found <- NULL
-	for (code in ends[ends %in% c(th$coded_missing, th$coded_scale)]) {
-		other <- finite[finite != code]
-		rows <- length(finite) - length(other)
-		if (rows < th$coded_rows || !length(other)) next
-		from <- min(other)
-		to <- max(other)
-		gap <- if (code < from) from - code else code - to
-		if (code %in% th$coded_scale) {
-			## -1 and 9 are often good values: a negative number among others, or the next step of a scale
-			if (code < 0 && from < 0) next
-			if (gap == 1 && all(other == round(other))) next
-			## A label of -1 and 1
-			if (code < 0 && from == 1 && to == 1) next
-		}
-		## Prices such as 9, 29 and 99
-		if (code > 0 && mean(abs(other) %% 10 == 9) >= th$coded_price_share) next
-		if (gap > max(to - from, th$coded_iqr * stats::IQR(other))) {
-			return(list(code = code, rows = rows, other_min = from, other_max = to, far = TRUE))
-		}
-		## Among amounts to 250,000, -999 is not far, but it is the only negative value (-Inf would be another)
-		if (code < 0 && code %in% th$coded_missing && !any(x < 0 & x != code)) {
-			found <- list(code = code, rows = rows, other_min = from, other_max = to, far = FALSE)
-		}
+	if (!(ends[1L] %in% c(negative, th$coded_scale) || ends[2L] %in% c(th$coded_missing, th$coded_scale))) return(NULL)
+	other <- finite[!(finite %in% negative)]
+	if (!length(other)) return(NULL)
+	far <- function(code, other) {
+		gap <- if (code < min(other)) min(other) - code else code - max(other)
+		gap > max(diff(range(other)), th$coded_iqr * stats::IQR(other))
 	}
-	found
+	found <- list()
+	add <- function(code, rows, far) found[[length(found) + 1L]] <<- list(code = code, rows = rows, far = far)
+	## The positive codes and -1, at the ends of the other values
+	for (code in rev(range(other))) {
+		if (!(code %in% c(th$coded_missing, th$coded_scale))) next
+		rest <- other[other != code]
+		rows <- length(other) - length(rest)
+		if (rows < th$coded_rows || !length(rest)) next
+		## Prices such as 9, 29 and 99
+		if (code > 0 && mean(abs(rest) %% 10 == 9) >= th$coded_price_share) next
+		if (code %in% th$coded_scale) {
+			## -1 and 9 are often good values: a negative number among others, a label of -1 and 1, or the next step of a scale
+			if (code < 0 && (min(rest) < 0 || all(rest == 1))) next
+			if (min(abs(rest - code)) == 1 && all(rest == round(rest))) next
+		}
+		if (!far(code, rest)) next
+		add(code, rows, TRUE)
+		other <- rest
+	}
+	here <- vapply(negative, function(code) sum(finite == code), 0L)
+	## Among amounts to 250,000, -999 is not far, but negative where nothing else is (-Inf would be)
+	alone <- !any(x < 0 & !(x %in% negative))
+	for (i in which(here >= th$coded_rows)) {
+		is_far <- far(negative[i], other)
+		if (is_far || alone) add(negative[i], here[i], is_far)
+	}
+	if (!length(found)) return(NULL)
+	codes <- rbindlist(found)
+	list(codes = codes[order(-codes$rows, codes$code)], other_min = min(other), other_max = max(other),
+	     rare = any(here > 0L & here < th$coded_rows))
 }
 
 #' Codes for missing of every numeric column
 #' @param ctx the report's context.
-#' @return a data.table with a row per column that has one: \code{feature} and the fields of \code{.missing_code}.
+#' @return a named list of the output of \code{.missing_codes}, for the columns that have any.
 #' @noRd
-#' @import data.table
 .coded_values <- function(ctx) {
 	ctx$memo("coded_values", function() {
 		features <- .cols(ctx$meta, "continuous")
-		found <- lapply(features, function(f) .missing_code(ctx$dt[[f]]))
-		has <- lengths(found) > 0L
-		cbind(data.table(feature = features[has]), rbindlist(found[has]))
+		Filter(length, lapply(stats::setNames(nm = features), function(f) .missing_codes(ctx$dt[[f]])))
 	})
 }
 
-.rule_coded_missing <- function(ctx) {
-	t <- .coded_values(ctx)
-	.per_row(t, function(i) {
-		col <- t$feature[i]
-		share <- t$rows[i] / nrow(ctx$dt)
-		evidence <- list(rows = t$rows[i], share = share)
-		if (isTRUE(ctx$values)) {
-			evidence <- c(evidence, list(code = t$code[i], other_min = t$other_min[i], other_max = t$other_max[i]))
+#' Codes for missing in words
+#' @param found output of \code{.missing_codes}.
+#' @param values may the codes be named?
+#' @return the codes, with their rows when there are 2 or 3, and why each may be a code.
+#' @noRd
+.codes_words <- function(found, values) {
+	codes <- found$codes
+	k <- nrow(codes)
+	only <- function(n) {
+		paste0("only negative value", if (n > 1L) "s", if (found$rare) paste0(" in ", .agent_thresholds$coded_rows, " or more rows"))
+	}
+	## One reason for all the negative codes: when one of them is not far, no other value is negative
+	is_far <- codes$far & !(codes$code < 0 & any(!codes$far))
+	if (!values) {
+		why <- if (all(is_far)) {
+			"far from its other values"
+		} else if (any(is_far)) {
+			paste("far from its other values or its", only(sum(!is_far)))
+		} else {
+			paste("the column's", only(k))
 		}
+		return(paste0(if (k > 1L) paste("one of", k, "values") else "one value", ", ", why))
+	}
+	named <- vapply(codes$code, .count, "")
+	if (k > 1L && k <= 3L) named <- paste0(named, " (", vapply(codes$rows, .count, ""), " rows)")
+	join <- function(x) paste0(if (length(x) > 1L) paste0(paste(x[-length(x)], collapse = ", "), " or "), x[length(x)])
+	paste(c(
+		if (any(is_far)) paste0(join(named[is_far]), ", far from its other values"),
+		if (!all(is_far)) paste0(join(named[!is_far]), ", the column's ", only(sum(!is_far)))
+	), collapse = ", or ")
+}
+
+.rule_coded_missing <- function(ctx) {
+	coded <- .coded_values(ctx)
+	if (!length(coded)) return(.no_findings())
+	values <- isTRUE(ctx$values)
+	rbindlist(lapply(names(coded), function(col) {
+		found <- coded[[col]]
+		codes <- found$codes
+		several <- nrow(codes) > 1L
+		rows <- sum(codes$rows)
+		share <- rows / nrow(ctx$dt)
+		## Codes are whole numbers; as integers they are printed in full
+		evidence <- c(
+			list(rows = rows, share = share),
+			if (values) list(code = as.integer(codes$code)),
+			if (several) list(code_rows = codes$rows),
+			if (values) found[c("other_min", "other_max")]
+		)
 		## plot_histogram leaves out numbers with at most two values; plot_bar draws them
 		few <- ctx$meta$n_unique[match(col, ctx$meta$name)] <= 2L
 		.finding(
 			"missing", "coded_missing", 0.75,
-			paste0(col, " has ", .count(t$rows[i]), " rows (", .pct(share), ") equal to ",
-			       if (isTRUE(ctx$values)) .count(t$code[i]) else "one value",
-			       if (t$far[i]) ", far from its other values" else ", the column's only negative value",
-			       ": likely a code for missing, so check and set it to NA before using the column."),
+			paste0(col, " has ", .count(rows), " rows (", .pct(share), ") equal to ", .codes_words(found, values),
+			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
+			       " to NA before using the column."),
 			evidence, col,
 			call = .finding_call(if (few) "plot_bar" else "plot_histogram", ctx, col)
 		)
-	})
+	}))
 }
 
 ## Text

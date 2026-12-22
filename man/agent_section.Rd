@@ -32,8 +32,9 @@ numbers are:
   of values that are numbers and dates.}
   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
-  commas, \code{n_coded}, the rows with a likely code for missing, the \code{code} (as \code{coded_missing} finds it),
-  and \code{n_missing_text}, the rows with text that may mean missing (as \code{text_missing} counts them).
+  commas, \code{n_coded}, the rows with likely codes for missing, the \code{code} and its rows, \code{code_rows} (as
+  \code{coded_missing} finds them, several joined by commas), and \code{n_missing_text}, the rows with text that may
+  mean missing (as \code{text_missing} counts them).
   \code{n_coded} is \code{NA} for columns that are not numeric, \code{n_missing_text} for those that are not text.}
   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},

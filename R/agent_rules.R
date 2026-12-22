@@ -16,8 +16,8 @@
 #'   \item{coded_missing, coded_scale: numbers that may be codes for missing, and those that count only beside values
 #'   they do not continue.}
 #'   \item{coded_rows, coded_iqr: least rows with the code, and how many IQRs of the other values it is away from them,
-#'   when that is more than their range; a negative number of \code{coded_missing} needs no gap when it is the only
-#'   negative value.}
+#'   when that is more than their range; the negative numbers of \code{coded_missing} need no gap when no other
+#'   value is negative.}
 #'   \item{coded_price_share: share of the other values ending in 9 at which a positive code is taken for a price.}
 #'   \item{missing_text: texts that may mean missing, in lower case; "none" counts only beside another, "-" not
 #'   beside "+".}
