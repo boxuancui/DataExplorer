@@ -83,9 +83,9 @@ numbers are:
   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
-With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data: \code{min}, \code{q1},
-\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level}, \code{code},
-\code{jump_date}, \code{jump_before} and \code{jump_after}.
+With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
+\code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level},
+\code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The

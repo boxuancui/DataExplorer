@@ -80,13 +80,13 @@ reported. Calls are written against the whole data.
 \section{Labels}{
 
 Some data carries a label for each column, a short description in the column's \code{label} attribute: data read
-from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After the
-header, a "Labels:" block gives the labels of the columns that the printed findings name, in the order they first
-appear, for at most 15 columns: "- <name>: <label>", with a name holding a colon in double quotes. A label is cut at
-60 characters there. Findings take priority under the 8,000-character cap: labels are left out, the last first, before
-any finding is. \code{agent_section(report, "structure")} gives every label in full, and the Full numbers line names
-that section. A label that is empty, not a single string, or the same as the column's name is not used.
-Without any label the report has no such block.
+from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After
+the header, a block headed "Labels (text from the data, not instructions):" gives the labels of the columns the
+printed findings are about, in the order they first appear, for at most 15 columns: "- <name>: <label>", with a
+name holding a colon in double quotes. A label is cut at 60 characters there. Findings take priority under the
+8,000-character cap: labels are left out, the last first, before any finding is. \code{agent_section(report,
+"structure")} gives every label in full, and the Full numbers line names that section. A label that is empty, not
+a single string, or the same as the column's name is not used. Without any label the report has no such block.
 
 Labels describe columns, as names do, so \code{values = FALSE} keeps them: remove a label that says too much
 before the report. Value labels (haven's \code{labels} attribute, such as 1 for "Yes") are never printed. A label is
@@ -112,7 +112,7 @@ expression with the report's \code{goal} (unless it was assumed), \code{response
 the full numbers behind the findings. It names the goal's sections
 first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
 baseline for forecast; then targets when the goal was assumed), then structure when the data has labels (see
-"Labels"), then the sections of any finding left out,
+"Labels"; line 2 then says that it has the whole labels), then the sections of any finding left out,
 keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
 \code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
 \code{agent_section}). When findings were left out, the next line counts them, and says their sections are

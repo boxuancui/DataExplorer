@@ -12,7 +12,8 @@
 #'   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
 #'   returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
 #'   as \code{agent_section()} gives them, printed as tables: for several, each under a line
-#'   \code{== <section> ==}. At most \code{n} rows of the correlation and pca tables come back, strongest first
+#'   \code{== <section> ==}. Column labels come under the structure table, each cut at 500
+#'   characters. At most \code{n} rows of the correlation and pca tables come back, strongest first
 #'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
 #'   line naming the sections to get.}
 #' }
@@ -90,8 +91,12 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		table <- function(s) {
 			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))
 			total <- NROW(report$sections[[s]])
+			## A label wider than the console would get a line of its own in the table, and could pass for a line of the text
+			labels <- if (s == "structure") report$header$labels
+			if (length(labels)) numbers[[s]]$label <- NULL
 			c(
 				utils::capture.output(print(numbers[[s]], row.names = FALSE)),
+				if (length(labels)) c("", .labels_header, .label_lines(labels, .agent_thresholds$label_tool_chars)),
 				if (nrow(numbers[[s]]) < total) {
 					paste0(
 						"Showing the strongest ", .count(nrow(numbers[[s]])), " of ", .count(total),
