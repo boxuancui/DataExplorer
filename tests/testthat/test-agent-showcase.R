@@ -40,6 +40,12 @@ test_that("penguins_raw: every call runs on its non-syntactic names, and cluster
 	expect_gt(length(expect_calls_run(d, goal = "cluster")), 0L)
 	f <- agent_report(d, goal = "cluster")$findings
 	expect_true("scale_spread" %in% f$rule)
+	## Sample Number counts the birds of each species
+	expect_identical(f$statement[f$rule == "ids_to_drop"], "Sample Number only counts the rows; leave it out of the clustering.")
+	tendency <- f[f$rule == "cluster_tendency"]
+	expect_identical(tendency$evidence[[1]]$k, 2L)
+	expect_false("Sample Number" %in% tendency$columns[[1]])
+	expect_no_match(tendency$call, "Sample Number", fixed = TRUE)
 })
 
 test_that("weather: forecasting temp finds the uneven hourly steps, the three airports and the daily cycle", {

@@ -328,12 +328,13 @@
 
 #' Columns the principal components leave out
 #' @param ctx the report's context.
-#' @return the response and, to cluster by, the identifiers, which the cluster section says to leave out.
+#' @return the response and, to cluster by, the identifiers and the columns that only count the rows, which the cluster section
+#' says to leave out.
 #' @noRd
 .pca_left_out <- function(ctx) {
 	ids <- if (.when_cluster(ctx)) {
 		s <- .agent_structure(ctx)
-		s$name[s$id_like %in% TRUE]
+		c(s$name[s$id_like %in% TRUE], .counters(ctx))
 	}
 	intersect(names(ctx$dt), c(ctx$response, ids))
 }

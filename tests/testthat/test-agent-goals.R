@@ -448,10 +448,99 @@ test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering"
 	))
 	expect_equal(p$score, 0.5 * 1.5)
 	n <- agent_section(r, "cluster")
-	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like"))
+	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like", "counts_rows"))
 	expect_identical(n$id_like[n$feature == "id"], TRUE)
 	expect_identical(sum(!is.na(n$correlated_group)), 3L)
 	expect_goal_calls_run(d, goal = "cluster")
+})
+
+## Three groups of birds, numbered within each
+counted_rows <- function() {
+	n <- c(120, 100, 120)
+	withr::with_seed(1, data.frame(
+		no = unlist(lapply(n, seq_len)), a = stats::rnorm(340, rep(c(0, 0.04, 0.08), n), 0.01),
+		b = stats::rnorm(340, rep(c(0, 0.08, 0), n), 0.01)
+	))
+}
+
+test_that("a column that only counts the rows is left out of the clustering, and named (#323)", {
+	d <- counted_rows()
+	report <- function(d, ...) agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d", ...)
+	r <- report(d)
+	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
+	ids <- of(r, "ids_to_drop")
+	expect_identical(ids$statement, "no only counts the rows; leave it out of the clustering.")
+	expect_identical(ids$columns, list("no"))
+	expect_identical(ids$evidence[[1]], list(columns = 1L))
+	t <- of(r, "cluster_tendency")
+	expect_identical(t$columns[[1]], c("a", "b"))
+	expect_no_match(t$call, "\"no\"", fixed = TRUE)
+	## Its standard deviation is thousands of times the others'
+	expect_identical(nrow(of(r, "scale_spread")), 0L)
+	expect_match(of(r, "pca_structure")$statement, "of 2 components")
+	expect_no_match(of(r, "pca_structure")$call, "\"no\"", fixed = TRUE)
+	expect_identical(unique(agent_section(r, "pca")$feature), c("a", "b"))
+	n <- agent_section(r, "cluster")
+	expect_identical(n$counts_rows, c(TRUE, FALSE, FALSE))
+	expect_identical(is.na(n$sd_ratio), c(TRUE, FALSE, FALSE))
+	expect_equal(min(n$sd_ratio, na.rm = TRUE), 1)
+	expect_goal_calls_run(d, goal = "cluster")
+
+	## Judged on all the rows: a sample breaks the runs
+	expect_identical(of(report(d, max_rows = 200), "ids_to_drop")$statement, ids$statement)
+	expect_identical(of(report(d, max_rows = 200), "cluster_tendency")$columns[[1]], c("a", "b"))
+	expect_identical(of(report(d, values = FALSE), "ids_to_drop")$statement, ids$statement)
+
+	## With identifiers, and with more columns than are named
+	d$id <- paste0("bird", 1:340)
+	expect_identical(of(report(d), "ids_to_drop")$statement,
+	                 "id looks like an identifier (unique per row) and no only counts the rows; leave them out of the clustering.")
+	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
+	d[paste0("n", 1:6)] <- d$no
+	d$key <- rev(d$id)
+	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+		"id, key look like identifiers (unique per row) and no, n1, n2, n3, n4 and 2 more only count the rows;",
+		"leave them out of the clustering."
+	))
+	## An identifier that counts the rows is named once
+	d <- cbind(row = 1:340, counted_rows()[c("a", "b")])
+	expect_match(of(report(d), "ids_to_drop")$statement, "^row looks like an identifier \\(unique per row\\); leave it out")
+	expect_identical(nrow(of(report(d), "scale_spread")), 0L)
+	expect_true(agent_section(d, "cluster", goal = "cluster")$counts_rows[1L])
+
+	## Only to cluster by, and not the response
+	d <- counted_rows()
+	for (goal in c("explore", "predict")) {
+		r <- agent_report(d, "a", goal = goal, max_findings = 100L)
+		expect_false("ids_to_drop" %in% r$findings$rule)
+		expect_true("no" %in% agent_section(r, "pca")$feature)
+	}
+	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
+})
+
+test_that("only long runs of steps of one count the rows (#323)", {
+	withr::local_options(warn = 2)
+	th <- .agent_thresholds
+	expect_true(.counts_rows(1:th$counter_run))
+	expect_true(.counts_rows(rep(as.numeric(1:th$counter_run), 40)))
+	expect_false(.counts_rows(rep(seq_len(th$counter_run - 1L), 40)))
+	## Hours of the day, and the same number for several rows
+	expect_false(.counts_rows(rep(0:23, 400)))
+	expect_false(.counts_rows(rep(1:200, each = 2)))
+	expect_false(.counts_rows(400:1))
+	expect_false(.counts_rows(seq(1, 800, by = 2)))
+	expect_false(.counts_rows(1:400 + 0.5))
+	expect_false(.counts_rows(rep(5, 400)))
+	expect_false(.counts_rows(c(-.Machine$integer.max, .Machine$integer.max)))
+	## Missing values break a run, and 95% of the steps must be of one
+	x <- 1:1001
+	expect_true(.counts_rows(replace(x, seq(20, 1000, by = 40), NA)))
+	expect_false(.counts_rows(replace(x, seq(10, 1000, by = 20), NA)))
+	expect_true(.counts_rows(c(1:952, rep(0, 49))))
+	expect_false(.counts_rows(c(1:949, rep(0, 52))))
+	expect_false(.counts_rows(c(1:400, Inf, 1:20 / 2)))
+	expect_false(.counts_rows(rep(NA_real_, 50)))
+	expect_false(.counts_rows(numeric()))
 })
 
 ## Forecast

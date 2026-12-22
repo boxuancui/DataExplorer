@@ -488,15 +488,47 @@
 
 ## Cluster
 
+#' Does a column only count the rows?
+#'
+#' Such as a sample number that starts again at 1 for each species: it is no identifier, as its values repeat, but says no
+#' more about the rows (#323).
+#' @param x a numeric vector.
+#' @return \code{TRUE} for whole numbers when at least \code{.agent_thresholds$counter_steps} of the steps from one row to
+#' the next are exactly 1, in runs of at least \code{counter_run} rows on average, so that the hour of the day is none.
+#' @noRd
+.counts_rows <- function(x) {
+	th <- .agent_thresholds
+	if (length(x) < th$counter_run) return(FALSE)
+	## As doubles: the difference of two integers can exceed the largest one
+	x <- as.numeric(x)
+	one <- (diff(x) == 1) %in% TRUE
+	if (mean(one) < th$counter_steps) return(FALSE)
+	runs <- sum(one & !c(FALSE, one[-length(one)]))
+	x <- x[is.finite(x)]
+	(sum(one) + runs) / runs >= th$counter_run && all(x == round(x))
+}
+
+#' Columns that only count the rows
+#' @param ctx the report's context.
+#' @return the names of the numeric columns other than the response for which \code{.counts_rows} holds, in all the data: a
+#' sample breaks the runs.
+#' @noRd
+.counters <- function(ctx) {
+	ctx$memo("counters", function() {
+		cols <- setdiff(.cols(ctx$meta, "continuous"), ctx$response)
+		cols[vapply(cols, function(col) .counts_rows(ctx$dt[[col]]), TRUE)]
+	})
+}
+
 #' Numeric columns with spread, for clustering
 #' @param ctx the report's context.
-#' @return the shape table's rows for numeric columns other than the response with a standard deviation above 0,
-#' or \code{NULL}.
+#' @return the shape table's rows for numeric columns with a standard deviation above 0, other than the response and those
+#' that only count the rows, or \code{NULL}.
 #' @noRd
 .cluster_spread <- function(ctx) {
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t)) return(NULL)
-	t[!(t$feature %in% ctx$response) & is.finite(t$sd) & t$sd > 0]
+	t[!(t$feature %in% c(ctx$response, .counters(ctx))) & is.finite(t$sd) & t$sd > 0]
 }
 
 .rule_scale_spread <- function(ctx) {
@@ -568,13 +600,17 @@
 .rule_ids_to_drop <- function(ctx) {
 	s <- .agent_structure(ctx)
 	ids <- s$name[s$id_like & !(s$name %in% ctx$response)]
-	if (!length(ids)) return(.no_findings())
-	statement <- if (length(ids) == 1L) {
-		paste0(ids, " looks like an identifier (unique per row); leave it out of the clustering.")
-	} else {
-		paste0(.name_list(ids), " look like identifiers (unique per row); leave them out of the clustering.")
-	}
-	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), statement, list(columns = length(ids)), ids)
+	counters <- setdiff(.counters(ctx), ids)
+	cols <- c(ids, counters)
+	if (!length(cols)) return(.no_findings())
+	why <- c(
+		if (length(ids)) {
+			paste(.name_list(ids), if (length(ids) == 1L) "looks like an identifier" else "look like identifiers", "(unique per row)")
+		},
+		if (length(counters)) paste(.name_list(counters), if (length(counters) == 1L) "only counts" else "only count", "the rows")
+	)
+	statement <- paste0(paste(why, collapse = " and "), "; leave ", if (length(cols) == 1L) "it" else "them", " out of the clustering.")
+	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), statement, list(columns = length(cols)), cols)
 }
 
 .rule_pca_structure <- function(ctx) {
@@ -644,7 +680,7 @@
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts, ")")
 	## Without column names in the calls, none can name the columns to transform or to leave out
-	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
+	if ((length(logged) || length(r$left_out) || length(.counters(ctx))) && isFALSE(ctx$select)) call <- NA_character_
 	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
@@ -686,10 +722,11 @@
 	groups <- .correlated_groups(ctx)
 	for (g in seq_along(groups)) group[match(groups[[g]]$columns, meta$name)] <- g
 	s <- .agent_structure(ctx)
+	counts <- meta$name %in% .counters(ctx)
 	data.frame(
 		feature = meta$name, kind = meta$kind, sd = sd,
-		sd_ratio = ifelse(is.finite(sd) & sd > 0, sd / smallest, NA_real_),
-		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)],
+		sd_ratio = ifelse(is.finite(sd) & sd > 0 & !counts, sd / smallest, NA_real_),
+		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)], counts_rows = counts,
 		stringsAsFactors = FALSE
 	)
 }
