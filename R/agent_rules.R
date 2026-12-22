@@ -49,6 +49,13 @@
 #'   and for \code{baseline_dominant}.}
 #'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
 #'   baseline, and how far above always guessing the majority class a multiclass accuracy may be.}
+#'   \item{forecast_holdout, forecast_min_holdout, forecast_max_series: share of each series' time points held out by
+#'   the forecast baseline, least held-out points for a series to be scored, and most series scored (those with the
+#'   most rows).}
+#'   \item{forecast_train_seasons, forecast_min_train: least full seasons of training data a series needs when a
+#'   season is found, and least training points when none is.}
+#'   \item{forecast_driver_share, forecast_weak_skill: least share of the forecast model's gain for
+#'   \code{forecast_drivers}, and the skill against the last value under which \code{forecast_weak} fires.}
 #'   \item{cluster_min_rows, cluster_rows, cluster_k: least complete rows for \code{cluster_tendency}, most rows
 #'   clustered (the rest are sampled) and the numbers of clusters tried.}
 #'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
@@ -110,6 +117,13 @@
 	baseline_weak_r2 = 0.05,
 	baseline_weak_auc = 0.6,
 	baseline_weak_accuracy = 0.02,
+	forecast_holdout = 0.2,
+	forecast_min_holdout = 10L,
+	forecast_max_series = 10L,
+	forecast_driver_share = 0.1,
+	forecast_weak_skill = 0.1,
+	forecast_train_seasons = 2L,
+	forecast_min_train = 20L,
 	cluster_min_rows = 30L,
 	cluster_rows = 2000L,
 	cluster_k = 2:6,
@@ -346,6 +360,13 @@
 	list(id = "baseline_dominant", section = "baseline", fun = ".rule_baseline_dominant", summary = NA_character_,
 	     when = ".when_baseline"),
 	list(id = "baseline_weak", section = "baseline", fun = ".rule_baseline_weak", summary = NA_character_, when = ".when_baseline"),
+	## Under the forecast goal, the same section holds the forecast baseline (agent_baseline_forecast.R)
+	list(id = "forecast_baseline", section = "baseline", fun = ".rule_forecast_baseline", summary = NA_character_,
+	     when = ".when_forecast_baseline"),
+	list(id = "forecast_drivers", section = "baseline", fun = ".rule_forecast_drivers", summary = NA_character_,
+	     when = ".when_forecast_baseline"),
+	list(id = "forecast_weak", section = "baseline", fun = ".rule_forecast_weak", summary = NA_character_,
+	     when = ".when_forecast_baseline"),
 	list(id = "scale_spread", section = "cluster", fun = ".rule_scale_spread", summary = NA_character_, when = ".when_cluster"),
 	list(id = "correlated_groups", section = "cluster", fun = ".rule_correlated_groups", summary = "in groups of correlated columns",
 	     when = ".when_cluster"),

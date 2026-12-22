@@ -1,0 +1,276 @@
+## agent_baseline(goal = "forecast") and the forecast baseline findings
+
+hourly_data <- function(days = 60L) {
+	set.seed(1)
+	when <- as.POSIXct("2024-01-01", tz = "UTC") + 3600 * (0:(24L * days - 1L))
+	hour <- as.POSIXlt(when)$hour
+	t_hours <- seq_along(when)
+	data.frame(when = when, y = 0.01 * t_hours + 5 * sin(2 * pi * hour / 24) + stats::rnorm(length(when)))
+}
+
+walk_data <- function() {
+	set.seed(1)
+	data.frame(day = as.Date("2023-01-01") + 0:399, y = cumsum(stats::rnorm(400)))
+}
+
+monthly_data <- function() {
+	set.seed(2)
+	when <- seq(as.Date("2016-01-01"), by = "month", length.out = 96)
+	m <- as.POSIXlt(when)$mon + 1L
+	data.frame(when = when, y = 10 + 4 * sin(2 * pi * m / 12) + stats::rnorm(96, sd = 0.5))
+}
+
+series_data <- function() {
+	set.seed(3)
+	d <- hourly_data(40L)
+	do.call(rbind, lapply(c("A", "B", "C"), function(s) transform(d, site = s, y = y + match(s, c("A", "B", "C")) * 10)))
+}
+
+fc_findings <- function(d, ...) {
+	r <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L, data_expr = "d", ...)
+	r$findings[r$findings$section == "baseline"]
+}
+
+test_that("a seasonal series gets an hour-of-day season and a model that beats the last value", {
+	d <- hourly_data()
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_s3_class(b, "de_agent_baseline")
+	expect_identical(b$type, "forecast")
+	m <- b$metrics
+	expect_identical(m$season, "hour of day")
+	expect_gt(m$skill_seasonal, 0.3)
+	expect_gt(m$skill_model, 0.3)
+	expect_equal(m$skill_model, 1 - m$mae_model / m$mae_last)
+	expect_identical(m$n_series, 1L)
+	expect_equal(m$horizon, 12 - 1 / 24, tolerance = 0.05)
+	expect_named(m, c("mae_last", "mae_seasonal", "mae_model", "mae_mean", "skill_seasonal", "skill_model", "n_train",
+	                  "n_test", "n_series", "season", "horizon"))
+	expect_true("hour of day" %in% b$importance$feature)
+	expect_equal(sum(b$importance$importance), 1)
+	f <- fc_findings(d)
+	expect_true(all(c("forecast_baseline", "forecast_drivers") %in% f$rule))
+	expect_match(f$statement[f$rule == "forecast_drivers"][1], "of what the forecast model gains over its parts\\.$")
+	expect_true(any(grepl("^hour of day carries", f$statement[f$rule == "forecast_drivers"])))
+	expect_false("forecast_weak" %in% f$rule)
+	s <- f$statement[f$rule == "forecast_baseline"]
+	expect_match(s, "^Over the last 20% of the time span \\(12 days\\), a trend \\+ hour-of-day model forecasts y with mean absolute error ")
+	expect_match(s, "repeating the last day: .*% better than the last value\\.$")
+	expect_equal(f$score[f$rule == "forecast_baseline"], 0.9 * 1.4)
+	## Counts in the evidence are exact (the baseline run alone gives the same), the errors are rounded
+	ev <- f$evidence[[which(f$rule == "forecast_baseline")]]
+	expect_identical(ev$n_test, m$n_test)
+	expect_identical(ev$n_train, m$n_train)
+	expect_identical(ev$mae_model, signif(m$mae_model, 3))
+	expect_identical(f$call[f$rule == "forecast_baseline"], 'DataExplorer::agent_baseline(d, "y", goal = "forecast")')
+})
+
+level_data <- function(level) {
+	set.seed(1)
+	when <- as.POSIXct("2024-01-01", tz = "UTC") + 3600 * (0:(24L * 60L - 1L))
+	day <- (seq_along(when) - 1) / 24
+	hour <- as.POSIXlt(when)$hour
+	data.frame(when = when, y = level(day) + 5 * sin(2 * pi * hour / 24) + stats::rnorm(length(when)))
+}
+
+test_that("the trend is kept when validation on the training part prefers it", {
+	b <- agent_baseline(hourly_data(), "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: trend \\+ hour of day \\(trend kept: validation MAE [0-9.]+ with it vs [0-9.]+ without\\)$")
+	expect_true("trend" %in% b$importance$feature)
+	expect_match(fc_findings(hourly_data())$statement[1], "a trend + hour-of-day model forecasts", fixed = TRUE)
+})
+
+test_that("a level that turns around late in training leaves the trend out", {
+	d <- level_data(function(day) ifelse(day < 40, 0.5 * day, 20 - 2 * (day - 40)))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: season only \\(trend left out: validation MAE [0-9.]+ with it vs [0-9.]+ without\\)$")
+	expect_identical(b$importance$feature, "hour of day")
+	expect_identical(b$importance$importance, 1)
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "an hour-of-day model forecasts", fixed = TRUE)
+	expect_false(grepl("trend", f$statement[f$rule == "forecast_baseline"]))
+})
+
+test_that("without a season and without a validated trend the model is level-only", {
+	## Weekly steps: no weekday, no month season
+	set.seed(1)
+	k <- 0:79
+	d <- data.frame(week = as.Date("2023-01-01") + 7 * k, y = ifelse(k < 40, 0.5 * k, 20 - 3 * (k - 40)) + stats::rnorm(80))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_match(b$recipe$action[b$recipe$column == "model"], "^model: level only")
+	expect_match(fc_findings(d)$statement[1], "a level-only model forecasts", fixed = TRUE)
+	expect_identical(nrow(b$importance), 0L)
+})
+
+test_that("forecast_drivers does not fire when the model does not beat the last value", {
+	d <- level_data(function(day) ifelse(day < 30, day, 30))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_lte(b$metrics$skill_model, 0)
+	f <- fc_findings(d)
+	expect_false("forecast_drivers" %in% f$rule)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "% worse than the last value\\.$")
+})
+
+test_that("a random walk is weak: no season, the model does not beat the last value", {
+	d <- walk_data()
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_true(is.na(b$metrics$season))
+	expect_true(is.na(b$metrics$mae_seasonal))
+	f <- fc_findings(d)
+	expect_true("forecast_weak" %in% f$rule)
+	expect_match(f$statement[f$rule == "forecast_weak"], "^Neither the season nor the trend beats repeating the last value by 10% or more: y behaves close to a random walk")
+	expect_equal(f$score[f$rule == "forecast_weak"], 0.7 * 1.4)
+	expect_false(any(grepl("repeating the last (day|week|year)", f$statement)))
+})
+
+test_that("monthly data gets a month season", {
+	b <- agent_baseline(monthly_data(), "y", goal = "forecast")
+	expect_identical(b$metrics$season, "month")
+	expect_gt(b$metrics$skill_seasonal, 0.3)
+	expect_match(fc_findings(monthly_data())$statement[1], "repeating the last year", fixed = TRUE)
+})
+
+test_that("daily data with a weekday pattern gets a weekday season", {
+	set.seed(4)
+	day <- as.Date("2023-01-01") + 0:199
+	d <- data.frame(day = day, y = 3 * as.POSIXlt(day)$wday + stats::rnorm(200))
+	expect_identical(agent_baseline(d, "y", goal = "forecast")$metrics$season, "weekday")
+})
+
+test_that("the split is by time: every holdout point is later than every training point", {
+	b <- agent_baseline(series_data(), "y", goal = "forecast")
+	expect_gt(length(b$series), 0L)
+	for (s in b$series) {
+		expect_true(max(s$train_time) < min(s$test_time))
+	}
+	expect_equal(b$metrics$n_test, sum(vapply(b$series, function(s) length(s$test_time), 0L)))
+})
+
+test_that("series are scored separately and the statement says so", {
+	d <- series_data()
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$metrics$n_series, 3L)
+	expect_identical(b$key, "site")
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "per series across 3 series", fixed = TRUE)
+	## Each series has its own level (10, 20, 30): a single pooled last value would be far off
+	expect_lt(b$metrics$mae_last, 5)
+})
+
+test_that("only the 10 series with the most rows are scored, and the rest are listed as skipped", {
+	set.seed(5)
+	d <- do.call(rbind, lapply(1:12, function(k) {
+		n <- 100L + k
+		data.frame(day = as.Date("2023-01-01") + 0:(n - 1L), s = k, y = cumsum(stats::rnorm(n)))
+	}))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$metrics$n_series, 10L)
+	expect_true(any(grepl("2 series skipped", b$recipe$action)))
+})
+
+test_that("values = FALSE prints no dates", {
+	d <- series_data()
+	r <- agent_report(d, response = "y", goal = "forecast", values = FALSE, max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$section == "baseline"]
+	expect_gt(nrow(f), 0L)
+	n <- agent_section(r, "baseline")
+	text <- c(f$statement, unlist(lapply(f$evidence, function(e) unlist(e))), f$call, n$detail, n$name, as.character(n$value))
+	expect_false(any(grepl("20[0-9]{2}-[0-9]{2}", text)))
+	expect_false(any(grepl("[0-9]{2}:[0-9]{2}", text)))
+	expect_match(f$statement[f$rule == "forecast_baseline"], "last 20% of the time span", fixed = TRUE)
+	expect_true(any(grepl("last 20% of the time span", n$detail)))
+})
+
+test_that("the forecast baseline is deterministic", {
+	d <- series_data()
+	expect_identical(agent_baseline(d, "y", goal = "forecast")$metrics, agent_baseline(d, "y", goal = "forecast")$metrics)
+	a <- agent_report(d, response = "y", goal = "forecast", data_expr = "d")
+	b <- agent_report(d, response = "y", goal = "forecast", data_expr = "d")
+	expect_identical(a$findings$statement, b$findings$statement)
+})
+
+test_that("errors are clear", {
+	expect_error(agent_baseline(mtcars, "mpg", goal = "forecast"), "agent_baseline(goal = \"forecast\") needs a date or date-time column.", fixed = TRUE)
+	d <- walk_data()
+	d$g <- rep(c("a", "b"), 200)
+	expect_error(agent_baseline(d, "g", goal = "forecast"), "agent_baseline(goal = \"forecast\") needs a numeric response: g", fixed = TRUE)
+	expect_error(agent_baseline(d, "y", goal = "forecast", time = "g"), "date")
+})
+
+test_that("a series too short to hold out 10 points is not fitted and the rules do not run", {
+	d <- walk_data()[1:30, ]
+	expect_error(agent_baseline(d, "y", goal = "forecast"), "no series")
+	r <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)
+	expect_false("baseline" %in% r$findings$section)
+	expect_false("baseline" %in% r$skipped$section)
+	expect_false("baseline" %in% names(r$sections))
+})
+
+test_that("rows with a missing response or time are dropped and counted", {
+	d <- walk_data()
+	d$y[c(5, 50)] <- NA
+	d$day[7] <- NA
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$rows_dropped, 3L)
+})
+
+test_that("a failing forecast fit skips the baseline section and the report still prints", {
+	d <- walk_data()
+	local_mocked_bindings(.forecast_baseline_run = function(...) stop("boom"))
+	r <- agent_report(d, response = "y", goal = "forecast")
+	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], "boom")
+	expect_false("baseline" %in% r$findings$section)
+	expect_output(print(r))
+})
+
+test_that("goal = \"predict\" keeps its results, and the two goals' baseline rules stay apart", {
+	b <- agent_baseline(mtcars, "mpg")
+	expect_identical(b$type, "regression")
+	expect_identical(agent_baseline(mtcars, "mpg", goal = "predict")$metrics, b$metrics)
+	r <- agent_report(walk_data(), response = "y", goal = "predict", max_findings = 100L)
+	expect_false(any(grepl("^forecast_", r$findings$rule)))
+	r <- agent_report(walk_data(), response = "y", goal = "forecast", max_findings = 100L)
+	expect_false(any(r$findings$rule %in% c("baseline_fit", "baseline_importance", "baseline_dominant", "baseline_weak")))
+})
+
+test_that("every forecast baseline call runs", {
+	skip_on_cran()
+	expect_calls_run(series_data(), response = "y", goal = "forecast")
+	expect_calls_run(walk_data(), response = "y", goal = "forecast")
+})
+
+test_that("the forecast goal weighs the baseline section by 1.4", {
+	expect_identical(.goal_weight("forecast", "baseline"), 1.4)
+})
+
+test_that("nycflights13::weather: hourly temperature by origin", {
+	skip_on_cran()
+	skip_if_not_installed("nycflights13")
+	w <- as.data.frame(nycflights13::weather)
+	r <- agent_report(w, response = "temp", goal = "forecast", max_findings = 100L, data_expr = "w")
+	expect_true("baseline" %in% r$findings$section)
+	n <- agent_section(r, "baseline")
+	expect_equal(n$value[n$part == "metric" & n$name == "n_series"], 3)
+	expect_identical(n$detail[n$part == "metric" & n$name == "season"], "hour of day")
+	b <- agent_baseline(w, "temp", goal = "forecast")
+	expect_identical(b$metrics$n_series, 3L)
+	expect_identical(b$metrics$season, "hour of day")
+})
+
+test_that("the statement names each model form with the right article", {
+	expect_identical(.model_form("hour of day"), "an hour-of-day")
+	expect_identical(.model_form(c("trend", "hour of day")), "a trend + hour-of-day")
+	expect_identical(.model_form("weekday"), "a weekday")
+	expect_identical(.model_form("month"), "a month-of-year")
+	expect_identical(.model_form(c("trend", "weekday", "month")), "a trend + weekday + month-of-year")
+	expect_identical(.model_form("trend"), "a trend")
+	expect_identical(.model_form(character()), "a level-only")
+	## Through the findings
+	set.seed(4)
+	day <- as.Date("2023-01-01") + 0:199
+	wd <- data.frame(day = day, y = 3 * as.POSIXlt(day)$wday + stats::rnorm(200))
+	expect_match(fc_findings(wd)$statement[1], "), a weekday model forecasts y", fixed = TRUE)
+	expect_match(fc_findings(monthly_data())$statement[1], "), a (trend \\+ )?month-of-year model forecasts y")
+	b <- agent_baseline(monthly_data(), "y", goal = "forecast")
+	expect_identical(b$metrics$season, "month")
+	expect_true("month" %in% b$importance$feature)
+})

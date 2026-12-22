@@ -91,7 +91,7 @@
 #' \itemize{
 #'   \item{predict: predict 1.5, baseline 1.4, response 1.3, missing 1.1;}
 #'   \item{cluster: cluster 1.5, correlation 1.3, pca 1.3, distribution 1.1;}
-#'   \item{forecast: forecast 1.5, distribution 1.1;}
+#'   \item{forecast: forecast 1.5, baseline 1.4, distribution 1.1;}
 #'   \item{every other weight is 1.}
 #' }
 #' Findings are sorted by rank score, then by section in the order above, then by the position of their first
@@ -214,6 +214,25 @@
 #'   alone, the hours explain about 23 / (rows - days) of that variance, 7\% for 14 days of hourly data. Data sampled
 #'   to far fewer rows than \code{max_rows} leaves few rows in each day, and the share is then biased low. For the hours,
 #'   the call adds an "hour of day" column and draws \code{plot_boxplot} of the response by it.}
+#'   \item{forecast_baseline (baseline, score 0.9)}{Under the forecast goal, with a numeric response and a time column
+#'   (the first date column): each series (see series_key; the 10 with the most rows) is cut at 80\% of its distinct
+#'   time points, rows with the same time averaged, and the last 20\% held out; it needs at least 10 held-out points and
+#'   2 full seasons of training data (20 training points when there is no season), and when no series qualifies
+#'   nothing is fitted and these rules do not run. The season is the strongest the seasonality rule's detector finds
+#'   in the training rows (hour of day, weekday or month). The held-out points are forecast from the training data
+#'   alone by repeating the last value, by repeating the last season (the same hour, weekday or month; absent without a
+#'   season) and by a linear model (\code{lm}) of the season, with the trend when validation prefers it: the last 20\%
+#'   of the training part validates a model with and one without the trend, both fitted on the rest, and the lower
+#'   error wins (the trend is left out when the rest is too short); the recipe records the choice. The statement gives their mean absolute
+#'   errors, weighted by held-out points across series, and the model's skill, one minus its error over the last
+#'   value's error. With \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with
+#'   \code{goal = "forecast"}.}
+#'   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value: up to 3
+#'   terms of the chosen model (the trend, the season terms) each with at least 10\% of what the model gains: the rise
+#'   in held-out error when the term is dropped and the model refitted, rises below 0 counting as 0, as shares of the
+#'   total (a model of one term gives it 1).}
+#'   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
+#'   behaves close to a random walk at this horizon.}
 #' }
 #' @export
 #' @seealso \link{agent_section} for a section's full numbers.
