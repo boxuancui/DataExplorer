@@ -301,8 +301,9 @@
 
 #' Quote texts from the data
 #' @param x a character vector.
-#' @return each text in double quotes, on one line, without the characters that cannot be seen but with its spaces, which may
-#' be what tells it from another, cut to 40 characters.
+#' @return each text in double quotes, on one line, cut to 40 characters, without the characters that cannot be seen. All its
+#' spaces stay, outer and repeated ones too, as they may be what tells it from another; white space outside ASCII, such as
+#' a no-break space, becomes a plain space, except the full-width one, which stays. Tabs and line breaks are escaped.
 #' @noRd
 .quote_text <- function(x) {
 	x <- vapply(x, function(text) {

@@ -95,7 +95,8 @@
 #' A column's name and a level are as unknown as a label: one can hold hidden text or be thousands of characters long. Plain
 #' text, in any language, stays exactly as it is, spaces included; only a text with characters that cannot be seen, or
 #' with white space other than a space, goes through \code{.clean_text}. A long one is cut (#317). Long texts that start
-#' alike, such as the questions of a survey, keep their ends too, and what is still the same gets a number.
+#' alike, such as the questions of a survey, keep their ends too. What then looks like another one gets a number: the same
+#' text, or one that differs only by characters that cannot be seen, such as a joiner.
 #' @param x a character vector.
 #' @param most characters kept.
 #' @return \code{x}, each text distinct from the others where it was.
@@ -113,13 +114,19 @@
 	alike <- start %in% start[duplicated(start)]
 	end <- substring(shown[long], size[long] - 19L)
 	shown[long] <- ifelse(alike, paste0(substr(start, 1L, most - 20L), "...", end), paste0(start, "..."))
-	changed <- which(shown != given)
-	taken <- shown[shown == given]
-	for (i in changed) {
-		text <- shown[i]
+	looks <- vapply(shown, function(text) {
+		points <- utf8ToInt(enc2utf8(text))
+		if (anyNA(points)) text else intToUtf8(points[!(points %in% .hidden_points | points >= 0xE0000)])
+	}, "", USE.NAMES = FALSE)
+	## A text shown as it is, without any such character, keeps its look; the others make way
+	plain <- shown == given & looks == shown
+	taken <- looks[plain]
+	for (i in which(!plain)) {
+		end <- ""
 		k <- 1L
-		while (shown[i] %in% taken) shown[i] <- paste0(text, " (", k <- k + 1L, ")")
-		taken <- c(taken, shown[i])
+		while (paste0(looks[i], end) %in% taken) end <- paste0(" (", k <- k + 1L, ")")
+		shown[i] <- paste0(shown[i], end)
+		taken <- c(taken, paste0(looks[i], end))
 	}
 	shown[match(x, given)]
 }

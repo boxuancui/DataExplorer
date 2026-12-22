@@ -599,7 +599,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
 #'   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
 #'   are named by source column and level index; otherwise by source column and level, cut to 100 characters when
-#'   longer. A component can be mirrored against the chart that \code{plot_prcomp} draws, with the opposite sign of every
+#'   longer. The chart of \code{plot_prcomp} writes both as R names, with a dot in place of other characters
+#'   ("Age.group_18.29"); the table does so for categories only ("Age group_18.29"). A component can be mirrored against that chart, with the opposite sign of every
 #'   loading: that says the same.}
 #'   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
 #'   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the

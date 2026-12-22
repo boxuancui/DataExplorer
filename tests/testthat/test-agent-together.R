@@ -429,6 +429,15 @@ test_that("names that would look the same are kept distinct, and ordinary ones p
 	plain <- c("a", "caf\u00e9", "\u5e74\u9f84", "two words", " x ", "o'clock", strrep("n", 60L), NA)
 	expect_identical(.shown_text(plain, 60L), plain)
 	expect_identical(.shown_text(c("a\u200b", "a", "a\u202e", "\u200b"), 60L), c("a (2)", "a", "a (3)", "(no visible characters)"))
+	## A joiner stays, but a name that differs from another only by what cannot be seen gets a number
+	expect_identical(.shown_text(c("a\u200db", "ab", "a\u200cb"), 60L), c("a\u200db (2)", "ab", "a\u200cb (3)"))
+	expect_identical(.shown_text(c("a\u200db", "a\u200cb", "c\u200dd"), 60L), c("a\u200db", "a\u200cb (2)", "c\u200dd"))
+	expect_identical(.shown_text(c("\u2764\ufe0f", "\u2764", "ab\u200b", "a\u200db"), 60L), c("\u2764\ufe0f (2)", "\u2764", "ab", "a\u200db (2)"))
+	expect_identical(.shown_text(c("ab", "ab (2)", "a\u200db"), 60L), c("ab", "ab (2)", "a\u200db (3)"))
+	twins <- stats::setNames(data.frame(stats::rexp(50)^3, stats::rexp(50)^3), c("ab", "a\u200db"))
+	r <- agent_report(twins, data_expr = "d", max_findings = 100L)
+	expect_setequal(unlist(rule_of(r, "skewed")$columns), c("ab", "a\u200db (2)"))
+	expect_true(any(grepl("\"a\u200db\"", r$findings$call, fixed = TRUE)))
 	long <- paste0(strrep("the same question ", 6), 1:12)
 	shown <- .shown_text(long, 60L)
 	expect_identical(anyDuplicated(shown), 0L)
@@ -750,6 +759,17 @@ test_that("a finding whose first column is not in the data does not stop the rep
 		expect_false(anyNA(out$place))
 	}
 	expect_identical(.cap_rule(f, list(in_order = TRUE), ctx)$place, c(5L, 6L, 6L))
+})
+
+test_that("columns named as data.table's own symbols do not stop the cluster goal", {
+	set.seed(1)
+	d <- data.frame(a = stats::rnorm(80), b = stats::rexp(80)^3, c = stats::rnorm(80))
+	want <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	for (names in list(c(".N", ".I", "c"), c("a", ".GRP", ".NGRP"))) {
+		got <- agent_report(stats::setNames(d, names), goal = "cluster", max_findings = 100L)$findings
+		expect_identical(got$rule, want$rule)
+		expect_equal(lapply(got$columns, match, names), lapply(want$columns, match, names(d)))
+	}
 })
 
 test_that("a report does not depend on how the columns are named", {

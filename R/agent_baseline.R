@@ -1102,7 +1102,8 @@ print.de_agent_numbers <- function(x, ...) {
 		cols <- setdiff(spread$feature, s$name[s$id_like %in% TRUE])
 		if (length(cols) < 2L) return(NULL)
 		finite <- function(v) replace(v, !is.finite(v), NA_real_)
-		x <- ctx$sample[, cols, with = FALSE][, lapply(.SD, function(v) finite(as.numeric(v)))]
+		## As a list: in the brackets a column named .N or .I would stop data.table
+		x <- setDT(lapply(as.list(ctx$sample)[cols], function(v) finite(as.numeric(v))))
 		logged <- cols[vapply(x, function(v) .learn_numeric(v, TRUE)$log, TRUE)]
 		if (length(logged)) set(x, j = logged, value = lapply(x[, logged, with = FALSE], log1p))
 		cause <- vapply(cols, function(col) .shape_groups(x[[col]][!is.na(x[[col]])], col %in% logged), "")
