@@ -28,6 +28,17 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
 })
 
+test_that("both tools are annotated as read-only, so a client need not ask before a call", {
+	annotations <- lapply(agent_tools(), function(t) S7::prop(t, "annotations"))
+	hints <- list(read_only_hint = TRUE, destructive_hint = FALSE, idempotent_hint = TRUE, open_world_hint = FALSE)
+	titles <- c("Profile a dataset", "Get the full numbers of a profile")
+	for (i in 1:2) {
+		expect_identical(annotations[[i]][["title"]], titles[i])
+		expect_identical(annotations[[i]][names(hints)], hints)
+		expect_setequal(names(annotations[[i]]), c("title", names(hints)))
+	}
+})
+
 test_that("tools can be called directly, with paths resolved against root", {
 	withr::local_dir(fixture_dir)
 	tools <- agent_tools()

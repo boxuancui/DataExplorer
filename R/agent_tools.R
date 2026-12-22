@@ -23,6 +23,10 @@
 #' refused, and so is a URL. \code{root} is fixed when \code{agent_tools()} is called, and a relative path is read
 #' against it, not against the working directory. A tool's errors are plain messages, which the agent reads.
 #'
+#' The tools write nothing, and both say so in their annotations (\code{ellmer::tool_annotations()}): read-only, not
+#' destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to decide whether
+#' to ask before a call; what it does with them is up to the client.
+#'
 #' @param envir an environment to look data frames up in by name (for an R session the agent shares, e.g.,
 #'   \code{globalenv()}), or \code{NULL} (the default) to accept paths only. An object of that name that is not a
 #'   data frame is an error; it is never read as a path.
@@ -31,7 +35,8 @@
 #' @return a list of two \code{ellmer::tool()} objects, \code{profile_data} and \code{profile_section}.
 #' @section Requirements:
 #' The \pkg{ellmer} package (version 0.3.0 or later), which is not installed with DataExplorer. Reading Parquet needs
-#' the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package (0.2.0 or later).
+#' the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package (1.0.0 or later, the first to pass the
+#' annotations on).
 #' @export
 #' @seealso \link{agent_report} and \link{agent_section}, whose text the tools return.
 #' @examples
@@ -116,6 +121,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		ellmer::tool(
 			profile_data,
 			name = "profile_data",
+			annotations = .read_only_annotations("Profile a dataset"),
 			description = paste(
 				"Profile a dataset and get ranked findings in plain text: what is wrong or notable (missing values,",
 				"skew, outliers, constant or identifier-like columns, strong correlations, likely targets and so on),",
@@ -138,6 +144,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		ellmer::tool(
 			profile_section,
 			name = "profile_section",
+			annotations = .read_only_annotations("Get the full numbers of a profile"),
 			description = paste(
 				"Get the full numbers behind the profile, as tables: the numbers the findings summarise, such as each",
 				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full numbers line",
@@ -164,6 +171,17 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 				), required = FALSE)
 			)
 		)
+	)
+}
+
+#' The annotations of a tool that only reads
+#'
+#' True of a tool that writes nothing, refuses URLs and reads only inside its root or \code{envir}.
+#' @param title the name a client shows for the tool.
+#' @noRd
+.read_only_annotations <- function(title) {
+	ellmer::tool_annotations(
+		title = title, read_only_hint = TRUE, destructive_hint = FALSE, idempotent_hint = TRUE, open_world_hint = FALSE
 	)
 }
 
