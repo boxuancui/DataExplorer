@@ -1086,11 +1086,22 @@ test_that("the counts of large data do not overflow (#321)", {
 	expect_equal(.p_rank_ratio(x + y * (x > 0), y), .eta_test(frank(x + y * (x > 0)), y)$p)
 	expect_equal(.auc(rep(c(0.2, 0.8), each = n), rep(c(FALSE, TRUE), each = n)), 1)
 	expect_equal(.auc(rep(0.5, 2 * n), rep(c(FALSE, TRUE), n)), 0.5)
-	## Made-up counts of missing values: 600 columns of 5 million rows
+	## 430 columns of 5 million rows, and the missing values of two columns
+	expect_identical(.count_values(5000000L, 430L), 2.15e9)
+	expect_identical(.count_values(c(1500000000L, 1500000000L)), 3e9)
+	expect_identical(.count_values(5000000L, 429L), 2145000000L)
+	expect_identical(.count_values(integer()), 0L)
 	d <- data.table(a = 1:3, b = 4:6)
 	meta <- .col_meta(d)
 	set(meta, j = "n_missing", value = rep(1500000000L, 2L))
 	expect_identical(.stats_intro(d, meta)$tables$intro$total_missing_values, 3e9)
+	## The days of years past two million are numbered by year
+	x <- as.POSIXct(as.Date(1.1e9 + 0:400))
+	s <- .detect_seasons(x, rep_len(c(1, 1, 1, 1, 1, 5, 5), 401) + sin(1:401) / 10, NA, 400, 1)
+	expect_equal(s$share[s$period == "weekday"], 1, tolerance = 0.01)
+	## The sum over the categories
+	d <- data.frame(k = c("a", "b"), m = .Machine$integer.max)
+	expect_equal(group_category(d, "k", 0, "m")$pct, c(0.5, 0.5))
 })
 
 test_that("a two-class response and a column of many zeros in 100,000 rows are reported (#321)", {
