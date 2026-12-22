@@ -521,6 +521,9 @@ test_that("components need two columns besides the response, and the report says
 	expect_identical(skipped(agent_report(no["no"], goal = "cluster")), reason("no"))
 	no$y <- rep(d$y, 2)
 	expect_identical(skipped(agent_report(no, response = "y", goal = "cluster")), reason("no, n2, y"))
+	## Dates are no columns for components
+	no <- data.frame(no = no$no, when = as.Date("2020-01-01") + 1:160)
+	expect_identical(skipped(agent_report(no, goal = "cluster")), sub("besides", "besides dates and", reason("no")))
 	## Nothing beside the response
 	for (goal in c("predict", "forecast", "explore")) expect_length(skipped(agent_report(d["y"], response = "y", goal = goal)), 1L)
 })

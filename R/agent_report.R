@@ -353,11 +353,11 @@
 #'   Call: \code{plot_correlation} on the group.}
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
 #'   columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
-#'   unless they are real measures, as a day of the year may be. They are whole numbers of which at least 95\% of the steps
-#'   from one row to the next are exactly 1, in runs of at least 32 rows on average (days of the month have runs of at most
-#'   31). It goes by the order of the rows, all of them also when the data is sampled. The clustering, the comparison of
-#'   scales, the near duplicates, the groups of correlated columns and the principal components of this goal leave all these
-#'   columns out.}
+#'   unless they are real measures, as a year or a day of the year may be. The statement says so of an identifier that counts
+#'   up too. They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
+#'   least 32 rows on average (days of the month have runs of at most 31). It goes by the order of the rows, all of them also
+#'   when the data is sampled. The clustering, the comparison of scales, the near duplicates, the groups of correlated columns
+#'   and the principal components of this goal leave all these columns out.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
 #'   of the variance that leaves out. Call:
 #'   \code{plot_prcomp}.}

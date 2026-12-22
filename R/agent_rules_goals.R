@@ -613,9 +613,10 @@
 .rule_ids_to_drop <- function(ctx) {
 	cols <- .cluster_left_out(ctx)
 	if (!length(cols)) return(.no_findings())
-	s <- .agent_structure(ctx)
-	ids <- intersect(cols, s$name[s$id_like])
-	counters <- setdiff(cols, ids)
+	## An identifier that counts up is one of the counters: whole numbers are identifiers as integers only, and the advice
+	## must not depend on that
+	counters <- cols[cols %in% .counters(ctx)]
+	ids <- setdiff(cols, counters)
 	one <- length(counters) == 1L
 	statement <- c(
 		if (length(ids) == 1L) paste(ids, "looks like an identifier (unique per row); leave it out of the clustering."),

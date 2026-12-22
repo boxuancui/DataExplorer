@@ -350,9 +350,11 @@
 .agent_prcomp <- function(ctx) {
 	th <- .agent_thresholds
 	out <- .pca_left_out(ctx)
-	if (length(out) && length(out) == ncol(ctx$dt)) {
+	left <- as.list(ctx$dt)[setdiff(names(ctx$dt), out)]
+	if (length(out) && all(vapply(left, .isDate, TRUE))) {
 		.stats_skip(paste0(
-			"No column is left besides those to leave out (", .name_list(out), "), and components need two or more."
+			"No column is left besides ", if (length(left)) "dates and ", "those to leave out (", .name_list(out),
+			"), and components need two or more."
 		), section = "prcomp")
 	}
 	data <- ctx$sample

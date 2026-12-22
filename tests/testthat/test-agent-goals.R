@@ -542,7 +542,8 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	))
 	## An identifier that counts up is named once
 	d <- cbind(row = 1:340, counted_rows()[c("a", "b")])
-	expect_match(of(report(d), "ids_to_drop")$statement, "^row looks like an identifier \\(unique per row\\); leave it out")
+	expect_identical(of(report(d), "ids_to_drop")$statement,
+	                 "row counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
 	expect_identical(nrow(of(report(d), "scale_spread")), 0L)
 	expect_true(agent_section(d, "cluster", goal = "cluster")$counts_rows[1L])
 
@@ -554,6 +555,33 @@ test_that("a column that counts up row by row is left out of the clustering, and
 		expect_true("no" %in% agent_section(r, "pca")$feature)
 	}
 	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
+})
+
+test_that("a column that counts up is described the same way as integers and as doubles (#323)", {
+	statement <- function(...) {
+		d <- cbind(data.frame(...), withr::with_seed(1, data.frame(a = stats::rnorm(61), b = stats::rnorm(61))))
+		f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+		## The finding on identifiers of the structure section is not repeated
+		expect_false("id_like" %in% f$rule)
+		expect_identical(sum(f$rule == "ids_to_drop"), 1L)
+		f$statement[f$rule == "ids_to_drop"]
+	}
+	for (x in list(1:61, 1960:2020)) {
+		expect_identical(statement(year = x), "year counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+		expect_identical(statement(year = as.numeric(x)), statement(year = x))
+	}
+	## One that does not count up, or is text, can only be an identifier
+	expect_identical(statement(key = 61:1), "key looks like an identifier (unique per row); leave it out of the clustering.")
+	expect_identical(statement(year = 1960:2020, no = as.numeric(1:61), key = 61:1, id = paste0("bird", 1:61)), paste(
+		"key, id look like identifiers (unique per row); leave them out of the clustering.",
+		"year and no count up by one from row to row; leave them out of the clustering unless they are real measures."
+	))
+	## The other goals and the table say what they said
+	d <- data.frame(year = 1960:2020, a = withr::with_seed(1, stats::rnorm(61)))
+	expect_true("id_like" %in% agent_report(d, goal = "explore", max_findings = 100L)$findings$rule)
+	n <- agent_section(d, "cluster", goal = "cluster")
+	expect_identical(n$id_like, c(TRUE, FALSE))
+	expect_identical(n$counts_rows, c(TRUE, FALSE))
 })
 
 test_that("a column that the clustering leaves out is in no group and no near duplicate (#323)", {
