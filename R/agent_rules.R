@@ -10,7 +10,7 @@
 ## 4. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
 ##    A rule claiming a relationship needs a p-value too, adjusted for all that it compared (.adjust_p, .beyond_chance).
 ## 5. Describe it in the Rules section of ?agent_report (agent_report.R), score and thresholds included, and run
-##    devtools::document(). A test compares each of those scores with this file.
+##    devtools::document(). test-agent-help.R compares every number there with this file: add the rule's.
 ## 6. Test data where it fires, data just under its thresholds where it does not, and values = FALSE.
 
 #' Thresholds of the agent report's rules
