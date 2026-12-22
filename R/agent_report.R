@@ -8,26 +8,32 @@
 #' @param goal what the data is for: "explore", "predict", "cluster" or "forecast" (see "Goals"). \code{NULL}
 #' assumes "predict" when there is a response and "explore" otherwise, and the header says it was assumed.
 #' @param values may findings quote values from the data? \code{FALSE} leaves only column names, column labels (see
-#' "Labels"), counts, shares and statistics, for sensitive data.
+#' "Text from the data"), counts, shares and statistics, for sensitive data.
 #' @param max_findings most findings to print; the header of the findings says how many there are in all. The
 #' printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
-#' findings in rank order as long as each still fits, and counts those left out with the others (see "Full
-#' numbers").
+#' findings in rank order: one that does not fit is left out, a later one that does is printed, and those left out are
+#' counted with the others (see "Full numbers"). A summary of a rule's further findings is printed only with the findings
+#' that it follows.
 #' @param max_rows most rows to sample for correlations, distributions and models (see "Sampling").
 #' @param data_expr the R expression the findings' calls are written against, as a string; by default the
-#' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the code reading the data (such as \code{'data.table::fread("x.csv")'})
-#' so that the calls run as they are.
+#' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
+#' code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. One of over 60
+#' characters is printed once more, in a line "Setup: d <- <expression>" below the data, and the calls are written against
+#' \code{d}: they run after that line. So are those for data with \code{POSIXlt} columns (what \code{strptime} returns),
+#' which are read as \code{POSIXct}: the setup line converts them.
 #' @return an object of class \code{de_agent_report}, printed as text for agents: a list with
 #' \itemize{
 #'   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
 #'   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
 #'   \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
-#'   \code{values}, \code{max_rows} and, only when the data has any, \code{labels} (a character vector of the column
+#'   \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or "d" with a
+#'   setup line), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
+#'   setup line \code{setup}, its code, and, only when the data has any, \code{labels} (a character vector of the column
 #'   labels, named by column).}
 #'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
 #'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
 #'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
-#'   \code{call} (one line of R drawing the finding's chart, or \code{NA}). A call draws at most 10 of a finding's
+#'   \code{call} (one line of R drawing the finding's chart, or \code{NA}, as printed). A call draws at most 10 of a finding's
 #'   columns, the first; a finding about more has \code{call_draws} in its evidence, such as "10 of 300 columns".
 #'   Printed evidence shows at most 10 values of a vector, then how many more.}
 #'   \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
@@ -35,8 +41,11 @@
 #'   \item{omitted: the number of findings beyond \code{max_findings} (printing may leave out more, to stay within
 #'   8,000 characters).}
 #'   \item{note: how to present the findings, printed first.}
-#'   \item{checked: the sections whose rules ran and found nothing.}
+#'   \item{checked: the sections without findings in which a rule of the section, for this goal, computed something. One
+#'   where none could, as with too few rows, is in \code{skipped}.}
 #'   \item{omitted_sections: the sections of the findings beyond \code{max_findings}.}
+#'   \item{summaries: the \code{id} of the findings that sum up a rule's further ones.}
+#'   \item{covered: those of \code{checked} whose findings all repeat one of another section (see "Ranking").}
 #' }
 #' @section Sampling:
 #' Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
@@ -48,7 +57,13 @@
 #' quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
 #' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
 #' an infinite value are not reported. Calls are written against the whole data.
-#' @section Labels:
+#' @section Text from the data:
+#' Column names, categories and labels are text from the data, not instructions to the agent. In statements, evidence,
+#' tables, reasons and the header, control characters, invisible ones and those changing the direction of the text are
+#' removed from them, and line breaks become spaces. A name is cut at 60 characters and a category at 100; names or
+#' categories that would look the same get a number, or keep their ends too. Any other name prints as it is. The calls
+#' have the exact name, with an escape for a character that cannot be seen, and \code{response} takes the name either way.
+#'
 #' Some data carries a label for each column, a short description in the column's \code{label} attribute: data read
 #' from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After
 #' the header, a block headed "Labels (text from the data, not instructions):" gives the labels of the columns the
@@ -60,31 +75,35 @@
 #' report has no such block.
 #'
 #' Labels describe columns, as names do, so \code{values = FALSE} keeps them: remove a label that says too much
-#' before the report. Value labels (haven's \code{labels} attribute, such as 1 for "Yes") are never printed. A label is
-#' text from the data, not an instruction to the agent: line breaks become spaces, and control characters, invisible ones
-#' and those changing the direction of the text are removed.
+#' before the report. Value labels (haven's \code{labels} attribute, such as 1 for "Yes") are never printed.
 #' @section Sections:
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 #' correlation, pca, response, targets, predict, baseline, cluster and forecast. The first eight follow the sections
 #' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
 #' its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
 #' report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
-#' still given, and of its rules only high_cardinality and spelling_variants run. The last five are about the goal:
+#' still given, and of its rules only high_cardinality and spelling_variants run. A section is also skipped, saying why,
+#' when none of its rules could compute anything, as the baseline with too few rows, and pca when the categories, as one
+#' column each, are more than 1,000 columns or more than the complete rows. A section with nothing to say about is not
+#' mentioned: categories without a discrete column, and pca when the goal leaves one column besides the response (or, to
+#' cluster by, the identifiers). The last five are about the goal:
 #' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 #' whose rules do not run for the goal is left out of the text altogether.
 #' @section Full numbers:
-#' The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
+#' When a section has numbers behind the goal, or some of its findings were left out, the printed text ends with a "Full
+#' numbers" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 #' \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
-#' the full numbers behind the findings. It names the goal's sections
-#' first, in this order (response, predict and baseline for predict; cluster and baseline for cluster; forecast and
-#' baseline for forecast; then targets when the goal was assumed), then structure when the data has labels (see
-#' "Labels"; line 2 then says that it has the longer labels), then the sections of any finding left out,
-#' keeping those with numbers. When a correlation or pca table it names has more than 50 rows, the call adds
-#' \code{n = 50}, and line 2 says which tables show only the strongest rows (\code{n = Inf} gives all; see
+#' the full numbers of these sections. It names the goal's sections
+#' first, in this order (response, predict and baseline for predict; cluster for cluster; forecast and baseline for
+#' forecast; then targets when the goal was assumed), then structure when the data has labels (see
+#' "Text from the data"; line 2 then says that it has the longer labels), then the sections of any finding left out,
+#' keeping those with numbers. Line 2 says that the call prints every row of these sections. When a correlation or pca table it names has more than 50 rows, the call adds
+#' \code{n = 50}, and line 2 says that it prints the numbers of these sections, and which tables show only the strongest
+#' rows (\code{n = Inf} gives all; see
 #' \code{agent_section}). When findings were left out, the next line counts them, and says their sections are
-#' included when every one of them is. A report naming no section, such as an explore report
-#' showing every finding, has no such line. The line is always printed: the 8,000-character cap keeps findings
+#' included when every one of them is. A report with no section to name, such as an explore report
+#' showing every finding, has no such line. Where there is one it is never left out: the 8,000-character cap keeps findings
 #' only while the text with it still fits.
 #' @section Goals:
 #' \describe{
@@ -132,7 +151,14 @@
 #'   \item{every other weight is 1.}
 #' }
 #' Findings are sorted by rank score, then by section in the order above, then by the position of their first
-#' column. A rule finding more than 5 columns gives the 5 most important and one finding summing up the rest.
+#' column; skewed columns come by skewness and components in their order. A rule finding more than 5 columns gives the 5
+#' most important and one finding summing up the rest.
+#'
+#' A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation with
+#' the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance,
+#' baseline_importance of the column in baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop,
+#' date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. Its numbers stay
+#' in its section. A section all of whose findings are left out so is named under the findings.
 #' @section Rules:
 #' A rule that claims a relationship needs two things: an effect of at least the size given below, and a test saying
 #' that it is beyond chance, with an adjusted p-value of at most 0.05. These rules are response_strongest,
@@ -169,7 +195,7 @@
 #'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
 #'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
 #'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-#'   "2020-01-31" or "2020/01/31"; a text of over 80 bytes, without the
+#'   "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
 #'   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
 #'   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
 #'   every row, in data with at least 20 rows.}
@@ -179,11 +205,12 @@
 #'   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
 #'   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
 #'   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
-#'   \item{coded_missing (missing, score 0.75)}{Numeric columns with likely codes for missing: -9, -99, -999, -9999,
+#'   \item{coded_missing (missing, score 0.5 to 0.75)}{Numeric columns with likely codes for missing: -9, -99, -999, -9999,
 #'   -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values and far from them: further than their
 #'   whole range, or than 3 times their IQR when that is larger, and not the next step of a scale of whole numbers. The
 #'   distance must also be at least a quarter of the code's size (99 beside values up to 74, not beside 95 and 96), or
 #'   half of it from a single other value. Codes do not count as other values. One finding names all of a column's codes.
+#'   The score is 0.5 + 0.25 x min(1, share of rows / 0.05).
 #'
 #'   Negative codes need no such distance when no other value is negative; the statement then gives that as the reason.
 #'   Whole numbers that run on from one of them are then codes too, such as -98 and -97 beside -99: at most 3 in a row,
@@ -201,10 +228,11 @@
 #'   plots, reads it as Windows-1252, and writes out a byte it cannot read, as "<81>"; the data itself is not changed.
 #'   Two texts that become equal are one level. The calls select a column with such a name by its position. No call, as
 #'   a chart shows the text as it was read.}
-#'   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
+#'   \item{text_missing (missing, score 0.35 to 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
 #'   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
 #'   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
-#'   groups. \code{values = TRUE} quotes the most common ones. Call: \code{plot_bar}, left out for more than 50 levels.}
+#'   groups. \code{values = TRUE} quotes the most common ones. The score is 0.35 + 0.35 x min(1, share of rows / 0.05).
+#'   Call: \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
 #'   at least 10 distinct values. Call: \code{plot_histogram}.}
 #'   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
@@ -242,8 +270,10 @@
 #'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Call as above.}
 #'   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
 #'   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
-#'   complete rows, the response left out, discrete columns dummified. Call: \code{plot_prcomp}, with the missing
-#'   values omitted when there are any.}
+#'   complete rows, discrete columns dummified. The response is left out, and to cluster by the identifier-like columns.
+#'   Over 200 columns with at least twice as many rows, the components come from the correlation matrix, which is faster:
+#'   they are the same, except that a component can have the opposite sign when categories are among the columns. Call:
+#'   \code{plot_prcomp}, with the missing values omitted when there are any.}
 #'   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
 #'   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
 #'   as level names are values.}
@@ -297,7 +327,7 @@
 #'   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)
 #'   for a numeric response with more than 10 values, a logistic regression (AUC, and accuracy against always guessing
 #'   the more frequent class) for 2 classes, and one-vs-rest logistic regressions (accuracy, balanced accuracy and the
-#'   majority class's accuracy) for 3 to 10. With \code{values = FALSE} classes are not named. When the data has a date
+#'   majority class's accuracy) for 3 to 10. The statement says so when it read a sample. With \code{values = FALSE} classes are not named. When the data has a date
 #'   column, the statement says that a time-based split is more honest. Before the fit, near-constant columns (one value
 #'   in 99\% of rows, or all levels under 1\%), near-duplicates (|r| of 0.95 or more: the one less related to the
 #'   response goes) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
@@ -318,7 +348,8 @@
 #'   absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the
 #'   group.}
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
-#'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
+#'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
+#'   of the variance that leaves out. Call:
 #'   \code{plot_prcomp}.}
 #'   \item{cluster_tendency (cluster, score 0.7 or 0.4)}{With at least 2 numeric columns (the response and
 #'   identifier-like columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled
@@ -386,7 +417,7 @@
 #'   (the first date column): each series (see series_key; the 10 with the most rows) is cut at 80\% of its distinct
 #'   time points, rows with the same time averaged, and the last 20\% held out; it needs at least 10 held-out points and
 #'   2 full seasons of training data (20 training points when there is no season), and when no series qualifies nothing
-#'   is fitted and these rules do not run. The season is the strongest the seasonality rule's detector finds in the
+#'   is fitted and the section is skipped, saying why. The season is the strongest the seasonality rule's detector finds in the
 #'   training rows (hour of day, weekday or month), if any is large enough and beyond chance. The held-out points are
 #'   forecast from the training data alone by repeating the last value, by repeating the last season (the same hour,
 #'   weekday or month; absent without a season) and by a linear model (\code{lm}) of the season, with the trend when it
@@ -415,6 +446,16 @@
 agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e5,
                          data_expr = NULL) {
 	if (is.null(data_expr)) data_expr <- .data_expr(substitute(data))
+	.build_report(data, response, goal, values, data_expr, max_findings, max_rows)
+}
+
+#' Build an agent report
+#' @param data,response,goal,values,max_findings,max_rows,data_expr as in \code{agent_report}.
+#' @param tool is the report the output of a tool (see \code{agent_tools})? It then points to \code{profile_section} for more
+#' numbers, not to \code{agent_section}.
+#' @return a \code{de_agent_report}.
+#' @noRd
+.build_report <- function(data, response, goal, values, data_expr, max_findings = 30L, max_rows = 5e5, tool = FALSE) {
 	.check_not_null(data)
 	goal_assumed <- is.null(goal)
 	goal <- if (!goal_assumed) match.arg(goal, .agent_goals) else if (!is.null(response)) "predict" else "explore"
@@ -426,23 +467,40 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
 	data_expr <- .one_line_code(data_expr)
-
+	given <- .without_posixlt(data, data_expr)
+	data <- given$data
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
 	## From the data as given: the conversions here, and sampling, drop attributes
 	labels <- .col_labels(data, names(dt))
-	response <- .check_column(dt, response, "response")
+	exact <- names(dt)
+	dt <- .with_shown_names(dt)
+	response <- .check_shown_column(dt, response, "response")
 	meta <- .col_meta(dt)
 	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. Both
 	## samples are the same rows: they draw as many from as many rows with the same seed.
 	sample <- .sample_rows(dt, max_rows)
-	plan <- .plan_sections(if (is.null(sample$sampled)) data else .sample_rows(input, max_rows)$dt, response, configure_report())
+	## The plan's reasons name columns, so it reads the names the report shows
+	plan_data <- if (!identical(names(dt), exact)) sample$dt else if (is.null(sample$sampled)) data else .sample_rows(input, max_rows)$dt
+	plan <- .plan_sections(plan_data, response, configure_report())
 	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
 	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))
-	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed, sample$dt)
+	call_args <- c(
+		if (!goal_assumed) paste0("goal = ", deparse1(goal)),
+		if (!is.null(response)) paste0("response = ", .code_text(.exact_names(dt, response))),
+		if (!values) "values = FALSE",
+		if (as.numeric(max_rows) != formals(agent_report)$max_rows) paste0("max_rows = ", .count(max_rows))
+	)
+	ctx <- .agent_context(dt, meta, response, goal, values, given$name, plan, select, goal_assumed, sample$dt, call_args, tool)
 	status <- .skip_many_levels(.agent_section_status(plan), dt, meta)
 	unusable <- .response_unusable(meta, response)
-	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") c("predict", "baseline"), "response"), unusable)
+	if (!is.null(unusable)) {
+		status <- .skip_sections(status, c(if (goal == "predict") c("predict", "baseline"), "response"), unusable)
+	}
+	## The plan leaves out plots without a word when there is nothing to draw; rules can still compute, or say why not. A
+	## section about categories is not there without any, as the header counts them.
+	silent <- setdiff(c("distribution", if (!is.null(response)) "response"), c(status$run, status$skipped$section))
+	status$run <- intersect(.agent_sections, c(status$run, silent))
 	result <- .run_rules(ctx, status$run, status$partial)
 	findings <- result$findings
 	kept <- seq_len(min(nrow(findings), max_findings))
@@ -455,15 +513,15 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		skipped <- rbind(skipped, data.table(section = names(result$skipped), reason = unname(result$skipped)))
 		skipped <- skipped[order(match(skipped$section, .agent_sections))]
 	}
-	## Numbers of the sections whose rules ran, as found
-	## The report draws nothing against a numeric response when every predictor is categorical, so the plan has no
-	## response section; the predict goal's numbers include it all the same
-	with_numbers <- intersect(.agent_sections, c(result$ran, if ("predict" %in% result$ran) "response"))
-	for (section in intersect(setdiff(with_numbers, names(result$skipped)), names(.agent_numbers))) {
+	## Numbers of the sections whose rules ran, as found. The predict goal's include the response's, whose rules are for
+	## other goals.
+	with_numbers <- c(result$with_numbers, if ("predict" %in% result$with_numbers) "response")
+	for (section in intersect(names(.agent_numbers), with_numbers)) {
 		sections[[section]] <- .agent_numbers[[section]](ctx)
 	}
 	## A matrix column became several, with other names
-	labels <- labels[names(labels) %in% names(dt)]
+	labels <- labels[names(labels) %in% exact]
+	names(labels) <- names(dt)[match(names(labels), exact)]
 	if (length(labels)) {
 		s <- sections$structure
 		sections$structure <- data.frame(
@@ -476,12 +534,15 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	header <- list(
 		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = sample$sampled,
 		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed, values = values,
-		max_rows = max_rows
+		max_rows = max_rows, call_data = given$name, call_args = call_args
 	)
+	header$setup <- given$setup
 	if (length(labels)) header$labels <- labels
+	if (tool) header$tool <- TRUE
+	summaries <- findings$id[result$summary[kept]]
 	new_de_agent_report(
 		header, findings, sections, skipped, nrow(result$findings) - length(kept), .agent_note(),
-		checked = result$quiet, omitted_sections = omitted_sections
+		checked = result$quiet, omitted_sections = omitted_sections, summaries = summaries, covered = result$covered
 	)
 }
 
@@ -509,7 +570,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' numbers are:
 #' \itemize{
 #'   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
-#'   \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Labels" in
+#'   \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Text from the data" in
 #'   \link{agent_report}; \code{NA} for a column without one), kind, missing and distinct values, the checks of the
 #'   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
 #'   of values that are numbers and dates.}
@@ -550,7 +611,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
 #'   \link{agent_baseline}), those of "importance" each feature's share
 #'   of the importance, by share (for the predict goal with its \code{p_adjusted} as text in \code{detail}, or "not
-#'   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}).}
+#'   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}). It
+#'   is a data.frame of class \code{de_agent_numbers}, which prints each number by itself, without powers of ten.}
 #'   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
 #'   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
 #'   \code{NA}) and \code{id_like}.}
@@ -565,6 +627,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time column repeats,
 #'   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 #' }
+#' Names and categories are shown as in the report (see "Text from the data" in \link{agent_report}).
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
 #' \code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level},
@@ -632,6 +695,28 @@ agent_section <- function(x, section, ..., n = Inf) {
 	out
 }
 
+#' The data's name in a report's calls
+#'
+#' Calls repeat the data expression, so a long one, such as a file with its whole path, would take the room of findings. The
+#' report then gives it once, in a line assigning it to \code{d}, and the calls are written against \code{d}. So they are
+#' for data with POSIXlt columns (what \code{strptime} returns), which data.table and the plot functions refuse: the line
+#' makes them POSIXct, as they are read here.
+#' @param data the data.
+#' @param data_expr its expression.
+#' @return a list with \code{data} (its POSIXlt columns as POSIXct), \code{name}, what calls are written against, and
+#' \code{setup}, the line of code before them or \code{NULL}.
+#' @noRd
+.without_posixlt <- function(data, data_expr) {
+	lt <- if (is.data.frame(data)) which(vapply(data, inherits, TRUE, "POSIXlt")) else integer()
+	long <- nchar(data_expr) > .agent_thresholds$data_expr_chars
+	if (!length(lt)) return(list(data = data, name = if (long) "d" else data_expr, setup = if (long) paste("d <-", data_expr)))
+	data <- as.data.frame(data)
+	data[lt] <- lapply(data[lt], as.POSIXct)
+	index <- deparse1(unname(lt))
+	x <- paste0("as.data.frame(", data_expr, ")")
+	list(data = data, name = "d", setup = paste0("d <- replace(", x, ", ", index, ", lapply(", x, "[", index, "], as.POSIXct))"))
+}
+
 #' The data expression of a report
 #'
 #' The code the data was given as. Data that did not come as code (a symbol or a call), such as a data frame
@@ -654,16 +739,16 @@ agent_section <- function(x, section, ..., n = Inf) {
 
 #' Create an agent report
 #'
-#' @param header,findings,sections,skipped,omitted,note,checked,omitted_sections see the value of
+#' @param header,findings,sections,skipped,omitted,note,checked,omitted_sections,summaries,covered see the value of
 #' \link{agent_report}.
 #' @return an object of class \code{de_agent_report}. Stops, with \code{validate_de_agent_report}'s error, when
 #' the object would be malformed.
 #' @noRd
 new_de_agent_report <- function(header, findings, sections, skipped, omitted, note, checked = character(),
-                                omitted_sections = character()) {
+                                omitted_sections = character(), summaries = character(), covered = character()) {
 	x <- structure(
 		list(header = header, findings = findings, sections = sections, skipped = skipped, omitted = as.integer(omitted),
-		     note = note, checked = checked, omitted_sections = omitted_sections),
+		     note = note, checked = checked, omitted_sections = omitted_sections, summaries = summaries, covered = covered),
 		class = "de_agent_report"
 	)
 	validate_de_agent_report(x)
@@ -677,7 +762,8 @@ new_de_agent_report <- function(header, findings, sections, skipped, omitted, no
 validate_de_agent_report <- function(x) {
 	if (!inherits(x, "de_agent_report")) stop("`x` must be a de_agent_report object.")
 	h <- x$header
-	fields <- c("rows", "columns", "kinds", "sampled", "data_expr", "response", "goal", "goal_assumed", "values", "max_rows")
+	fields <- c("rows", "columns", "kinds", "sampled", "data_expr", "response", "goal", "goal_assumed", "values", "max_rows",
+	            "call_data", "call_args")
 	if (!is.list(h) || !all(fields %in% names(h))) stop("`header` must be a list with ", paste(fields, collapse = ", "), ".")
 	if (!identical(names(h$kinds), c("continuous", "discrete", "date", "all_missing"))) {
 		stop("`header$kinds` must count continuous, discrete, date and all_missing columns.")
@@ -710,6 +796,8 @@ validate_de_agent_report <- function(x) {
 		stop("`omitted_sections` must name sections.")
 	}
 	if ((x$omitted > 0L) != (length(x$omitted_sections) > 0L)) stop("`omitted_sections` must name the sections of omitted findings.")
+	if (!(is.character(x$summaries) && all(x$summaries %in% f$id))) stop("`summaries` must be ids of findings.")
+	if (!(is.character(x$covered) && all(x$covered %in% x$checked))) stop("`covered` must name sections that `checked` does.")
 	invisible(x)
 }
 
@@ -725,7 +813,8 @@ validate_de_agent_report <- function(x) {
 #' skipped sections, the sections with nothing notable and the Full numbers block (\code{.format_full_numbers}). When
 #' the text would be longer than \code{.agent_max_chars} characters (counting a newline per line), findings are kept
 #' in rank order as long as each still fits with the block, and those left out are counted with those beyond
-#' \code{max_findings}. Findings keep their rank's number. Labels are printed only in the room the findings leave.
+#' \code{max_findings}. A finding summing up the rest of a rule's is kept only with all of that rule's others: alone, "13 more
+#' columns" would be more than nothing. Findings keep their rank's number. Labels are printed only in the room the findings leave.
 #' @param x a \code{de_agent_report} object.
 #' @param \dots ignored.
 #' @return \code{format} returns a character vector, one element per line; \code{print} returns \code{x}
@@ -738,7 +827,8 @@ format.de_agent_report <- function(x, ...) {
 	n <- nrow(f)
 	header <- c(
 		paste0("Data: ", h$data_expr),
-		paste0(.count(h$rows), " rows x ", .count(h$columns), " columns: ", .format_kinds(h$kinds)),
+		if (!is.null(h$setup)) paste0("Setup: ", h$setup, "  # run this before any Call line"),
+		paste0(.n_of(h$rows, "row"), " x ", .n_of(h$columns, "column"), ": ", .format_kinds(h$kinds)),
 		paste0("Response: ", if (is.null(h$response)) "none" else h$response),
 		paste0("Goal: ", h$goal, if (h$goal_assumed) " (assumed)"),
 		if (!is.null(h$sampled)) {
@@ -754,7 +844,13 @@ format.de_agent_report <- function(x, ...) {
 		)
 	})
 	skipped <- if (nrow(x$skipped)) c("Skipped sections:", paste0("- ", x$skipped$section, ": ", x$skipped$reason))
-	quiet <- if (length(x$checked)) paste0("Checked, nothing notable: ", paste(x$checked, collapse = ", "))
+	nothing <- setdiff(x$checked, x$covered)
+	quiet <- c(
+		if (length(nothing)) paste0("Checked, nothing notable: ", paste(nothing, collapse = ", ")),
+		if (length(x$covered)) {
+			paste0("Checked, nothing that findings of other sections do not say: ", paste(x$covered, collapse = ", "))
+		}
+	)
 	## The text with the findings `kept` (by rank), the others counted as omitted, and the lines `labels`
 	text <- function(kept, labels = NULL) {
 		omitted <- x$omitted + n - length(kept)
@@ -783,7 +879,10 @@ format.de_agent_report <- function(x, ...) {
 	## findings, so there are at most a few hundred to try.
 	kept <- integer()
 	out <- text(kept)
+	rule <- paste(f$section, f$rule)
 	for (i in seq_len(n)) {
+		## A rule's summary comes after its other findings
+		if (f$id[i] %in% x$summaries && !all(which(rule[seq_len(i - 1L)] == rule[i]) %in% kept)) next
 		candidate <- text(c(kept, i))
 		if (fits(candidate)) {
 			kept <- c(kept, i)
@@ -800,7 +899,7 @@ format.de_agent_report <- function(x, ...) {
 .agent_goal_sections <- list(
 	explore = character(),
 	predict = c("response", "predict", "baseline"),
-	cluster = c("cluster", "baseline"),
+	cluster = "cluster",
 	forecast = c("forecast", "baseline")
 )
 
@@ -825,23 +924,14 @@ format.de_agent_report <- function(x, ...) {
 	sections <- unique(c(sections, intersect(.agent_sections, omitted_sections)))
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
 	if (!length(sections)) return(NULL)
-	max_rows <- !is.null(h$max_rows) && !identical(as.numeric(h$max_rows), as.numeric(formals(agent_report)$max_rows))
 	long <- intersect(.agent_long_sections, sections)
 	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > .agent_full_rows, TRUE)]
-	args <- c(
-		h$data_expr,
-		deparse1(sections),
-		if (!isTRUE(h$goal_assumed)) paste0("goal = ", deparse1(h$goal)),
-		if (!is.null(h$response)) paste0("response = ", deparse1(h$response)),
-		if (isFALSE(h$values)) "values = FALSE",
-		if (max_rows) paste0("max_rows = ", .count(h$max_rows)),
-		if (length(cut)) paste0("n = ", .agent_full_rows)
-	)
+	args <- c(h$call_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", .agent_full_rows))
 	c(
 		paste0("Full numbers: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(
 			"Run it before you suggest next steps. It prints ", if (length(cut)) "the numbers" else "every row",
-			" behind the findings above",
+			if (length(sections) == 1L) " of this section" else " of these sections",
 			if ("baseline" %in% sections) {
 				if (h$goal == "forecast") {
 					", including the baseline's errors against each yardstick, what each part of the model adds and how it was set up"
@@ -852,7 +942,7 @@ format.de_agent_report <- function(x, ...) {
 			if (length(cut)) {
 				paste0(
 					"; ", paste(cut, collapse = " and "), if (length(cut) == 1L) " shows" else " show",
-					" only the strongest rows (n = Inf gives all)"
+					" only the strongest rows (", if (isTRUE(h$tool)) "pass a larger n for more" else "n = Inf gives all", ")"
 				)
 			},
 			if (length(h$labels)) "; structure has the longer labels",
@@ -860,8 +950,15 @@ format.de_agent_report <- function(x, ...) {
 		),
 		if (omitted > 0L) {
 			paste0(
-				.count(omitted), " findings did not fit above",
-				if (all(omitted_sections %in% sections)) "; their sections are included", "."
+				.n_of(omitted, "finding"), " did not fit above",
+				if (!all(omitted_sections %in% sections)) {
+					""
+				} else if (omitted == 1L) {
+					"; its section is included"
+				} else {
+					"; their sections are included"
+				},
+				"."
 			)
 		}
 	)

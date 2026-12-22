@@ -27,7 +27,7 @@ skipped, or has no table). For several, a named list of such data.frames, in the
 numbers are:
 \itemize{
   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
-  \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Labels" in
+  \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Text from the data" in
   \link{agent_report}; \code{NA} for a column without one), kind, missing and distinct values, the checks of the
   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
   of values that are numbers and dates.}
@@ -68,7 +68,8 @@ numbers are:
   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
   \link{agent_baseline}), those of "importance" each feature's share
   of the importance, by share (for the predict goal with its \code{p_adjusted} as text in \code{detail}, or "not
-  tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}).}
+  tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}). It
+  is a data.frame of class \code{de_agent_numbers}, which prints each number by itself, without powers of ten.}
   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
   \code{NA}) and \code{id_like}.}
@@ -83,6 +84,7 @@ numbers are:
   \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time column repeats,
   the column(s) telling its rows apart, joined by commas, or "" when none does.}
 }
+Names and categories are shown as in the report (see "Text from the data" in \link{agent_report}).
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
 \code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level},

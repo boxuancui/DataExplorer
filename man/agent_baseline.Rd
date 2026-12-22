@@ -18,7 +18,8 @@ agent_baseline(
 
 \item{response}{name (or position) of the response column.}
 
-\item{seed}{an integer seed for the sample, the split and the shuffles.}
+\item{seed}{an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
+it only keeps the seed in its result.}
 
 \item{max_rows}{most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
 
@@ -52,6 +53,8 @@ an object of class \code{de_agent_baseline}, a list with
   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
   \code{NULL}; and whether the data has a date column.}
 }
+A column's name with characters that cannot be seen, or of more than 60 characters, is given as \code{agent_report} prints
+it (see "Text from the data" there).
 }
 \description{
 Fit a plain model on automatically cleaned features and say how well it predicts \code{response} on held-out
@@ -65,7 +68,7 @@ The data is cleaned in this order, with every statistic learned on the training 
   \item{Rows whose response is missing are dropped. Columns that are identifier-like (a different value in every
   row), constant or all missing are dropped.}
   \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part;
-  a part with one value is left out.}
+  a part with one value is left out, and the recipe names those kept.}
   \item{Numeric columns: one whose most common value (missing values counted as the median) covers 99\% of the
   rows is dropped as near-constant. Missing values are replaced by the median, with a \code{<column>_missing} 0/1
   flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
@@ -76,10 +79,13 @@ The data is cleaned in this order, with every statistic learned on the training 
   as near-constant.}
   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
-  decreasing correlation, and the recipe names the one kept. A model column (a level's dummy, a missing flag) whose
+  decreasing correlation, and the recipe names the one it duplicates, and what became of that one when it was dropped
+  too. A model column (a level's dummy, a missing flag) whose
   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
+  \item{Of more than 500 model columns, the 500 most correlated with the response (as for near-duplicates) are kept, so
+  that the fit takes seconds; the recipe says so, and names the features left without any.}
 }
 Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings

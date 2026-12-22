@@ -32,7 +32,8 @@
 #' decide whether to ask before a call; what it does with them is up to the client.
 #'
 #' @param envir an environment to look data frames up in by name (for an R session the agent shares, e.g.,
-#'   \code{globalenv()}), or \code{NULL} (the default) to accept paths only. An object of that name that is not a
+#'   \code{globalenv()}), or \code{NULL} (the default) to accept paths only. It is looked in before the folder, so a data
+#'   frame hides a file with the same name: \code{./name} is the file. An object of that name that is not a
 #'   data frame is an error; it is never read as a path.
 #' @param root the folder that paths may lie in. Defaults to \code{getOption("DataExplorer.agent_root")}, and to the
 #'   working directory when that is not set.
@@ -68,7 +69,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		response <- .agent_arg(response)
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
-		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
+		report <- .build_report(d$data, response, goal, values, d$data_expr, tool = TRUE)
 		paste(format(report), collapse = "\n")
 	}
 	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_full_rows) {
@@ -82,7 +83,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
 		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_full_rows
-		report <- agent_report(d$data, response = response, goal = goal, values = values, data_expr = d$data_expr)
+		report <- .build_report(d$data, response, goal, values, d$data_expr, tool = TRUE)
 		numbers <- agent_section(report, sections, n = n)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
 		## Every row: print() stops at getOption("max.print") entries
@@ -106,7 +107,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		paste(unlist(out), collapse = "\n")
 	}
 	goal_type <- function() {
-		ellmer::type_enum(c("explore", "predict", "cluster", "forecast"), paste(
+		ellmer::type_enum(.agent_goals, paste(
 			"Optional purpose of the analysis. explore: a general look at the data. predict: model the",
 			"response, adding class balance, leakage and best predictors. cluster: group the rows, adding",
 			"scale differences, correlated groups and identifiers to leave out. forecast: predict over time,",
@@ -245,6 +246,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	if (!inside(normalizePath(ancestor, winslash = "/", mustWork = TRUE), self = TRUE)) outside()
 	if (!file.exists(full)) stop("File not found: ", data, call. = FALSE)
 	path <- normalizePath(full, winslash = "/", mustWork = TRUE)
+	if (inside(path, self = TRUE) && dir.exists(path)) stop("`data` is a folder, not a file: ", data, call. = FALSE)
 	if (!inside(path)) outside()
 	ext <- tolower(tools::file_ext(path))
 	quoted <- encodeString(path, quote = "\"")

@@ -8,7 +8,8 @@ agent_tools(envir = NULL, root = getOption("DataExplorer.agent_root", getwd()))
 }
 \arguments{
 \item{envir}{an environment to look data frames up in by name (for an R session the agent shares, e.g.,
-\code{globalenv()}), or \code{NULL} (the default) to accept paths only. An object of that name that is not a
+\code{globalenv()}), or \code{NULL} (the default) to accept paths only. It is looked in before the folder, so a data
+frame hides a file with the same name: \code{./name} is the file. An object of that name that is not a
 data frame is an error; it is never read as a path.}
 
 \item{root}{the folder that paths may lie in. Defaults to \code{getOption("DataExplorer.agent_root")}, and to the

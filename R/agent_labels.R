@@ -64,6 +64,104 @@
 	trimws(gsub(" +", " ", intToUtf8(points)))
 }
 
+#' Text from the data as the report shows it
+#'
+#' A column's name and a level are as unknown as a label: one can hold hidden text or be thousands of characters long. Plain
+#' text, in any language, stays exactly as it is, spaces included; only a text with characters that cannot be seen, or
+#' with white space other than a space, goes through \code{.clean_text}. A long one is cut (#317). Long texts that start
+#' alike, such as the questions of a survey, keep their ends too, and what is still the same gets a number.
+#' @param x a character vector.
+#' @param most characters kept.
+#' @return \code{x}, each text distinct from the others where it was.
+#' @noRd
+.shown_text <- function(x, most) {
+	if (!length(x)) return(x)
+	given <- unique(x[!is.na(x)])
+	shown <- given
+	odd <- vapply(given, function(text) any(.is_odd_point(utf8ToInt(enc2utf8(text)))), TRUE, USE.NAMES = FALSE)
+	shown[odd] <- vapply(shown[odd], .clean_text, "", USE.NAMES = FALSE)
+	shown[odd & !nzchar(shown)] <- "(no visible characters)"
+	size <- nchar(shown)
+	long <- which(size > most)
+	start <- substr(shown[long], 1L, most)
+	alike <- start %in% start[duplicated(start)]
+	end <- substring(shown[long], size[long] - 19L)
+	shown[long] <- ifelse(alike, paste0(substr(start, 1L, most - 20L), "...", end), paste0(start, "..."))
+	changed <- which(shown != given)
+	taken <- shown[shown == given]
+	for (i in changed) {
+		text <- shown[i]
+		k <- 1L
+		while (shown[i] %in% taken) shown[i] <- paste0(text, " (", k <- k + 1L, ")")
+		taken <- c(taken, shown[i])
+	}
+	shown[match(x, given)]
+}
+
+#' Is a code point hidden, or white space other than a space?
+#' @param points code points, or \code{NA} for text that is not valid.
+#' @noRd
+.is_odd_point <- function(points) {
+	points != 32L & (points %in% .space_points | points %in% .hidden_points | points >= 0xE0000) & !is.na(points)
+}
+
+#' Give the data's columns the names the report shows
+#' @param dt input data.table, plottable (see \code{.plottable}). It is not changed.
+#' @return \code{dt} when \code{.shown_text} leaves all its names as they are; otherwise a new data.table sharing the columns
+#' and attributes, with the attribute \code{exact_names}, the names in \code{dt}.
+#' @noRd
+#' @import data.table
+.with_shown_names <- function(dt) {
+	exact <- names(dt)
+	shown <- .shown_text(exact, .agent_thresholds$name_chars)
+	if (identical(shown, exact)) return(dt)
+	cols <- lapply(dt, identity)
+	names(cols) <- shown
+	setDT(cols)
+	for (name in c("given_names", "labelled", "invalid_text")) {
+		value <- attr(dt, name, exact = TRUE)
+		if (!is.null(names(value))) names(value) <- shown[match(names(value), exact)]
+		if (!is.null(value)) setattr(cols, name, value)
+	}
+	setattr(cols, "exact_names", exact)
+	cols
+}
+
+#' The names columns have in the data
+#' @param dt output of \code{.with_shown_names}.
+#' @param columns names of its columns, or \code{NULL}.
+#' @return their names in the data, made valid (see \code{.valid_names}): what a call must say.
+#' @noRd
+.exact_names <- function(dt, columns) {
+	exact <- attr(dt, "exact_names", exact = TRUE)
+	if (is.null(exact) || is.null(columns)) columns else exact[match(columns, names(dt))]
+}
+
+#' \code{.check_column}, for a name as it is in the data or as the report shows it
+#' @param dt output of \code{.with_shown_names}.
+#' @param x,arg as in \code{.check_column}.
+#' @return the name the report shows.
+#' @noRd
+.check_shown_column <- function(dt, x, arg) {
+	exact <- if (is.character(x) && length(x) == 1L) match(x, attr(dt, "exact_names", exact = TRUE)) else NA
+	if (is.na(exact)) .check_column(dt, x, arg) else names(dt)[exact]
+}
+
+#' Write a value as code
+#'
+#' \code{deparse1}, with an escape for each character that cannot be seen, so that a call shows what it holds.
+#' @param x a character vector or another simple value.
+#' @noRd
+.code_text <- function(x) {
+	code <- deparse1(x)
+	points <- utf8ToInt(enc2utf8(code))
+	odd <- .is_odd_point(points)
+	if (!any(odd)) return(code)
+	out <- vapply(points, intToUtf8, "")
+	out[odd] <- sprintf("\\U%08X", points[odd])
+	paste(out, collapse = "")
+}
+
 #' Put a text on one line
 #'
 #' A name or a level with a line break must not pass for another line of a report. Unlike \code{.clean_text}, this leaves
@@ -87,8 +185,10 @@
 #' only put on one line.
 #' @noRd
 .one_line_code <- function(code) {
-	if (identical(.one_line(code), code)) return(code)
 	read <- function(text) tryCatch(as.list(parse(text = text, keep.source = FALSE)), error = function(e) NULL)
+	one_line <- identical(.one_line(code), code)
+	## A comment would hide the rest of a call
+	if (one_line && (!grepl("#", code, fixed = TRUE) || !is.null(read(paste0("(", code, ")"))))) return(code)
 	parsed <- read(code)
 	if (!length(parsed)) return(.one_line(code))
 	one <- if (length(parsed) == 1L) deparse1(parsed[[1L]], backtick = TRUE)

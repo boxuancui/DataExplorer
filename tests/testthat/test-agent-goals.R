@@ -123,7 +123,7 @@ test_that("goals weigh their sections", {
 	expect_identical(.goal_weight("explore", "pca"), 1)
 	expect_identical(.goal_weight("predict", "overview"), 1)
 	f <- agent_report(iris, goal = "cluster")$findings
-	expect_equal(f$score[f$rule == "pca_compact"], 0.3 * 1.3)
+	expect_equal(f$score[f$rule == "pca_drivers"], rep(0.3 * 1.3, 2L))
 })
 
 ## Likely targets
@@ -438,9 +438,14 @@ test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering"
 	expect_equal(ids$score, 0.7 * 1.5)
 	expect_identical(ids$statement, "id looks like an identifier (unique per row); leave it out of the clustering.")
 	p <- r$findings[r$findings$rule == "pca_structure"]
-	pc <- r$findings[r$findings$rule == "pca_compact"]
-	expect_identical(p$evidence, pc$evidence)
-	expect_identical(p$call, pc$call)
+	## The pca section says the same without the advice, so only this one is reported
+	expect_false("pca_compact" %in% r$findings$rule)
+	pc <- agent_report(iris, data_expr = "iris")$findings
+	expect_identical(p$evidence, pc$evidence[pc$rule == "pca_compact"])
+	expect_identical(p$call, paste0(
+		"DataExplorer::plot_prcomp(as.data.frame(d)[c(\"Sepal.Length\", \"Sepal.Width\", \"Petal.Length\", ",
+		"\"Petal.Width\", \"Species\")])"
+	))
 	expect_equal(p$score, 0.5 * 1.5)
 	n <- agent_section(r, "cluster")
 	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like"))
@@ -577,9 +582,9 @@ test_that("series_key finds the column that tells repeated times apart", {
 	d$flag <- rep(c("x", "y"), length.out = nrow(d))
 	d$flag[d$when == when[1L]] <- "x"
 	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
-	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and none of the 1 columns tried ",
-	                                     "(text, factor or whole-number columns with 2 to 50 levels, and pairs of the first ",
-	                                     "10) tells them apart; check whether these are separate series or repeated ",
+	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and the only column tried ",
+	                                     "(a text, factor or whole-number column with 2 to 50 levels) does not tell them ",
+	                                     "apart; check whether these are separate series or repeated ",
 	                                     "measurements before forecasting."))
 })
 

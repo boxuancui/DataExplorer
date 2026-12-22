@@ -146,10 +146,27 @@
 
 ## Distribution
 
-.rule_skewed <- function(ctx) {
+#' The shape table, when a rule can check something in it
+#' @param ctx the report's context.
+#' @param column the column the rule reads.
+#' @return output of \code{.shape_table}, or \code{.not_checked} when it is empty or no column has that number.
+#' @noRd
+.shape_to_check <- function(ctx, column) {
 	t <- .shape_table(ctx)
-	if (is.null(t)) return(.no_findings())
+	if (!is.null(t) && any(is.finite(t[[column]]))) return(t)
+	.not_checked("No date column, and no numeric column with 3 or more distinct values and enough of them to describe.")
+}
+
+#' Did a helper find nothing to check?
+#' @noRd
+.is_not_checked <- function(x) !is.null(attr(x, "not_checked", exact = TRUE))
+
+.rule_skewed <- function(ctx) {
+	t <- .shape_to_check(ctx, "skewness")
+	if (.is_not_checked(t)) return(t)
 	t <- t[is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique]
+	## The most skewed first, also among those with the highest score
+	t <- t[order(-abs(t$skewness))]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -162,8 +179,8 @@
 }
 
 .rule_heavy_tails <- function(ctx) {
-	t <- .shape_table(ctx)
-	if (is.null(t)) return(.no_findings())
+	t <- .shape_to_check(ctx, "kurtosis")
+	if (.is_not_checked(t)) return(t)
 	t <- t[is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
@@ -177,8 +194,8 @@
 }
 
 .rule_outliers <- function(ctx) {
-	t <- .shape_table(ctx)
-	if (is.null(t)) return(.no_findings())
+	t <- .shape_to_check(ctx, "pct_outlier")
+	if (.is_not_checked(t)) return(t)
 	t <- t[!is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
@@ -202,8 +219,8 @@
 }
 
 .rule_many_zeros <- function(ctx) {
-	t <- .shape_table(ctx)
-	if (is.null(t)) return(.no_findings())
+	t <- .shape_to_check(ctx, "pct_zero")
+	if (.is_not_checked(t)) return(t)
 	t <- t[!is.na(t$pct_zero) & t$pct_zero >= .agent_thresholds$many_zeros]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
@@ -218,17 +235,17 @@
 
 .rule_date_range <- function(ctx) {
 	t <- .agent_table(ctx, "time", "dates")
-	if (is.null(t)) return(.no_findings())
 	t <- t[!is.na(t$span_days)]
+	if (NROW(t) == 0L) return(.not_checked("No date column with values."))
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		evidence <- list(span_days = t$span_days[i], unique_values = t$n_unique[i])
 		statement <- if (isTRUE(ctx$values)) {
 			evidence$min <- as.character(t$min[i])
 			evidence$max <- as.character(t$max[i])
-			paste0(col, " runs from ", evidence$min, " to ", evidence$max, " (", .num(t$span_days[i]), " days).")
+			paste0(col, " runs from ", evidence$min, " to ", evidence$max, " (", .days(t$span_days[i]), ").")
 		} else {
-			paste0(col, " spans ", .num(t$span_days[i]), " days.")
+			paste0(col, " spans ", .days(t$span_days[i]), ".")
 		}
 		.finding(
 			"distribution", "date_range", 0.35, statement, evidence, col,
@@ -239,13 +256,15 @@
 
 .rule_date_gaps <- function(ctx) {
 	t <- .agent_table(ctx, "time", "dates")
-	if (is.null(t)) return(.no_findings())
-	t <- t[!is.na(t$n_gaps) & t$n_gaps >= 1L]
+	t <- t[!is.na(t$n_gaps)]
+	if (NROW(t) == 0L) return(.not_checked("No date column with steps."))
+	t <- t[t$n_gaps >= 1L]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
 			"distribution", "date_gaps", 0.5,
-			paste0(col, " has ", .count(t$n_gaps[i]), " gaps in time, the longest ", .num(t$longest_gap_days[i]), " days."),
+			paste0(col, " has ", .n_of(t$n_gaps[i], "gap"), " in time, ",
+			       if (t$n_gaps[i] == 1L) "of " else "the longest ", .days(t$longest_gap_days[i]), "."),
 			list(gaps = t$n_gaps[i], longest_gap_days = t$longest_gap_days[i], step_days = t$step_days[i]), col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
@@ -289,7 +308,7 @@
 
 .rule_dominant_level <- function(ctx) {
 	t <- .agent_table(ctx, "levels", "discrete")
-	if (is.null(t)) return(.no_findings())
+	if (!any(t$n_levels >= 2L)) return(.not_checked("No discrete column has two or more categories."))
 	t <- t[!is.na(t$top_share) & t$top_share >= .agent_thresholds$dominant_level & t$n_levels >= 2L]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
@@ -307,8 +326,9 @@
 
 .rule_high_cardinality <- function(ctx) {
 	t <- .levels_not_id(ctx)
-	if (is.null(t)) return(.no_findings())
-	t <- t[t$high_cardinality %in% TRUE & t$n >= .agent_thresholds$id_min_rows]
+	t <- t[t$n >= .agent_thresholds$id_min_rows & t$n_levels >= 2L]
+	if (NROW(t) == 0L) return(.not_checked("No discrete column has two or more categories and enough values."))
+	t <- t[t$high_cardinality %in% TRUE]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -321,14 +341,14 @@
 
 .rule_rare_levels <- function(ctx) {
 	t <- .levels_not_id(ctx)
-	if (is.null(t)) return(.no_findings())
+	if (!any(t$n_levels >= 2L)) return(.not_checked("No discrete column has two or more categories."))
 	th <- .agent_thresholds
 	t <- t[!is.na(t$rare_share) & (t$rare_share >= th$rare_share | t$n_rare >= th$rare_levels)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
 			"categories", "rare_levels", 0.35,
-			paste0(col, " has ", .count(t$n_rare[i]), " rare levels (under 1% of rows each) holding ", .pct(t$rare_share[i]),
+			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (under 1% of rows each) holding ", .pct(t$rare_share[i]),
 			       " of rows; group_category() can pool them."),
 			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
 			call = .bar_call(ctx, col)
@@ -391,7 +411,7 @@
 	t <- .agent_table(ctx, "levels", "discrete")
 	if (is.null(t)) return(data.frame())
 	t <- as.data.frame(t)
-	if (!isTRUE(ctx$values)) t$top_level <- NULL
+	if (isTRUE(ctx$values)) t$top_level <- .short_level(t$top_level) else t$top_level <- NULL
 	## NA for columns that are not text, such as TRUE and FALSE
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
@@ -469,6 +489,15 @@
 	out
 }
 
+#' Why no pair of columns was tested for a correlation
+#' @param ctx the report's context.
+#' @return a sentence.
+#' @noRd
+.no_pairs <- function(ctx) {
+	if (length(.cols(ctx$meta, "continuous")) < 2L) return("Fewer than two numeric columns.")
+	"No two numeric columns have enough rows in common, and values that vary in them, to test a correlation."
+}
+
 #' Findings of a correlation rule
 #' @param ctx the report's context.
 #' @param rule the rule's id.
@@ -478,7 +507,7 @@
 #' @noRd
 .correlation_rule <- function(ctx, rule, keep, score, describe) {
 	p <- .correlation_pairs(ctx)
-	if (is.null(p)) return(.no_findings())
+	if (!any(!is.na(p$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
 	p <- p[keep(abs(p$r)) & .beyond_chance(p$p_adjusted), , drop = FALSE]
 	.per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])
@@ -559,16 +588,16 @@
 
 #' Call drawing the principal components
 #'
-#' \code{plot_prcomp} stops at missing values, so the call omits them, and leaves the response out as the
-#' report's plot does.
+#' \code{plot_prcomp} stops at missing values, so the call omits them, and leaves out what \code{.pca_left_out} names.
 #' @noRd
 .prcomp_call <- function(ctx) {
-	cols <- if (isFALSE(ctx$select)) NULL else setdiff(names(ctx$dt), ctx$response)
-	## The analysis needs every column but the response: past the columns a call names, it drops the response instead
-	call <- if (!is.null(ctx$response) && length(cols) > .agent_thresholds$call_columns) {
-		.finding_call("plot_prcomp", ctx, drop = ctx$response)
+	out <- .pca_left_out(ctx)
+	cols <- if (isFALSE(ctx$select)) NULL else setdiff(names(ctx$dt), out)
+	## The analysis needs every other column: past the columns a call names, it drops those left out instead
+	call <- if (length(out) && length(cols) > .agent_thresholds$call_columns) {
+		.finding_call("plot_prcomp", ctx, drop = out)
 	} else {
-		.finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
+		.finding_call("plot_prcomp", ctx, if (length(out)) cols)
 	}
 	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
 	data <- sub("^DataExplorer::plot_prcomp\\((.*)\\)$", "\\1", call)
@@ -601,6 +630,8 @@
 	if (is.null(v) || is.null(rot)) return(.no_findings())
 	th <- .agent_thresholds
 	pcs <- seq_len(min(th$pca_components, ncol(rot) - 1L))
+	## A component without variance is rounding: its loadings mean nothing
+	pcs <- pcs[v$pct[pcs] > 1e-12]
 	rbindlist(lapply(pcs, function(j) {
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
@@ -688,9 +719,19 @@
 	evidence
 }
 
+#' Why no column was tested against the response
+#' @param ctx the report's context.
+#' @return a sentence, or \code{NULL} when one was.
+#' @noRd
+.no_associations <- function(ctx) {
+	if (any(!is.na(.response_table(ctx)$p_adjusted))) return(NULL)
+	paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them.")
+}
+
 .rule_response_strongest <- function(ctx) {
+	none <- .no_associations(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
-	if (is.null(t)) return(.no_findings())
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]
@@ -712,7 +753,8 @@
 #' @param ctx the report's context.
 #' @return a list with \code{trends}, a data.frame of the numeric columns whose Spearman correlation with a date response is
 #' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}), and \code{shifts}, the
-#' \code{.level_shift} of those that jump instead of trending, by name. \code{NULL} when the response is not a date.
+#' \code{.level_shift} of those that jump instead of trending, by name, and \code{tested}: could any be tested? \code{NULL}
+#' when the response is not a date.
 #' @noRd
 .response_over_time <- function(ctx) {
 	ctx$memo("response_over_time", function() {
@@ -732,6 +774,7 @@
 		})
 		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
 		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
+		tested <- any(!is.na(t$p))
 		beyond <- .beyond_chance(.adjust_p(t$p))
 		t <- t[beyond & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
 		## A jump that counts as one trends by ranks too, so the other columns need no look
@@ -741,17 +784,28 @@
 			.level_shift(ctx$sample[[y]][ok], x[ok])
 		})
 		shifts <- shifts[vapply(shifts, .is_level_shift, TRUE)]
-		list(trends = t[!(t$feature %in% names(shifts)), , drop = FALSE], shifts = shifts)
+		list(trends = t[!(t$feature %in% names(shifts)), , drop = FALSE], shifts = shifts, tested = tested)
 	})
 }
 
+#' Why no column was followed over a date response
+#' @noRd
+.no_response_time <- function(ctx) {
+	if (isTRUE(.response_over_time(ctx)$tested)) return(NULL)
+	"No numeric column has enough values that vary to follow over the response's dates."
+}
+
 .rule_response_level_shift <- function(ctx) {
+	none <- .no_response_time(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	shifts <- .response_over_time(ctx)$shifts
 	if (!length(shifts)) return(.no_findings())
 	rbindlist(Map(function(s, f) .shift_finding(ctx, s, "response", f, ctx$response), shifts, names(shifts)))
 }
 
 .rule_response_time_trend <- function(ctx) {
+	none <- .no_response_time(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_over_time(ctx)$trends
 	y <- ctx$response
 	.per_row(t, function(i) {
