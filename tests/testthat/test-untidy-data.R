@@ -500,8 +500,8 @@ test_that("column names that are not valid UTF-8 work in plots, reports and call
 		for (goal in c("predict", "cluster", "forecast")) {
 			report <- same_report(response, goal)
 			expect_calls_run(d, response = response, goal = goal)
-			full <- grep("^Full numbers: ", format(report), value = TRUE)
-			if (length(full)) expect_no_error(eval(parse(text = sub("^Full numbers: ", "", full)), list(d = d)))
+			full <- grep("^Full details: ", format(report), value = TRUE)
+			if (length(full)) expect_no_error(eval(parse(text = sub("^Full details: ", "", full)), list(d = d)))
 		}
 	}
 	expect_identical(names(d), given)
@@ -785,7 +785,7 @@ test_that("a line break in a column's name or the data expression makes no line 
 			expect_true(paste0("   Call: ", call) %in% lines || !any(grepl(call, lines, fixed = TRUE)))
 			expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 		}
-		full <- sub("^Full numbers: ", "", grep("^Full numbers: ", lines, value = TRUE))
+		full <- sub("^Full details: ", "", grep("^Full details: ", lines, value = TRUE))
 		if (length(full)) expect_no_error(eval(parse(text = full), list(d = d)))
 		for (section in .agent_sections) {
 			printed <- utils::capture.output(print(agent_section(report, section), row.names = FALSE))

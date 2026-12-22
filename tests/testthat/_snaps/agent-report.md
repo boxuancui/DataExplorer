@@ -6,8 +6,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line (after the Setup line, if there is one).
-      Before you suggest next steps, run the Full numbers line at the end, if there is one.
-      Never state a number that is not in this report or its full numbers.
+      Before you suggest next steps, run the Full details line at the end, if there is one.
+      Never state a number that is not in this report or its full details.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
@@ -39,7 +39,7 @@
       
       Checked, nothing notable: structure, correlation
       
-      Full numbers: DataExplorer::agent_section(airquality, "targets")
+      Full details: DataExplorer::agent_section(airquality, "targets")
       Run it before you suggest next steps. It prints every row of this section.
 
 ---
@@ -51,8 +51,8 @@
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line (after the Setup line, if there is one).
-      Before you suggest next steps, run the Full numbers line at the end, if there is one.
-      Never state a number that is not in this report or its full numbers.
+      Before you suggest next steps, run the Full details line at the end, if there is one.
+      Never state a number that is not in this report or its full details.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Setup: d <- data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)  # run this before any Call line
@@ -84,6 +84,6 @@
       
       Checked, nothing notable: missing, distribution, categories, targets
       
-      Full numbers: DataExplorer::agent_section(d, "targets")
+      Full details: DataExplorer::agent_section(d, "targets")
       Run it before you suggest next steps. It prints every row of this section.
 

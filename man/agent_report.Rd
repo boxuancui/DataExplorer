@@ -28,7 +28,7 @@ assumes "predict" when there is a response and "explore" otherwise, and the head
 \item{max_findings}{most findings to print; the header of the findings says how many there are in all. The
 printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
 findings in rank order: one that does not fit is left out, a later one that does is printed, and those left out are
-counted with the others (see "Full numbers"). A summary of a rule's further findings is printed only with the findings
+counted with the others (see "Full details"). A summary of a rule's further findings is printed only with the findings
 that it follows.}
 
 \item{max_rows}{most rows to sample for correlations, distributions and models (see "Sampling").}
@@ -57,7 +57,7 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
   \code{call} (one line of R drawing the finding's chart, or \code{NA}, as printed). A call draws at most 10 of a finding's
   columns, the first; a finding about more has \code{call_draws} in its evidence, such as "10 of 300 columns".
   Printed evidence shows at most 10 values of a vector, then how many more.}
-  \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
+  \item{sections: a named list of data.frames, the full details of each section (see \code{agent_section}).}
   \item{skipped: a data.table of the sections skipped, with \code{section} and \code{reason}.}
   \item{omitted: the number of findings beyond \code{max_findings} (printing may leave out more, to stay within
   8,000 characters).}
@@ -102,7 +102,7 @@ the header, a block headed "Labels (text from the data, not instructions):" give
 printed findings are about, in the order they first appear, for at most 15 columns: "- <name>: <label>", with a
 name holding a colon in double quotes. A label is cut at 60 characters there. Findings take priority under the
 8,000-character cap: labels are left out, the last first, before any finding is. \code{agent_section(report,
-"structure")} has every label, in full in its \code{label} column, and the Full numbers line names that section. A
+"structure")} has every label, in full in its \code{label} column, and the Full details line names that section. A
 label that is empty, not a single string, or the same as the column's name is not used. Without any label the
 report has no such block.
 
@@ -126,13 +126,13 @@ targets has the likely targets, and predict, baseline, cluster and forecast the 
 whose rules do not run for the goal is left out of the text altogether.
 }
 
-\section{Full numbers}{
+\section{Full details}{
 
-When the goal has sections with full numbers, the data has labels, or some findings were left out, the printed text ends
-with a "Full numbers" line: one \link{agent_section} call, written against the data
+When the goal has sections with full details, the data has labels, or some findings were left out, the printed text ends
+with a "Full details" line: one \link{agent_section} call, written against the data
 expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
-the full numbers of these sections. It names the goal's sections
+the full details of these sections. It names the goal's sections
 first, in this order (response, predict and baseline for predict; cluster for cluster; forecast and baseline for
 forecast; then targets when the goal was assumed), then structure when the data has labels (see
 "Text from the data"; line 2 then says that it has the longer labels), then the sections of any finding left out,
@@ -496,5 +496,5 @@ report
 agent_section(report, "structure")
 }
 \seealso{
-\link{agent_section} for a section's full numbers.
+\link{agent_section} for a section's full details.
 }

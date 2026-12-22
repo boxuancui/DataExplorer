@@ -277,11 +277,11 @@ test_that("the statement names each model form with the right article", {
 	expect_true("month" %in% b$importance$feature)
 })
 
-test_that("the Full numbers line of a forecast report describes the baseline's errors and model", {
+test_that("the Full details line of a forecast report describes the baseline's errors and model", {
 	d <- monthly_data()
 	out <- format(agent_report(d, response = "y", goal = "forecast"))
-	i <- which(startsWith(out, "Full numbers: "))
-	expect_identical(out[i], 'Full numbers: DataExplorer::agent_section(d, c("forecast", "baseline"), goal = "forecast", response = "y")')
+	i <- which(startsWith(out, "Full details: "))
+	expect_identical(out[i], 'Full details: DataExplorer::agent_section(d, c("forecast", "baseline"), goal = "forecast", response = "y")')
 	expect_identical(out[i + 1L], paste0(
 		"Run it before you suggest next steps. It prints every row of these sections, including the baseline's ",
 		"errors against each yardstick, what each part of the model adds and how it was set up."

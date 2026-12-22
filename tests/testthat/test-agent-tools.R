@@ -25,13 +25,13 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(args2$section, "description"), paste(.agent_sections, collapse = ", "), fixed = TRUE)
 	expect_identical(S7::prop(args2$goal, "description"), S7::prop(args$goal, "description"))
 	expect_identical(S7::prop(args2$values, "description"), S7::prop(args$values, "description"))
-	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
+	expect_match(S7::prop(tools[[2]], "description"), "Full details line", fixed = TRUE)
 })
 
 test_that("both tools are annotated as read-only, so a client can tell that they only read", {
 	annotations <- lapply(agent_tools(), function(t) S7::prop(t, "annotations"))
 	hints <- list(read_only_hint = TRUE, destructive_hint = FALSE, idempotent_hint = TRUE, open_world_hint = FALSE)
-	titles <- c("Profile a dataset", "Get the full numbers of a profile")
+	titles <- c("Profile a dataset", "Get the full details of a profile")
 	for (i in 1:2) {
 		expect_identical(annotations[[i]][["title"]], titles[i])
 		expect_identical(annotations[[i]][names(hints)], hints)

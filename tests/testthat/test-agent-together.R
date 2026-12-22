@@ -29,10 +29,10 @@ test_that("a long data expression is given once, and every call is written again
 		grDevices::pdf(NULL)
 		for (call in drawn) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 		grDevices::dev.off()
-		full <- grep("^Full numbers: ", out, value = TRUE)
+		full <- grep("^Full details: ", out, value = TRUE)
 		if (length(full)) {
 			expect_match(full, "agent_section(d, ", fixed = TRUE)
-			numbers <- eval(parse(text = sub("^Full numbers: ", "", full)), list(d = d))
+			numbers <- eval(parse(text = sub("^Full details: ", "", full)), list(d = d))
 			if (goal == "predict") expect_identical(numbers$predict, r$sections$predict)
 		}
 	}
@@ -400,7 +400,7 @@ test_that("names and levels lose hidden characters and are cut, and calls keep t
 	r <- agent_report(d, response = "y", data_expr = "d", max_findings = 100L)
 	out <- format(r)
 	expect_false(any(grepl(bad, out)))
-	prose <- out[!grepl("^ *(Call|Full numbers):", out)]
+	prose <- out[!grepl("^ *(Call|Full details):", out)]
 	expect_false(any(grepl(order, prose, fixed = TRUE)))
 	expect_true(any(grepl(paste0(substr(order, 1L, 60L), "..."), prose, fixed = TRUE)))
 	expect_true("payday" %in% unlist(r$findings$columns))
@@ -419,7 +419,7 @@ test_that("names and levels lose hidden characters and are cut, and calls keep t
 	r <- agent_report(d, response = hidden, data_expr = "d")
 	expect_identical(r$header$response, "payday")
 	expect_match(format(r)[10], "^Response: payday")
-	expect_match(grep("^Full numbers", format(r), value = TRUE), "response = \"pay\\U0000200B\\U0000202Eday\"", fixed = TRUE)
+	expect_match(grep("^Full details", format(r), value = TRUE), "response = \"pay\\U0000200B\\U0000202Eday\"", fixed = TRUE)
 	## The report's own spelling of the name works too
 	expect_identical(agent_report(d, response = "payday")$findings$statement, r$findings$statement)
 })

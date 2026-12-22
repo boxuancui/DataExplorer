@@ -2,7 +2,7 @@
 % Please edit documentation in R/agent_report.R
 \name{agent_section}
 \alias{agent_section}
-\title{A section's full numbers}
+\title{A section's full details}
 \usage{
 agent_section(x, section, ..., n = Inf)
 }
@@ -94,7 +94,7 @@ With \code{values = FALSE} the numbers keep the labels, and leave out columns ho
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
-report's Full numbers line is a call of this function (see "Full numbers" in \link{agent_report}).
+report's Full details line is a call of this function (see "Full details" in \link{agent_report}).
 }
 \section{Printing}{
 

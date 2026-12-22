@@ -12,7 +12,7 @@
 #' @param max_findings most findings to print; the header of the findings says how many there are in all. The
 #' printed text also stays within 8,000 characters, however wide the data: when it would be longer, it keeps the
 #' findings in rank order: one that does not fit is left out, a later one that does is printed, and those left out are
-#' counted with the others (see "Full numbers"). A summary of a rule's further findings is printed only with the findings
+#' counted with the others (see "Full details"). A summary of a rule's further findings is printed only with the findings
 #' that it follows.
 #' @param max_rows most rows to sample for correlations, distributions and models (see "Sampling").
 #' @param data_expr the R expression the findings' calls are written against, as a string; by default the
@@ -37,7 +37,7 @@
 #'   \code{call} (one line of R drawing the finding's chart, or \code{NA}, as printed). A call draws at most 10 of a finding's
 #'   columns, the first; a finding about more has \code{call_draws} in its evidence, such as "10 of 300 columns".
 #'   Printed evidence shows at most 10 values of a vector, then how many more.}
-#'   \item{sections: a named list of data.frames, the full numbers of each section (see \code{agent_section}).}
+#'   \item{sections: a named list of data.frames, the full details of each section (see \code{agent_section}).}
 #'   \item{skipped: a data.table of the sections skipped, with \code{section} and \code{reason}.}
 #'   \item{omitted: the number of findings beyond \code{max_findings} (printing may leave out more, to stay within
 #'   8,000 characters).}
@@ -72,7 +72,7 @@
 #' printed findings are about, in the order they first appear, for at most 15 columns: "- <name>: <label>", with a
 #' name holding a colon in double quotes. A label is cut at 60 characters there. Findings take priority under the
 #' 8,000-character cap: labels are left out, the last first, before any finding is. \code{agent_section(report,
-#' "structure")} has every label, in full in its \code{label} column, and the Full numbers line names that section. A
+#' "structure")} has every label, in full in its \code{label} column, and the Full details line names that section. A
 #' label that is empty, not a single string, or the same as the column's name is not used. Without any label the
 #' report has no such block.
 #'
@@ -91,12 +91,12 @@
 #' last five are about the goal:
 #' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 #' whose rules do not run for the goal is left out of the text altogether.
-#' @section Full numbers:
-#' When the goal has sections with full numbers, the data has labels, or some findings were left out, the printed text ends
-#' with a "Full numbers" line: one \link{agent_section} call, written against the data
+#' @section Full details:
+#' When the goal has sections with full details, the data has labels, or some findings were left out, the printed text ends
+#' with a "Full details" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 #' \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
-#' the full numbers of these sections. It names the goal's sections
+#' the full details of these sections. It names the goal's sections
 #' first, in this order (response, predict and baseline for predict; cluster for cluster; forecast and baseline for
 #' forecast; then targets when the goal was assumed), then structure when the data has labels (see
 #' "Text from the data"; line 2 then says that it has the longer labels), then the sections of any finding left out,
@@ -441,7 +441,7 @@
 #'   jump instead, and says so when the baseline found no season where the jump hides one.}
 #' }
 #' @export
-#' @seealso \link{agent_section} for a section's full numbers.
+#' @seealso \link{agent_section} for a section's full details.
 #' @examples
 #' report <- agent_report(airquality)
 #' report
@@ -551,10 +551,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	)
 }
 
-#' A section's full numbers
+#' A section's full details
 #'
 #' The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
-#' report's Full numbers line is a call of this function (see "Full numbers" in \link{agent_report}).
+#' report's Full details line is a call of this function (see "Full details" in \link{agent_report}).
 #' @param x a report from \link{agent_report}, or data to build one from.
 #' @param section one or more of overview, structure, missing, distribution, categories, correlation, pca,
 #' response, targets, predict, baseline, cluster and forecast.
@@ -666,7 +666,7 @@ agent_section <- function(x, section, ..., n = Inf) {
 #' @noRd
 .agent_long_sections <- c("correlation", "pca")
 
-#' Rows of a long table in the Full numbers call and in \code{profile_section}
+#' Rows of a long table in the Full details call and in \code{profile_section}
 #' @noRd
 .agent_full_rows <- 50L
 
@@ -822,7 +822,7 @@ validate_de_agent_report <- function(x) {
 #' Format and print an agent report
 #'
 #' The text agents read: the note, the header, the labels of the columns the findings are about, the findings, the
-#' skipped sections, the sections with nothing notable and the Full numbers block (\code{.format_full_numbers}). When
+#' skipped sections, the sections with nothing notable and the Full details block (\code{.format_full_details}). When
 #' the text would be longer than \code{.agent_max_chars} characters (counting a newline per line), findings are kept
 #' in rank order as long as each still fits with the block, and those left out are counted with those beyond
 #' \code{max_findings}. A finding summing up the rest of a rule's is kept only with all of that rule's others: alone, "13 more
@@ -867,7 +867,7 @@ format.de_agent_report <- function(x, ...) {
 		omitted <- x$omitted + n - length(kept)
 		omitted_sections <- intersect(.agent_sections, c(x$omitted_sections, f$section[setdiff(seq_len(n), kept)]))
 		findings <- c(paste0("Findings (", length(kept), " of ", n + x$omitted, ", most important first):"), unlist(finding_lines[kept]))
-		full <- .format_full_numbers(x, omitted, omitted_sections)
+		full <- .format_full_details(x, omitted, omitted_sections)
 		blocks <- list(x$note, header, if (length(labels)) c(.labels_header, labels), findings, skipped, quiet, full)
 		blocks <- blocks[lengths(blocks) > 0L]
 		## A name or a level with a line break must not pass for another line of the report. Calls hold none: deparsed names
@@ -905,7 +905,7 @@ format.de_agent_report <- function(x, ...) {
 
 #' The sections of each goal
 #'
-#' The sections whose numbers an agent needs for the goal, named in the Full numbers line.
+#' The sections whose numbers an agent needs for the goal, named in the Full details line.
 #' @noRd
 .agent_goal_sections <- list(
 	explore = character(),
@@ -914,7 +914,7 @@ format.de_agent_report <- function(x, ...) {
 	forecast = c("forecast", "baseline")
 )
 
-#' The Full numbers block
+#' The Full details block
 #'
 #' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed), the
 #' structure section when the data has labels (it has the longer ones, and line 2 says so), then the sections of
@@ -926,7 +926,7 @@ format.de_agent_report <- function(x, ...) {
 #' @param omitted_sections their sections.
 #' @return the block's lines, or \code{NULL} when it names no section.
 #' @noRd
-.format_full_numbers <- function(x, omitted, omitted_sections) {
+.format_full_details <- function(x, omitted, omitted_sections) {
 	h <- x$header
 	## The goal's sections in the goal's order, the labels' section, then those of the findings left out in report order
 	sections <- c(
@@ -939,7 +939,7 @@ format.de_agent_report <- function(x, ...) {
 	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > .agent_full_rows, TRUE)]
 	args <- c(h$call_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", .agent_full_rows))
 	c(
-		paste0("Full numbers: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
+		paste0("Full details: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(
 			"Run it before you suggest next steps. It prints ", if (length(cut)) "the numbers" else "every row",
 			if (length(sections) == 1L) " of this section" else " of these sections",

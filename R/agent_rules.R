@@ -513,7 +513,7 @@
 	list(id = "seasonality", section = "forecast", fun = ".rule_seasonality", summary = NA_character_, when = ".when_forecast_numeric")
 )
 
-#' Full numbers of each section
+#' Full details of each section
 #'
 #' A function of the report's context for each section with numbers, giving a data.frame; \code{agent_section}
 #' returns it.

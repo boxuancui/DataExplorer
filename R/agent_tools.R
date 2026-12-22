@@ -10,11 +10,11 @@
 #'   \item{profile_data}{\code{profile_data(data, response = NULL, goal = NULL, values = TRUE)} returns the text of
 #'   \code{agent_report()}: ranked findings with their evidence and the call that draws each chart.}
 #'   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
-#'   returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
+#'   returns the full details of one section, or of several separated by commas (such as \code{"predict, baseline"}),
 #'   as \code{agent_section()} gives them, printed as tables: for several, each under a line
 #'   \code{== <section> ==}. Column labels come under the structure table, each cut at 500
 #'   characters. At most \code{n} rows of the correlation and pca tables come back, strongest first
-#'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
+#'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full details
 #'   line naming the sections to get.}
 #' }
 #' \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
@@ -149,10 +149,10 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		ellmer::tool(
 			profile_section,
 			name = "profile_section",
-			annotations = .read_only_annotations("Get the full numbers of a profile"),
+			annotations = .read_only_annotations("Get the full details of a profile"),
 			description = paste(
-				"Get the full numbers behind the profile, as tables: the numbers the findings summarise, such as each",
-				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full numbers line",
+				"Get the full details behind the profile, as tables: the numbers the findings summarise, such as each",
+				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full details line",
 				"naming the sections to get; pass those sections (comma-separated) with the same response, goal and",
 				"values. Call it after profile_data, before suggesting next steps."
 			),
