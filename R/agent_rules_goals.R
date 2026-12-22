@@ -76,6 +76,7 @@
 		meta <- ctx$meta
 		if (!nrow(meta)) return(data.frame(column = character(), score = numeric(), reason = character()))
 		s <- .agent_structure(ctx)
+		points <- .agent_rules$likely_targets$score
 		p <- nrow(meta)
 		rows <- lapply(seq_len(p), function(j) {
 			name <- meta$name[j]
@@ -83,21 +84,21 @@
 			k <- meta$n_unique[j]
 			terms <- c()
 			if (.outcome_name(name)) {
-				terms <- c(terms, "name looks like an outcome" = 0.5)
+				terms <- c(terms, "name looks like an outcome" = points[["name"]])
 			}
-			if (j == p) terms <- c(terms, "last column" = 0.2)
+			if (j == p) terms <- c(terms, "last column" = points[["last"]])
 			if (kind != "all_missing" && k %in% 2L) {
-				terms <- c(terms, "binary" = 0.2)
+				terms <- c(terms, "binary" = points[["kind"]])
 			} else if (kind == "discrete" && k >= 3L && k <= 10L) {
-				terms <- c(terms, stats::setNames(0.2, paste0("discrete with ", k, " levels")))
+				terms <- c(terms, stats::setNames(points[["kind"]], paste0("discrete with ", k, " levels")))
 			} else if (kind == "continuous" && k > 10L) {
-				terms <- c(terms, "numeric with many values" = 0.2)
+				terms <- c(terms, "numeric with many values" = points[["kind"]])
 			}
 			against <- c(
 				"likely an identifier" = s$id_like[j], "a date" = kind %in% c("date", "datetime"),
 				"a single value" = meta$constant[j] %in% TRUE, "no values" = kind == "all_missing"
 			)
-			if (any(against)) terms <- c(terms, stats::setNames(-1, paste(names(against)[against], collapse = ", ")))
+			if (any(against)) terms <- c(terms, stats::setNames(points[["against"]], paste(names(against)[against], collapse = ", ")))
 			list(column = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
 		})
 		t <- data.frame(
@@ -149,14 +150,14 @@
 		} else {
 			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), " of rows.")
 		}
-		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y)))
+		return(.finding("predict", "target_balance", .score("target_balance"), statement, evidence, y, call = .bar_call(ctx, y)))
 	}
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
 	skew <- t$skewness[match(y, t$feature)]
 	if (!is.finite(skew) || abs(skew) < th$target_skew) return(.no_findings())
 	.finding(
-		"predict", "target_balance", 0.8,
+		"predict", "target_balance", .score("target_balance"),
 		paste0(y, " is skewed to the ", if (skew > 0) "right" else "left", " (skewness ", .num(skew), ")."),
 		list(skewness = skew), y,
 		call = .finding_call("plot_histogram", ctx, y)
@@ -200,7 +201,7 @@
 	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
 	t <- t[.leaks(t)]
-	.association_findings(ctx, t, "leakage", function(v) 0.95, function(f, measure) {
+	.association_findings(ctx, t, "leakage", function(v) .score("leakage"), function(f, measure) {
 		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
 		       "check it before using it as a predictor.")
 	})
@@ -214,7 +215,7 @@
 	compared <- nrow(t)
 	t <- t[t$value >= th$top_predictors & !.leaks(t) & .beyond_chance(t$p_adjusted)]
 	t <- t[seq_len(min(nrow(t), th$predictors_top))]
-	.association_findings(ctx, t, "top_predictors", function(v) v * 0.8, function(f, measure) {
+	.association_findings(ctx, t, "top_predictors", function(v) .score("top_predictors", v), function(f, measure) {
 		paste0(f, " helps predict ", ctx$response, " (", measure, ").")
 	}, compared)
 }
@@ -375,7 +376,7 @@
 		g <- w$category[i]
 		words <- if (w$overall[i] < 0) c("lower", "higher") else c("higher", "lower")
 		.finding(
-			"predict", "reversal", 0.85,
+			"predict", "reversal", .score("reversal"),
 			paste0(f, " goes with ", words[1L], " ", y, " overall (correlation ", .num(w$overall[i]), ") but with ", words[2L],
 			       " ", y, " within every group of ", g,
 			       if (!w$all_groups[i]) paste0(" with ", th$reversal_group_rows, " or more rows where both are present"),
@@ -421,7 +422,7 @@
 	}
 	## With several columns compared, the statement names the strongest
 	named <- if (related && compared > 1L) t$feature[1L]
-	.finding("predict", "no_predictors", 0.7, statement, list(compared = compared, related = related), c(y, named))
+	.finding("predict", "no_predictors", .score("no_predictors"), statement, list(compared = compared, related = related), c(y, named))
 }
 
 .rule_uncertain_predictors <- function(ctx) {
@@ -438,7 +439,7 @@
 	} else {
 		paste0(.count(nrow(t)), " columns look", chance, ": ", .name_list(t$feature), ".")
 	}
-	.finding("predict", "uncertain_predictors", 0.3, statement, list(columns = nrow(t), compared = compared), c(t$feature, y))
+	.finding("predict", "uncertain_predictors", .score("uncertain_predictors"), statement, list(columns = nrow(t), compared = compared), c(t$feature, y))
 }
 
 #' Missingness against the response
@@ -474,7 +475,7 @@
 			       .num(t$target_when_present[i]), " elsewhere (", .num(t$difference[i]), " standard deviations apart).")
 		}
 		.finding(
-			"predict", "missing_by_target", 0.6, statement,
+			"predict", "missing_by_target", .score("missing_by_target"), statement,
 			list(pct_missing = t$pct_missing[i], when_missing = t$target_when_missing[i],
 			     when_present = t$target_when_present[i], difference = t$difference[i]),
 			c(f, y)
@@ -504,7 +505,7 @@
 	if (ratio < .agent_thresholds$scale_spread) return(.no_findings())
 	cols <- c(t$feature[hi], t$feature[lo])
 	.finding(
-		"cluster", "scale_spread", 0.7,
+		"cluster", "scale_spread", .score("scale_spread"),
 		paste0(cols[1L], " has ", .num(ratio), " times the standard deviation of ", cols[2L], "; scale the columns ",
 		       "before clustering, or the widest will dominate the distances."),
 		list(ratio = ratio, sd_largest = t$sd[hi], sd_smallest = t$sd[lo]), cols
@@ -550,7 +551,7 @@
 	if (!length(groups)) return(.no_findings())
 	rbindlist(lapply(groups, function(g) {
 		.finding(
-			"cluster", "correlated_groups", 0.6,
+			"cluster", "correlated_groups", .score("correlated_groups"),
 			paste0(.name_list(g$columns), " form a group of correlated columns (each linked to another by |r| of ",
 			       .agent_thresholds$correlated_groups, " or more); they count several times in the distances, so keep one ",
 			       "or combine them."),
@@ -570,7 +571,7 @@
 	} else {
 		paste0(.name_list(ids), " look like identifiers (unique per row); leave them out of the clustering.")
 	}
-	.finding("cluster", "ids_to_drop", 0.7, statement, list(columns = length(ids)), ids)
+	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), statement, list(columns = length(ids)), ids)
 }
 
 .rule_pca_structure <- function(ctx) {
@@ -586,7 +587,7 @@
 		"; the components do not reduce the dimensions to cluster in."
 	}
 	.finding(
-		"cluster", "pca_structure", 0.5,
+		"cluster", "pca_structure", .score("pca_structure"),
 		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]),
 		       " of the variance", tail),
 		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
@@ -644,7 +645,7 @@
 	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
-		"cluster", "cluster_tendency", if (shape) 0.4 else 0.7,
+		"cluster", "cluster_tendency", .score("cluster_tendency", case = if (shape) "shape" else "clusters"),
 		paste0("The best k-means split ", of, on, "is k = ", r$k, " with mean silhouette ", .num(s), verdict),
 		c(list(k = r$k, silhouette = s, silhouette_by_k = r$by_k, chance_silhouette = r$chance),
 		  if (length(r$logged)) list(log1p = r$logged),

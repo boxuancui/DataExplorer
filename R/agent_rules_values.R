@@ -161,12 +161,6 @@
 	paste0("; ", who, if (k > 1L) " may be too" else " may be one too")
 }
 
-#' A score that grows with the share of rows concerned
-#' @param share the share.
-#' @param from,to the scores of a share near 0, and of one of \code{.agent_thresholds$missing_full} or more.
-#' @noRd
-.share_score <- function(share, from, to) from + (to - from) * min(1, share / .agent_thresholds$missing_full)
-
 .rule_coded_missing <- function(ctx) {
 	coded <- .coded_values(ctx)
 	if (!length(coded)) return(.no_findings())
@@ -190,7 +184,7 @@
 		## plot_histogram leaves out numbers with at most two values; plot_bar draws them
 		few <- ctx$meta$n_unique[match(col, ctx$meta$name)] <= 2L
 		.finding(
-			"missing", "coded_missing", .share_score(share, 0.5, 0.75),
+			"missing", "coded_missing", .score("coded_missing", share / .agent_thresholds$missing_full),
 			paste0(col, " has ", .n_of(rows, "row"), " (", .pct(share), ") equal to ", .codes_words(found, values),
 			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
 			       " to NA before using the column", .rare_words(rare, values), "."),
@@ -220,7 +214,7 @@
 		)
 		## No call: a chart shows the text as it was read
 		.finding(
-			"missing", "text_encoding", 0.75,
+			"missing", "text_encoding", .score("text_encoding"),
 			paste0(col, " ", paste(what, collapse = " and "), ": read the file again with its encoding, such as fileEncoding = ",
 			       "\"latin1\" in read.csv() or encoding = \"Latin-1\" in data.table::fread()."),
 			if (n) list(rows = n, share = n / nrow(ctx$dt)) else list(), col
@@ -301,7 +295,7 @@
 			such <- paste0(" such as ", paste(evidence$texts[seq_len(min(2L, nrow(t)))], collapse = " or "))
 		}
 		.finding(
-			"missing", "text_missing", .share_score(share, 0.35, 0.7),
+			"missing", "text_missing", .score("text_missing", share / .agent_thresholds$missing_full),
 			paste0(col, " has ", .n_of(n, "row"), " (", .pct(share), ") holding text", such, " that may mean missing."),
 			evidence, col, call = .bar_call(ctx, col)
 		)
@@ -345,7 +339,7 @@
 			}
 		}
 		.finding(
-			"categories", "spelling_variants", 0.7,
+			"categories", "spelling_variants", .score("spelling_variants"),
 			paste0(col, " has ", .n_of(groups, "group"), " of levels that differ only in case or spacing", such, " (",
 			       .n_of(sum(t$n), "row"), if (groups > 1L) " in all", "): merge them if they mean the same."),
 			list(groups = groups, levels = nrow(t), rows = sum(t$n)), col, call = .bar_call(ctx, col)
@@ -373,7 +367,7 @@
 	rbindlist(lapply(names(n), function(col) {
 		## No call: the plots leave infinite values out
 		.finding(
-			"distribution", "infinite_values", 0.8,
+			"distribution", "infinite_values", .score("infinite_values"),
 			paste0(col, " has ", .n_of(n[[col]], "infinite value"), ": its mean, correlations and pca cannot use ",
 			       if (n[[col]] > 1L) "them." else "it."),
 			list(infinite = n[[col]], share = n[[col]] / nrow(ctx$dt)), col

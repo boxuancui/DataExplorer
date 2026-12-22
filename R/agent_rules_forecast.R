@@ -63,7 +63,7 @@
 		}
 		step <- if (is.na(t$step_days[i])) "" else paste0(", with a usual step of ", .days(t$step_days[i]))
 		.finding(
-			"forecast", "time_column", 0.8,
+			"forecast", "time_column", .score("time_column"),
 			paste0(col, if (i == 1L) " is the time column: " else " is another date column: ", span, step, "."),
 			evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
@@ -85,7 +85,7 @@
 		paste0("its steps vary from ", .days(steps$min), " to ", .days(steps$max))
 	}
 	.finding(
-		"forecast", "irregular_time", 0.7,
+		"forecast", "irregular_time", .score("irregular_time"),
 		paste0(col, " is not evenly spaced: ", what, "; models expecting regular steps need it filled or aggregated."),
 		list(gaps = t$n_gaps, longest_gap_days = t$longest_gap_days, step_days = t$step_days, min_step_days = steps$min,
 		     max_step_days = steps$max),
@@ -198,10 +198,10 @@
 #'
 #' @param ctx the report's context.
 #' @param s output of \code{.level_shift}.
-#' @param section the finding's section.
+#' @param id the rule finding it: \code{level_shift}, or \code{response_level_shift} for a date response.
 #' @param y,col the column that jumps and the time column.
 #' @noRd
-.shift_finding <- function(ctx, s, section, y, col) {
+.shift_finding <- function(ctx, s, id, y, col) {
 	several <- s$series_total > 1L
 	others <- s$series_total - s$series
 	where <- if (others > 0L) {
@@ -231,7 +231,7 @@
 	seasons <- paste("a", c(month = "yearly", weekday = "weekly", hour = "daily")[s$periods])
 	apart <- if (length(s$periods)) paste0(" apart from ", .join_words(seasons), " season")
 	.finding(
-		section, "level_shift", 0.75,
+		.agent_rules[[id]]$section, "level_shift", .score(id),
 		paste0(y, " jumps", what, ", and is flat on both sides", apart, ": treat it as a change of level, not a trend."),
 		evidence, c(y, col), call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
 	)
@@ -240,7 +240,7 @@
 .rule_level_shift <- function(ctx) {
 	s <- .forecast_shift(ctx)
 	if (is.null(s)) return(.no_findings())
-	.shift_finding(ctx, s, "forecast", ctx$response, .time_columns(ctx)$feature[1L])
+	.shift_finding(ctx, s, "level_shift", ctx$response, .time_columns(ctx)$feature[1L])
 }
 
 .rule_trend <- function(ctx) {
@@ -251,7 +251,7 @@
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
 	.finding(
-		"forecast", "trend", 0.6,
+		"forecast", "trend", .score("trend"),
 		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")",
 		       .trend_caveat(.report_forecast_baseline(ctx), tr$rho), "."),
 		list(rho = tr$rho, n = tr$n), c(y, col),
@@ -312,7 +312,7 @@
 		)
 		unit <- switch(period, month = "months", weekday = "weeks", hour = "days")
 		.finding(
-			"forecast", "seasonality", 0.5, statement,
+			"forecast", "seasonality", .score("seasonality"), statement,
 			c(list(period = period, share = s$share[i]), stats::setNames(list(s$units[i]), unit)),
 			c(y, col),
 			call = if (period == "hour") .hour_call(ctx, y, col) else NA_character_
@@ -418,7 +418,7 @@
 			       if (k$tried == 1L) "does not tell" else "tells", " them apart; ")
 		}
 		return(.finding(
-			"forecast", "series_key", 0.75, paste0(repeats, none, check),
+			"forecast", "series_key", .score("series_key"), paste0(repeats, none, check),
 			list(rows = k$rows, distinct_times = k$distinct, columns_tried = k$tried), k$column
 		))
 	}
@@ -444,7 +444,7 @@
 		.bar_call(ctx, setdiff(k$key, k$whole))
 	}
 	.finding(
-		"forecast", "series_key", 0.75,
+		"forecast", "series_key", .score("series_key"),
 		paste0(repeats, ". ", key, " them apart: this looks like ", .count(k$series),
 		       " series in one table; forecast each separately.", no_key),
 		evidence, c(k$column, k$key), call = call

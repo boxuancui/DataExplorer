@@ -112,7 +112,7 @@
 	intro <- ctx$stats("intro")$tables$intro
 	kinds <- .agent_kinds(ctx$meta)
 	.finding(
-		"overview", "shape", 0.3,
+		"overview", "shape", .score("shape"),
 		paste0(.n_of(intro$rows, "row"), " and ", .n_of(intro$columns, "column"), ": ", .format_kinds(kinds), "."),
 		list(rows = intro$rows, columns = intro$columns, complete_rows = intro$complete_rows,
 		     missing_values = intro$total_missing_values),
@@ -124,7 +124,7 @@
 	cols <- .cols(ctx$meta, "all_missing")
 	if (!length(cols)) return(.no_findings())
 	.finding(
-		"overview", "all_missing", 0.9,
+		"overview", "all_missing", .score("all_missing"),
 		paste0(.n_of(length(cols), "column"), if (length(cols) == 1L) " has" else " have", " no values: ", .name_list(cols), "."),
 		list(columns = length(cols), share = length(cols) / ncol(ctx$dt)), cols,
 		call = .finding_call("plot_missing", ctx, cols)
@@ -135,7 +135,7 @@
 	cols <- ctx$meta$name[ctx$meta$constant %in% TRUE]
 	if (!length(cols)) return(.no_findings())
 	.finding(
-		"overview", "constant", 0.7,
+		"overview", "constant", .score("constant"),
 		paste0(.n_of(length(cols), "column"), if (length(cols) == 1L) " has" else " have", " a single value: ", .name_list(cols), "."),
 		list(columns = length(cols)), cols
 	)
@@ -146,7 +146,7 @@
 	if (k < 1L) return(.no_findings())
 	share <- k / nrow(ctx$dt)
 	.finding(
-		"overview", "duplicate_rows", 0.4 + 0.5 * min(1, share / .agent_thresholds$duplicate_share),
+		"overview", "duplicate_rows", .score("duplicate_rows", share / .agent_thresholds$duplicate_share),
 		paste0(.n_of(k, "row"), " (", .pct(share), ")", if (k == 1L) " duplicates" else " duplicate", " another row."),
 		list(duplicate_rows = k, share = share)
 	)
@@ -170,7 +170,7 @@
 	if (!nrow(s)) return(.no_findings())
 	rbindlist(lapply(seq_len(nrow(s)), function(i) {
 		.finding(
-			"structure", "text_number", 0.6,
+			"structure", "text_number", .score("text_number"),
 			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers."),
 			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
 		)
@@ -184,7 +184,7 @@
 	if (!nrow(s)) return(.no_findings())
 	rbindlist(lapply(seq_len(nrow(s)), function(i) {
 		.finding(
-			"structure", "text_date", 0.6,
+			"structure", "text_date", .score("text_date"),
 			paste0(s$name[i], " is text but holds dates."),
 			list(share = s$date_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
 		)
@@ -198,7 +198,7 @@
 	if (!nrow(s)) return(.no_findings())
 	rbindlist(lapply(seq_len(nrow(s)), function(i) {
 		.finding(
-			"structure", "id_like", 0.5,
+			"structure", "id_like", .score("id_like"),
 			paste0(s$name[i], " is unique per row, likely an identifier."),
 			list(unique_values = s$n_unique[i], rows = nrow(ctx$dt)), s$name[i]
 		)

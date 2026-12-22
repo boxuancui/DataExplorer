@@ -20,7 +20,7 @@
 	.per_row(p, function(i) {
 		col <- as.character(p$feature[i])
 		.finding(
-			"missing", "missing_heavy", p$pct_missing[i],
+			"missing", "missing_heavy", .score("missing_heavy", p$pct_missing[i]),
 			paste0(col, " is ", .pct(p$pct_missing[i]), " missing."),
 			list(missing = p$num_missing[i], pct_missing = p$pct_missing[i]), col,
 			call = .finding_call("plot_missing", ctx, col)
@@ -46,7 +46,7 @@
 		}
 		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)
 		.finding(
-			"missing", "missing_together", 0.5 * g$jaccard, statement, evidence, cols,
+			"missing", "missing_together", .score("missing_together", g$jaccard), statement, evidence, cols,
 			call = .finding_call("plot_missing", ctx, cols)
 		)
 	}))
@@ -137,7 +137,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"distribution", "skewed", min(1, abs(t$skewness[i]) / 5) * 0.6,
+			"distribution", "skewed", .score("skewed", abs(t$skewness[i]) / 5),
 			paste0(col, " is skewed to the ", if (t$skewness[i] > 0) "right" else "left", " (skewness ", .num(t$skewness[i]), ")."),
 			list(skewness = t$skewness[i], unique_values = t$n_unique[i]), col,
 			call = .finding_call("plot_histogram", ctx, col)
@@ -152,7 +152,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"distribution", "heavy_tails", 0.4,
+			"distribution", "heavy_tails", .score("heavy_tails"),
 			paste0(col, " has heavy tails (excess kurtosis ", .num(t$kurtosis[i]), ")."),
 			list(kurtosis = t$kurtosis[i]), col,
 			call = .finding_call("plot_qq", ctx, col)
@@ -179,7 +179,7 @@
 			}
 		}
 		.finding(
-			"distribution", "outliers", min(1, 0.3 + t$pct_outlier[i]), paste0(statement, "."), evidence, col,
+			"distribution", "outliers", .score("outliers", plus = t$pct_outlier[i]), paste0(statement, "."), evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})
@@ -192,7 +192,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"distribution", "many_zeros", 0.5 * t$pct_zero[i],
+			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
 			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),
 			list(pct_zero = t$pct_zero[i]), col,
 			call = .finding_call("plot_histogram", ctx, col)
@@ -215,7 +215,7 @@
 			paste0(col, " spans ", .days(t$span_days[i]), ".")
 		}
 		.finding(
-			"distribution", "date_range", 0.35, statement, evidence, col,
+			"distribution", "date_range", .score("date_range"), statement, evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})
@@ -229,7 +229,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"distribution", "date_gaps", 0.5,
+			"distribution", "date_gaps", .score("date_gaps"),
 			paste0(col, " has ", .n_of(t$n_gaps[i], "gap"), " in time, ",
 			       if (t$n_gaps[i] == 1L) "of " else "the longest ", .days(t$longest_gap_days[i]), "."),
 			list(gaps = t$n_gaps[i], longest_gap_days = t$longest_gap_days[i], step_days = t$step_days[i]), col,
@@ -286,7 +286,7 @@
 		} else {
 			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of rows.")
 		}
-		.finding("categories", "dominant_level", t$top_share[i] * 0.6, statement, evidence, col,
+		.finding("categories", "dominant_level", .score("dominant_level", t$top_share[i]), statement, evidence, col,
 		         call = .bar_call(ctx, col))
 	})
 }
@@ -299,7 +299,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"categories", "high_cardinality", 0.45,
+			"categories", "high_cardinality", .score("high_cardinality"),
 			paste0(col, " has ", .count(t$n_levels[i]), " levels (", .pct(t$n_levels[i] / t$n[i]), " of its values are distinct)."),
 			list(levels = t$n_levels[i], share = t$n_levels[i] / t$n[i]), col
 		)
@@ -314,7 +314,7 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
-			"categories", "rare_levels", 0.35,
+			"categories", "rare_levels", .score("rare_levels"),
 			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (under 1% of rows each) holding ", .pct(t$rare_share[i]),
 			       " of rows; group_category() can pool them."),
 			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
@@ -492,12 +492,13 @@
 .rule_strong_correlation <- function(ctx) {
 	th <- .agent_thresholds
 	.correlation_rule(ctx, "strong_correlation", function(r) r >= th$strong_correlation & r < th$near_duplicate,
-	                  function(r) r * 0.7, "are strongly correlated")
+	                  function(r) .score("strong_correlation", r), "are strongly correlated")
 }
 
 .rule_near_duplicate <- function(ctx) {
 	th <- .agent_thresholds
-	.correlation_rule(ctx, "near_duplicate", function(r) r >= th$near_duplicate, function(r) 0.85, "are near duplicates")
+	.correlation_rule(ctx, "near_duplicate", function(r) r >= th$near_duplicate,
+	                  function(r) .score("near_duplicate"), "are near duplicates")
 }
 
 ## Principal components
@@ -573,7 +574,7 @@
 	if (is.null(v)) return(.no_findings())
 	k <- .pca_kept(v)
 	.finding(
-		"pca", "pca_compact", 0.3,
+		"pca", "pca_compact", .score("pca_compact"),
 		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance."),
 		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
 		call = .prcomp_call(ctx)
@@ -594,7 +595,7 @@
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
 		labels <- feat$label[top]
 		.finding(
-			"pca", "pca_drivers", 0.3,
+			"pca", "pca_drivers", .score("pca_drivers"),
 			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),
 			list(variance_share = v$pct[j], features = paste(labels, collapse = ", "), loadings = load[top]),
 			unique(feat$source[top]),
@@ -699,7 +700,7 @@
 	.per_row(t, function(i) {
 		f <- t$feature[i]
 		.finding(
-			"response", "response_strongest", t$value[i] * 0.8,
+			"response", "response_strongest", .score("response_strongest", t$value[i]),
 			paste0(f, " goes with ", ctx$response, " (", words[i], ")."),
 			.association_evidence(t, i, compared), c(f, ctx$response),
 			call = .response_call(ctx, f)
@@ -759,7 +760,7 @@
 	if (!is.null(none)) return(.not_checked(none))
 	shifts <- .response_over_time(ctx)$shifts
 	if (!length(shifts)) return(.no_findings())
-	rbindlist(Map(function(s, f) .shift_finding(ctx, s, "response", f, ctx$response), shifts, names(shifts)))
+	rbindlist(Map(function(s, f) .shift_finding(ctx, s, "response_level_shift", f, ctx$response), shifts, names(shifts)))
 }
 
 .rule_response_time_trend <- function(ctx) {
@@ -770,7 +771,7 @@
 	.per_row(t, function(i) {
 		f <- t$feature[i]
 		.finding(
-			"response", "response_time_trend", 0.5,
+			"response", "response_time_trend", .score("response_time_trend"),
 			paste0(f, " trends with ", y, " (Spearman rho ", .num(t$rho[i]), ")."),
 			list(rho = t$rho[i], n = t$n[i]), c(f, y),
 			call = .finding_call("plot_scatterplot", ctx, c(f, y), list(by = y))

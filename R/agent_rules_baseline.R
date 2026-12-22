@@ -85,7 +85,7 @@
 	if (b$has_date) {
 		statement <- paste0(statement, " The split is random; if rows are ordered in time, a time-based split is more honest.")
 	}
-	.finding("baseline", "baseline_fit", 0.9, statement, evidence, y, call = .baseline_call(ctx))
+	.finding("baseline", "baseline_fit", .score("baseline_fit"), statement, evidence, y, call = .baseline_call(ctx))
 }
 
 .rule_baseline_importance <- function(ctx) {
@@ -97,7 +97,7 @@
 	t <- utils::head(t, .agent_thresholds$predictors_top)
 	.per_row(t, function(i) {
 		.finding(
-			"baseline", "baseline_importance", 0.5 + 0.4 * t$importance[i],
+			"baseline", "baseline_importance", .score("baseline_importance", t$importance[i]),
 			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of the baseline's importance."),
 			list(importance = t$importance[i]), c(t$feature[i], ctx$response), call = .baseline_call(ctx)
 		)
@@ -113,7 +113,7 @@
 	f <- b$importance$feature[1L]
 	share <- b$importance$importance[1L]
 	.finding(
-		"baseline", "baseline_dominant", 0.95,
+		"baseline", "baseline_dominant", .score("baseline_dominant"),
 		paste0(f, " alone carries ", .pct(share), " of the baseline's importance: check that it is known at prediction time."),
 		list(importance = share), c(f, ctx$response), call = .baseline_call(ctx)
 	)
@@ -152,7 +152,7 @@
 	}
 	if (is.null(statement)) return(.no_findings())
 	.finding(
-		"baseline", "baseline_weak", 0.7, statement,
+		"baseline", "baseline_weak", .score("baseline_weak"), statement,
 		as.list(m[setdiff(names(m), c("n_train", "n_test"))]), ctx$response, call = .baseline_call(ctx)
 	)
 }
@@ -269,7 +269,7 @@
 	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
 	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
 	## The rows left out may be those without a series key
-	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time, b$key), call = .forecast_baseline_call(ctx))
+	.finding("baseline", "forecast_baseline", .score("forecast_baseline"), statement, evidence, c(y, b$time, b$key), call = .forecast_baseline_call(ctx))
 }
 
 .rule_forecast_drivers <- function(ctx) {
@@ -283,7 +283,7 @@
 	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
 	.per_row(t, function(i) {
 		.finding(
-			"baseline", "forecast_drivers", 0.5 + 0.4 * t$importance[i],
+			"baseline", "forecast_drivers", .score("forecast_drivers", t$importance[i]),
 			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of what the forecast model gains over its parts."),
 			list(importance = signif(t$importance[i], 3)), c(ctx$response, b$time), call = .forecast_baseline_call(ctx)
 		)
@@ -346,7 +346,7 @@
 		                 "10% or more: ")
 	}
 	.finding(
-		"baseline", "forecast_weak", 0.7,
+		"baseline", "forecast_weak", .score("forecast_weak"),
 		if (is.null(shift)) {
 			paste0(neither, y, " behaves close to a random walk at this horizon; forecast it from its recent values or from ",
 			       "other columns.")
