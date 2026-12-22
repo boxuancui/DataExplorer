@@ -938,11 +938,14 @@ print.de_agent_baseline <- function(x, ...) {
 #'
 #' The numeric columns with a standard deviation above 0 (the response and the columns the structure section finds
 #' identifier-like left out, as the cluster section flags them), scaled on their complete rows, are sampled to
-#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6.
+#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6. Skewed columns are
+#' transformed by \code{log1p} first, by the baseline's rule. Columns whose shape alone forms groups (see
+#' \code{.shape_groups}) must not be the only ones with structure.
 #' @param ctx the report's context.
 #' @return \code{NULL} when too few columns or rows, else a list with \code{k} (the best), \code{silhouette} (that
 #' k's mean silhouette), \code{by_k} (the mean silhouette of each k tried, named by k), \code{chance} (see
-#' \code{.chance_silhouette}) and \code{columns}.
+#' \code{.chance_silhouette}), \code{columns}, \code{logged} (those transformed) and \code{shape} (the columns that
+#' may be all there is to the groups, named by cause; empty when the others show structure too).
 #' @noRd
 .cluster_tendency <- function(ctx) {
 	ctx$memo("cluster_tendency", function() {
@@ -959,13 +962,41 @@ print.de_agent_baseline <- function(x, ...) {
 		cols <- cols[sds > 0]
 		if (length(cols) < 2L) return(NULL)
 		x <- .sample_rows(x[, cols, with = FALSE], th$cluster_rows, 1L)$dt
+		logged <- cols[vapply(x, function(v) .learn_numeric(v, TRUE)$log, TRUE)]
+		if (length(logged)) set(x, j = logged, value = lapply(x[, logged, with = FALSE], log1p))
 		m <- scale(as.matrix(x))
 		by_k <- .with_seed(1L, .silhouettes(m))
 		if (all(is.na(by_k))) return(NULL)
 		best <- which.max(by_k)
-		list(k = as.integer(names(by_k)[best]), silhouette = by_k[[best]], by_k = by_k,
-		     chance = .with_seed(1L, .chance_silhouette(m)), columns = cols)
+		chance <- .with_seed(1L, .chance_silhouette(m))
+		shape <- character()
+		if (by_k[[best]] >= th$cluster_weak && by_k[[best]] > chance) {
+			cause <- vapply(x, .shape_groups, "")
+			shape <- stats::setNames(cols, cause)[!is.na(cause)]
+			if (length(shape) && anyNA(cause)) {
+				rest <- m[, is.na(cause), drop = FALSE]
+				s <- .with_seed(1L, max(-1, .silhouettes(rest), na.rm = TRUE))
+				if (s >= th$cluster_weak && s > .with_seed(1L, .chance_silhouette(rest))) shape <- character()
+			}
+		}
+		list(k = as.integer(names(by_k)[best]), silhouette = by_k[[best]], by_k = by_k, chance = chance, columns = cols,
+		     logged = logged, shape = shape)
 	})
+}
+
+#' What k-means may separate in a column without clusters
+#' @param v numeric, without missing values.
+#' @return \code{"zeros from non-zeros"} or \code{"repeated values from the rest"} when one value is in at least
+#' \code{.agent_thresholds$cluster_repeated} of the rows, \code{"extreme values from the rest"} when very skewed, else
+#' \code{NA}.
+#' @noRd
+.shape_groups <- function(v) {
+	u <- unique(v)
+	count <- tabulate(match(v, u))
+	if (max(count) >= .agent_thresholds$cluster_repeated * length(v)) {
+		return(if (u[which.max(count)] == 0) "zeros from non-zeros" else "repeated values from the rest")
+	}
+	if (abs(.skew(v)) >= .agent_thresholds$skewed) "extreme values from the rest" else NA_character_
 }
 
 .when_cluster_tendency <- function(ctx) .when_cluster(ctx) && !is.null(.cluster_tendency(ctx))
@@ -976,7 +1007,16 @@ print.de_agent_baseline <- function(x, ...) {
 	th <- .agent_thresholds
 	s <- r$silhouette
 	chance <- s >= th$cluster_weak && s <= r$chance
-	words <- if (s < th$cluster_weak || chance) "no clear" else if (s >= th$cluster_strong) "strong" else "weak"
+	shape <- length(r$shape) > 0L
+	words <- if (s < th$cluster_weak || chance || shape) "no clear" else if (s >= th$cluster_strong) "strong" else "weak"
+	why <- if (chance) {
+		", as data without clusters reaches that too"
+	} else if (shape) {
+		causes <- vapply(unique(names(r$shape)), function(cause) {
+			paste0(cause, " in ", .name_list(r$shape[names(r$shape) == cause]))
+		}, "")
+		paste0(", as it may only separate ", paste(causes, collapse = " or "))
+	}
 	cols <- r$columns
 	drawn <- NULL
 	if (length(cols) > th$call_columns) {
@@ -988,12 +1028,18 @@ print.de_agent_baseline <- function(x, ...) {
 	} else {
 		paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(cols), "]")
 	}
+	logged <- vapply(intersect(cols, r$logged), function(col) deparse1(as.name(col), backtick = TRUE), "")
+	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
-	if (!is.null(drawn)) attr(call, "columns_drawn") <- as.integer(drawn)
+	## Without column names in the calls, none can name the columns to transform
+	if (length(logged) && isFALSE(ctx$select)) call <- NA_character_
+	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
 		"cluster", "cluster_tendency", 0.7,
-		paste0("The best k-means split is k = ", r$k, " with mean silhouette ", .num(s), ": ", words, " cluster structure",
-		       if (chance) ", as data without clusters reaches that too", "."),
-		list(k = r$k, silhouette = s, silhouette_by_k = r$by_k, chance_silhouette = r$chance), r$columns, call = call
+		paste0("The best k-means split ", if (length(r$logged)) paste0("on log1p of ", .name_list(r$logged), " "), "is k = ", r$k,
+		       " with mean silhouette ", .num(s), ": ", words, " cluster structure", why, "."),
+		c(list(k = r$k, silhouette = s, silhouette_by_k = r$by_k, chance_silhouette = r$chance),
+		  if (length(r$logged)) list(log1p = r$logged), if (shape) list(shape_only = unname(r$shape))),
+		r$columns, call = call
 	)
 }

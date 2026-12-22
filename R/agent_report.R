@@ -201,7 +201,8 @@
 #'   \item{leakage (predict, score 0.95)}{Features with an association of at least 0.9 with the response, beyond
 #'   chance (as in response_strongest): they may only be known after the outcome. Cramer's V counts here without its
 #'   correction too, which keeps a column with more levels than the response has classes under 1 even when it determines
-#'   the response; the statement then gives both. Call as for response_strongest.}
+#'   the response; the statement then gives both. That takes at least 3 rows per level on average: with fewer, V
+#'   without the correction is high by itself. Call as for response_strongest.}
 #'   \item{top_predictors (predict, score 0.8 x association)}{The 5 features most associated with the response, with
 #'   an association of at least 0.2, beyond chance, leakage suspects aside. The evidence says how many columns were
 #'   compared. Call as for response_strongest.}
@@ -243,12 +244,16 @@
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components. Call:
 #'   \code{plot_prcomp}.}
 #'   \item{cluster_tendency (cluster, score 0.7)}{With at least 2 numeric columns (the response and identifier-like
-#'   columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns scaled, sampled to
-#'   2,000 rows with seed 1, and k-means (\code{nstart} = 5) for k from 2 to 6. The best k has the highest mean silhouette, which says whether
-#'   the cluster structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear
-#'   either unless the silhouette beats \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300
-#'   rows spread evenly over the range of the data's principal components (seed 1). Very skewed columns can still pass
-#'   for clusters. Call: a
+#'   columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled to 2,000 rows
+#'   with seed 1 and scaled, and k-means (\code{nstart} = 5) for k from 2 to 6. Columns without negative values and with
+#'   an absolute skewness of at least 1 are first transformed by \code{log1p}, as for the baseline; the statement and
+#'   the call name them. The best k has the highest mean silhouette, which says whether the cluster structure is strong
+#'   (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the silhouette beats
+#'   \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly over the range of
+#'   the data's principal components (seed 1). A column with one value in at least 20\% of the rows, or with an absolute
+#'   skewness still at least 1, forms groups by itself, such as zeros and non-zeros. With such columns the structure
+#'   must also show in the others alone; if not, the statement says what the groups may only separate, and
+#'   \code{shape_only} names the columns. A real group with under about 20\% of the rows can be such a case. Call: a
 #'   \code{stats::kmeans} on the scaled columns with that k.}
 #'   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
 #'   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:

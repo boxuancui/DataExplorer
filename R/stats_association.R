@@ -64,7 +64,8 @@
 #' @param a,b integer codes (no missing values), from 1.
 #' @param na,nb number of codes.
 #' @return \code{.cramers_v} gives V, in [0, 1], and \code{.cramers_v_test} a list of it (\code{value}), the p-value of
-#' the chi-squared test (\code{p}, see \code{.p_table}) and V without the correction (\code{uncorrected}). \code{NA} for
+#' the chi-squared test (\code{p}, see \code{.p_table}) and V without the correction (\code{uncorrected}, only with
+#' at least \code{.agent_thresholds$leakage_level_rows} rows per level of the first column). \code{NA} for
 #' a column with one level, or as many levels as rows.
 #' @noRd
 .cramers_v <- function(a, b, na, nb) .cramers_v_test(a, b, na, nb)$value
@@ -81,7 +82,9 @@
 	x2 <- sum((tab - expected)^2 / expected)
 	phi2 <- max(0, x2 / n - (rows - 1) * (cols - 1) / (n - 1))
 	size <- min(rows - (rows - 1)^2 / (n - 1), cols - (cols - 1)^2 / (n - 1)) - 1
-	list(value = sqrt(min(1, phi2 / size)), p = .p_table(tab), uncorrected = sqrt(min(1, x2 / n / (min(rows, cols) - 1))))
+	## With few rows per level V is high by itself
+	uncorrected <- if (n / rows >= .agent_thresholds$leakage_level_rows) sqrt(min(1, x2 / n / (min(rows, cols) - 1))) else NA_real_
+	list(value = sqrt(min(1, phi2 / size)), p = .p_table(tab), uncorrected = uncorrected)
 }
 
 #' P-value of an association on ranks
@@ -108,9 +111,9 @@
 #' (in [0, 1]; the absolute correlation for \code{pearson}), \code{n} (rows where both are present), \code{sign}
 #' (+1 or -1 for \code{pearson}, \code{NA} otherwise), \code{p_adjusted} (the p-value of the t, F or chi-squared
 #' test, adjusted over all the features in the table; see \code{.adjust_p}) and \code{uncorrected} (Cramer's V without
-#' the correction, \code{NA} for the other measures). A few extreme values can make the t and F tests significant by
-#' chance: where the same test on ranks, adjusted too, is not significant, its p-value is given instead. Sorted by
-#' \code{value} descending, ties in column order.
+#' the correction, \code{NA} for the other measures and for features with too few rows per level). A few extreme
+#' values can make the t and F tests significant by chance: where the same test on ranks, adjusted too, is not
+#' significant, its p-value is given instead. Sorted by \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
 #' @import data.table

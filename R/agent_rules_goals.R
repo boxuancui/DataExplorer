@@ -192,7 +192,8 @@
 #' Which features may leak the response?
 #'
 #' The correction of Cramer's V keeps a column with more levels than the response has classes under 1 even when it
-#' determines the response, so V counts without it too.
+#' determines the response, so V counts without it too when the column has enough rows per level (see
+#' \code{.cramers_v_test}).
 #' @param t the association table.
 #' @return a logical vector: an association of at least \code{.agent_thresholds$leakage}, beyond chance.
 #' @noRd

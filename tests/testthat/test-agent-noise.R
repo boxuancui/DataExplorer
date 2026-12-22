@@ -89,12 +89,81 @@ test_that("pure noise gives no findings about missing values, correlations, tren
 		rules <- do.call(rules_of, c(list(settings[[name]][[1L]]), settings[[name]][[2L]]))
 		expect_lte(count_any(rules, relationship_rules), 3L, label = paste(name, "reports with a relationship finding"))
 	}
-	structure <- vapply(seq_len(20L), function(i) {
-		set.seed(100 + i)
-		f <- agent_report(noise_numbers(200, 2), goal = "cluster")$findings
-		!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"])
-	}, TRUE)
-	expect_lte(sum(structure), 3L)
+	clusters <- list(
+		numbers = function() noise_numbers(200, 2),
+		lognormal = function() noise_lognormal(100, 5),
+		zeros = function() noise_zeros(100, 5),
+		counts = function() as.data.frame(matrix(stats::rpois(500, 0.3), 100)),
+		grid = function() as.data.frame(matrix(sample(5, 1000, TRUE), 500)),
+		zeros_missing = function() with_missing(noise_zeros(100, 5), 0.03)
+	)
+	for (name in names(clusters)) {
+		structure <- vapply(seq_len(20L), function(i) {
+			set.seed(100 + i)
+			f <- agent_report(clusters[[name]](), goal = "cluster", max_findings = 100L)$findings
+			any(!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"]))
+		}, TRUE)
+		expect_lte(sum(structure), 3L, label = paste(name, "reports with cluster structure"))
+	}
+})
+
+test_that("groups that only separate zeros or extreme values are not called clusters", {
+	tendency <- function(d) {
+		f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
+		f[f$rule == "cluster_tendency"]
+	}
+	set.seed(18)
+	z <- noise_zeros(200, 2)
+	f <- tendency(z)
+	expect_match(f$statement, ": no clear cluster structure, as it may only separate zeros from non-zeros in V1, V2.", fixed = TRUE)
+	expect_match(f$statement, "The best k-means split on log1p of V1, V2 is k = ", fixed = TRUE)
+	expect_identical(f$evidence[[1L]]$log1p, c("V1", "V2"))
+	expect_identical(f$evidence[[1L]]$shape_only, c("V1", "V2"))
+	expect_match(tendency(as.data.frame(matrix(sample(5, 1000, TRUE), 500)))$statement,
+	             "as it may only separate repeated values from the rest in V1, V2.", fixed = TRUE)
+	expect_match(tendency(noise_lognormal(500, 2))$statement,
+	             "as it may only separate extreme values from the rest in V1, V2.", fixed = TRUE)
+	## Groups in the other columns still count
+	z$a <- rep(c(0, 4), 100) + rnorm(200)
+	z$b <- rep(c(0, 4), 100) + rnorm(200)
+	expect_match(tendency(z)$statement, "(weak|strong) cluster structure\\.$")
+	expect_null(tendency(z)$evidence[[1L]]$shape_only)
+})
+
+test_that("clusters are found on the log scale of skewed columns, and the call repeats it", {
+	set.seed(19)
+	d <- data.frame(exp(rep(c(0, 4), c(60, 60)) + rnorm(120)), rep(c(0, 4), c(60, 60)) + rnorm(120))
+	names(d) <- c("a b", "c")
+	f <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")$findings
+	f <- f[f$rule == "cluster_tendency"]
+	expect_match(f$statement, "^The best k-means split on log1p of a b is k = 2 with mean silhouette [0-9.]+: strong cluster structure\\.$")
+	expect_identical(f$call, paste0(
+		"stats::kmeans(scale(na.omit(transform(as.data.frame(d)[c(\"a b\", \"c\")], `a b` = log1p(`a b`)))), ",
+		"centers = 2, nstart = 5)"
+	))
+	fit <- eval(parse(text = f$call))
+	expect_gte(min(fit$size), 58L)
+	expect_equal(unname(fit$centers), unname(rowsum(scale(cbind(log1p(d[[1L]]), d$c)), fit$cluster) / fit$size))
+})
+
+test_that("real and planted groups are found", {
+	skip_on_cran()
+	found <- function(make) {
+		sum(vapply(seq_len(20L), function(i) {
+			set.seed(200 + i)
+			f <- agent_report(make(), goal = "cluster", max_findings = 100L)$findings
+			!grepl("no clear cluster structure", f$statement[f$rule == "cluster_tendency"])
+		}, TRUE))
+	}
+	for (groups in 2:3) {
+		for (columns in c(2, 6)) {
+			planted <- function() {
+				centers <- vapply(seq_len(columns), function(j) sample(4 * seq_len(groups)), numeric(groups))
+				as.data.frame(centers[sample(groups, 300, TRUE), ] + rnorm(300 * columns))
+			}
+			expect_gte(found(planted), 19L, label = paste("reports that find", groups, "groups in", columns, "columns"))
+		}
+	}
 })
 
 test_that("planted signal is found among noise", {
@@ -302,6 +371,24 @@ test_that("a column with more levels than classes that determines the response i
 	expect_false("no_predictors" %in% f$rule)
 	n <- agent_section(d, "predict", response = "y", goal = "predict")
 	expect_identical(n$leakage[n$feature == "code"], TRUE)
+	## The other shapes a review found: 12 levels in 45 rows of 3 classes, 40 in 200 and 50 in 250 of 2
+	determined <- function(n, levels, classes) {
+		code <- rep_len(seq_len(levels), n)
+		d <- data.frame(code = paste0("L", code), y = letters[code %% classes + 1L])
+		"leakage" %in% agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings$rule
+	}
+	expect_true(determined(45, 12, 3))
+	expect_true(determined(200, 40, 2))
+	expect_true(determined(250, 50, 2))
+	## With under 3 rows per level V without the correction is high by itself
+	set.seed(20)
+	leaks <- vapply(seq_len(20L), function(i) {
+		code <- sample(50, 60, TRUE)
+		y <- ifelse(runif(60) < 0.8, code %% 2, sample(0:1, 60, TRUE))
+		d <- data.frame(code = paste0("L", code), y = c("no", "yes")[y + 1])
+		"leakage" %in% agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings$rule
+	}, TRUE)
+	expect_lte(sum(leaks), 1L)
 	## Many levels alone look alike without the correction, but are not beyond chance
 	set.seed(15)
 	for (n in c(60, 400)) {

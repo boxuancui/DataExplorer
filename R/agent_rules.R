@@ -27,7 +27,8 @@
 #'   \item{likely_target, likely_targets_top: least candidate score of a likely target, and most listed.}
 #'   \item{target_balance, target_skew: largest share of the smallest class of a discrete response, and least absolute
 #'   skewness of a numeric one.}
-#'   \item{leakage: least association with the response of a feature suspected of leaking it.}
+#'   \item{leakage, leakage_level_rows: least association with the response of a feature suspected of leaking it, and
+#'   least rows per level of the feature for Cramer's V to count without its correction.}
 #'   \item{top_predictors, predictors_top: least association of a predictor (also for \code{no_predictors} and
 #'   \code{uncertain_predictors}), and most listed.}
 #'   \item{missing_by_target: least difference of the response where a feature is missing.}
@@ -64,6 +65,7 @@
 #'   clustered (the rest are sampled) and the numbers of clusters tried.}
 #'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
 #'   \item{cluster_references: data sets without clusters whose silhouettes the data's must beat.}
+#'   \item{cluster_repeated: least share of the rows with one value for a column to form groups by itself.}
 #' }
 #' @noRd
 .agent_thresholds <- list(
@@ -98,6 +100,7 @@
 	target_balance = 0.1,
 	target_skew = 1,
 	leakage = 0.9,
+	leakage_level_rows = 3,
 	top_predictors = 0.2,
 	predictors_top = 5L,
 	missing_by_target = 0.2,
@@ -137,7 +140,8 @@
 	cluster_k = 2:6,
 	cluster_strong = 0.5,
 	cluster_weak = 0.25,
-	cluster_references = 19L
+	cluster_references = 19L,
+	cluster_repeated = 0.2
 )
 
 #' Date formats \code{text_date} reads
