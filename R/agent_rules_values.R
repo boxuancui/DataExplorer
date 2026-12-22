@@ -216,6 +216,32 @@
 
 ## Text
 
+#' Columns whose text, or name, is not valid UTF-8
+#'
+#' The report reads them as Windows-1252 (see \code{.plottable}, which counts their rows in all the data), so this is the
+#' only finding about it (#307).
+#' @noRd
+.rule_text_encoding <- function(ctx) {
+	rows <- attr(ctx$dt, "invalid_text", exact = TRUE)
+	renamed <- Filter(function(col) .renamed(ctx, col), names(ctx$dt))
+	cols <- intersect(names(ctx$dt), c(names(rows), renamed))
+	if (!length(cols)) return(.no_findings())
+	rbindlist(lapply(cols, function(col) {
+		n <- if (col %in% names(rows)) rows[[col]] else 0L
+		what <- c(
+			if (col %in% renamed) "has a name that is not valid UTF-8",
+			if (n) paste0("holds text that is not valid UTF-8 in ", .n_of(n, "row"))
+		)
+		## No call: a chart shows the text as it was read
+		.finding(
+			"missing", "text_encoding", 0.75,
+			paste0(col, " ", paste(what, collapse = " and "), ": read the file again with its encoding, such as fileEncoding = ",
+			       "\"latin1\" in read.csv() or encoding = \"Latin-1\" in data.table::fread()."),
+			if (n) list(rows = n, share = n / nrow(ctx$dt)) else list(), col
+		)
+	}))
+}
+
 #' What a text says, whatever its case and spacing
 #' @param x a character vector.
 #' @return \code{x} in lower case, without outer spaces and with one space for each run of inner ones (non-breaking

@@ -224,3 +224,162 @@ test_that("levels spelled several ways are found among many levels (#310)", {
 	expect_identical(setdiff(report$findings$rule[report$findings$section == "categories"], "spelling_variants"), character())
 	expect_false(any(grepl("City", format(agent_report(d, values = FALSE, data_expr = "d")))))
 })
+
+## Text that is not valid UTF-8 (#307)
+
+latin1_file <- function(header = "city,x,y") {
+	set.seed(1)
+	rows <- paste(rep(c("Montr\xe9al", "Z\xfcrich", "Paris"), 60), round(rnorm(180), 2), round(rnorm(180), 2), sep = ",", collapse = "\n")
+	f <- tempfile(fileext = ".csv")
+	writeBin(c(charToRaw(header), charToRaw("\n"), charToRaw(rows), charToRaw("\n")), f)
+	f
+}
+
+test_that("bad strings are read as Windows-1252, or their bad bytes are written out (#307)", {
+	expect_identical(.valid_text(c("caf\xe9", "\x93q\x94 \x80", "ok", NA)), c("caf\u00e9", "\u201cq\u201d \u20ac", "ok", NA))
+	## 0x81 is no character of Windows-1252
+	expect_identical(.valid_text("a\x81b"), "a<81>b")
+	valid <- c("caf\u00e9", "\u4e2d\u6587", "\U1F600", "plain", NA)
+	expect_identical(.valid_text(valid), valid)
+	marked <- "caf\xe9"
+	Encoding(marked) <- "latin1"
+	expect_identical(charToRaw(.valid_text(marked)), charToRaw("caf\u00e9"))
+	## In a factor, two levels that become equal are one
+	f <- factor(c("caf\xe9", "caf\u00e9", "a", NA), levels = c("caf\xe9", "caf\u00e9", "a"))
+	expect_identical(.valid_text(f), factor(c("caf\u00e9", "caf\u00e9", "a", NA), levels = c("caf\u00e9", "a")))
+	expect_true(all(validUTF8(.valid_text(rawToChar(as.raw(1:255), multiple = TRUE)))))
+})
+
+test_that("both reports finish for a file that is not UTF-8, and the agent report says how to read it (#307)", {
+	advice <- paste0(
+		"read the file again with its encoding, such as fileEncoding = \"latin1\" in read.csv() or encoding = \"Latin-1\" in ",
+		"data.table::fread()."
+	)
+	f <- latin1_file()
+	for (d in list(utils::read.csv(f), utils::read.csv(f, stringsAsFactors = TRUE), data.table::fread(f))) {
+		for (values in c(TRUE, FALSE)) {
+			report <- agent_report(d, values = values, data_expr = "d")
+			found <- report$findings[report$findings$rule == "text_encoding"]
+			expect_identical(found$statement, paste0("city holds text that is not valid UTF-8 in 120 rows: ", advice))
+			expect_identical(found$section, "missing")
+			expect_identical(found$score, 0.75)
+			expect_identical(found$call, NA_character_)
+			expect_true(all(validUTF8(format(report))))
+			expect_identical(sum(grepl("UTF-8", format(report))), 1L)
+		}
+		expect_true("city_Montr\u00e9al" %in% agent_section(d, "pca")$feature)
+		expect_calls_run(d, response = "city")
+	}
+	## Read with its encoding, or marked with it, the text is fine
+	for (d in list(utils::read.csv(f, fileEncoding = "latin1"), data.table::fread(f, encoding = "Latin-1"))) {
+		expect_false("text_encoding" %in% agent_report(d)$findings$rule)
+		expect_identical(levels(factor(.plottable(.as_dt(d)$dt)$city)), c("Montr\u00e9al", "Paris", "Z\u00fcrich"))
+	}
+})
+
+test_that("text_encoding counts the rows of all the data, and equal strings are one level (#307)", {
+	d <- data.table::data.table(k = c(rep("caf\xe9", 30), rep("caf\u00e9", 170), rep("tea", 100)), x = rnorm(300))
+	report <- agent_report(d, max_rows = 50)
+	expect_identical(report$findings$evidence[[which(report$findings$rule == "text_encoding")]]$rows, 30L)
+	expect_identical(agent_section(report, "categories")$n_levels, 2L)
+	expect_identical(agent_section(report, "categories")$top_share, 2 / 3)
+	expect_false("spelling_variants" %in% report$findings$rule)
+	expect_identical(nrow(ggplot2::layer_data(plot_bar(d)[[1L]])), 2L)
+})
+
+test_that("column names that are not valid UTF-8 work in plots, reports and calls (#307)", {
+	set.seed(1)
+	n <- 150L
+	d <- data.frame(day = as.Date("2024-01-01") + seq_len(n), z = rnorm(n))
+	d$size <- d$z + rnorm(n)
+	d$kind <- sample(c("a", "b", "c"), n, TRUE)
+	d$flag <- ifelse(d$kind == "a", "yes", "no")
+	good <- d
+	names(good)[3:5] <- c("gr\u00f6\u00dfe", "caf\u00e9", "na\u00efve")
+	names(d)[3:5] <- c("gr\xf6\xdfe", "caf\xe9", "na\xefve")
+	given <- names(d)
+	expect_error(plot_bar(d, by = "th\xe9"), "`by` is not a column: th\u00e9", fixed = TRUE)
+	expect_identical(introduce(d)[1:8], introduce(good)[1:8])
+
+	## The plots are those of the valid names, and `by` takes the name as it is in the data or as the plots show it
+	data_of <- function(p) lapply(if (inherits(p, "ggplot")) list(p) else p, ggplot2::layer_data)
+	expected <- draw_all(good, "caf\u00e9")
+	for (by in c("caf\xe9", "caf\u00e9")) {
+		drawn <- draw_all(d, by)
+		expect_identical(drawn$str$children, expected$str$children)
+		for (name in setdiff(names(drawn), c("intro", "str"))) {
+			expect_identical(data_of(drawn[[name]]), data_of(expected[[name]]), info = name)
+		}
+	}
+
+	## The agent report too, and its calls select these columns by position
+	name <- function(x) paste0(x, " has a name that is not valid UTF-8: read the file again")
+	for (response in c("caf\xe9", "gr\u00f6\u00dfe")) {
+		for (goal in c("predict", "cluster", "forecast")) {
+			report <- agent_report(d, response = response, goal = goal, data_expr = "d", max_findings = 100L)
+			found <- report$findings$statement[report$findings$rule == "text_encoding"]
+			expect_identical(substr(found, 1L, nchar(name(names(good)[3:5]))), name(names(good)[3:5]))
+			same <- agent_report(good, response = .valid_text(response), goal = goal, data_expr = "d", max_findings = 100L)
+			expect_identical(report$findings$statement[report$findings$rule != "text_encoding"], same$findings$statement)
+			calls <- expect_calls_run(d, response = response, goal = goal)
+			expect_true(any(grepl("as.data.frame(d)[", calls, fixed = TRUE)))
+			full <- grep("^Full numbers: ", format(report), value = TRUE)
+			if (length(full)) expect_no_error(eval(parse(text = sub("^Full numbers: ", "", full)), list(d = d)))
+		}
+	}
+	expect_identical(names(d), given)
+	## A factor's levels show in the structure
+	shown <- unlist(plot_str(data.frame(f = factor(c("caf\xe9", "a"), levels = c("caf\xe9", "a"))), print_network = FALSE))
+	expect_true(any(grepl("caf\u00e9", shown)))
+})
+
+test_that("functions that give the data back work with such text and names (#307)", {
+	d <- data.frame(x = 1:4, k = c("caf\xe9", "tea", "tea", NA))
+	names(d)[1] <- "gr\xf6\xdfe"
+	## A column that is not dummified keeps the name it has in the data
+	expect_identical(names(dummify(d)), c("gr\xf6\xdfe", "k_NA", "k_caf\u00e9", "k_tea"))
+	expect_identical(names(split_columns(d)$continuous), "gr\u00f6\u00dfe")
+	expect_identical(split_columns(d)$discrete[[1]], d$k)
+	expect_identical(names(suppressMessages(set_missing(d, "none"))), names(d))
+})
+
+test_that("a name made valid stays unique (#307)", {
+	d <- data.frame(a = 1:30, b = rnorm(30), c = rnorm(30), k = c("x", "y"))
+	names(d)[1:2] <- c("\xe9", "\u00e9")
+	expect_identical(names(.plottable(.as_dt(d)$dt)), c("\u00e9.1", "\u00e9", "c", "k"))
+	expect_identical(.check_column(.plottable(.as_dt(d)$dt), "\xe9", "by"), "\u00e9.1")
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	p <- suppressMessages(plot_scatterplot(d, by = "\xe9"))
+	expect_identical(ggplot2::layer_data(p[[1L]])$x[1:30], as.numeric(1:30))
+	expect_calls_run(d, response = "\xe9")
+	expect_calls_run(d, response = "\u00e9")
+})
+
+test_that("a data.table with text, names and classes to convert is not changed (#307, #313)", {
+	set.seed(1)
+	d <- data.table::data.table(
+		k = sample(c("Montr\xe9al", "Montr\u00e9al", "Paris"), 200, TRUE), f = factor(sample(c("caf\xe9", "tea"), 200, TRUE)),
+		x = rnorm(200), y = rnorm(200), s = labelled(sample(c(1, 2, 9), 200, TRUE), na_values = 9)
+	)
+	data.table::setnames(d, "x", "gr\xf6\xdfe")
+	data.table::setkeyv(d, "y")
+	data.table::setindexv(d, "s")
+	before <- list(serialize(d, NULL), lapply(d, data.table::address), lapply(d, attributes))
+	marks <- Encoding(d$k)
+	invisible(introduce(d))
+	draw_all(d, "k")
+	every_goal(cbind(d, day = as.Date("2024-01-01") + 1:200), "y")
+	agent_report(d, response = "gr\xf6\xdfe")
+	expect_identical(list(serialize(d, NULL), lapply(d, data.table::address), lapply(d, attributes)), before)
+	expect_identical(Encoding(d$k), marks)
+	expect_identical(data.table::key(d), "y")
+	expect_identical(data.table::indices(d), "s")
+})
+
+test_that("labels of columns with such names are kept (#307, #298)", {
+	d <- data.frame(x = rnorm(60), y = rnorm(60))
+	names(d)[1] <- "gr\xf6\xdfe"
+	attr(d[[1]], "label") <- "Height of the plant"
+	expect_identical(agent_report(d)$header$labels, c("gr\u00f6\u00dfe" = "Height of the plant"))
+})

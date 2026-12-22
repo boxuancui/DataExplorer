@@ -347,11 +347,11 @@
 #' @param f the feature.
 #' @param g the groups' column.
 #' @return a \code{plot_scatterplot} call; without the colours when the data's columns cannot be selected by name (see
-#' \code{.finding_call}).
+#' \code{.finding_call} and \code{.renamed}).
 #' @noRd
 .grouped_call <- function(ctx, f, g) {
 	call <- .response_call(ctx, f)
-	if (isFALSE(ctx$select)) return(call)
+	if (isFALSE(ctx$select) || .renamed(ctx, g)) return(call)
 	name <- deparse1(as.name(g), backtick = TRUE)
 	## Columns of the plot's own data come before the caller's
 	if (g %in% c("variable", "value", "PANEL")) name <- paste0(".env$", name)
@@ -984,9 +984,11 @@
 .hour_call <- function(ctx, y, col) {
 	if (isFALSE(ctx$select)) return(NA_character_)
 	hour <- "hour of day"
+	renamed <- .renamed(ctx, c(y, col))
 	paste0(
-		"DataExplorer::plot_boxplot(local({x <- as.data.frame(", ctx$data_expr, ")[", deparse1(c(y, col)), "]; ",
-		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", deparse1(col), "]])$hour); x[", deparse1(c(y, hour)), "]}), ",
+		"DataExplorer::plot_boxplot(local({x <- ", .select_expr(ctx, c(y, col)), "; ",
+		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", if (renamed) "2" else deparse1(col), "]])$hour); ",
+		"x[", if (renamed) "c(1, 3)" else deparse1(c(y, hour)), "]}), ",
 		"by = ", deparse1(hour), ")"
 	)
 }

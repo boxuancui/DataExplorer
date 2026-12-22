@@ -110,7 +110,8 @@ create_report <- function(data,
   if (!is.data.table(data)) data <- data.table(data)
   ## Check response variable
   if (!is.null(y)) {
-    if (!(y %in% names(data))) stop("`", y, "` not found in data!")
+    ## A name that is not valid UTF-8 can also be given as the report shows it (#307)
+    if (!(y %in% names(data) || y %in% .valid_names(names(data)))) stop("`", y, "` not found in data!")
   }
   ## Plan the report's sections, with the call drawing each one
   sections <- .plan_sections(data, y, config)

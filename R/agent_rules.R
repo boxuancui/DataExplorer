@@ -411,6 +411,7 @@
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
 	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
 	list(id = "coded_missing", section = "missing", fun = ".rule_coded_missing", summary = "with likely codes for missing"),
+	list(id = "text_encoding", section = "missing", fun = ".rule_text_encoding", summary = "with text that is not valid UTF-8"),
 	list(id = "text_missing", section = "missing", fun = ".rule_text_missing", summary = "with text that may mean missing"),
 	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
 	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),

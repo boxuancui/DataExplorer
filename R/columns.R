@@ -87,7 +87,8 @@
 #' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
 #' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
 #' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
-#' taken it, becomes that column's name.
+#' taken it, becomes that column's name. A name that was not valid UTF-8 may be given as it was or as \code{.plottable}
+#' made it.
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
@@ -103,7 +104,9 @@
 		if (!(x >= 1 && x <= ncol(dt) && x == round(x))) stop("`", arg, "` is not a column: ", format(x), call. = FALSE)
 		return(names(dt)[x])
 	}
-	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
+	i <- match(x, attr(dt, "given_names", exact = TRUE))
+	if (!is.na(i)) return(names(dt)[i])
+	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", .valid_text(x), call. = FALSE)
 	x
 }
 
@@ -140,10 +143,12 @@
 #'   values) the column is left as it is.}
 #'   \item{list columns (such as nested tibbles) become character, one deparsed value per row, as dummify labels
 #'   them, so they can be counted as discrete features (#227). Missing values stay missing.}
+#'   \item{text and column names that are not valid UTF-8 are made so, see \code{.valid_text} (#307).}
 #' }
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
-#' input is not modified.
+#' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid, and
+#' an attribute \code{invalid_text}, the rows of each column whose text was not, when there are any.
 #' @noRd
 #' @import data.table
 .plottable <- function(dt) {
@@ -156,9 +161,19 @@
 		if (inherits(x, "integer64") && requireNamespace("bit64", quietly = TRUE)) return(suppressWarnings(as.double(x)))
 		.plain_values(x)
 	}
-	if (!any(vapply(dt, function(x) is.list(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE))) return(dt)
-	cols <- lapply(dt, convert)
+	unusable <- vapply(dt, function(x) is.list(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
+	cols <- lapply(dt, function(x) x)
+	if (any(unusable)) cols[unusable] <- lapply(cols[unusable], convert)
+	valid <- vapply(cols, function(x) !(is.character(x) || is.factor(x)) || all(validUTF8(if (is.factor(x)) levels(x) else x)), TRUE)
+	given <- names(dt)
+	valid_names <- all(validUTF8(given))
+	if (!any(unusable) && all(valid) && valid_names) return(dt)
+	if (!valid_names) names(cols) <- .valid_names(given)
+	invalid <- vapply(cols[!valid], .invalid_rows, 0L)
+	if (!all(valid)) cols[!valid] <- lapply(cols[!valid], .valid_text)
 	setDT(cols)
+	if (!valid_names) setattr(cols, "given_names", given)
+	if (any(invalid > 0L)) setattr(cols, "invalid_text", invalid[invalid > 0L])
 	cols
 }
 

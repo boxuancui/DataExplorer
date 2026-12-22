@@ -28,6 +28,13 @@
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
+	## A column given by position, or by a name that .plottable changed, by its name in `dt` (#307); what is no column is left
+	## for the plot function to refuse
+	column_name <- function(x) tryCatch(.check_column(dt, x, "by"), error = function(e) x)
+	if (is.character(response)) response <- column_name(response)
+	for (fun in intersect(names(config), c("plot_bar", "plot_qq", "plot_boxplot", "plot_scatterplot"))) {
+		for (name in intersect(names(config[[fun]]), c("by", "with"))) config[[fun]][name] <- list(column_name(config[[fun]][[name]]))
+	}
 	meta <- .col_meta(dt)
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`

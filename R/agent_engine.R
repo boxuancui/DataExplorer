@@ -96,6 +96,28 @@
 #' @noRd
 .no_findings <- function() .finding("overview", "", 0, "")[0L]
 
+#' Were columns given with names that are not valid UTF-8?
+#'
+#' The report's names (see \code{.valid_names}) are then not those of the data, so its calls select by position (#307).
+#' @param ctx the report's context.
+#' @param columns names of columns in the report.
+#' @return \code{TRUE} when one of them has another name in the data.
+#' @noRd
+.renamed <- function(ctx, columns) {
+	given <- attr(ctx$dt, "given_names", exact = TRUE)
+	!is.null(given) && isTRUE(any(given[match(columns, names(ctx$dt))] != columns))
+}
+
+#' Write a selection of columns
+#' @param ctx the report's context.
+#' @param columns the columns.
+#' @return e.g. \code{as.data.frame(x)["a"]}.
+#' @noRd
+.select_expr <- function(ctx, columns) {
+	index <- if (.renamed(ctx, columns)) as.numeric(match(columns, names(ctx$dt))) else columns
+	paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(index), "]")
+}
+
 #' Write a finding's call
 #'
 #' One line of R drawing the finding's chart, written against the report's data expression.
@@ -120,7 +142,11 @@
 	if (isFALSE(ctx$select)) {
 		data <- expr
 	} else if (!is.null(drop)) {
-		data <- paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+		data <- if (.renamed(ctx, drop)) {
+			paste0("as.data.frame(", expr, ")[-", match(drop, names(ctx$dt)), "]")
+		} else {
+			paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+		}
 	} else if (is.null(columns)) {
 		data <- expr
 	} else {
@@ -128,7 +154,9 @@
 			drawn <- c(max_columns, length(columns))
 			columns <- columns[seq_len(max_columns)]
 		}
-		data <- paste0("as.data.frame(", expr, ")[", deparse1(columns), "]")
+		data <- .select_expr(ctx, columns)
+		## The position in the selection, as a name made unique among all the columns may differ there
+		if (!is.null(args$by) && .renamed(ctx, columns)) args$by <- as.numeric(match(args$by, columns))
 	}
 	args <- vapply(names(args), function(nm) paste0(nm, " = ", deparse1(args[[nm]])), "", USE.NAMES = FALSE)
 	call <- paste0("DataExplorer::", fun, "(", paste(c(data, args), collapse = ", "), ")")

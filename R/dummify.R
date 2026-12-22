@@ -64,7 +64,8 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
         ## The dummy names are made here, not inside dcast, where a feature called `x` would be read as `x`
         dummies <- lapply(setNames(nm = true_discrete_names), function(x) {
           if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
-          make.names(paste0(x, "_", discrete[[x]]))
+          ## Names for text that is not valid UTF-8 too (#307)
+          make.names(.valid_text(paste0(x, "_", discrete[[x]])))
         })
         ## Set key for discrete features, under a name that no feature and no dummy column has (#304)
         taken <- c(names(discrete), unlist(lapply(dummies, unique), use.names = FALSE))

@@ -43,7 +43,7 @@
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 #' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-#' holding numbers or dates, duplicated rows, codes and text that may mean missing, infinite values, the levels of
+#' holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing, infinite values, the levels of
 #' discrete columns and the steps, gaps and months of date columns. Moments and quantiles, correlations, principal
 #' components, associations, missing-value patterns, trend and seasonality, and which sections run, read the sample.
 #' Associations with the response leave infinite values out, and correlation pairs with an infinite value are not
@@ -195,6 +195,11 @@
 #'   beside answers from 1 to 5, and negative ones near other negative numbers, such as -99 in temperatures or -9 beside
 #'   -1. The value may also be a cap or a price: the statement asks to check. \code{values = TRUE} names the codes. Call:
 #'   \code{plot_histogram}, or \code{plot_bar} for at most two distinct values.}
+#'   \item{text_encoding (missing, score 0.75)}{Columns whose text, or name, is not valid UTF-8, as in a file saved in
+#'   Latin-1 or Windows-1252 and read without naming its encoding, with the rows of such text. The report, like the
+#'   plots, reads it as Windows-1252, and writes out a byte it cannot read, as "<81>"; the data itself is not changed.
+#'   Two texts that become equal are one level. The calls select a column with such a name by its position. No call, as a
+#'   chart shows the text as it was read.}
 #'   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
 #'   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
 #'   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
@@ -421,9 +426,9 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	}
 
 	input <- .as_dt(data)$dt
-	## From the data as given: the conversions here, and sampling, drop attributes
-	labels <- .col_labels(data, names(input))
 	dt <- .plottable(input)
+	## From the data as given: the conversions here, and sampling, drop attributes
+	labels <- .col_labels(data, names(dt))
 	response <- .check_column(dt, response, "response")
 	meta <- .col_meta(dt)
 	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. Both

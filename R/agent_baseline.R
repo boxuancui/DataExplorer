@@ -1059,13 +1059,14 @@ print.de_agent_baseline <- function(x, ...) {
 	data <- if (isFALSE(ctx$select)) {
 		paste0("Filter(is.numeric, as.data.frame(", ctx$data_expr, "))")
 	} else {
-		paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(cols), "]")
+		.select_expr(ctx, cols)
 	}
 	logged <- vapply(intersect(cols, r$logged), function(col) deparse1(as.name(col), backtick = TRUE), "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
 	## Without column names in the calls, none can name the columns to transform or to leave out
 	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
+	if (length(logged) && .renamed(ctx, intersect(cols, r$logged))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
 		"cluster", "cluster_tendency", if (shape) 0.4 else 0.7,
