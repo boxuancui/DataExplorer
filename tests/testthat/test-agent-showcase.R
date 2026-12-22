@@ -26,6 +26,25 @@ test_that("Ames: the likely target, missing values, the garage columns, skew and
 	expect_true(has_finding(f, "id_like", "PID"))
 })
 
+test_that("Ames and weather: the garage of 2207 and the wind of 1048 are named, prices and delays are not (#325)", {
+	skip_if_not_installed("AmesHousing")
+	skip_if_not_installed("nycflights13")
+	skip_if_not_installed("ggplot2")
+	f <- agent_report(AmesHousing::ames_raw)$findings
+	expect_identical(f$columns[f$rule == "lone_values"], list("Garage Yr Blt"))
+	expect_identical(f$statement[f$rule == "lone_values"],
+	                 "Garage Yr Blt has 1 value far from all the others: 2207, while the rest run from 1895 to 2010; check whether it is an error.")
+	f <- agent_report(nycflights13::weather, response = "temp", goal = "forecast")$findings
+	expect_identical(f$columns[f$rule == "lone_values"], list("wind_speed"))
+	expect_identical(f$statement[f$rule == "lone_values"],
+	                 "wind_speed has 1 value far from all the others: 1048, while the rest run from 0 to 42.6; check whether it is an error.")
+	## Nothing but this value made it skewed
+	expect_false(any(f$rule %in% c("skewed", "heavy_tails", "outliers") & f$columns == "wind_speed"))
+	for (x in list(nycflights13::flights$arr_delay, nycflights13::flights$dep_delay, ggplot2::diamonds$price, AmesHousing::ames_raw$SalePrice)) {
+		expect_null(.far_values(x))
+	}
+})
+
 test_that("Ames with values = FALSE names no neighbourhood", {
 	skip_if_not_installed("AmesHousing")
 	out <- paste(capture.output(print(agent_report(AmesHousing::ames_raw, values = FALSE))), collapse = "\n")

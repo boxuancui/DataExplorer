@@ -87,6 +87,15 @@
 	outliers = 0.01, # least share of outliers
 	outlier_iqr = 3, # how many IQRs beyond the quartiles a value is one
 	many_zeros = 0.5, # least share of zeros
+	lone_rows = 5L, # most rows at one end of a column with values far from all the others (lone_values)
+	lone_share = 0.001, # and largest share of its values, so a column needs 1,000
+	lone_gap = 1, # least gap to the others, over their range
+	## Chance alone leaves such a gap in 6 to 9% of columns of lognormal numbers, as the greatest values of a long tail are far
+	## apart. So the step to a lone value, on a log scale of the distances from the median, must also be long beside the step
+	## from the next value to one further on: that leaves under 0.1%, and 0.3% for t with 3 degrees of freedom
+	lone_step = 3, # how many times that step it is at least
+	lone_next = 20L, # how many values further on that step ends
+	lone_unique = 10L, # least distinct values among the others
 	gap_steps = 2, # a gap in time is longer than this many times the usual step (irregular_time says "twice")
 
 	## Categories
@@ -265,6 +274,8 @@
 	     fun = ".rule_outliers", summary = "with outliers"),
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
+	list(id = "lone_values",          section = "distribution", score = 0.65,
+	     fun = ".rule_lone_values", summary = "with values far from all the others"),
 	list(id = "infinite_values",      section = "distribution", score = 0.8,
 	     fun = ".rule_infinite_values", summary = "with infinite values", aside = TRUE),
 	list(id = "date_range",           section = "distribution", score = 0.35,

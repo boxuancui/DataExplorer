@@ -81,7 +81,7 @@ leaving the session's random numbers as they were, so the same data always gives
 "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that count
 up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
-infinite values, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
+infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
 quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
 sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
 an infinite value are not reported. Calls are written against the whole data.
@@ -202,7 +202,8 @@ column; skewed columns come by skewness and components in their order. A rule fi
 most important and one finding summing up the rest.
 
 A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation with
-the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance,
+the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance, the
+skew, heavy tails or outliers that a column has only because of the values in lone_values,
 baseline_importance of the column in baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop,
 date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of
 high_cardinality then says how many levels are rare, and that of response_strongest that two columns are near duplicates.
@@ -293,6 +294,15 @@ the jump does the work of a test: random values, random walks and straight lines
   \code{plot_histogram}.}
   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
   Call: \code{plot_histogram}.}
+  \item{lone_values (distribution, score 0.65)}{Numeric columns with a few values far from all the others, such as an
+  impossible wind speed or a mistyped year: at the high or the low end, at most 5 rows and at most 0.1\% of the values, so
+  a column needs 1,000. The gap to the others is at least as wide as their whole range. As the greatest values of a long
+  tail are far apart too, the gap must also be out of line with them: on a log scale of the distances from the median, the
+  step to such a value is at least 3 times the one from the next value to the 20th after that. The others have at least
+  10 distinct values. Identifiers, infinite values and the codes of coded_missing are left out. All the rows are read, also
+  when the data is sampled. The value may be a real extreme: the statement asks to check. A wrong value in a long tail
+  can be missed. \code{values = TRUE} names the values and the range of the others; the evidence has the gap over that
+  range. Call: \code{plot_histogram}.}
   \item{infinite_values (distribution, score 0.8)}{Numeric columns with infinite values. Their mean, standard
   deviation, skewness and kurtosis are \code{NA}, a correlation over rows holding one is left out, and the
   principal component analysis is skipped while a complete row has one (a column of one infinite value is dropped

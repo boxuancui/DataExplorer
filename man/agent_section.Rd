@@ -40,7 +40,9 @@ numbers are:
   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero},
-  \code{pct_outlier} and \code{n_infinite}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
+  \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
+  \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
+  \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns \code{date_min}, \code{date_max}, \code{span_days},
   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
@@ -90,7 +92,7 @@ numbers are:
 Names and categories are shown as in the report (see "Text from the data" in \link{agent_report}).
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
-\code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level},
+\code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{lone_values}, \code{date_min}, \code{date_max}, \code{top_level},
 \code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}.
 }
 \description{

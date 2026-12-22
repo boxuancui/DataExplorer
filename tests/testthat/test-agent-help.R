@@ -58,6 +58,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique),
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
+		lone_values = c(score$lone_values, th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
 		dominant_level = c(score$dominant_level, 2, th$dominant_level),
 		high_cardinality = c(score$high_cardinality, th$bar_maxcat, th$id_min_rows),
 		rare_levels = c(score$rare_levels, th$rare_level, th$rare_share, th$rare_levels, th$bar_maxcat),
@@ -125,9 +126,9 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	expect_identical(score$missing_heavy, 1)
 	## The text has these in words: half, a quarter, twice, PC1 and PC2
 	expect_equal(
-		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "gap_steps", "high_cardinality", "pca_components",
+		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "gap_steps", "high_cardinality", "pca_components",
 		     "level_shift_second_size")],
-		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, gap_steps = 2, high_cardinality = 0.5,
+		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, gap_steps = 2, high_cardinality = 0.5,
 		     pca_components = 2L, level_shift_second_size = 0.25)
 	)
 })

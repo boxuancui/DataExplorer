@@ -563,7 +563,7 @@
 	}
 	findings <- rbindlist(found)
 	before <- unique(findings$section)
-	kept <- .drop_repeats(findings)
+	kept <- .drop_repeats(findings, ctx)
 	findings <- kept$findings
 	from <- from[kept$rows]
 	findings <- lapply(unique(from), function(k) .cap_rule(findings[from == k], .agent_rules[[k]], ctx))
@@ -594,13 +594,15 @@
 #' columns), "among" (the covered finding's column is one the covering finding names) or "nothing" (both are about the whole
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
 #' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
-#' statement of the other lacks. A covering rule is never covered itself.
+#' statement of the other lacks. \code{only_when} names a function of the context, the covered finding's rule and its column:
+#' the finding is covered only when that gives \code{TRUE}. A covering rule is never covered itself.
 #' @noRd
 .agent_repeats <- list(
 	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "top_predictors", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
 	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
+	list(covering = "lone_values", covered = c("skewed", "heavy_tails", "outliers"), same = "columns", only_when = ".only_lone"),
 	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
 	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
 	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
@@ -621,10 +623,11 @@
 
 #' Drop the findings that another one repeats
 #' @param findings the findings of all rules.
+#' @param ctx the report's context, for \code{only_when}.
 #' @return a list with \code{findings}, those left, and \code{rows}, their rows in the argument. A covering finding without
 #' a call takes that of the one it covers.
 #' @noRd
-.drop_repeats <- function(findings) {
+.drop_repeats <- function(findings, ctx) {
 	columns <- findings$columns
 	evidence <- findings$evidence
 	call <- findings$call
@@ -636,6 +639,7 @@
 			for (j in which(findings$rule %in% repeats$covered & !gone)) {
 				same <- switch(repeats$same, columns = setequal(columns[[j]], named), among = all(columns[[j]] %in% named), nothing = TRUE)
 				if (!same) next
+				if (!is.null(repeats$only_when) && !get(repeats$only_when, mode = "function")(ctx, findings$rule[j], columns[[j]])) next
 				gone[j] <- TRUE
 				adds <- setdiff(intersect(repeats$adds, names(evidence[[j]])), names(evidence[[i]]))
 				## Numbers of one of several columns would not say whose they are
