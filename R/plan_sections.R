@@ -223,7 +223,7 @@
 #'
 #' The planner's twin of the rules of \code{.stats_correlation} and \code{.stats_prcomp}: they leave dates out, and
 #' \code{dummify} leaves out discrete features with more than \code{maxcat} categories; \code{.stats_prcomp} also
-#' needs a feature with variance (#226), and no infinite value in one (#294). Change them together.
+#' needs a feature with variance (#226), and in one no infinite value (#294) or values too large for it (#307). Change them together.
 #' @param data data to analyse (complete rows).
 #' @param maxcat maximum categories.
 #' @param type features to analyse: "all", "discrete" or "continuous" (plot_correlation's \code{type}).
@@ -251,7 +251,7 @@
 			return("No features with variance left for PCA")
 		}
 		## Features without variance are dropped before prcomp, whatever they hold (#294)
-		return(.infinite_reason(Filter(varies, data[numeric])))
+		return(.no_pca_reason(Filter(varies, data[numeric])))
 	}
 	NULL
 }

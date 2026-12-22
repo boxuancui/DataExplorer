@@ -383,3 +383,64 @@ test_that("labels of columns with such names are kept (#307, #298)", {
 	attr(d[[1]], "label") <- "Height of the plant"
 	expect_identical(agent_report(d)$header$labels, c("gr\u00f6\u00dfe" = "Height of the plant"))
 })
+
+## Values whose variance is not a number any more
+
+huge_data <- function(size, n = 200L) {
+	set.seed(1)
+	data.frame(b = runif(n) * size, c = rexp(n) * size, day = as.Date("2024-01-01") + seq_len(n))
+}
+
+test_that("values from 1e100 to 1e300 stop no report, and pca says why it is skipped (#307)", {
+	reason <- "Values in b, c are too large to compute their variance. Rescale them to include them."
+	for (size in c(1e110, 1e150, 1e160, 1e300)) {
+		d <- huge_data(size)
+		for (goal in c("explore", "predict", "cluster", "forecast")) {
+			report <- agent_report(d, response = if (goal %in% c("predict", "forecast")) "b", goal = goal, data_expr = "d")
+			skipped <- report$skipped$reason[report$skipped$section == "pca"]
+			info <- paste(size, goal)
+			if (size < 1e155) {
+				expect_length(skipped, 0L)
+			} else {
+				expected <- if (is.null(report$header$response)) reason else sub("b, c are", "c are", reason)
+				expect_identical(skipped, paste(expected, "Skipping principal component analysis."), info = info)
+			}
+			## A number of 300 digits says less than one with an exponent
+			expect_lt(max(nchar(format(report))), 700L)
+			expect_false(any(grepl("[0-9]{100}", format(report))), info = info)
+		}
+	}
+	d <- huge_data(1e160)
+	expect_error(plot_prcomp(d), reason, fixed = TRUE, class = "dataexplorer_skip")
+	expect_error(agent_baseline(d, "b"), "cannot use a response with values this large: b", fixed = TRUE)
+	## Beside other columns, such a column was scaled to zeros
+	d$x <- rnorm(200)
+	expect_error(plot_prcomp(d), reason, fixed = TRUE)
+	expect_s3_class(agent_baseline(d, "x"), "de_agent_baseline")
+})
+
+test_that("the shape of a distribution does not depend on its scale (#307)", {
+	d <- huge_data(1)
+	big <- huge_data(1e160)
+	shape <- function(d) agent_section(d, "distribution")[1:2, c("skewness", "kurtosis", "pct_outlier")]
+	expect_equal(shape(big), shape(d))
+	expect_equal(.skew(big$c), .skew(d$c))
+	expect_identical(.num(123456), "123000")
+	expect_identical(.num(1.5e160), "1.5e+160")
+	expect_identical(.format_evidence(list(a = c(1e160, 2e160), b = 1e15)), "a=1e+160, 2e+160; b=1000000000000000")
+})
+
+test_that("`with` and `by` given by position are planned under the column's name (#307)", {
+	set.seed(1)
+	d <- data.frame(flag = rep(0:1, 50), a = rnorm(100), b = rnorm(100), g = c("x", "y"))
+	plan <- function(d, ...) .plan_sections(d, NULL, configure_report(...))
+	ids <- function(plan) vapply(plan, function(s) s$id, "")
+	## plot_bar() has no feature left but `with`
+	expect_false("plot_with_bar" %in% ids(plan(d[1:3], plot_bar_args = list(with = 1))))
+	expect_identical(plan(d, plot_bar_args = list(with = 1)), plan(d, plot_bar_args = list(with = "flag")))
+	expect_identical(plan(d, plot_boxplot_args = list(by = 4)), plan(d, plot_boxplot_args = list(by = "g")))
+	expect_identical(plan(d, plot_scatterplot_args = list(by = 2)), plan(d, plot_scatterplot_args = list(by = "a")))
+	expect_identical(plan(d, plot_qq_args = list(by = 4)), plan(d, plot_qq_args = list(by = "g")))
+	## What is no column is left for the plot function to refuse
+	expect_identical(Filter(function(s) s$id == "plot_with_bar", plan(d, plot_bar_args = list(with = 9)))[[1L]]$args$with, 9)
+})

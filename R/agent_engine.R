@@ -484,6 +484,15 @@
 	paste0(paste(x[seq_len(max)], collapse = ", "), " and ", .count(length(x) - max), " more")
 }
 
+#' Write numbers in full
+#' @param x numbers.
+#' @param digits the significant digits, or \code{NULL} for the default.
+#' @return strings without an exponent, unless a number is over 20 digits long: 160 zeros cannot be read.
+#' @noRd
+.in_digits <- function(x, digits = NULL) {
+	format(x, digits = digits, scientific = any(is.finite(x) & abs(x) >= 1e20), trim = TRUE, drop0trailing = TRUE)
+}
+
 #' Format evidence
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
@@ -499,7 +508,7 @@
 		if (more > 0L) x <- x[seq_len(max_values)]
 		digits <- attr(x, "digits")
 		if (is.double(x)) x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
-		if (is.numeric(x)) x <- format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+		if (is.numeric(x)) x <- .in_digits(x, digits)
 		x <- as.character(x)
 		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
 		paste(x, collapse = ", ")

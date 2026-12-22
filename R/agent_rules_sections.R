@@ -26,12 +26,9 @@
 #' Round a number for a statement
 #' @param x a number.
 #' @param digits the significant digits, 3 when \code{NULL}.
-#' @return the number to those digits, in full.
+#' @return the number to those digits, in full (see \code{.in_digits}).
 #' @noRd
-.num <- function(x, digits = NULL) {
-	x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
-	format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
-}
+.num <- function(x, digits = NULL) .in_digits(signif(as.numeric(x), if (is.null(digits)) 3 else digits), digits)
 
 #' Findings of one rule, one per row of a table
 #' @param t the table; rows are the findings' columns.

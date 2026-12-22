@@ -22,13 +22,14 @@
 		n <- length(x)
 		q <- stats::quantile(x, c(0.25, 0.5, 0.75), names = FALSE, type = 7)
 		mu <- mean(x)
-		m2 <- mean((x - mu)^2)
+		z <- .centered(x)
+		m2 <- mean(z^2)
 		sd <- if (n > 1L) stats::sd(x) else NA_real_
 		moments_ok <- n >= 3L && is.finite(m2) && m2 > 0 && !isTRUE(sd == 0)
 		skew <- kurt <- NA_real_
 		if (moments_ok) {
-			skew <- mean((x - mu)^3) / m2^1.5
-			kurt <- mean((x - mu)^4) / m2^2 - 3
+			skew <- mean(z^3) / m2^1.5
+			kurt <- mean(z^4) / m2^2 - 3
 		}
 		## Infinite values leave no mean or spread (#294)
 		if (any(is.infinite(x))) {

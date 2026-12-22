@@ -126,9 +126,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' Skewness (g1) of the values
 #' @noRd
 .skew <- function(x) {
-	m2 <- mean((x - mean(x))^2)
+	z <- .centered(x)
+	m2 <- mean(z^2)
 	if (!is.finite(m2) || m2 <= 0) return(0)
-	mean((x - mean(x))^3) / m2^1.5
+	mean(z^3) / m2^1.5
 }
 
 #' Order the levels of a categorical column
@@ -284,6 +285,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	z <- ifelse(is.na(x), med, x)
 	if (log) z <- log1p(z)
 	sdz <- stats::sd(z)
+	## Values too large for a standard deviation are brought to a size the model can use all the same (#307)
+	if (is.infinite(sdz)) sdz <- max(abs(z))
 	list(type = "numeric", median = med, log = log, center = mean(z), scale = if (is.finite(sdz) && sdz > 0) sdz else 1, flag = FALSE)
 }
 
@@ -579,6 +582,9 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	## Infinite values count as distinct ones, but their rows are left out (#294)
 	if (is.numeric(y_all) && any(is.infinite(y_all)) && data.table::uniqueN(y_all[keep]) < 2L) {
 		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
+	}
+	if (is.numeric(y_all) && .too_large(y_all[keep])) {
+		stop("agent_baseline() cannot use a response with values this large: ", response, ". Rescale it first.", call. = FALSE)
 	}
 	## The model's type is that of the rows it can use
 	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
@@ -1017,7 +1023,8 @@ print.de_agent_baseline <- function(x, ...) {
 		return(if (u[which.max(count)] == 0) "zeros from non-zeros" else "repeated values from the rest")
 	}
 	least <- .agent_thresholds[[if (logged) "cluster_log_skewed" else "skewed"]]
-	tails <- mean((v - mean(v))^4) / mean((v - mean(v))^2)^2 - 3
+	z <- .centered(v)
+	tails <- mean(z^4) / mean(z^2)^2 - 3
 	if (abs(.skew(v)) >= least || isTRUE(tails >= .agent_thresholds$heavy_tails)) return("extreme values from the rest")
 	if (length(u) <= .agent_thresholds$cluster_few_values) "the few distinct values" else NA_character_
 }
