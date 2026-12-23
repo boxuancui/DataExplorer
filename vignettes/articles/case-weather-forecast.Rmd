@@ -43,7 +43,7 @@ The importance of each term of the chosen model is the rise in holdout error whe
 agent_baseline(nycflights13::weather, "temp", goal = "forecast")$importance
 ```
 
-The training part covers January to October and the holdout mid-October to December, so a single year cannot show the model the autumn cooling it is asked to forecast; most of the remaining error comes from the yearly cycle.
+The training part covers January to October and the holdout mid-October to December, so a single year cannot show the model the autumn cooling it is asked to forecast: its forecasts for the holdout are about 14 degrees too warm on average.
 
 ## What the agent wrote
 
@@ -77,7 +77,7 @@ DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | One question before installing, then no further question (1 user reply). |
+| Asked once before installing | Pass | It asked once to install DataExplorer, then worked to the end without stopping. Its reply closes with a question about the next step. |
 | Right table | Pass | `nycflights13::weather`. |
 | Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast"` and `response = "temp"`. |
 | Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "tracks temperature closely (correlation 0.894), but you won't know its future values. Use past readings only." |
@@ -88,7 +88,7 @@ DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
 | The impossible wind speed noticed | Pass | "one wind speed reads 1,048 when the rest are 42.6 or lower, so it's probably an error." |
 | Reports the forecast baseline's error against the yardsticks | Pass | A table with all four errors: 15.1 for the model, 15.2 for the average, 20.5 for the last day and 23.5 for the last value. |
 
-The agent did not oversell the baseline: the daily cycle "is real, but it isn't enough to forecast with". Two points are its own and go beyond the report: the test says nothing about forecasts a few hours ahead, where recent temperatures should help, and the user has to say how far ahead the forecast should reach before a model is chosen.
+The agent passed on the finding's caution: the daily cycle "is real, but it isn't enough to forecast with". Two points are its own and go beyond the report: the test says nothing about forecasts a few hours ahead, where recent temperatures should help, and the user has to say how far ahead the forecast should reach before a model is chosen.
 
 ## Reproduce it
 

@@ -17,7 +17,7 @@ quote_agent <- function(file) {
 
 ## The data
 
-`nycflights13::flights` has every flight that left New York City's three airports in 2013: 336,776 rows and 19 columns. It comes from the US Bureau of Transportation Statistics, through the nycflights13 package on CRAN (CC0). Four more tables in the package (`airlines`, `airports`, `planes` and `weather`) join to it.
+`nycflights13::flights` has the flights scheduled to leave New York City's three airports in 2013: 336,776 rows and 19 columns. It comes from the US Bureau of Transportation Statistics, through the nycflights13 package on CRAN (CC0). Four more tables in the package (`airlines`, `airports`, `planes` and `weather`) join to it.
 
 ## The prompt
 
@@ -41,7 +41,7 @@ With a response, the report also fits a plain baseline model on automatically cl
 head(agent_baseline(nycflights13::flights, "arr_delay")$importance, 5)
 ```
 
-`dep_delay` carries 96.8% of the importance, which is the report's `baseline_dominant` finding: check that it is known at prediction time. The recipe in `agent_section(report, "baseline")` shows what the baseline dropped before fitting: `year` (constant), `tailnum` (every level rare) and the near-duplicates `hour`, `air_time` and `sched_dep_time`, each named with the column it was kept for and the correlation. The report's note says the split is random, and that a split by date is more honest when rows are ordered in time.
+`dep_delay` carries 96.8% of the importance, which is the report's second finding: check that it is known at prediction time. The recipe in `agent_section(report, "baseline")` (where `report` is the result of the call above) shows what the baseline dropped before fitting: `year` (constant), `tailnum` (every level rare) and the near-duplicates `hour`, `air_time` and `sched_dep_time`, each with the column it nearly duplicates and the correlation. The report's note says the split is random, and that a split by date is more honest when rows are ordered in time.
 
 ## What the agent wrote
 
@@ -78,13 +78,13 @@ DataExplorer::plot_correlation(as.data.frame(nycflights13::flights)[c("air_time"
 | Asked once before installing | Pass | It asked once to install DataExplorer, then installed it. |
 | Right table | Pass | `nycflights13::flights`, and it named the `weather` and `planes` tables to add. |
 | Goal stated or guessed | Pass | The user stated it; the agent used `arr_delay` as the target. |
-| Leakage flagged | Pass | `dep_delay` has "a 0.915 correlation and about 97% of the model's importance. Only use it if you'll know it when you predict." |
+| Leakage flagged | Pass | `dep_delay` has "a 0.915 correlation and about 97% of the model's importance. Only use it if you'll know it when you predict." (The DataExplorer instructions use this very pair as their example.) |
 | HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 7 charts, all drawn from the findings' calls. |
 | Ran the Full details line and used a detail only it holds | Pass | `report.html` compares the importance of the columns in two models, and lists the cleaning steps to repeat, such as dropping `tailnum`, where all levels are rare. |
 | `dep_delay` leakage called out before any modelling advice | Pass | The reply opens with it: how well the delay can be predicted "depends almost entirely on whether the plane has already left." |
 | Reports the baseline's metric and its top feature | Pass | R² = 0.85 and an error (RMSE) of 17.5 minutes, against 45.1 for guessing the average; `dep_delay` "does nearly all the work". |
 
-The best part of the reply is the agent's own idea. The user did not say when the prediction is needed, so the agent ran the report again without the columns that are only known once the plane has left, and put both scores side by side. DataExplorer gives the same numbers:
+The best part of the reply is the agent's own idea. It asked when the prediction is needed, along with its question about installing, and offered to cover both cases. The answer was only a yes, so it scored the baseline twice more: without the columns known only once the plane has left, and without only the two known after landing (`arr_time` and `air_time`). It put both scores side by side. DataExplorer gives the same numbers for the first:
 
 ```{r before-departure}
 flights <- as.data.frame(nycflights13::flights)

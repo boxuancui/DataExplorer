@@ -47,7 +47,7 @@ With a response, the report also fits a plain baseline model on automatically cl
 head(agent_baseline(AmesHousing::ames_raw, "SalePrice")$importance, 5)
 ```
 
-The importance is spread over correlated size columns (`2nd Flr SF`, `1st Flr SF`, `BsmtFin SF 1`) ahead of quality (`Overall Qual`, 4.6%), so read it as a share among related columns, not a ranking of causes. The baseline's recipe, in `agent_section(report, "baseline")`, says what it left out: the identifiers `Order` and `PID`, `Pool Area` (99.6% zeros) and `Pool QC` (every level rare), and one level of `Bldg Type` that the fit could not estimate. Columns missing in the same houses, such as the garage columns, share one missing flag.
+The importance is spread over correlated size columns (`2nd Flr SF`, `1st Flr SF`, `BsmtFin SF 1`) ahead of quality (`Overall Qual`, 4.6%), so read it as a share among related columns, not a ranking of causes. The baseline's recipe, in `agent_section(report, "baseline")` (where `report` is the result of the call above), says what it left out: the identifiers `Order` and `PID`, `Pool Area` (99.6% zeros) and `Pool QC` (every level rare), and one level of `Bldg Type` that the fit could not estimate. Columns missing in the same houses share one missing flag, such as the garage's year, finish, quality and condition.
 
 ## What the agent wrote
 
@@ -65,7 +65,7 @@ The price, skewed to the right:
 DataExplorer::plot_histogram(as.data.frame(AmesHousing::ames_raw)["SalePrice"])
 ```
 
-The five garage columns, missing for the same 157 to 159 houses (the houses without a garage):
+The five garage columns, missing for the 157 houses without a garage (four of them for two more houses):
 
 ```{r chart-garage}
 DataExplorer::plot_missing(as.data.frame(AmesHousing::ames_raw)[c("Garage Type", "Garage Yr Blt", "Garage Finish", "Garage Qual", "Garage Cond")])
@@ -88,7 +88,7 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 | Check | Result | Evidence |
 |---|---|---|
 | Asked once before installing | Pass | It asked once to install DataExplorer and AmesHousing, then installed them. |
-| Right table | Pass | The raw table, "because the cleaned version hides data quality problems." |
+| Right table | Pass | The raw table; when it asked to install, it said "because the cleaned version hides data quality problems." |
 | Goal stated or guessed | Pass | "You didn't name a goal, so I assumed predicting `SalePrice`, which DataExplorer flagged as the most likely outcome." |
 | Leakage checked | Pass | DataExplorer flags no column. The agent added its own doubt: "Decide whether sale type and sale condition would be known when you predict. If not, leave them out". |
 | HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 12 charts, all drawn from the findings' calls. |
@@ -101,7 +101,7 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 | Identifier columns left out | Pass | In `report.html`: "leave Order and PID out of any model." |
 | Reports the baseline's metric and its top feature | Pass | R² = 0.865 and a typical error (RMSE) of about $30,900, against $84,300 for guessing the average. `report.html` lists the top five features, from `2nd Flr SF` on. |
 
-The guess about the blanks holds for the two columns it can be checked on: `Pool QC` is missing exactly where the pool area is 0, and `Fireplace Qu` exactly where a house has no fireplace. The agent said that the blanks "mostly seem to mean" none, which is as far as its evidence went.
+The guess about the blanks holds where the table has a size or a count to check it against: `Pool QC` is missing exactly where the pool area is 0, `Fireplace Qu` exactly where a house has no fireplace, and `Garage Type` exactly where the garage area is 0. `Alley` and `Fence` have no such column. The agent said that the blanks "mostly seem to mean" none, which is as far as its evidence went.
 
 The large homes that "sold for far less than their size suggests" are its own finding, read off a chart: three houses above 4,500 square feet sold for under $200,000. DataExplorer has no finding on them.
 

@@ -251,6 +251,21 @@
 	paste0(y, " jumps ", if (after > 0L) "near the end of" else "after", " the training data, so do not extend the model's trend.")
 }
 
+#' How a forecast baseline's model compares with the last value and with the training average
+#' @param m its metrics.
+#' @return the end of the sentence, such as ": 36% better than the last value, and about the same as the average". A yardstick
+#' without an error has no comparison.
+#' @noRd
+.forecast_compared <- function(m) {
+	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better", " than the ")
+	last <- if (!is.na(m$skill_model)) paste0(pct(m$skill_model), "last value")
+	gain <- if (isTRUE(m$mae_mean > 0)) 1 - m$mae_model / m$mae_mean
+	same <- !is.null(gain) && abs(gain) < .agent_thresholds$forecast_same_error
+	average <- if (same) "about the same as the average" else if (!is.null(gain)) paste0(pct(gain), "average")
+	if (is.null(last) && is.null(average)) return("")
+	paste0(": ", paste(c(last, average), collapse = if (same) ", and " else " and "))
+}
+
 .rule_forecast_baseline <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
@@ -261,7 +276,6 @@
 	trends <- vapply(b$series, function(s) isTRUE(s$use_trend), TRUE)
 	partly <- if (any(trends) && !all(trends)) paste(sum(trends), "of", length(trends))
 	jump <- .jump_note(b, .forecast_shift(ctx), y)
-	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(
 		"Over the last ", .pct(.agent_thresholds$forecast_holdout), " of the time points (", .days(m$horizon),
@@ -271,14 +285,7 @@
 		if (!is.na(period)) paste0(", ", .num(m$mae_seasonal), " repeating the last ", period),
 		", and ", .num(m$mae_mean), " predicting the training average",
 		## Beating the last value is easy when it is far from the average, so the statement compares with both (#326)
-		if (is.na(m$skill_model)) "." else paste0(
-			": ", pct(m$skill_model), " than the last value",
-			if (isTRUE(m$mae_mean > 0)) {
-				gain <- 1 - m$mae_model / m$mae_mean
-				if (abs(gain) < .agent_thresholds$forecast_same_error) ", and about the same as the average" else
-					paste0(" and ", pct(gain), " than the average")
-			}, "."
-		),
+		.forecast_compared(m), ".",
 		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump)
 	)
 	evidence <- as.list(m)

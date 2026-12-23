@@ -63,7 +63,7 @@ DataExplorer::plot_correlation(as.data.frame(datasets::penguins_raw)[c("Flipper 
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once to install DataExplorer, then installed it. The data was already there: R "already includes the raw penguins data (`datasets::penguins_raw`), so I don't need to download that." |
+| Asked once before installing | Pass | It asked once to install DataExplorer, then installed it. The data was already there, it said when it asked: R "already includes the raw penguins data (`datasets::penguins_raw`), so I don't need to download that." |
 | Right table | Pass | The raw table, `datasets::penguins_raw`, as the user asked. |
 | Goal stated or guessed | Pass | "Find natural groups" became `goal = "cluster"`. |
 | Leakage flagged | Not applicable | There is no response. |

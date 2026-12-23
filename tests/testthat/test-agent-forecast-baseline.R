@@ -299,3 +299,17 @@ test_that("the forecast baseline says when it does about the same as the average
 	r <- agent_report(as.data.frame(ggplot2::economics), goal = "forecast", response = "unemploy")
 	expect_match(r$findings$statement[r$findings$rule == "forecast_baseline"], "worse than the last value, and about the same as the average\\.")
 })
+
+test_that("the forecast baseline compares with each yardstick that has an error", {
+	## Beating the last value alone is easy when it is far from the average, so the statement has both (#326)
+	compared <- function(model, last, mean) {
+		.forecast_compared(list(mae_model = model, mae_mean = mean, skill_model = if (last > 0) 1 - model / last else NA_real_))
+	}
+	expect_identical(compared(8, 10, 16), ": 20% better than the last value and 50% better than the average")
+	expect_identical(compared(12, 10, 8), ": 20% worse than the last value and 50% worse than the average")
+	expect_identical(compared(8, 10, 8.01), ": 20% better than the last value, and about the same as the average")
+	expect_identical(compared(8, 0, 16), ": 50% better than the average")
+	expect_identical(compared(8, 0, 8), ": about the same as the average")
+	expect_identical(compared(8, 10, 0), ": 20% better than the last value")
+	expect_identical(compared(0, 0, 0), "")
+})
