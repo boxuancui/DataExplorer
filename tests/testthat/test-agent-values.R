@@ -736,6 +736,16 @@ test_that("a report cut short still has the lone values of the response (#325)",
 	expect_false(grepl("y is skewed", out, fixed = TRUE))
 })
 
+test_that("lone_values ranks no lower than what it covers (#325)", {
+	f <- function(rule, score) .finding("distribution", rule, score, "Something.", list(), "x")
+	local_mocked_bindings(.only_lone = function(ctx, rule, column) TRUE)
+	for (score in c(0.9, 0.1)) {
+		kept <- .drop_repeats(rbind(f("lone_values", 0.65), f("outliers", score)), NULL)$findings
+		expect_identical(kept$rule, "lone_values")
+		expect_identical(kept$score, max(0.65, score))
+	}
+})
+
 test_that("skew the other way without the lone values is theirs (#325)", {
 	x <- withr::with_seed(5, round(100 * stats::rbeta(5000, 8, 1.2)))
 	expect_lt(.skew(x), -1)

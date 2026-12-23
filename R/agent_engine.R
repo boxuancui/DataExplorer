@@ -599,8 +599,9 @@
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
 #' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
 #' statement of the other lacks. \code{only_when} names a function of the context, the covered finding's rule and its column:
-#' the finding is covered only when that gives \code{TRUE}. A rule that is covered itself comes after the one
-#' covering it: a finding left out covers nothing.
+#' the finding is covered only when that gives \code{TRUE}. With \code{keeps_rank} the covering finding takes the rank
+#' score of the other when that is higher, so that a report cut short never lacks both. A rule that is covered itself comes
+#' after the one covering it: a finding left out covers nothing.
 #' @noRd
 .agent_repeats <- list(
 	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
@@ -608,7 +609,7 @@
 	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
 	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
 	list(covering = "lone_values", covered = c("skewed", "heavy_tails", "outliers", "target_balance"), same = "columns",
-	     only_when = ".only_lone"),
+	     only_when = ".only_lone", keeps_rank = TRUE),
 	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
 	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
 	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
@@ -631,7 +632,7 @@
 #' @param findings the findings of all rules, with their rank scores.
 #' @param ctx the report's context, for \code{only_when}.
 #' @return a list with \code{findings}, those left, and \code{rows}, their rows in the argument. A covering finding without
-#' a call takes that of the one it covers, and a higher score of it too: cut short, a report then never lacks both.
+#' a call takes that of the one it covers.
 #' @noRd
 .drop_repeats <- function(findings, ctx) {
 	columns <- findings$columns
@@ -648,7 +649,7 @@
 				if (!same) next
 				if (!is.null(repeats$only_when) && !get(repeats$only_when, mode = "function")(ctx, findings$rule[j], columns[[j]])) next
 				gone[j] <- TRUE
-				score[i] <- max(score[i], score[j])
+				if (isTRUE(repeats$keeps_rank)) score[i] <- max(score[i], score[j])
 				adds <- setdiff(intersect(repeats$adds, names(evidence[[j]])), names(evidence[[i]]))
 				## Numbers of one of several columns would not say whose they are
 				if (length(columns[[i]]) == length(columns[[j]])) evidence[[i]][adds] <- evidence[[j]][adds]

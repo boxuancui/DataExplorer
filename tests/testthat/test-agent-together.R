@@ -223,10 +223,8 @@ test_that("a covered finding goes with the same columns only, and leaves its oth
 		expect_identical(kept$findings$evidence[[1L]], c(list(own = 9), numbers), info = info)
 		expect_identical(kept$findings$call[1L], "a_call()", info = info)
 		expect_identical(all$rule[2L], covered)
-		## It ranks no lower than what it covers, so that a cut never leaves neither
+		## It keeps its own rank
 		all$score[2L] <- 0.9
-		expect_identical(.drop_repeats(all)$findings$score[1L], 0.9, info = info)
-		all$score[2L] <- 0.1
 		expect_identical(.drop_repeats(all)$findings$score[1L], 0.5, info = info)
 	}
 })

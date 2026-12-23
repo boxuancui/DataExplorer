@@ -157,14 +157,15 @@
 #' most important and one finding summing up the rest. The finding of lone_values on the response takes the goal's largest
 #' weight, so it comes first: most other findings on the response are computed with these values.
 #'
-#' A finding that says what another one says is left out, and the other one takes the numbers it lacks, and its rank
-#' score where that is higher: a correlation with the response that leakage, top_predictors or response_strongest names,
-#' the skewness of a response in target_balance, the skew (also of the response, in target_balance), heavy tails or
-#' outliers that a column has only because of the values in lone_values, baseline_importance of the column in
-#' baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop, date_range beside time_column,
-#' date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of high_cardinality then says
-#' how many levels are rare, and that of response_strongest that two columns are near duplicates. The numbers left out
-#' stay in their section. A section all of whose findings are left out so is named under the findings.
+#' A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation
+#' with the response that leakage, top_predictors or response_strongest names, the skewness of a response in
+#' target_balance, the skew (also of the response, in target_balance), heavy tails or outliers that a column has only
+#' because of the values in lone_values, baseline_importance of the column in baseline_dominant, pca_compact beside
+#' pca_structure, id_like beside ids_to_drop, date_range beside time_column, date_gaps beside irregular_time and
+#' rare_levels beside high_cardinality. The statement of high_cardinality then says how many levels are rare, and that
+#' of response_strongest that two columns are near duplicates. The finding of lone_values never ranks lower than one it
+#' stands for. The numbers left out stay in their section. A section all of whose findings are left
+#' out so is named under the findings.
 #' @section Rules:
 #' A rule that claims a relationship needs two things: an effect of at least the size given below, and a test saying
 #' that it is beyond chance, with an adjusted p-value of at most 0.05. These rules are response_strongest,
