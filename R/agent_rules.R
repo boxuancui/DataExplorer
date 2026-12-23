@@ -274,8 +274,9 @@
 	     fun = ".rule_outliers", summary = "with outliers"),
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
-	list(id = "lone_values",          section = "distribution", score = 0.65,
-	     fun = ".rule_lone_values", summary = "with values far from all the others", in_order = TRUE),
+	## On the response it comes first: .run_rules gives it the goal's largest weight
+	list(id = "lone_values",          section = "distribution", score = c(response = 1, other = 0.65),
+	     fun = ".rule_lone_values", summary = "with values far from all the others"),
 	list(id = "infinite_values",      section = "distribution", score = 0.8,
 	     fun = ".rule_infinite_values", summary = "with infinite values", aside = TRUE),
 	list(id = "date_range",           section = "distribution", score = 0.35,

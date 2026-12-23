@@ -531,6 +531,7 @@ test_that("lone_values names a value far from all the others, with the range of 
 		d$t <- as.Date("2020-01-01") + seq_len(nrow(d))
 		f <- agent_report(d, goal = goal, response = if (goal != "explore") "x", max_findings = 100L)$findings
 		expect_identical(f$columns[f$rule == "lone_values"], list("x"), info = goal)
+		if (goal != "explore") expect_identical(f$rule[1L], "lone_values", info = goal)
 	}
 })
 
@@ -652,9 +653,9 @@ test_that("a response skewed only by its lone values has no finding on its skew 
 	d$y <- withr::with_seed(1, stats::rlnorm(2000))
 	d$y[1L] <- 1e9
 	f <- about(d)
-	expect_identical(f$rule, c("target_balance", "lone_values", "heavy_tails", "outliers"))
-	expect_identical(f$statement[1L], paste0("y is skewed to the right (skewness ", .num(.skew(d$y)), ")."))
-	expect_identical(f$evidence[[1L]], list(skewness = .skew(d$y), unique_values = 2000L))
+	expect_identical(f$rule, c("lone_values", "target_balance", "heavy_tails", "outliers"))
+	expect_identical(f$statement[2L], paste0("y is skewed to the right (skewness ", .num(.skew(d$y)), ")."))
+	expect_identical(f$evidence[[2L]], list(skewness = .skew(d$y), unique_values = 2000L))
 	## Only another column has such a value
 	d$y <- even(2000)^3
 	d$x[1L] <- 1e6
@@ -665,6 +666,116 @@ test_that("a response skewed only by its lone values has no finding on its skew 
 	## The response is named itself, however many columns have such values
 	d <- as.data.frame(stats::setNames(rep(list(c(even(1999), 1e6)), 7), c(paste0("v", 1:6), "y")))
 	expect_identical(about(d)$rule, "lone_values")
+})
+
+test_that("lone values of the response come first and say what is computed with them (#325)", {
+	n <- 3000L
+	d <- withr::with_seed(1, data.frame(a = stats::rnorm(n), b = stats::rnorm(n)))
+	d$y <- d$a + d$b + withr::with_seed(2, stats::rnorm(n, sd = 0.5))
+	d$y[5L] <- 1e4
+	first <- function(d, ...) agent_report(d, response = "y", max_findings = 1L, ...)$findings
+	says <- function(...) sub("^.*; check", "check", first(...)$statement)
+	f <- first(d, goal = "predict")
+	expect_identical(f$rule, "lone_values")
+	expect_equal(f$score, 1.5)
+	expect_identical(f$statement, paste0(
+		"y has 1 value far from all the others: 10000, while the rest run from ", signif(min(d$y), 3), " to ", signif(max(d$y[-5L]), 3),
+		"; check whether it is an error: the baseline and the relationships with y are computed with it, so if it is wrong, ",
+		"run the report again without it."
+	))
+	expect_match(first(d, goal = "predict", values = FALSE)$statement, "the baseline and the relationships with y are computed with it", fixed = TRUE)
+	for (goal in c("explore", "cluster")) {
+		expect_identical(says(d, goal = goal), paste(
+			"check whether it is an error: the relationships with y are computed with it, so if it is wrong, run the report again without it."
+		), info = goal)
+	}
+	## Several values
+	two <- d
+	two$y[6L] <- 2e4
+	expect_identical(says(two, goal = "predict"), paste(
+		"check whether they are errors: the baseline and the relationships with y are computed with them, so if they are wrong,",
+		"run the report again without them."
+	))
+	## A forecast has a baseline of its own, and here nothing to relate to the response
+	time <- data.frame(when = as.Date("2015-01-01") + seq_len(n), y = d$y)
+	expect_identical(says(time, goal = "forecast"),
+	                 "check whether it is an error: the baseline is computed with it, so if it is wrong, run the report again without it.")
+	## The series with the most rows are scored: not the one with the value
+	time <- data.frame(when = as.Date("2015-01-01") + rep(1:300, 12), g = rep(sprintf("g%02d", 1:12), each = 300))
+	time$y <- withr::with_seed(3, stats::rnorm(3600))
+	time$y[3500L] <- 1e4
+	time <- time[-(3301:3310), ]
+	expect_identical(says(time, goal = "forecast"), says(d, goal = "explore"))
+	## Neither
+	expect_identical(says(d["y"], goal = "explore"), "check whether it is an error.")
+	## The sample misses the value, and so do the relationships; the baseline reads all the rows
+	expect_identical(says(d, goal = "predict", max_rows = 200),
+	                 "check whether it is an error: the baseline is computed with it, so if it is wrong, run the report again without it.")
+	## No other column says so
+	x <- data.frame(y = d$a, x = d$y)
+	f <- agent_report(x, response = "y", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "lone_values"], "check whether it is an error.", fixed = TRUE)
+	expect_equal(f$score[f$rule == "lone_values"], 0.65)
+})
+
+test_that("a report cut short still has the lone values of the response (#325)", {
+	n <- 3000L
+	long <- function(i) paste0("p", paste(rep("long", 11), collapse = "_"), i)
+	## Many findings, each with long names
+	d <- withr::with_seed(1, as.data.frame(stats::setNames(lapply(1:48, function(i) {
+		b <- stats::rnorm(n)
+		switch(i %% 6 + 1, ifelse(stats::runif(n) < 0.75, NA, b), exp(2 * b), c(rep(-999, 900), b[-(1:900)]),
+		       sample(c("N/A", "Alpha", "alpha", "beta "), n, TRUE), rep(7, n), ifelse(stats::runif(n) < 0.01, Inf, b))
+	}), long(1:48))))
+	d$y <- withr::with_seed(2, stats::rnorm(n)) + log(d[[long(1)]])
+	d$y[1500L] <- 1e4
+	r <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)
+	out <- paste(utils::capture.output(print(r)), collapse = "\n")
+	expect_match(out, "did not fit above", fixed = TRUE)
+	expect_match(out, "y has 1 value far from all the others: 10000", fixed = TRUE)
+	expect_false(grepl("y is skewed", out, fixed = TRUE))
+})
+
+test_that("skew the other way without the lone values is theirs (#325)", {
+	x <- withr::with_seed(5, round(100 * stats::rbeta(5000, 8, 1.2)))
+	expect_lt(.skew(x), -1)
+	x[1L] <- 990
+	expect_gt(.skew(x), 30)
+	d <- data.frame(x = x, y = x[5000:1])
+	f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+	expect_length(intersect(f$rule, c("skewed", "target_balance")), 0L)
+	expect_setequal(unlist(f$columns[f$rule == "lone_values"]), c("x", "y"))
+	## The same way
+	x[1L] <- -900
+	d <- data.frame(x = x, y = x[5000:1])
+	f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+	expect_true(all(c("skewed", "target_balance") %in% f$rule))
+})
+
+test_that("lone_values writes enough digits to tell the values and the ends apart (#325)", {
+	n <- 2999L
+	says <- function(x) {
+		f <- value_findings(data.frame(x = x), "lone_values")
+		## The evidence tells them apart too
+		e <- f$evidence[[1L]]
+		expect_true(all(diff(as.numeric(c(e$other_min, e$other_max))) > 0))
+		expect_identical(anyDuplicated(e$value), 0L)
+		sub("; check.*$", "", sub("^.*others: ", "", f$statement))
+	}
+	among <- function(from, to, digits) round(seq(from, to, length.out = n), digits)
+	expect_identical(says(c(among(40.701, 40.739, 4), 40.7999)), "40.8, while the rest run from 40.7 to 40.74")
+	expect_identical(says(c(among(-73.99, -73.93, 4), -73.71)), "-73.7, while the rest run from -74 to -73.9")
+	expect_identical(says(c(among(101.21, 101.39, 2), 101.78)), "101.8, while the rest run from 101.2 to 101.4")
+	expect_identical(says(c(among(1234.05, 1234.45, 2), 1235.2)), "1235.2, while the rest run from 1234 to 1234.4")
+	expect_identical(says(c(1e16 + 2 * (1:n), 3e16)), "3e+16, while the rest run from 1e+16 to 1.000000000001e+16")
+	## Two lone values: both are told apart, unless they differ by no more than the error of a sum
+	expect_identical(says(c(among(0, 10, 3), 1000.2, 1000.4)), "1000.2 and 1000.4, while the rest run from 0 to 10")
+	expect_identical(says(c(among(0, 0.01, 6), 0.1 + 0.2, 0.3)), "0.3 (2 rows), while the rest run from 0 to 0.01")
+	## The usual digits when they are enough
+	expect_identical(says(c(among(0, 42.57886, 5), 1048.361)), "1048, while the rest run from 0 to 42.6")
+	## The table's values are apart as well
+	expect_identical(agent_section(data.frame(x = c(1e16 + 2 * (1:n), 3e16)), "distribution")$lone_values, "3e+16")
+	expect_identical(agent_section(data.frame(x = c(among(0, 1, 4), 1000.00001, 1000.00002)), "distribution")$lone_values, "1000.00001, 1000.00002")
 })
 
 test_that("the distribution table counts and gives the lone values (#325)", {

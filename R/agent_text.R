@@ -23,13 +23,14 @@
 #'
 #' Evidence is rounded to 3 digits, which would make 9999 into 10000. Integers and strings are not.
 #' @param x a number.
+#' @param digits the significant digits of a number that is not whole, or too large to be exact.
 #' @return an integer, or for other numbers a string.
 #' @noRd
-.in_full <- function(x) {
+.in_full <- function(x, digits = 7L) {
 	whole <- x == round(x) && abs(x) < 1e15
 	if (whole && abs(x) <= .Machine$integer.max) return(as.integer(x))
 	## Tiny and huge numbers would be hundreds of zeros; the 5 keeps 0.0001 as it is, whatever the session's scipen
-	format(x, digits = if (whole) 15L else 7L, scientific = if (whole) FALSE else 5L)
+	format(x, digits = if (whole) 15L else digits, scientific = if (whole) FALSE else 5L)
 }
 
 #' A number to read by itself
@@ -40,6 +41,17 @@
 	if (is.na(v)) return("NA")
 	if (v == round(v) && abs(v) < 1e15) return(.count(v))
 	format(signif(v, 4), digits = 4L, scientific = if (abs(v) >= 1e-4 && abs(v) < 1e15) FALSE else TRUE)
+}
+
+#' Digits that tell numbers apart
+#' @param v different numbers.
+#' @param write a function of one of them and how many digits more than usual to write it with, giving a string.
+#' @return the fewest more, at most 14, with which all the strings differ and are in the numbers' order.
+#' @noRd
+.digits_apart <- function(v, write) {
+	v <- sort(v)
+	for (more in 0:14) if (all(diff(as.numeric(vapply(v, write, "", more))) > 0)) break
+	more
 }
 
 #' Format a count

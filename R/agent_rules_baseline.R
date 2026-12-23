@@ -34,6 +34,17 @@
 	b
 }
 
+#' The response's values in the rows that the report's baseline used
+#' @param ctx the report's context, with a baseline of the goal and a numeric response.
+#' @return a numeric vector.
+#' @noRd
+.baseline_values <- function(ctx) {
+	y <- as.numeric(ctx$dt[[ctx$response]])
+	if (.when_forecast(ctx)) return(y[ctx$memo("forecast_rows", function() integer())])
+	## The rows that .baseline_run draws
+	.sample_rows(data.table(y = y[is.finite(y)]), .agent_thresholds$baseline_max_rows)$dt$y
+}
+
 #' The baseline findings' call
 #' @noRd
 .baseline_call <- function(ctx) {

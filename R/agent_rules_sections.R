@@ -380,7 +380,9 @@
 		lone <- .lone_values(ctx)
 		set(parts$s, j = "n_lone", value = unname(vapply(lone, function(found) length(found$values), 0L)[s$feature]))
 		set(parts$s, j = "lone_values", value = vapply(lone[s$feature], function(found) {
-			if (is.null(found)) NA_character_ else paste(vapply(found$values, function(v) format(.in_full(v)), ""), collapse = ", ")
+			if (is.null(found)) return(NA_character_)
+			digits <- .lone_digits(found)
+			paste(vapply(found$values, function(v) format(.in_full(v, digits)), ""), collapse = ", ")
 		}, "", USE.NAMES = FALSE))
 	}
 	if (!is.null(d)) {

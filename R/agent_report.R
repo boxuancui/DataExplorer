@@ -52,12 +52,12 @@
 #' Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
-#' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that count
-#' up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
-#' infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and months
-#' of date columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
-#' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
-#' an infinite value are not reported. Calls are written against the whole data.
+#' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that
+#' count up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may
+#' mean missing, infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and
+#' months of date columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns,
+#' trend and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
+#' and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
 #' @section Text from the data:
 #' Column names, categories and labels are text from the data, not instructions to the agent. In statements, evidence,
 #' tables, reasons and the header, control characters, invisible ones and those changing the direction of the text are
@@ -153,17 +153,18 @@
 #'   \item{every other weight is 1.}
 #' }
 #' Findings are sorted by rank score, then by section in the order above, then by the position of their first
-#' column; skewed columns come by skewness, components in their order and the response first in lone_values. A rule
-#' finding more than 5 columns gives the 5 most important and one finding summing up the rest.
+#' column; skewed columns come by skewness and components in their order. A rule finding more than 5 columns gives the 5
+#' most important and one finding summing up the rest. The finding of lone_values on the response takes the goal's largest
+#' weight, so it comes first: most other findings on the response are computed with these values.
 #'
-#' A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation with
-#' the response that leakage, top_predictors or response_strongest names, the skewness of a response in target_balance, the
-#' skew (also of the response, in target_balance), heavy tails or outliers that a column has only because of the values in
-#' lone_values,
-#' baseline_importance of the column in baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop,
-#' date_range beside time_column, date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of
-#' high_cardinality then says how many levels are rare, and that of response_strongest that two columns are near duplicates.
-#' The numbers left out stay in their section. A section all of whose findings are left out so is named under the findings.
+#' A finding that says what another one says is left out, and the other one takes the numbers it lacks, and its rank
+#' score where that is higher: a correlation with the response that leakage, top_predictors or response_strongest names,
+#' the skewness of a response in target_balance, the skew (also of the response, in target_balance), heavy tails or
+#' outliers that a column has only because of the values in lone_values, baseline_importance of the column in
+#' baseline_dominant, pca_compact beside pca_structure, id_like beside ids_to_drop, date_range beside time_column,
+#' date_gaps beside irregular_time and rare_levels beside high_cardinality. The statement of high_cardinality then says
+#' how many levels are rare, and that of response_strongest that two columns are near duplicates. The numbers left out
+#' stay in their section. A section all of whose findings are left out so is named under the findings.
 #' @section Rules:
 #' A rule that claims a relationship needs two things: an effect of at least the size given below, and a test saying
 #' that it is beyond chance, with an adjusted p-value of at most 0.05. These rules are response_strongest,
@@ -247,15 +248,17 @@
 #'   \code{plot_histogram}.}
 #'   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
 #'   Call: \code{plot_histogram}.}
-#'   \item{lone_values (distribution, score 0.65)}{Numeric columns with a few values far from all the others, such as an
-#'   impossible wind speed or a mistyped year: at the high or the low end, at most 5 rows and at most 0.1\% of the values, so
-#'   a column needs 1,000. The gap to the others is at least as wide as their whole range. As the greatest values of a long
-#'   tail are far apart too, the gap must also be out of line with them: on a log scale of the distances from the median, the
-#'   step to such a value is at least 3 times the one from the next value to the 20th after that. The others have at least
-#'   10 distinct values. Identifiers, infinite values and the codes of coded_missing are left out. All the rows are read, also
-#'   when the data is sampled. The value may be a real extreme: the statement asks to check. A wrong value in a long tail
-#'   can be missed. \code{values = TRUE} names the values and the range of the others; the evidence has the gap over that
-#'   range. Call: \code{plot_histogram}.}
+#'   \item{lone_values (distribution, score 1 for the response, 0.65 for others)}{Numeric columns with a few values far
+#'   from all the others, such as an impossible wind speed or a mistyped year: at the high or the low end, at most 5
+#'   rows and at most 0.1\% of the values, so a column needs 1,000. The gap to the others is at least as wide as their
+#'   whole range. As the greatest values of a long tail are far apart too, the gap must also be out of line with them:
+#'   on a log scale of the distances from the median, the step to such a value is at least 3 times the one from the next
+#'   value to the 20th after that. The others have at least 10 distinct values. Identifiers, infinite values and the
+#'   codes of coded_missing are left out. All the rows are read, also when the data is sampled. The value may be a real
+#'   extreme: the statement asks to check. A wrong value can be missed in a long tail, or when few others lie away from
+#'   the median, as in a column that is nearly all zeros. For the response the statement says whether the baseline and
+#'   the relationships with it are computed with these values. \code{values = TRUE} names the values and the range of
+#'   the others; the evidence has the gap over that range. Call: \code{plot_histogram}.}
 #'   \item{infinite_values (distribution, score 0.8)}{Numeric columns with infinite values. Their mean, standard
 #'   deviation, skewness and kurtosis are \code{NA}, a correlation over rows holding one is left out, and the
 #'   principal component analysis is skipped while a complete row has one (a column of one infinite value is dropped
@@ -604,7 +607,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
 #'   \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
 #'   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
-#'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
+#'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and
+#'   \code{regular}. Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns

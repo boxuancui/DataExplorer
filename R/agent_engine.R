@@ -526,8 +526,8 @@
 
 #' Run the rules
 #'
-#' Run the rules of the sections that run, drop the findings another one repeats (see \code{.drop_repeats}), cap each
-#' rule's findings (see \code{.cap_rule}), weigh them by goal and sort them. A rule with a \code{when} runs only when that
+#' Run the rules of the sections that run, weigh their findings by goal, drop those another one repeats (see
+#' \code{.drop_repeats}), cap each rule's (see \code{.cap_rule}) and sort them. A rule with a \code{when} runs only when that
 #' function of the context gives \code{TRUE}: a section none of whose rules ran is neither checked nor skipped (the goal
 #' sections of other goals).
 #' @param ctx the report's context.
@@ -563,13 +563,17 @@
 	}
 	findings <- rbindlist(found)
 	before <- unique(findings$section)
+	weight <- vapply(findings$section, function(s) .goal_weight(ctx$goal, s), 0, USE.NAMES = FALSE)
+	## Nearly every finding on the response is computed with its lone values, so they come before all of them
+	lone <- which(findings$rule == "lone_values" & findings$columns %in% ctx$response)
+	weight[lone] <- max(unlist(.agent_goal_weight[[ctx$goal]]))
+	findings$score <- findings$score * weight
+	findings$statement[lone] <- .with_lone_use(findings$statement[lone], findings, ran, ctx)
 	kept <- .drop_repeats(findings, ctx)
 	findings <- kept$findings
 	from <- from[kept$rows]
 	findings <- lapply(unique(from), function(k) .cap_rule(findings[from == k], .agent_rules[[k]], ctx))
 	findings <- if (length(findings)) rbindlist(findings) else .cap_rule(.no_findings(), NULL, ctx)
-	weight <- vapply(findings$section, function(s) .goal_weight(ctx$goal, s), 0, USE.NAMES = FALSE)
-	findings$score <- findings$score * weight
 	## Ties: section order, then place (see .cap_rule), summaries last
 	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), findings$place)]
 	summary <- findings$summary
@@ -624,16 +628,17 @@
 )
 
 #' Drop the findings that another one repeats
-#' @param findings the findings of all rules.
+#' @param findings the findings of all rules, with their rank scores.
 #' @param ctx the report's context, for \code{only_when}.
 #' @return a list with \code{findings}, those left, and \code{rows}, their rows in the argument. A covering finding without
-#' a call takes that of the one it covers.
+#' a call takes that of the one it covers, and a higher score of it too: cut short, a report then never lacks both.
 #' @noRd
 .drop_repeats <- function(findings, ctx) {
 	columns <- findings$columns
 	evidence <- findings$evidence
 	call <- findings$call
 	statement <- findings$statement
+	score <- findings$score
 	gone <- logical(nrow(findings))
 	for (repeats in .agent_repeats) {
 		for (i in which(findings$rule == repeats$covering & !gone)) {
@@ -643,6 +648,7 @@
 				if (!same) next
 				if (!is.null(repeats$only_when) && !get(repeats$only_when, mode = "function")(ctx, findings$rule[j], columns[[j]])) next
 				gone[j] <- TRUE
+				score[i] <- max(score[i], score[j])
 				adds <- setdiff(intersect(repeats$adds, names(evidence[[j]])), names(evidence[[i]]))
 				## Numbers of one of several columns would not say whose they are
 				if (length(columns[[i]]) == length(columns[[j]])) evidence[[i]][adds] <- evidence[[j]][adds]
@@ -656,6 +662,7 @@
 	set(findings, j = "evidence", value = list(evidence))
 	set(findings, j = "call", value = call)
 	set(findings, j = "statement", value = statement)
+	set(findings, j = "score", value = score)
 	list(findings = findings[!gone], rows = which(!gone))
 }
 
@@ -706,11 +713,13 @@
 	k <- if (isTRUE(rule$pairs)) nrow(rest) else length(columns)
 	one <- k == 1L
 	summary <- .finding(
-		rule$section, f$rule[1L], min(f$score),
+		rule$section, f$rule[1L], 0,
 		paste0(.n_of(k, paste("more", counted)), ": ", if (one && !is.null(rule$summary_one)) rule$summary_one else rule$summary,
 		       "; ", .section_pointer(ctx, rule$section), " lists ", if (one) "it." else "them."),
 		stats::setNames(list(k), paste0(counted, "s")), columns
 	)
+	## A rank score can be over 1
+	summary$score <- min(f$score)
 	summary$summary <- TRUE
 	summary$place <- .Machine$integer.max
 	rbind(f, summary)

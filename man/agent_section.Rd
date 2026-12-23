@@ -43,7 +43,8 @@ numbers are:
   \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
   \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
-  \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
+  \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and
+  \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns

@@ -58,7 +58,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique),
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
-		lone_values = c(score$lone_values, th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
+		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
 		dominant_level = c(score$dominant_level, 2, th$dominant_level),
 		high_cardinality = c(score$high_cardinality, th$bar_maxcat, th$id_min_rows),
 		rare_levels = c(score$rare_levels, th$rare_level, th$rare_share, th$rare_levels, th$bar_maxcat),

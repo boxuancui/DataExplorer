@@ -462,7 +462,8 @@
 #' @param ctx the report's context.
 #' @param rule the finding's rule, one of \code{.shape_flags}.
 #' @param column a column with a finding of lone_values.
-#' @return \code{TRUE} when the other values would not give it: it is then left out (see \code{.agent_repeats}).
+#' @return \code{TRUE} when the other values would not give it, or a skew to the other side: it is then left out (see
+#' \code{.agent_repeats}).
 #' @noRd
 .only_lone <- function(ctx, rule, column) {
 	t <- ctx$memo(paste0("shape_without_lone:", column), function() {
@@ -471,31 +472,86 @@
 		## With the distinct values of all the data, as in the shape section
 		.stats_shape(stats::setNames(data.table(x), column), ctx$meta[ctx$meta$name == column])$tables$numeric
 	})
-	!.shape_flags[[rule]](t)
+	all <- .agent_table(ctx, "shape", "numeric")
+	## Skewed the other way is another finding, not this one
+	side <- sign(all$skewness[match(column, all$feature)])
+	turned <- rule %in% c("skewed", "target_balance") && !identical(sign(t$skewness), side)
+	turned || !.shape_flags[[rule]](t)
+}
+
+#' A lone value, or an end of the others, for the statement
+#' @param v a number.
+#' @param more how many digits more than usual to write it with (see \code{.digits_apart}).
+#' @return whole numbers in full; others to 3 significant digits or to the whole number, as a year of 1895 is not 1900.
+#' @noRd
+.lone_text <- function(v, more = 0L) {
+	small <- abs(v) < 1e15
+	if (small && v == round(v)) return(.count(v))
+	digits <- min(17, more + if (small) max(3, floor(log10(abs(v))) + 1) else 4)
+	format(signif(v, digits), digits = digits, scientific = !(small && abs(v) >= 1e-4))
+}
+
+#' Digits for the lone values of a column and the ends of the others in the evidence
+#' @param found output of \code{.far_values}.
+#' @return the digits for \code{.in_full}.
+#' @noRd
+.lone_digits <- function(found) {
+	v <- c(found$values[!duplicated(signif(found$values, 15))], found$other_min, found$other_max)
+	min(17L, 7L + .digits_apart(v, function(x, more) as.character(.in_full(x, min(17L, 7L + more)))))
+}
+
+#' Say what a report computes with the lone values of the response
+#'
+#' One of them can hide a relationship with everything else, or make a good model look useless.
+#' @param statement the statement of lone_values on the response, or none.
+#' @param findings the findings of all rules.
+#' @param ran the sections whose rules ran.
+#' @param ctx the report's context.
+#' @return the statement, naming the baseline and the relationships with the response where the report has them and the rows
+#' they are computed from have such a value.
+#' @noRd
+.with_lone_use <- function(statement, findings, ran, ctx) {
+	if (!length(statement)) return(statement)
+	y <- ctx$response
+	values <- .lone_values(ctx)[[y]]$values
+	used <- c(
+		if ("baseline" %in% findings$section && any(values %in% .baseline_values(ctx))) "the baseline",
+		if (any(c("response", "predict") %in% ran) && any(values %in% ctx$sample[[y]]) && is.null(.no_associations(ctx))) {
+			paste("the relationships with", y)
+		}
+	)
+	if (!length(used)) return(statement)
+	one <- length(values) == 1L
+	it <- if (one) "it" else "them"
+	paste0(
+		sub("[.]$", "", statement), ": ", .join_words(used), if (length(used) == 1L && used == "the baseline") " is" else " are",
+		" computed with ", it, ", so if ", if (one) "it is" else "they are", " wrong, run the report again without ", it, "."
+	)
 }
 
 .rule_lone_values <- function(ctx) {
 	lone <- .lone_values(ctx)
 	if (!length(lone)) {
-		return(.not_checked(paste0("No numeric column has the ", 1 / .agent_thresholds$lone_share, " values it takes to tell a few from the rest.")))
+		return(.not_checked(paste0(
+			"No numeric column has the ", 1 / .agent_thresholds$lone_share, " values it takes to tell a few from the rest."
+		)))
 	}
 	lone <- lone[lengths(lone) > 0L]
 	if (!length(lone)) return(.no_findings())
-	## The response first: without this finding nothing may say why its skew is not reported
-	lone <- lone[order(!(names(lone) %in% ctx$response))]
-	## In full, or at least to the whole number: a year of 1895 is not 1900
-	text <- function(v) .value_text(if (abs(v) >= 1000) round(v) else if (v == round(v)) v else signif(v, 3))
 	rbindlist(lapply(names(lone), function(col) {
 		found <- lone[[col]]
 		rows <- length(found$values)
-		values <- unique(found$values)
+		values <- found$values[!duplicated(signif(found$values, 15))]
 		both <- found$other_min > values[1L] && found$other_max < values[length(values)]
 		evidence <- list(rows = rows)
 		where <- if (isTRUE(ctx$values)) {
-			evidence$value <- unlist(lapply(values, .in_full))
-			evidence$other_min <- .in_full(found$other_min)
-			evidence$other_max <- .in_full(found$other_max)
-			times <- tabulate(match(found$values, values))
+			digits <- .lone_digits(found)
+			evidence$value <- unlist(lapply(values, .in_full, digits))
+			evidence$other_min <- .in_full(found$other_min, digits)
+			evidence$other_max <- .in_full(found$other_max, digits)
+			more <- .digits_apart(c(values, found$other_min, found$other_max), .lone_text)
+			text <- function(v) .lone_text(v, more)
+			times <- tabulate(match(signif(found$values, 15), signif(values, 15)))
 			named <- paste0(vapply(values, text, ""), ifelse(times > 1L, paste0(" (", times, " rows)"), ""))
 			paste0(": ", .join_words(named), ", while the rest", if (found$coded) " without the likely codes for missing",
 			       " run from ", text(found$other_min), " to ", text(found$other_max))
@@ -504,7 +560,7 @@
 		}
 		evidence$gap_to_range <- found$gap
 		.finding(
-			"distribution", "lone_values", .score("lone_values"),
+			"distribution", "lone_values", .score("lone_values", case = if (col %in% ctx$response) "response" else "other"),
 			paste0(col, " has ", .n_of(rows, "value"), " far from all the others", where, "; check whether ",
 			       if (rows == 1L) "it is an error." else "they are errors."),
 			evidence, col, call = .finding_call("plot_histogram", ctx, col)
