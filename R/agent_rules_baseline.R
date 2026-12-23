@@ -259,7 +259,7 @@
 .forecast_compared <- function(m) {
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better", " than the ")
 	last <- if (!is.na(m$skill_model)) paste0(pct(m$skill_model), "last value")
-	gain <- if (isTRUE(m$mae_mean > 0)) 1 - m$mae_model / m$mae_mean
+	gain <- if (isTRUE(m$mae_mean > 0) && is.finite(m$mae_model)) 1 - m$mae_model / m$mae_mean
 	same <- !is.null(gain) && abs(gain) < .agent_thresholds$forecast_same_error
 	average <- if (same) "about the same as the average" else if (!is.null(gain)) paste0(pct(gain), "average")
 	if (is.null(last) && is.null(average)) return("")

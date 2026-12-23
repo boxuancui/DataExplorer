@@ -312,4 +312,5 @@ test_that("the forecast baseline compares with each yardstick that has an error"
 	expect_identical(compared(8, 0, 8), ": about the same as the average")
 	expect_identical(compared(8, 10, 0), ": 20% better than the last value")
 	expect_identical(compared(0, 0, 0), "")
+	expect_identical(compared(NA_real_, 0, 16), "")
 })

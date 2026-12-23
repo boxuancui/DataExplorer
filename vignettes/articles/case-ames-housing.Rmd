@@ -101,7 +101,7 @@ DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Q
 | Identifier columns left out | Pass | In `report.html`: "leave Order and PID out of any model." |
 | Reports the baseline's metric and its top feature | Pass | R² = 0.865 and a typical error (RMSE) of about $30,900, against $84,300 for guessing the average. `report.html` lists the top five features, from `2nd Flr SF` on. |
 
-The guess about the blanks holds where the table has a size or a count to check it against: `Pool QC` is missing exactly where the pool area is 0, `Fireplace Qu` exactly where a house has no fireplace, and `Garage Type` exactly where the garage area is 0. `Alley` and `Fence` have no such column. The agent said that the blanks "mostly seem to mean" none, which is as far as its evidence went.
+The guess about the blanks holds exactly for three columns that the table lets you check: `Pool QC` is missing exactly where the pool area is 0, `Fireplace Qu` exactly where a house has no fireplace, and `Garage Type` exactly where the garage area is 0. `Alley` and `Fence` have no such column. The agent said that the blanks "mostly seem to mean" none, which is as far as its evidence went.
 
 The large homes that "sold for far less than their size suggests" are its own finding, read off a chart: three houses above 4,500 square feet sold for under $200,000. DataExplorer has no finding on them.
 
