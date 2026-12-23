@@ -514,11 +514,19 @@
 	if (!length(statement)) return(statement)
 	y <- ctx$response
 	values <- .lone_values(ctx)[[y]]$values
+	## Does a column tested against the response have a value in one of their rows?
+	related <- function() {
+		rows <- which(as.numeric(ctx$sample[[y]]) %in% values)
+		t <- .response_table(ctx)
+		has_value <- function(f) {
+			x <- ctx$sample[[f]][rows]
+			any(if (is.numeric(x)) is.finite(as.numeric(x)) else !.is_na(x))
+		}
+		length(rows) > 0L && any(vapply(t$feature[!is.na(t$p_adjusted)], has_value, TRUE))
+	}
 	used <- c(
 		if ("baseline" %in% findings$section && any(values %in% .baseline_values(ctx))) "the baseline",
-		if (any(c("response", "predict") %in% ran) && any(values %in% ctx$sample[[y]]) && is.null(.no_associations(ctx))) {
-			paste("the relationships with", y)
-		}
+		if (any(c("response", "predict") %in% ran) && related()) paste("the relationships with", y)
 	)
 	if (!length(used)) return(statement)
 	one <- length(values) == 1L

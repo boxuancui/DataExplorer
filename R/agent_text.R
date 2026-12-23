@@ -3,6 +3,20 @@
 
 ## Numbers and lists
 
+#' Write numbers with a decimal point
+#'
+#' With \code{options(OutDec = ",")} R writes 0,5, which is no number in code and reads as two in a list. The exported agent
+#' functions and their print methods run in here, so that their text is the same in every session (#325). What the user
+#' gives them is evaluated before, with the session's own setting.
+#' @param expr what to run.
+#' @return its value.
+#' @noRd
+.with_point <- function(expr) {
+	op <- options(OutDec = ".")
+	on.exit(options(op))
+	expr
+}
+
 #' Round a number for a statement
 #' @param x a number.
 #' @param digits the significant digits, 3 when \code{NULL}.
@@ -50,7 +64,9 @@
 #' @noRd
 .digits_apart <- function(v, write) {
 	v <- sort(v)
-	for (more in 0:14) if (all(diff(as.numeric(vapply(v, write, "", more))) > 0)) break
+	## Read back with the session's decimal mark
+	number <- function(text) as.numeric(sub(getOption("OutDec"), ".", text, fixed = TRUE))
+	for (more in 0:14) if (all(diff(number(vapply(v, write, "", more))) > 0)) break
 	more
 }
 

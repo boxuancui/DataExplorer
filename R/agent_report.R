@@ -2,7 +2,8 @@
 #'
 #' Profile a dataset and give AI agents its findings as plain text: what is notable, ranked by importance, with
 #' the numbers behind each finding and the DataExplorer call that draws its chart. The same data and arguments
-#' always give the same text: there is no model inside.
+#' always give the same text: there is no model inside. Numbers have a decimal point, also in a session with
+#' \code{options(OutDec = ",")}.
 #' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.
 #' @param response name (or position) of the response (target) column, or \code{NULL}.
 #' @param goal what the data is for: "explore", "predict", "cluster" or "forecast" (see "Goals"). \code{NULL}
@@ -471,7 +472,9 @@
 agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e5,
                          data_expr = NULL) {
 	if (is.null(data_expr)) data_expr <- .data_expr(substitute(data))
-	.build_report(data, response, goal, values, data_expr, max_findings, max_rows)
+	force(data)
+	force(response)
+	.with_point(.build_report(data, response, goal, values, data_expr, max_findings, max_rows))
 }
 
 #' Build an agent report

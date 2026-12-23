@@ -72,7 +72,8 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
 \description{
 Profile a dataset and give AI agents its findings as plain text: what is notable, ranked by importance, with
 the numbers behind each finding and the DataExplorer call that draws its chart. The same data and arguments
-always give the same text: there is no model inside.
+always give the same text: there is no model inside. Numbers have a decimal point, also in a session with
+\code{options(OutDec = ",")}.
 }
 \section{Sampling}{
 

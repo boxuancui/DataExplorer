@@ -69,7 +69,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		response <- .agent_arg(response)
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
-		report <- .build_report(d$data, response, goal, values, d$data_expr, tool = TRUE)
+		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE))
 		paste(format(report), collapse = "\n")
 	}
 	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_thresholds$full_rows) {
@@ -83,11 +83,11 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
 		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_thresholds$full_rows
-		report <- .build_report(d$data, response, goal, values, d$data_expr, tool = TRUE)
+		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE))
 		numbers <- agent_section(report, sections, n = n)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
 		## Every row: print() stops at getOption("max.print") entries
-		op <- options(max.print = .Machine$integer.max)
+		op <- options(max.print = .Machine$integer.max, OutDec = ".")
 		on.exit(options(op), add = TRUE)
 		table <- function(s) {
 			if (NROW(numbers[[s]]) == 0L) return(paste0("No numbers for section ", s, "."))

@@ -429,7 +429,9 @@
 #' @export
 print.de_agent_numbers <- function(x, ...) {
 	table <- as.data.frame(x)
-	if (is.numeric(table[["value"]])) table$value <- vapply(table$value, .value_text, "")
-	print(table, ...)
+	.with_point({
+		if (is.numeric(table[["value"]])) table$value <- vapply(table$value, .value_text, "")
+		print(table, ...)
+	})
 	invisible(x)
 }

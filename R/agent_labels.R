@@ -200,7 +200,7 @@ print.de_agent_structure <- function(x, ...) {
 		labels <- vapply(labels[!is.na(labels)], .clean_text, "")
 		table$label <- NULL
 	}
-	print(table, ...)
+	.with_point(print(table, ...))
 	if (length(labels)) writeLines(c("", .labels_header, .label_lines(labels, .agent_thresholds$label_print_chars)))
 	invisible(x)
 }
