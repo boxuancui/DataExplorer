@@ -268,8 +268,17 @@
 		if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
 		"), ", form, " model", if (length(partly)) paste0(" (the trend in ", partly, " series)"), " forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
-		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
-		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value."),
+		if (!is.na(period)) paste0(", ", .num(m$mae_seasonal), " repeating the last ", period),
+		", and ", .num(m$mae_mean), " predicting the training average",
+		## Beating the last value is easy when it is far from the average, so the statement compares with both (#326)
+		if (is.na(m$skill_model)) "." else paste0(
+			": ", pct(m$skill_model), " than the last value",
+			if (isTRUE(m$mae_mean > 0)) {
+				gain <- 1 - m$mae_model / m$mae_mean
+				if (abs(gain) < .agent_thresholds$forecast_same_error) ", and about the same as the average" else
+					paste0(" and ", pct(gain), " than the average")
+			}, "."
+		),
 		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump)
 	)
 	evidence <- as.list(m)

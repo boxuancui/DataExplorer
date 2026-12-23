@@ -194,6 +194,7 @@
 	forecast_driver_share = 0.1, # least share of the model's gain for forecast_drivers
 	forecast_drivers_top = 3L, # most terms it lists
 	forecast_weak_skill = 0.1, # skill against the last value under which forecast_weak fires
+	forecast_same_error = 0.01, # difference from the average's error under which the model does about the same
 
 	## Clusters
 	scale_spread = 100, # least ratio of the largest to the smallest standard deviation of numeric columns

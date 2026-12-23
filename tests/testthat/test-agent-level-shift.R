@@ -333,7 +333,7 @@ test_that("the baseline's trend beside a jump is said to come from it, and is no
 	f <- r$findings
 	expect_true("level_shift" %in% f$rule)
 	b <- f$statement[f$rule == "forecast_baseline"]
-	expect_match(b, "a trend model forecasts y with .* than the last value\\. ")
+	expect_match(b, "a trend model forecasts y with .* than the last value and .* than the average\\. ")
 	expect_true(endsWith(b, note))
 	expect_false("forecast_drivers" %in% f$rule)
 	expect_true(endsWith(shift_findings(d, "forecast_baseline", values = FALSE)$statement, note))

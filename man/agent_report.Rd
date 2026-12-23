@@ -497,11 +497,12 @@ the jump does the work of a test: random values, random walks and straight lines
   weekday or month; absent without a season) and by a linear model (\code{lm}) of the season, with the trend when it
   is beyond chance in the training part and validation prefers it: the last 20\% of the training part validates a
   model with and one without the trend, both fitted on the rest, and the lower error wins (the trend is left out when
-  the rest is too short); the recipe records the choice. The statement gives their mean absolute errors, weighted by
-  held-out points across series, and the model's skill, one minus its error over the last value's error. Rows without
-  a usable response, time or series key are left out before the cut, and the statement counts them. When
-  level_shift fires and the model has a trend, the statement says not to extend it. With
-  \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
+  the rest is too short); the recipe records the choice. The statement gives their mean absolute errors and
+  that of predicting the training average, weighted by held-out points across series, and compares the model with the
+  last value (its skill, one minus its error over the last value's error) and with the average (about the same when
+  the errors differ by less than 1\%). Rows without a usable response, time or series key are left out before the
+  cut, and the statement counts them. When level_shift fires and the model has a trend, the statement says not to
+  extend it. With \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
