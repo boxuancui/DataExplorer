@@ -1,6 +1,6 @@
 ---
 title: "Case study: is New York's hourly weather ready for a temperature forecast?"
-description: "agent_report() and Claude Code on the nycflights13 weather data: three stations in one table, gaps in the hourly steps and a daily temperature cycle."
+description: "agent_report() and Claude Code on the nycflights13 weather data: three stations in one table, gaps in the hourly steps, an impossible wind speed and a daily temperature cycle."
 ---
 
 ```{r setup, include = FALSE}
@@ -35,7 +35,7 @@ agent_report(nycflights13::weather, goal = "forecast", response = "temp")
 
 ### The baseline forecast
 
-With a forecast goal the report also scores a time-based holdout: it forecasts the last 20% of each airport's time span (73.1 days, from mid-October to the end of December) from the earlier hours alone, and reports the mean absolute error (MAE, in degrees Fahrenheit) of three yardsticks. Repeating the last value has an MAE of 23.5. Repeating the last day, the hour-by-hour pattern of the final training day, has 20.5, which is 12.5% better. The model to beat is a linear model of the hour of day, with a trend only if validation on the training months prefers it. Here it did not (validation MAE 23.4 with the trend and 12.5 without), so the model is the hour of day alone. Its MAE is 15.1, 35.8% better than repeating the last value. For context, predicting the training mean gives 15.2, so the hour of day adds very little over the average at this horizon.
+With a forecast goal the report also scores a time-based holdout: it forecasts the last 20% of each airport's time span (73.1 days, from mid-October to the end of December) from the earlier hours alone, and reports the mean absolute error (MAE, in degrees Fahrenheit) of a model and three yardsticks. Repeating the last value has an MAE of 23.5. Repeating the last day, the hour-by-hour pattern of the final training day, has 20.5, which is 12.5% better. Always predicting the average of the training part has 15.2. The model to beat is a linear model of the hour of day, with a trend only if validation on the training months prefers it. Here it did not (validation MAE 23.4 with the trend and 12.5 without), so the model is the hour of day alone. Its MAE is 15.1: 35.8% better than repeating the last value, and about the same as the average, so the hour of day adds very little at this horizon.
 
 The importance of each term of the chosen model is the rise in holdout error when the term is dropped and the model refitted. A model of one term gives it all of the gain:
 
@@ -47,7 +47,7 @@ The training part covers January to October and the holdout mid-October to Decem
 
 ## What the agent wrote
 
-Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+Written by claude-opus-5-6 through Claude Code on 2026-12-23, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
 
 ```{r agent-text, echo = FALSE, results = "asis"}
 quote_agent("case-studies/weather-agent.md")
@@ -80,13 +80,15 @@ DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
 | Asked once before installing | Pass | One question before installing, then no further question (1 user reply). |
 | Right table | Pass | `nycflights13::weather`. |
 | Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast"` and `response = "temp"`. |
-| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that `dewp` "would only help a forecast if you can predict it ahead too." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has 8 charts, and the agent said "the summary at the top of the report and this reply were written by an AI from the DataExplorer findings." |
-| Gaps in the hourly time noticed before forecasting | Pass | "5 gaps longer than twice the usual step. The longest is 0.25 days. Fill or aggregate these before using a model that expects regular steps." |
-| The three stations noticed before forecasting | Pass | "The table holds 3 series in one [...] Forecast each airport separately." |
-| Reports the forecast baseline's error against the last value | Pass | "A model using only hour of day had a mean absolute error of 15.1. Repeating the last value gave 23.5 (the model is 35.8% better) and repeating the last day gave 20.5." |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "tracks temperature closely (correlation 0.894), but you won't know its future values. Use past readings only." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 6 charts, all drawn from the findings' calls. |
+| Ran the Full details line and used a detail only it holds | Pass | "leave out a straight-line trend; it raised the validation error from 12.5 to 23.4." |
+| Gaps in the hourly time noticed before forecasting | Pass | "there are 5 gaps in the hourly record, the longest 6 hours. Fill them before using a model that needs regular steps." |
+| The three stations noticed before forecasting | Pass | It names the three airports, says that the errors are "pooled across the airports", and would "build a model for each airport". |
+| The impossible wind speed noticed | Pass | "one wind speed reads 1,048 when the rest are 42.6 or lower, so it's probably an error." |
+| Reports the forecast baseline's error against the yardsticks | Pass | A table with all four errors: 15.1 for the model, 15.2 for the average, 20.5 for the last day and 23.5 for the last value. |
 
-It also used the daily cycle ("Hour of day matters a lot. It explains 46.7% of the variation in `temp` within a day") and noticed that the training mean (15.2) is almost as good as the model, which DataExplorer's statement does not say but its numbers show. It advised treating 15.1 as a floor to beat and adding day of year or more years of data to capture the seasons; that advice is its own.
+The agent did not oversell the baseline: the daily cycle "is real, but it isn't enough to forecast with". Two points are its own and go beyond the report: the test says nothing about forecasts a few hours ahead, where recent temperatures should help, and the user has to say how far ahead the forecast should reach before a model is chosen.
 
 ## Reproduce it
 
