@@ -1,26 +1,32 @@
-I've profiled the weather data with DataExplorer and built an HTML report. The main result is that **the daily temperature cycle is real, but it isn't enough to forecast with**.
+I've explored the weather data with DataExplorer and built an HTML report with charts. **Hour of day alone won't give you a useful temperature forecast.** On the last 73 days, that simple model was off by about 15°F on average, about the same as always guessing the training average.
 
-The data is hourly weather for 2013 at three airports (EWR, JFK and LGA), 26,115 rows in all. DataExplorer held out the last 73 days and forecast all of them from one starting point:
-
-| Forecast | Mean absolute error |
+| Forecast | Mean absolute error (°F) |
 |---|---|
-| Hour-of-day model | 15.1 |
-| Always the training average | 15.2 |
-| Repeat the last day | 20.5 |
-| Repeat the last value | 23.5 |
+| Hour-of-day model | 15.06 |
+| Training average | 15.19 |
+| Repeat the last day | 20.53 |
+| Repeat the last value | 23.46 |
 
-**This doesn't show how well you could forecast the next few hours.** Recent temperatures should help much more there, but DataExplorer didn't test that. The errors are also pooled across the airports, so I can't give you one for each.
+This tests one long 73-day forecast, so it says nothing about accuracy an hour or a day ahead.
 
-- **Daily cycle:** hour of day explains 46.7% of the temperature variation within a day, so keep it in the model.
-- **Trend:** leave out a straight-line trend; it raised the validation error from 12.5 to 23.4.
-- **Gaps:** there are 5 gaps in the hourly record, the longest 6 hours. Fill them before using a model that needs regular steps.
-- **Dew point:** it tracks temperature closely (correlation 0.894), but you won't know its future values. Use past readings only.
-- **Bad or missing values:** one wind speed reads 1,048 when the rest are 42.6 or lower, so it's probably an error. Wind gust is 79.6% missing.
+**What matters for your forecast**
+- **Three series:** the 26,115 rows cover three airports (EWR, JFK and LGA) through 2013. Forecast each one separately.
+- **Daily cycle:** hour of day explains 46.7% of the temperature variation within a day, so keep it as an input. Weekday explains none, and adding a trend made the model worse.
+- **Dew point:** it tracks temperature closely (correlation 0.894), but you won't know the same-hour value in advance. Use only past readings.
+- **Data problems:**
+  - There are 5 time gaps, the longest 6 hours.
+  - One wind speed of 1,048 mph is almost certainly an error.
+  - `wind_gust` is 79.6% missing.
 
-One year of data also can't show a repeating yearly pattern, so forecasting weeks ahead needs more years.
+**Next steps**
+1. Fill the gaps so each airport has a complete hourly series.
+2. Add recent temperatures as inputs, such as 1 and 24 hours earlier, using only readings available when the forecast is made.
+3. Test with repeated forecasts through the year, and recompute the simple baselines at the same horizon.
 
-**How far ahead do you need to forecast?** For hours to a day or two, I'd next build a model for each airport from recent temperatures and hour of day. I'd test it from many starting points against repeating the last value and the last day.
+One year of data can't teach a model a repeating yearly cycle, so forecasting months ahead would need more years.
 
-The report's summary, like this one, is AI-written from the DataExplorer findings. Keep the `F*.png` chart files in the same folder as the report, or its charts won't show.
+**How far ahead do you need to forecast?** That decides which inputs you can use and which baseline to beat. For the next few hours, recent temperatures will probably matter most; for a day ahead, I'd start with the same hour yesterday plus hour of day.
 
-The report is at `[…]/report.html`. That's a temporary folder, so copy the whole folder somewhere permanent if you want to keep it.
+The report's summary is AI-written from the DataExplorer findings. Everything is in a temporary folder, so copy the report and its `F*.png` charts together if you want to keep them. `F13.png` is an unused extra you can delete.
+
+The report is at `[…]/report.html`.
