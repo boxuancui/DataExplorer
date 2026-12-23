@@ -106,6 +106,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
 	force(data)
 	force(response)
+	force(time)
 	.with_point(.baseline_of(data, response, as.integer(seed), max_rows, goal, time))
 }
 

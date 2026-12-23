@@ -645,3 +645,10 @@ test_that("a Full details call without a long table has no n", {
 	expect_false(grepl("n = ", block[1], fixed = TRUE))
 	expect_identical(block[2], "Run it before you suggest next steps. It prints every row of these sections.")
 })
+
+test_that("agent_baseline() evaluates the time column with the session's decimal mark", {
+	d <- data.frame(day = as.Date("2024-01-01") + 0:99, y = sin(0:99 / 5) + 0:99 / 50)
+	names(d)[1L] <- "t0,5"
+	withr::local_options(OutDec = ",")
+	expect_s3_class(agent_baseline(d, "y", goal = "forecast", time = paste0("t", 0.5)), "de_agent_baseline")
+})
