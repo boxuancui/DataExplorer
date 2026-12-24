@@ -99,3 +99,28 @@ test_that("plotly = TRUE keeps calendar labels on date pages", {
     }
   }
 })
+
+test_that("interactive charts leave out the formulas that only plotly's R side keeps (#329)", {
+  skip_if_not_installed("plotly")
+  ## jsonlite 2.1.0 warns about each formula: "No method asJSON S3 class: formula"
+  p <- ggplot2::ggplot(iris, ggplot2::aes(Sepal.Length, Sepal.Width, colour = Species)) + ggplot2::geom_point()
+  traces <- function(chart) plotly::plotly_build(chart)$x$data
+  chart <- .as_plotly(p)
+  expect_s3_class(chart, "plotly")
+  expect_null(chart$x$attrs)
+  ## The chart itself is the one plotly makes, and can still be changed
+  expect_equal(traces(chart), traces(plotly::ggplotly(p)))
+  expect_identical(plotly::plotly_build(plotly::layout(chart, title = "Mine"))$x$layout$title, "Mine")
+
+  ## So for one plot, pages of plots, and the grid of plots that plot_prcomp() arranges
+  op <- options(knitr.in.progress = TRUE)
+  on.exit(options(op))
+  charts <- c(
+    list(plot_missing(airquality, plotly = TRUE)),
+    plot_bar(iris, plotly = TRUE), plot_histogram(iris, plotly = TRUE), plot_prcomp(iris, plotly = TRUE)
+  )
+  is_chart <- function(x) inherits(x, "plotly")
+  charts <- unlist(lapply(charts, function(x) if (is_chart(x)) list(x) else Filter(is_chart, x)), recursive = FALSE)
+  expect_gte(length(charts), 4L)
+  for (one in charts) expect_null(one$x$attrs)
+})

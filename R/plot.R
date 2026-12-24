@@ -82,15 +82,14 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
   })
   
   if (plotly) {
-    .check_plotly()
     if (length(page_layout) > 1) {
       pl_list <- lapply(names(page_layout), function(pg_name) {
         index <- page_layout[[pg_name]]
-        plist <- lapply(plot_list[index], function(p) suppressWarnings(plotly::ggplotly(p)))
+        plist <- lapply(plot_list[index], .as_plotly)
         plotly::subplot(plist, nrows = nrow, ncols = ncol, margin = 0.05, titleY = TRUE, titleX = TRUE)
       })
     } else {
-      plist <- lapply(plot_list, function(p) suppressWarnings(plotly::ggplotly(p)))
+      plist <- lapply(plot_list, .as_plotly)
       pl_list <- list(plotly::subplot(plist, nrows = nrow, ncols = ncol, margin = 0.05, titleY = TRUE, titleX = TRUE))
     }
     if (isTRUE(getOption("knitr.in.progress"))) {

@@ -73,8 +73,7 @@
 			do.call(theme, theme_config)
 	})
 	if (plotly) {
-		.check_plotly()
-		pl_list <- lapply(plot_list, function(p) suppressWarnings(plotly::ggplotly(p)))
+		pl_list <- lapply(plot_list, .as_plotly)
 		if (isTRUE(getOption("knitr.in.progress"))) {
 			return(do.call(htmltools::tagList, pl_list))
 		}
@@ -102,8 +101,7 @@
 		eval(ggtheme) +
 		do.call(theme, theme_config)
 	if (plotly) {
-		.check_plotly()
-		pl <- suppressWarnings(plotly::ggplotly(plot))
+		pl <- .as_plotly(plot)
 		if (isTRUE(getOption("knitr.in.progress"))) return(pl)
 		print(pl)
 	} else {
@@ -112,12 +110,20 @@
 	invisible(plot)
 }
 
-#' Check that plotly is installed
+#' Convert a plot to an interactive plotly chart
+#'
+#' Without the formulas plotly keeps in it for its own R functions (\code{x$attrs}): the browser does not read them, and
+#' jsonlite 2.1.0 or later warns about each when the chart is written (#329).
+#' @param plot a ggplot object.
+#' @return a plotly object. Stops when plotly is not installed.
 #' @noRd
-.check_plotly <- function() {
+.as_plotly <- function(plot) {
 	if (!requireNamespace("plotly", quietly = TRUE)) {
 		stop("Package \"plotly\" is required for plotly = TRUE. Install it with install.packages(\"plotly\").")
 	}
+	chart <- suppressWarnings(plotly::ggplotly(plot))
+	chart$x$attrs <- NULL
+	chart
 }
 
 ## Deprecation warnings already given in this session
