@@ -104,11 +104,22 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	goal <- match.arg(goal)
 	.check_count(max_rows, "max_rows")
 	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
+	force(data)
+	force(response)
+	force(time)
+	.with_point(.baseline_of(data, response, as.integer(seed), max_rows, goal, time))
+}
+
+#' The baseline of a goal
+#' @param data,response,seed,max_rows,goal,time as in \code{agent_baseline}, checked but for the response and the time.
+#' @return a \code{de_agent_baseline}.
+#' @noRd
+.baseline_of <- function(data, response, seed, max_rows, goal, time) {
 	dt <- .with_shown_names(.without_nan(.plottable(.as_dt(.without_posixlt(data, "data")$data)$dt)))
 	if (is.null(response)) stop("`response` must be one column name.", call. = FALSE)
 	response <- .check_shown_column(dt, response, "response")
-	if (goal == "forecast") return(.forecast_baseline_standalone(dt, response, time, as.integer(seed)))
-	.baseline_run(dt, response, as.integer(seed), max_rows)
+	if (goal == "forecast") return(.forecast_baseline_standalone(dt, response, time, seed))
+	.baseline_run(dt, response, seed, max_rows)
 }
 
 ## Cleaning
@@ -749,7 +760,13 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 
 #' @export
 print.de_agent_baseline <- function(x, ...) {
-	if (identical(x$type, "forecast")) return(.print_forecast_baseline(x))
+	.with_point(if (identical(x$type, "forecast")) .print_forecast_baseline(x) else .print_baseline(x))
+	invisible(x)
+}
+
+#' Print a baseline of the predict goal
+#' @noRd
+.print_baseline <- function(x) {
 	cat("Baseline ", switch(x$type, regression = "linear regression", binary = "logistic regression",
 	                        multiclass = "one-vs-rest logistic regressions"), " for ", .one_line(x$response), " (",
 	    x$split, ", seed ", x$seed, ")\n\n", sep = "")

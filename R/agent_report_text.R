@@ -14,7 +14,13 @@
 #' invisibly.
 #' @noRd
 #' @export
-format.de_agent_report <- function(x, ...) {
+format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
+
+#' The lines of a report
+#' @param x a \code{de_agent_report}.
+#' @return a character vector.
+#' @noRd
+.report_lines <- function(x) {
 	h <- x$header
 	f <- x$findings
 	n <- nrow(f)

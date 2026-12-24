@@ -128,10 +128,25 @@
 	.not_checked("No date column, and no numeric column with 3 or more distinct values and enough of them to describe.")
 }
 
+#' Which columns does a rule on the shape report?
+#'
+#' By rule, a function of the shape table giving \code{TRUE} for the columns it reports. \code{.only_lone} asks them again
+#' without a few values.
+#' @noRd
+.shape_flags <- list(
+	skewed = function(t) {
+		is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique
+	},
+	heavy_tails = function(t) is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails,
+	outliers = function(t) !is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers,
+	## A numeric response; lone_values has no finding on one with two values, which counts as classes
+	target_balance = function(t) is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$target_skew
+)
+
 .rule_skewed <- function(ctx) {
 	t <- .shape_to_check(ctx, "skewness")
 	if (.is_not_checked(t)) return(t)
-	t <- t[is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique]
+	t <- t[.shape_flags$skewed(t)]
 	## The most skewed first, also among those with the highest score
 	t <- t[order(-abs(t$skewness))]
 	.per_row(t, function(i) {
@@ -148,7 +163,7 @@
 .rule_heavy_tails <- function(ctx) {
 	t <- .shape_to_check(ctx, "kurtosis")
 	if (.is_not_checked(t)) return(t)
-	t <- t[is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails]
+	t <- t[.shape_flags$heavy_tails(t)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -163,7 +178,7 @@
 .rule_outliers <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_outlier")
 	if (.is_not_checked(t)) return(t)
-	t <- t[!is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers]
+	t <- t[.shape_flags$outliers(t)]
 	iqr <- .agent_thresholds$outlier_iqr
 	.per_row(t, function(i) {
 		col <- t$feature[i]
@@ -361,6 +376,14 @@
 	if (!is.null(s)) {
 		parts$s <- cbind(data.table(kind = rep("continuous", nrow(s))), s)
 		set(parts$s, j = "n_infinite", value = unname(.infinite_counts(ctx)[s$feature]))
+		## NA for columns that were not looked at
+		lone <- .lone_values(ctx)
+		set(parts$s, j = "n_lone", value = unname(vapply(lone, function(found) length(found$values), 0L)[s$feature]))
+		set(parts$s, j = "lone_values", value = vapply(lone[s$feature], function(found) {
+			if (is.null(found)) return(NA_character_)
+			digits <- .lone_digits(found)
+			paste(vapply(found$values, function(v) format(.in_full(v, digits)), ""), collapse = ", ")
+		}, "", USE.NAMES = FALSE))
 	}
 	if (!is.null(d)) {
 		d <- copy(d)
@@ -371,7 +394,8 @@
 	}
 	if (!length(parts)) return(data.frame())
 	out <- as.data.frame(rbindlist(parts, fill = TRUE))
-	if (!isTRUE(ctx$values)) out <- out[setdiff(names(out), c("min", "q1", "median", "q3", "max", "date_min", "date_max"))]
+	from_data <- c("min", "q1", "median", "q3", "max", "lone_values", "date_min", "date_max")
+	if (!isTRUE(ctx$values)) out <- out[setdiff(names(out), from_data)]
 	out
 }
 

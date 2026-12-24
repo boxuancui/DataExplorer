@@ -1,4 +1,5 @@
-## Bad values that look like good ones (#297): coded_missing, text_missing, spelling_variants and infinite_values
+## Bad values that look like good ones (#297): coded_missing, text_missing, spelling_variants, infinite_values and
+## lone_values (#325)
 
 ## Findings of one rule, from a report on `d`
 value_findings <- function(d, rule_id, ...) {
@@ -506,7 +507,318 @@ test_that("nothing the report gives uses a column's infinite values", {
 	expect_gt(nrow(agent_section(r, "pca")), 0L)
 })
 
-## All four
+## Values far from all the others
+
+## 2,000 values from 0 to 10, in steps of 0.01
+even <- function(n = 2000L) rep(seq(0, 10, length.out = 1001L), length.out = n)
+
+test_that("lone_values names a value far from all the others, with the range of the rest (#325)", {
+	d <- data.frame(x = c(even(1999), 1048.361), b = rep(1:10, 200))
+	f <- value_findings(d, "lone_values")
+	expect_identical(f$columns, list("x"))
+	expect_identical(f$section, "distribution")
+	expect_equal(f$score, 0.65)
+	expect_identical(f$statement, "x has 1 value far from all the others: 1048, while the rest run from 0 to 10; check whether it is an error.")
+	expect_equal(f$evidence[[1L]], list(rows = 1L, value = "1048.361", other_min = 0L, other_max = 10L, gap_to_range = 103.8361))
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["x"])')
+	expect_calls_run(d)
+	## Without values from the data
+	f <- value_findings(d, "lone_values", values = FALSE)
+	expect_identical(f$statement, "x has 1 value far from all the others, by 104 times the range of the rest; check whether it is an error.")
+	expect_named(f$evidence[[1L]], c("rows", "gap_to_range"))
+	## At every goal, the response too
+	for (goal in .agent_goals) {
+		d$t <- as.Date("2020-01-01") + seq_len(nrow(d))
+		f <- agent_report(d, goal = goal, response = if (goal != "explore") "x", max_findings = 100L)$findings
+		expect_identical(f$columns[f$rule == "lone_values"], list("x"), info = goal)
+		if (goal != "explore") expect_identical(f$rule[1L], "lone_values", info = goal)
+	}
+})
+
+test_that("lone_values takes each end by itself, and several values (#325)", {
+	says <- function(x) value_findings(data.frame(x = x), "lone_values")$statement
+	expect_identical(says(c(-500, even(1999))), "x has 1 value far from all the others: -500, while the rest run from 0 to 10; check whether it is an error.")
+	## One at each end: neither hides the other
+	expect_identical(says(c(-500, even(1998), 500)),
+	                 "x has 2 values far from all the others: -500 and 500, while the rest run from 0 to 10; check whether they are errors.")
+	expect_match(value_findings(data.frame(x = c(-500, even(1998), 800)), "lone_values", values = FALSE)$statement,
+	             "far from all the others, by at least 50 times the range of the rest; check whether they are errors.", fixed = TRUE)
+	## The same value twice; whole numbers in full
+	expect_identical(says(c(even(2998), 220712, 220712)),
+	                 "x has 2 values far from all the others: 220712 (2 rows), while the rest run from 0 to 10; check whether they are errors.")
+	expect_identical(says(c(even(3997), 900, 220712, 220712)),
+	                 "x has 3 values far from all the others: 900 and 220712 (2 rows), while the rest run from 0 to 10; check whether they are errors.")
+	expect_identical(.far_values(c(-500, even(1998), 500))[c("values", "other_min", "other_max")],
+	                 list(values = c(-500, 500), other_min = 0, other_max = 10))
+	## The greatest ones only, when the next belong to the rest
+	expect_identical(.far_values(c(even(2998), 10.5, 1e6))$values, 1e6)
+})
+
+test_that("lone_values asks for few rows, a wide gap and enough distinct values (#325)", {
+	th <- .agent_thresholds
+	far <- function(x) length(.far_values(x)$values)
+	## At most 0.1% of the rows, and 5
+	expect_identical(far(c(even(999), 1000)), 1L)
+	expect_identical(far(c(even(998), 1000)), 0L)
+	expect_identical(far(c(even(1998), 1000, 1000)), 2L)
+	expect_identical(far(c(even(1997), 1000, 1000)), 0L)
+	expect_identical(far(c(even(99995), 1000 + 1:5)), 5L)
+	expect_identical(far(c(even(99994), 1000 + 1:6)), 0L)
+	## The gap is at least the range of the rest
+	expect_identical(far(c(even(1999), 20)), 1L)
+	expect_identical(far(c(even(1999), 19.99)), 0L)
+	## Counts and constants
+	expect_identical(far(c(rep(0, 9999), 1)), 0L)
+	expect_identical(far(rep(3, 2000)), 0L)
+	expect_identical(far(c(rep(0:8, 1000), 500)), 0L)
+	expect_identical(far(c(rep(0:9, 1000), 500)), 1L)
+	expect_null(.far_values(numeric()))
+	expect_null(.far_values(rep(NA_real_, 5000)))
+	## Neither missing nor infinite values count
+	expect_identical(far(c(even(999), 1000, rep(NA, 10), Inf, -Inf)), 1L)
+	expect_identical(far(c(even(998), 1000, rep(NA, 10), Inf)), 0L)
+	## The values around the middle can all be the same, and lie at one end
+	expect_identical(.far_values(c(rep(0, 1500), 1:499, -1e6))$values, -1e6)
+	## Huge numbers
+	expect_identical(.far_values(c(even(1999), 1e300))$values, 1e300)
+	expect_identical(.far_values(c(even(1998), 1.7e308, -1.7e308))$values, c(-1.7e308, 1.7e308))
+})
+
+test_that("lone_values is no part of a long tail (#325)", {
+	## Each value is twice the next: the gap is wide, and so are all the others
+	tail <- c(even(1980), 2^(4:23))
+	expect_null(.far_values(tail))
+	expect_identical(.far_values(c(tail, 2^90))$values, 2^90)
+	skip_on_cran()
+	## Of 20,000 such sets 0.3% had one at most (t, 10,000 rows)
+	draws <- list(rnorm = stats::rnorm, rexp = stats::rexp, rlnorm = stats::rlnorm, rt = function(n) stats::rt(n, 3))
+	for (draw in names(draws)) for (n in c(100, 1000, 10000)) {
+		found <- withr::with_seed(325, sum(replicate(200, !is.null(.far_values(draws[[draw]](n))))))
+		expect_lte(found, 2L, label = paste(draw, n))
+	}
+})
+
+test_that("lone_values leaves out identifiers and reported codes, and reads every row (#325)", {
+	n <- 5000L
+	d <- data.frame(x = c(1e6, even(n - 1L)), y = even(n))
+	## A sample of 500 rows misses it
+	f <- value_findings(d, "lone_values", max_rows = 500)
+	expect_identical(f$evidence[[1L]]$value, 1000000L)
+	d$id <- c(seq_len(n - 1L), 900000L)
+	expect_identical(flagged(d, "lone_values"), "x")
+	## A code in 3 rows is coded_missing's, one in a single row is not
+	d <- data.frame(x = c(rep(-9999, 3), even(n - 3L)))
+	expect_identical(flagged(d, "coded_missing"), "x")
+	expect_length(flagged(d, "lone_values"), 0L)
+	d$x[4L] <- 1e6
+	f <- value_findings(d, "lone_values")
+	expect_identical(f$statement, paste(
+		"x has 1 value far from all the others: 1000000, while the rest without the likely codes for missing run from 0 to 10;",
+		"check whether it is an error."
+	))
+	expect_identical(flagged(data.frame(x = c(-9999, even(n - 1L))), "lone_values"), "x")
+})
+
+test_that("lone_values covers skew, heavy tails and outliers that are only its own (#325)", {
+	about <- function(x, ...) {
+		f <- agent_report(data.frame(x = x), max_findings = 100L, ...)$findings
+		f$rule[vapply(f$columns, identical, TRUE, "x") & f$section == "distribution"]
+	}
+	expect_identical(about(c(even(1999), 1e6)), "lone_values")
+	## A long tail stays skewed without its one odd value, and the finding on it says the same as before
+	x <- withr::with_seed(1, stats::rlnorm(5000))
+	x[1L] <- 1e9
+	expect_identical(about(x), c("lone_values", "skewed", "heavy_tails", "outliers"))
+	## Skew of its own, but no heavy tails
+	x <- c(even(2000)^3, 1e9)
+	expect_gt(.skew(x[-2001L]), 1)
+	expect_identical(about(x), c("lone_values", "skewed"))
+	## The full details keep the numbers of all the values
+	n <- agent_section(data.frame(x = c(even(1999), 1e6)), "distribution")
+	expect_gt(n$skewness, 40)
+	## A sample without the value has none of its skew
+	expect_identical(about(c(1e6, even(5000)), max_rows = 500), "lone_values")
+})
+
+test_that("a response skewed only by its lone values has no finding on its skew (#325)", {
+	about <- function(d, ...) {
+		f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L, ...)$findings
+		f[vapply(f$columns, identical, TRUE, "y") & f$rule %in% c("target_balance", "lone_values", "skewed", "heavy_tails", "outliers")]
+	}
+	d <- data.frame(x = even(2000), y = c(rev(even(1999)), 1e6))
+	expect_identical(about(d)$rule, "lone_values")
+	expect_identical(about(d, values = FALSE)$rule, "lone_values")
+	expect_calls_run(d, response = "y", goal = "predict")
+	## Skewed all the same: the finding is as before, with the skewness of all the values
+	d$y <- withr::with_seed(1, stats::rlnorm(2000))
+	d$y[1L] <- 1e9
+	f <- about(d)
+	expect_identical(f$rule, c("lone_values", "target_balance", "heavy_tails", "outliers"))
+	expect_identical(f$statement[2L], paste0("y is skewed to the right (skewness ", .num(.skew(d$y)), ")."))
+	expect_identical(f$evidence[[2L]], list(skewness = .skew(d$y), unique_values = 2000L))
+	## Only another column has such a value
+	d$y <- even(2000)^3
+	d$x[1L] <- 1e6
+	expect_identical(about(d)$rule, "target_balance")
+	## Classes have no skew to lose
+	d$y <- rep(c("a", "b"), c(1900, 100))
+	expect_match(about(d)$statement, "^y is imbalanced")
+	## The response is named itself, however many columns have such values
+	d <- as.data.frame(stats::setNames(rep(list(c(even(1999), 1e6)), 7), c(paste0("v", 1:6), "y")))
+	expect_identical(about(d)$rule, "lone_values")
+})
+
+test_that("lone values of the response come first and say what is computed with them (#325)", {
+	n <- 3000L
+	d <- withr::with_seed(1, data.frame(a = stats::rnorm(n), b = stats::rnorm(n)))
+	d$y <- d$a + d$b + withr::with_seed(2, stats::rnorm(n, sd = 0.5))
+	d$y[5L] <- 1e4
+	first <- function(d, ...) agent_report(d, response = "y", max_findings = 1L, ...)$findings
+	says <- function(...) sub("^.*; check", "check", first(...)$statement)
+	f <- first(d, goal = "predict")
+	expect_identical(f$rule, "lone_values")
+	expect_equal(f$score, 1.5)
+	expect_identical(f$statement, paste0(
+		"y has 1 value far from all the others: 10000, while the rest run from ", signif(min(d$y), 3), " to ", signif(max(d$y[-5L]), 3),
+		"; check whether it is an error: the baseline and the relationships with y are computed with it, so if it is wrong, ",
+		"run the report again without it."
+	))
+	expect_match(first(d, goal = "predict", values = FALSE)$statement, "the baseline and the relationships with y are computed with it", fixed = TRUE)
+	for (goal in c("explore", "cluster")) {
+		expect_identical(says(d, goal = goal), paste(
+			"check whether it is an error: the relationships with y are computed with it, so if it is wrong, run the report again without it."
+		), info = goal)
+	}
+	## Several values
+	two <- d
+	two$y[6L] <- 2e4
+	expect_identical(says(two, goal = "predict"), paste(
+		"check whether they are errors: the baseline and the relationships with y are computed with them, so if they are wrong,",
+		"run the report again without them."
+	))
+	## A forecast has a baseline of its own, and here nothing to relate to the response
+	time <- data.frame(when = as.Date("2015-01-01") + seq_len(n), y = d$y)
+	expect_identical(says(time, goal = "forecast"),
+	                 "check whether it is an error: the baseline is computed with it, so if it is wrong, run the report again without it.")
+	## The series with the most rows are scored: not the one with the value
+	time <- data.frame(when = as.Date("2015-01-01") + rep(1:300, 12), g = rep(sprintf("g%02d", 1:12), each = 300))
+	time$y <- withr::with_seed(3, stats::rnorm(3600))
+	time$y[3500L] <- 1e4
+	time <- time[-(3301:3310), ]
+	expect_identical(says(time, goal = "forecast"), says(d, goal = "explore"))
+	## Neither
+	expect_identical(says(d["y"], goal = "explore"), "check whether it is an error.")
+	## The sample misses the value, and so do the relationships; the baseline reads all the rows
+	expect_identical(says(d, goal = "predict", max_rows = 200),
+	                 "check whether it is an error: the baseline is computed with it, so if it is wrong, run the report again without it.")
+	## Nor are they when the other columns have no value in its row
+	bare <- d
+	bare[5L, c("a", "b")] <- NA
+	expect_identical(says(bare, goal = "explore"), "check whether it is an error.")
+	expect_identical(says(bare, goal = "predict"),
+	                 "check whether it is an error: the baseline is computed with it, so if it is wrong, run the report again without it.")
+	bare$b[5L] <- Inf
+	expect_identical(says(bare, goal = "explore"), "check whether it is an error.")
+	bare$b[5L] <- 0
+	expect_identical(says(bare, goal = "explore"), says(d, goal = "explore"))
+	## No other column says so
+	x <- data.frame(y = d$a, x = d$y)
+	f <- agent_report(x, response = "y", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "lone_values"], "check whether it is an error.", fixed = TRUE)
+	expect_equal(f$score[f$rule == "lone_values"], 0.65)
+})
+
+test_that("a report cut short still has the lone values of the response (#325)", {
+	n <- 3000L
+	long <- function(i) paste0("p", paste(rep("long", 11), collapse = "_"), i)
+	## Many findings, each with long names
+	d <- withr::with_seed(1, as.data.frame(stats::setNames(lapply(1:48, function(i) {
+		b <- stats::rnorm(n)
+		switch(i %% 6 + 1, ifelse(stats::runif(n) < 0.75, NA, b), exp(2 * b), c(rep(-999, 900), b[-(1:900)]),
+		       sample(c("N/A", "Alpha", "alpha", "beta "), n, TRUE), rep(7, n), ifelse(stats::runif(n) < 0.01, Inf, b))
+	}), long(1:48))))
+	d$y <- withr::with_seed(2, stats::rnorm(n)) + log(d[[long(1)]])
+	d$y[1500L] <- 1e4
+	r <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)
+	out <- paste(utils::capture.output(print(r)), collapse = "\n")
+	expect_match(out, "did not fit above", fixed = TRUE)
+	expect_match(out, "y has 1 value far from all the others: 10000", fixed = TRUE)
+	expect_false(grepl("y is skewed", out, fixed = TRUE))
+})
+
+test_that("lone_values ranks no lower than what it covers (#325)", {
+	f <- function(rule, score) .finding("distribution", rule, score, "Something.", list(), "x")
+	local_mocked_bindings(.only_lone = function(ctx, rule, column) TRUE)
+	for (score in c(0.9, 0.1)) {
+		kept <- .drop_repeats(rbind(f("lone_values", 0.65), f("outliers", score)), NULL)$findings
+		expect_identical(kept$rule, "lone_values")
+		expect_identical(kept$score, max(0.65, score))
+	}
+})
+
+test_that("skew the other way without the lone values is theirs (#325)", {
+	x <- withr::with_seed(5, round(100 * stats::rbeta(5000, 8, 1.2)))
+	expect_lt(.skew(x), -1)
+	x[1L] <- 990
+	expect_gt(.skew(x), 30)
+	d <- data.frame(x = x, y = x[5000:1])
+	f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+	expect_length(intersect(f$rule, c("skewed", "target_balance")), 0L)
+	expect_setequal(unlist(f$columns[f$rule == "lone_values"]), c("x", "y"))
+	## The same way
+	x[1L] <- -900
+	d <- data.frame(x = x, y = x[5000:1])
+	f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)$findings
+	expect_true(all(c("skewed", "target_balance") %in% f$rule))
+})
+
+test_that("lone_values writes enough digits to tell the values and the ends apart (#325)", {
+	n <- 2999L
+	says <- function(x) {
+		f <- value_findings(data.frame(x = x), "lone_values")
+		## The evidence tells them apart too
+		e <- f$evidence[[1L]]
+		expect_true(all(diff(as.numeric(c(e$other_min, e$other_max))) > 0))
+		expect_identical(anyDuplicated(e$value), 0L)
+		sub("; check.*$", "", sub("^.*others: ", "", f$statement))
+	}
+	among <- function(from, to, digits) round(seq(from, to, length.out = n), digits)
+	expect_identical(says(c(among(40.701, 40.739, 4), 40.7999)), "40.8, while the rest run from 40.7 to 40.74")
+	expect_identical(says(c(among(-73.99, -73.93, 4), -73.71)), "-73.7, while the rest run from -74 to -73.9")
+	expect_identical(says(c(among(101.21, 101.39, 2), 101.78)), "101.8, while the rest run from 101.2 to 101.4")
+	expect_identical(says(c(among(1234.05, 1234.45, 2), 1235.2)), "1235.2, while the rest run from 1234 to 1234.4")
+	expect_identical(says(c(1e16 + 2 * (1:n), 3e16)), "3e+16, while the rest run from 1e+16 to 1.000000000001e+16")
+	## Two lone values: both are told apart, unless they differ by no more than the error of a sum
+	expect_identical(says(c(among(0, 10, 3), 1000.2, 1000.4)), "1000.2 and 1000.4, while the rest run from 0 to 10")
+	expect_identical(says(c(among(0, 0.01, 6), 0.1 + 0.2, 0.3)), "0.3 (2 rows), while the rest run from 0 to 0.01")
+	## The usual digits when they are enough
+	expect_identical(says(c(among(0, 42.57886, 5), 1048.361)), "1048, while the rest run from 0 to 42.6")
+	withr::with_options(list(OutDec = ","), expect_identical(.digits_apart(c(0, 42.57886, 1048.361), .lone_text), 0L))
+	## The table's values are apart as well
+	expect_identical(agent_section(data.frame(x = c(1e16 + 2 * (1:n), 3e16)), "distribution")$lone_values, "3e+16")
+	expect_identical(agent_section(data.frame(x = c(among(0, 1, 4), 1000.00001, 1000.00002)), "distribution")$lone_values, "1000.00001, 1000.00002")
+})
+
+test_that("the distribution table counts and gives the lone values (#325)", {
+	d <- data.frame(x = c(-500, even(4998), 1048.361), y = even(5000), id = seq_len(5000),
+	                few = c(even(500), rep(NA, 4500)), when = as.Date("2020-01-01") + 1:5000)
+	n <- agent_section(d, "distribution")
+	expect_identical(n$feature, c("x", "y", "id", "few", "when"))
+	## NA where they are not looked for
+	expect_identical(n$n_lone, c(2L, 0L, NA, NA, NA))
+	expect_identical(n$lone_values, c("-500, 1048.361", NA, NA, NA, NA))
+	n <- agent_section(d, "distribution", values = FALSE)
+	expect_identical(n$n_lone, c(2L, 0L, NA, NA, NA))
+	expect_false("lone_values" %in% names(n))
+	## More columns than are named
+	d <- as.data.frame(stats::setNames(rep(list(c(even(1999), 1e6)), 7), paste0("v", 1:7)))
+	f <- value_findings(d, "lone_values")
+	expect_identical(nrow(f), 6L)
+	expect_identical(f$statement[6L],
+	                 '2 more columns: with values far from all the others; DataExplorer::agent_section(d, "distribution") lists them.')
+})
+
+## Codes, text, levels and infinite values together
 
 mixed_data <- function(n = 200L) {
 	set.seed(1)

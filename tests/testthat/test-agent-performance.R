@@ -147,7 +147,7 @@ test_that("the rules about bad values are quick on wide and long data", {
 	for (d in list(wide, long)) {
 		ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d")
 		.agent_structure(ctx)
-		rules <- c(".rule_coded_missing", ".rule_text_missing", ".rule_spelling_variants", ".rule_infinite_values")
+		rules <- c(".rule_coded_missing", ".rule_text_missing", ".rule_spelling_variants", ".rule_infinite_values", ".rule_lone_values")
 		time <- elapsed(f <- lapply(rules, function(rule) get(rule)(ctx))) # 0.11 and 0.15
 		message("bad values timing (s): ", format(time, digits = 3))
 		expect_gt(sum(vapply(f, nrow, 0L)), 0L)

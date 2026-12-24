@@ -68,6 +68,11 @@ test_that("a data frame in envir is used by name", {
 	d <- data.frame(a = c(1, 2, 3, 4, 5, 6), b = c(2, 4, 5, 9, 10, 12))
 	tools <- agent_tools(envir = environment(), root = fixture_dir)
 	out <- tools[[1]](data = "d")
+	section <- tools[[2]](data = "d", section = "distribution, structure")
+	withr::with_options(list(OutDec = ","), {
+		expect_identical(tools[[1]](data = "d"), out)
+		expect_identical(tools[[2]](data = "d", section = "distribution, structure"), section)
+	})
 	expect_match(out, "Data: d", fixed = TRUE)
 	`odd name` <- d
 	out <- agent_tools(envir = environment())[[1]](data = "odd name")

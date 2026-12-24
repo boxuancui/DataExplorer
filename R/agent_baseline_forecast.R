@@ -175,6 +175,7 @@
 	enough <- vapply(series, function(s) s$n_test >= th$forecast_min_holdout, TRUE)
 	skipped <- c(skipped, rep(paste0("fewer than ", th$forecast_min_holdout, " holdout points"), sum(!enough)))
 	series <- series[enough]
+	ids <- ids[enough]
 	none <- function(why) {
 		stop(structure(class = c("baseline_none", "error", "condition"), list(
 			message = paste0("agent_baseline(goal = \"forecast\") has no series with enough data: ", why, "."), call = NULL
@@ -212,6 +213,8 @@
 	series <- series[long]
 	trends <- trends[long]
 	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
+	## For lone_values: were they among the rows scored?
+	ctx$memo("forecast_rows", function() which(ok & sid %in% ids[long]))
 
 	scored <- Map(function(s, trend) .forecast_score_series(s, seasons, season, trend), series, trends)
 	w <- vapply(scored, function(r) r$n_test, 0)

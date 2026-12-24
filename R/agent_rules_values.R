@@ -1,5 +1,6 @@
 ## Rules about bad values that look like good ones: codes and text that may stand for missing, levels spelled
-## several ways and infinite values. They read every row, and quote data values only when ctx$values.
+## several ways, infinite values and values far from all the others. They read every row, and quote data
+## values only when ctx$values.
 
 ## Coded missing values
 
@@ -371,6 +372,206 @@
 			paste0(col, " has ", .n_of(n[[col]], "infinite value"), ": its mean, correlations and pca cannot use ",
 			       if (n[[col]] > 1L) "them." else "it."),
 			list(infinite = n[[col]], share = n[[col]] / nrow(ctx$dt)), col
+		)
+	}))
+}
+
+## Values far from all the others
+
+#' Find the values far from all the others
+#'
+#' A few of the greatest or least values, cut off by a gap wider than the others' whole range (#325). In a long tail the last
+#' values are far apart too, so the gap must also be out of line with the steps before it (see \code{.beyond_tail}).
+#' @param x a numeric vector.
+#' @return \code{NULL}, or a list with \code{values}, one for each row, in order, \code{other_min} and \code{other_max}, the
+#' ends of the other finite values, and \code{gap}, the least of the gaps over the range of the others.
+#' @noRd
+.far_values <- function(x) {
+	th <- .agent_thresholds
+	x <- as.numeric(x)
+	x <- sort(x[is.finite(x)])
+	n <- length(x)
+	most <- .lone_most(n)
+	if (most < 1L) return(NULL)
+	middle <- x[ceiling(n / 2)]
+	on <- seq_len(th$lone_next + 2L) - 1L
+	found <- NULL
+	## Low and high ends together, so that a value at one does not widen the range for the other
+	for (low in 0:most) for (high in 0:most) {
+		if (low + high <= length(found$values)) next
+		from <- x[low + 1L]
+		to <- x[n - high]
+		gap <- min(if (low) from - x[low], if (high) x[n - high + 1L] - to) / (to - from)
+		if (to == from || gap < th$lone_gap) next
+		if (low && !.beyond_tail(middle - x[low + on])) next
+		if (high && !.beyond_tail(x[n - high + 1L - on] - middle)) next
+		found <- list(values = c(x[seq_len(low)], x[n - rev(seq_len(high)) + 1L]), other_min = from, other_max = to, gap = gap)
+	}
+	if (is.null(found) || uniqueN(x[x >= found$other_min & x <= found$other_max]) < th$lone_unique) return(NULL)
+	found
+}
+
+#' Most rows with a lone value at one end
+#' @param n the number of finite values of a column.
+#' @return a whole number, 0 when the column has too few values to have any.
+#' @noRd
+.lone_most <- function(n) {
+	## The product can be a little under a whole number
+	min(.agent_thresholds$lone_rows, as.integer(floor(n * .agent_thresholds$lone_share + 1e-9)))
+}
+
+#' Is a value further out than a long tail explains?
+#'
+#' On a log scale the step from the greatest value of a long tail to the next is seldom longer than the one from there to
+#' \code{.agent_thresholds$lone_next} values further on.
+#' @param out distances from the median: of the value, of the next one, and of those after it, towards the median.
+#' @noRd
+.beyond_tail <- function(out) {
+	last <- out[length(out)]
+	## The others end at the median itself, or most of them are equal to it
+	if (out[2L] <= 0) return(TRUE)
+	if (last <= 0) return(FALSE)
+	log(out[1L] / out[2L]) >= .agent_thresholds$lone_step * log(out[2L] / last)
+}
+
+#' The values far from all the others of every numeric column
+#' @param ctx the report's context.
+#' @return a named list of the output of \code{.far_values}, for the columns that were looked at: not identifiers, nor columns
+#' with too few values. Codes that coded_missing reports are left out first; \code{coded} says whether there were any.
+#' @noRd
+.lone_values <- function(ctx) {
+	ctx$memo("lone_values", function() {
+		s <- .agent_structure(ctx)
+		cols <- setdiff(.cols(ctx$meta, "continuous"), s$name[s$id_like %in% TRUE])
+		coded <- .coded_values(ctx)
+		out <- list()
+		for (col in cols) {
+			x <- as.numeric(ctx$dt[[col]])
+			codes <- c(coded[[col]]$codes$code, coded[[col]]$rare$code)
+			x <- x[is.finite(x) & !(x %in% codes)]
+			if (.lone_most(length(x)) < 1L) next
+			found <- .far_values(x)
+			if (!is.null(found)) found$coded <- length(codes) > 0L
+			out[col] <- list(found)
+		}
+		out
+	})
+}
+
+#' Would a finding on the shape of a column go without its lone values?
+#' @param ctx the report's context.
+#' @param rule the finding's rule, one of \code{.shape_flags}.
+#' @param column a column with a finding of lone_values.
+#' @return \code{TRUE} when the other values would not give it, or a skew to the other side: it is then left out (see
+#' \code{.agent_repeats}).
+#' @noRd
+.only_lone <- function(ctx, rule, column) {
+	t <- ctx$memo(paste0("shape_without_lone:", column), function() {
+		x <- as.numeric(ctx$sample[[column]])
+		x <- x[!(x %in% .lone_values(ctx)[[column]]$values)]
+		## With the distinct values of all the data, as in the shape section
+		.stats_shape(stats::setNames(data.table(x), column), ctx$meta[ctx$meta$name == column])$tables$numeric
+	})
+	all <- .agent_table(ctx, "shape", "numeric")
+	## Skewed the other way is another finding, not this one
+	side <- sign(all$skewness[match(column, all$feature)])
+	turned <- rule %in% c("skewed", "target_balance") && !identical(sign(t$skewness), side)
+	turned || !.shape_flags[[rule]](t)
+}
+
+#' A lone value, or an end of the others, for the statement
+#' @param v a number.
+#' @param more how many digits more than usual to write it with (see \code{.digits_apart}).
+#' @return whole numbers in full; others to 3 significant digits or to the whole number, as a year of 1895 is not 1900.
+#' @noRd
+.lone_text <- function(v, more = 0L) {
+	small <- abs(v) < 1e15
+	if (small && v == round(v)) return(.count(v))
+	digits <- min(17, more + if (small) max(3, floor(log10(abs(v))) + 1) else 4)
+	format(signif(v, digits), digits = digits, scientific = !(small && abs(v) >= 1e-4))
+}
+
+#' Digits for the lone values of a column and the ends of the others in the evidence
+#' @param found output of \code{.far_values}.
+#' @return the digits for \code{.in_full}.
+#' @noRd
+.lone_digits <- function(found) {
+	v <- c(found$values[!duplicated(signif(found$values, 15))], found$other_min, found$other_max)
+	min(17L, 7L + .digits_apart(v, function(x, more) as.character(.in_full(x, min(17L, 7L + more)))))
+}
+
+#' Say what a report computes with the lone values of the response
+#'
+#' One of them can hide a relationship with everything else, or make a good model look useless.
+#' @param statement the statement of lone_values on the response, or none.
+#' @param findings the findings of all rules.
+#' @param ran the sections whose rules ran.
+#' @param ctx the report's context.
+#' @return the statement, naming the baseline and the relationships with the response where the report has them and the rows
+#' they are computed from have such a value.
+#' @noRd
+.with_lone_use <- function(statement, findings, ran, ctx) {
+	if (!length(statement)) return(statement)
+	y <- ctx$response
+	values <- .lone_values(ctx)[[y]]$values
+	## Does a column tested against the response have a value in one of their rows?
+	related <- function() {
+		rows <- which(as.numeric(ctx$sample[[y]]) %in% values)
+		t <- .response_table(ctx)
+		has_value <- function(f) {
+			x <- ctx$sample[[f]][rows]
+			any(if (is.numeric(x)) is.finite(as.numeric(x)) else !.is_na(x))
+		}
+		length(rows) > 0L && any(vapply(t$feature[!is.na(t$p_adjusted)], has_value, TRUE))
+	}
+	used <- c(
+		if ("baseline" %in% findings$section && any(values %in% .baseline_values(ctx))) "the baseline",
+		if (any(c("response", "predict") %in% ran) && related()) paste("the relationships with", y)
+	)
+	if (!length(used)) return(statement)
+	one <- length(values) == 1L
+	it <- if (one) "it" else "them"
+	paste0(
+		sub("[.]$", "", statement), ": ", .join_words(used), if (length(used) == 1L && used == "the baseline") " is" else " are",
+		" computed with ", it, ", so if ", if (one) "it is" else "they are", " wrong, run the report again without ", it, "."
+	)
+}
+
+.rule_lone_values <- function(ctx) {
+	lone <- .lone_values(ctx)
+	if (!length(lone)) {
+		return(.not_checked(paste0(
+			"No numeric column has the ", 1 / .agent_thresholds$lone_share, " values it takes to tell a few from the rest."
+		)))
+	}
+	lone <- lone[lengths(lone) > 0L]
+	if (!length(lone)) return(.no_findings())
+	rbindlist(lapply(names(lone), function(col) {
+		found <- lone[[col]]
+		rows <- length(found$values)
+		values <- found$values[!duplicated(signif(found$values, 15))]
+		both <- found$other_min > values[1L] && found$other_max < values[length(values)]
+		evidence <- list(rows = rows)
+		where <- if (isTRUE(ctx$values)) {
+			digits <- .lone_digits(found)
+			evidence$value <- unlist(lapply(values, .in_full, digits))
+			evidence$other_min <- .in_full(found$other_min, digits)
+			evidence$other_max <- .in_full(found$other_max, digits)
+			more <- .digits_apart(c(values, found$other_min, found$other_max), .lone_text)
+			text <- function(v) .lone_text(v, more)
+			times <- tabulate(match(signif(found$values, 15), signif(values, 15)))
+			named <- paste0(vapply(values, text, ""), ifelse(times > 1L, paste0(" (", times, " rows)"), ""))
+			paste0(": ", .join_words(named), ", while the rest", if (found$coded) " without the likely codes for missing",
+			       " run from ", text(found$other_min), " to ", text(found$other_max))
+		} else {
+			paste0(", by ", if (both) "at least ", .num(found$gap), " times the range of the rest")
+		}
+		evidence$gap_to_range <- found$gap
+		.finding(
+			"distribution", "lone_values", .score("lone_values", case = if (col %in% ctx$response) "response" else "other"),
+			paste0(col, " has ", .n_of(rows, "value"), " far from all the others", where, "; check whether ",
+			       if (rows == 1L) "it is an error." else "they are errors."),
+			evidence, col, call = .finding_call("plot_histogram", ctx, col)
 		)
 	}))
 }

@@ -156,8 +156,9 @@
 	}
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
-	skew <- t$skewness[match(y, t$feature)]
-	if (!is.finite(skew) || abs(skew) < th$target_skew) return(.no_findings())
+	t <- t[t$feature == y]
+	if (!.shape_flags$target_balance(t)) return(.no_findings())
+	skew <- t$skewness
 	.finding(
 		"predict", "target_balance", .score("target_balance"),
 		paste0(y, " is skewed to the ", if (skew > 0) "right" else "left", " (skewness ", .num(skew), ")."),

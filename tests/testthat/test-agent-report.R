@@ -9,6 +9,51 @@ test_that("agent_report prints the note, header and ranked findings", {
 	expect_true(all(diff(r$findings$score) <= 0))
 })
 
+test_that("a session with a decimal comma gives the same text, with a point (#325)", {
+	n <- 1200L
+	d <- withr::with_seed(1, data.frame(
+		when = as.Date("2020-01-01") + seq_len(n), a = stats::rnorm(n), g = sample(c(0.5, 1.5), n, TRUE), code = c(rep(-99.5, 60), stats::rnorm(n - 60))
+	))
+	## A value far from all the others, in the response and beside it (#325)
+	d$b <- c(1048.361, round(42.579 * stats::ppoints(n - 1L), 3))
+	d$y <- d$a + c(rep(0, n - 1L), 1e4)
+	said <- function(...) utils::capture.output(print(...))
+	text <- function() {
+		c(
+			unlist(lapply(.agent_goals, function(goal) {
+				r <- agent_report(d, response = "y", goal = goal, max_findings = 100L)
+				s <- agent_section(r, .agent_sections)
+				c(said(r), said(s$structure), said(s$baseline), unlist(lapply(s, function(t) unlist(Filter(is.character, as.list(t))))))
+			})),
+			said(agent_baseline(d, "y")), said(agent_baseline(d, "y", goal = "forecast")), said(agent_baseline(iris, "Species"))
+		)
+	}
+	point <- text()
+	comma <- withr::with_options(list(OutDec = ","), {
+		out <- text()
+		## The session's own setting is back, after an error too
+		expect_error(agent_report(d, response = "none"))
+		expect_identical(getOption("OutDec"), ",")
+		out
+	})
+	expect_identical(comma, point)
+	expect_true(any(grepl("1048, while the rest run from", comma, fixed = TRUE)))
+})
+
+test_that("a call holds numbers R can read, whatever the decimal mark (#325)", {
+	withr::local_options(OutDec = ",")
+	d <- data.frame(a = c(stats::qnorm(stats::ppoints(1200)), 1e4), b = 1:1201 / 7)
+	r <- agent_report(d[d$b > 0.5, ], max_rows = 1000.5)
+	calls <- r$findings$call[!is.na(r$findings$call)]
+	expect_true(any(grepl("d[d$b > 0.5, ]", calls, fixed = TRUE)))
+	line <- grep("agent_section(", utils::capture.output(print(r)), fixed = TRUE, value = TRUE)
+	expect_match(line, "max_rows = 1000.5)", fixed = TRUE)
+	local_device()
+	for (call in calls) expect_no_error(suppressWarnings(eval(parse(text = call), list(d = d))))
+	## The data is made in the session's own way
+	expect_identical(agent_section(data.frame(x = rep(as.character(c(0.5, 0.5, 1.5)), 50)), "categories")$top_level, "0,5")
+})
+
 test_that("agent_report is deterministic and leaves the random seed alone", {
 	set.seed(42); before <- .Random.seed
 	a <- format(agent_report(iris)); b <- format(agent_report(iris))
@@ -599,4 +644,11 @@ test_that("a Full details call without a long table has no n", {
 	block <- full_details(format(r))
 	expect_false(grepl("n = ", block[1], fixed = TRUE))
 	expect_identical(block[2], "Run it before you suggest next steps. It prints every row of these sections.")
+})
+
+test_that("agent_baseline() evaluates the time column with the session's decimal mark", {
+	d <- data.frame(day = as.Date("2024-01-01") + 0:99, y = sin(0:99 / 5) + 0:99 / 50)
+	names(d)[1L] <- "t0,5"
+	withr::local_options(OutDec = ",")
+	expect_s3_class(agent_baseline(d, "y", goal = "forecast", time = paste0("t", 0.5)), "de_agent_baseline")
 })

@@ -193,18 +193,22 @@ test_that("a section is checked only when one of its own rules computed somethin
 
 ## Repeats
 
-test_that("each repeat in the table names rules that exist, and none covers a covering one", {
+test_that("each repeat in the table names rules that exist, and one alone covers a covering one", {
 	ids <- vapply(.agent_rules, `[[`, "", "id")
 	covering <- vapply(.agent_repeats, `[[`, "", "covering")
 	covered <- unlist(lapply(.agent_repeats, `[[`, "covered"))
 	expect_true(all(c(covering, covered) %in% ids))
-	expect_length(intersect(covering, covered), 0L)
+	## lone_values covers target_balance, and comes first
+	expect_identical(intersect(covering, covered), "target_balance")
+	expect_identical(covering[vapply(.agent_repeats, function(r) "target_balance" %in% r$covered, TRUE)], "lone_values")
+	expect_lt(match("lone_values", covering), match("target_balance", covering))
 	expect_true(all(vapply(.agent_repeats, `[[`, "", "same") %in% c("columns", "among", "nothing")))
 })
 
 test_that("a covered finding goes with the same columns only, and leaves its other numbers", {
 	f <- function(rule, columns, evidence, call = NA_character_) .finding("predict", rule, 0.5, "Something.", evidence, columns, call = call)
-	for (repeats in .agent_repeats) for (covered in repeats$covered) {
+	## Those that depend on the data (lone_values) are tested with it
+	for (repeats in Filter(function(r) is.null(r$only_when), .agent_repeats)) for (covered in repeats$covered) {
 		numbers <- stats::setNames(as.list(seq_along(repeats$adds)), repeats$adds)
 		info <- paste(repeats$covering, covered)
 		two <- covered %in% c("strong_correlation", "near_duplicate")
@@ -219,6 +223,9 @@ test_that("a covered finding goes with the same columns only, and leaves its oth
 		expect_identical(kept$findings$evidence[[1L]], c(list(own = 9), numbers), info = info)
 		expect_identical(kept$findings$call[1L], "a_call()", info = info)
 		expect_identical(all$rule[2L], covered)
+		## It keeps its own rank
+		all$score[2L] <- 0.9
+		expect_identical(.drop_repeats(all)$findings$score[1L], 0.5, info = info)
 	}
 })
 
