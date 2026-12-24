@@ -34,7 +34,6 @@
 #' the distinct times then say more. Else a list with \code{column}, the time column, \code{key}, \code{series} (how
 #' many), \code{steps} (see \code{.time_steps}) and \code{labels}, a text for each series. Rows without a key are left out.
 #' @noRd
-#' @import data.table
 .series_steps <- function(ctx) {
 	ctx$memo("series_steps", function() {
 		k <- .series_key(ctx)
@@ -457,7 +456,6 @@
 #' levels tried), \code{apart} (does a column tell the rows apart, but not make such series?), \code{key}
 #' (\code{character()} when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
 #' @noRd
-#' @import data.table
 .series_key <- function(ctx) {
 	ctx$memo("series_key", function() {
 		## Not .time_columns, whose steps are those within the series found here

@@ -11,7 +11,6 @@
 #' and \code{by_f} with \code{by}) named "continuous", "date" and "datetime", for the types present.
 #' Stops with a \code{dataexplorer_skip} error when there are no continuous or date features.
 #' @noRd
-#' @import data.table
 .stats_distribution <- function(dt, meta, by, call = NULL) {
 	## Declare variable first to pass R CMD check
 	variable <- NULL

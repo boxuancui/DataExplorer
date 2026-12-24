@@ -14,9 +14,6 @@
 #' @keywords plot_correlation
 #' @details For discrete features, the function first dummifies all categories, then calculates the correlation matrix (see \link[stats]{cor}) and plots it.
 #' @details Date and date-time features are left out.
-#' @import data.table
-#' @import ggplot2
-#' @importFrom stats cor
 #' @export
 #' @examples
 #' plot_correlation(iris)

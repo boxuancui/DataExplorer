@@ -21,8 +21,6 @@
 #' feature that has variance has infinite values or values too large or too small for it, or when prcomp fails on
 #' missing values; other prcomp errors are not caught.
 #' @noRd
-#' @import data.table
-#' @importFrom stats prcomp
 .stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL, wide = FALSE) {
 	## Errors carry the plot function's call, as they always have; without one, look up the caller's
 	if (is.null(call)) call <- sys.call(sys.parent())

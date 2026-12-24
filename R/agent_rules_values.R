@@ -246,7 +246,6 @@
 #' @return a list with, for each text or factor column, a data.table of its distinct \code{value}s, the rows of each
 #' (\code{n}) and what each says (\code{key}, see \code{.text_key}), the most common first, ties by value.
 #' @noRd
-#' @import data.table
 .text_values <- function(ctx) {
 	ctx$memo("text_values", function() {
 		features <- .cols(ctx$meta, "discrete")

@@ -19,10 +19,6 @@
 #' @keywords plot_bar
 #' @details If a discrete feature contains more categories than \code{maxcat} specifies, it will not be passed to the plotting function. The \code{by} feature is kept whatever its number of categories.
 #' @details Date and date-time features are not plotted as bars. See \link{plot_histogram}.
-#' @import data.table
-#' @import ggplot2
-#' @importFrom stats reorder
-#' @importFrom tools toTitleCase
 #' @export
 #' @examples
 #' # Plot bar charts for diamonds dataset

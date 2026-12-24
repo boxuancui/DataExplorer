@@ -8,7 +8,6 @@
 #' character), \code{span_days}, \code{n_unique}, and the steps between the distinct values as \code{.time_steps} measures
 #' them, \code{.step_columns} of its result. Date-times are measured in days too. Skips when there are no date columns.
 #' @noRd
-#' @import data.table
 .stats_time <- function(dt, meta) {
 	features <- .cols(meta, c("date", "datetime"))
 	if (!length(features)) .stats_skip("No date features!", section = "time")
@@ -60,7 +59,6 @@
 #' \code{.agent_thresholds$usual_steps} of them are about as long as it, as in a log of events. Nothing is missing there, so their gaps are not counted, and they are never regular. When that share is too small over the steps
 #' of all series, or in each of them, \code{n_gaps} is \code{NA}.
 #' @noRd
-#' @import data.table
 .time_steps <- function(x, series = NULL) {
 	th <- .agent_thresholds
 	day <- if (inherits(x, "POSIXt")) 86400 else 1

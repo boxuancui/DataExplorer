@@ -22,7 +22,6 @@
 #' and, when features are ignored, the "columns ignored" message as a note.
 #' Stops with a \code{dataexplorer_skip} error when no discrete feature is left, or none besides \code{by}.
 #' @noRd
-#' @import data.table
 .stats_bar <- function(dt, meta, with, by, maxcat, call = NULL) {
 	## Declare variable first to pass R CMD check
 	n <- measure <- variable <- value <- NULL

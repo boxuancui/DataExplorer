@@ -180,7 +180,6 @@
 #' significant, its p-value is given instead. Sorted by \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
-#' @import data.table
 .stats_association <- function(dt, meta, target, maxcat = .agent_thresholds$bar_maxcat) {
 	value <- NULL
 	.check_target(dt, target)

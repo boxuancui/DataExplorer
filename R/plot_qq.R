@@ -17,8 +17,6 @@
 #' since plotly cannot convert the default \code{abline} in these facets.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_qq
-#' @import data.table
-#' @import ggplot2
 #' @export
 #' @examples
 #' plot_qq(iris)

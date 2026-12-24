@@ -49,8 +49,6 @@ plotDataExplorer <- function(plot_obj, title, ggtheme, theme_config, plotly = FA
 #' @return invisibly return the named list of ggplot objects
 #' @keywords internal
 #' @method plotDataExplorer grid
-#' @import ggplot2
-#' @import gridExtra
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.single} \link{plotDataExplorer.multiple}
 plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, nrow, ncol, ...) {
@@ -72,8 +70,6 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
 #' @param ncol number of columns per page.
 #' @return invisibly return the list of themed ggplot objects, or a \code{tagList} of plotly objects for plotly in knitr.
 #' @noRd
-#' @import ggplot2
-#' @import gridExtra
 .present_grid <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, nrow, ncol) {
   plot_list <- lapply(plot_obj, function(p) {
     p +
@@ -123,7 +119,6 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
 #' @return invisibly return the ggplot object
 #' @keywords internal
 #' @method plotDataExplorer single
-#' @import ggplot2
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.multiple}
 plotDataExplorer.single <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, ...) {
@@ -147,8 +142,6 @@ plotDataExplorer.single <- function(plot_obj, title, ggtheme, theme_config, plot
 #' @return invisibly return the named list of ggplot objects
 #' @keywords internal
 #' @method plotDataExplorer multiple
-#' @import ggplot2
-#' @importFrom stats setNames
 #' @export
 #' @seealso \link{plotDataExplorer} \link{plotDataExplorer.grid} \link{plotDataExplorer.single}
 plotDataExplorer.multiple <- function(plot_obj, title, ggtheme, theme_config, plotly = FALSE, page_layout, facet_wrap_args = list(), ...) {

@@ -12,7 +12,6 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the ggplot object
 #' @keywords plot_missing
-#' @import ggplot2
 #' @export
 #' @seealso \link{profile_missing}
 #' @examples

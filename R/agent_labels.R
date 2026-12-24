@@ -36,7 +36,6 @@
 #' @return \code{dt} when \code{.shown_text} leaves all its names as they are; otherwise a new data.table sharing the columns
 #' and attributes, with the attribute \code{exact_names}, the names in \code{dt}.
 #' @noRd
-#' @import data.table
 .with_shown_names <- function(dt) {
 	exact <- names(dt)
 	shown <- .shown_text(exact, .agent_thresholds$name_chars)
@@ -54,7 +53,6 @@
 #' @return \code{cols} as a data.table, with the attributes of \code{dt} that \code{.plottable} gave it, by the names in
 #' \code{cols}.
 #' @noRd
-#' @import data.table
 .same_facts <- function(cols, dt) {
 	setDT(cols)
 	for (name in c("given_names", "labelled", "invalid_text", "integer64")) {

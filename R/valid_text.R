@@ -93,7 +93,6 @@
 #' @param dt input data.table, which is not changed.
 #' @return \code{dt} when its names are valid; otherwise a new data.table sharing the columns.
 #' @noRd
-#' @import data.table
 .with_valid_names <- function(dt) {
 	if (all(.is_valid_text(names(dt)))) return(dt)
 	cols <- lapply(dt, identity)

@@ -13,7 +13,6 @@
 #' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
 #' Skips when there are no continuous columns.
 #' @noRd
-#' @import data.table
 .stats_shape <- function(dt, meta) {
 	features <- .cols(meta, "continuous")
 	if (!length(features)) .stats_skip("No continuous features!", section = "shape")

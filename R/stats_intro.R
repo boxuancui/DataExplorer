@@ -5,8 +5,6 @@
 #' @param meta output of \code{.col_meta(dt)}.
 #' @return a \code{de_stats} object with table \code{intro}, the one row \link{introduce} returns.
 #' @noRd
-#' @import data.table
-#' @importFrom utils object.size
 .stats_intro <- function(dt, meta) {
 	intro <- data.table(
 		"rows" = nrow(dt),

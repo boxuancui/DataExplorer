@@ -8,9 +8,6 @@
 #' @param \dots other arguments to be passed to plotting functions. See \link[networkD3]{diagonalNetwork} and \link[networkD3]{radialNetwork}.
 #' @keywords plot_str
 #' @return input data structure in nested list. Could be transformed to json format with most JSON packages.
-#' @import data.table
-#' @importFrom networkD3 diagonalNetwork radialNetwork
-#' @importFrom utils capture.output str
 #' @export
 #' @seealso \link[utils]{str}
 #' @examples

@@ -740,7 +740,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param dt a data.table, which is not changed.
 #' @return \code{dt}, or a copy in which the factors with such a level have none.
 #' @noRd
-#' @import data.table
 .without_missing_level <- function(dt) {
 	with_level <- names(dt)[vapply(dt, function(x) is.factor(x) && anyNA(levels(x)), TRUE)]
 	if (!length(with_level)) return(dt)
@@ -756,7 +755,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param max_rows most rows to use.
 #' @return a \code{de_agent_baseline} (see \code{agent_baseline}).
 #' @noRd
-#' @import data.table
 .baseline_run <- function(dt, response, seed, max_rows) {
 	dt <- .without_missing_level(dt)
 	y_all <- dt[[response]]

@@ -26,11 +26,6 @@
 #' @note Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
 #' So do values from about 1e155 on, whose variance is infinite, and values under about 1e-160, whose variance is 0:
 #' rescale them first.
-#' @import data.table
-#' @import ggplot2
-#' @importFrom scales percent
-#' @importFrom stats prcomp
-#' @importFrom htmltools tagList
 #' @export
 #' @examples
 #' plot_prcomp(na.omit(airquality), nrow = 2L, ncol = 2L)

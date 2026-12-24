@@ -15,7 +15,6 @@
 #'   \item{total_observations: total number of observations}
 #'   \item{memory_usage: estimated memory allocation in bytes. See \link[utils]{object.size}.}
 #' }
-#' @import data.table
 #' @export introduce
 #' @examples
 #' introduce(mtcars)

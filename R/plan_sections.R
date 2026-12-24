@@ -22,8 +22,6 @@
 #' \code{.bar_draws} mirrors \code{.stats_bar}, and \code{.nothing_to_analyse} mirrors \code{.stats_correlation},
 #' \code{.stats_prcomp} and \code{dummify}. Change them together.
 #' @noRd
-#' @import data.table
-#' @importFrom stats na.omit
 .plan_sections <- function(data, response, config) {
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt

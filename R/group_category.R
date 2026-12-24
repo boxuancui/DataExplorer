@@ -13,7 +13,6 @@
 #' If \code{update} is set to \code{TRUE}, updated data will be returned, and the output class will match the class of input data.
 #' A vector is treated as one column named \code{data}: the categories are returned as a data.frame, and updated data as a vector.
 #' @details If a continuous feature is passed to the argument \code{feature}, it will be force set to \link[base]{character}.
-#' @import data.table
 #' @export group_category
 #' @examples
 #' # Load packages

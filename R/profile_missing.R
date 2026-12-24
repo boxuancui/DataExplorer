@@ -4,7 +4,6 @@
 #' @param data input data
 #' @keywords profile_missing
 #' @return missing value profile, such as frequency, percentage and suggested action, in input data class (a data.frame for a vector).
-#' @import data.table
 #' @export profile_missing
 #' @seealso \link{plot_missing}
 #' @examples

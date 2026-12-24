@@ -10,7 +10,6 @@
 #' \code{.agent_thresholds$rare_level}), \code{rare_share} (their combined share) and \code{high_cardinality} (more levels than \code{maxcat}, or than
 #' \code{.agent_thresholds$high_cardinality} times \code{n}). Shares are of \code{n}. Skips when there are no discrete columns.
 #' @noRd
-#' @import data.table
 .stats_levels <- function(dt, meta, maxcat = .agent_thresholds$bar_maxcat) {
 	features <- .cols(meta, "discrete")
 	if (!length(features)) .stats_skip("No discrete features!", section = "levels")

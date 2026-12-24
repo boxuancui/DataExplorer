@@ -15,7 +15,6 @@
 #' they are the share of its most common level, and \code{difference} is the total variation distance between the two
 #' class distributions.
 #' @noRd
-#' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
 	jaccard <- NULL
 	if (!is.null(target)) .check_target(dt, target)

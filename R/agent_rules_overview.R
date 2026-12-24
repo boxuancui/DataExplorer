@@ -68,7 +68,6 @@
 #' @return a data.table with one row per column: name, kind, n_missing, n_unique, and the flags all_missing,
 #' constant, text_number, text_date and id_like, with number_share and date_share for text columns.
 #' @noRd
-#' @import data.table
 .agent_structure <- function(ctx) {
 	ctx$memo("structure", function() {
 		dt <- ctx$dt

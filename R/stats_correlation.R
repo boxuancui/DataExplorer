@@ -10,8 +10,6 @@
 #' @return a \code{de_stats} object with table \code{matrix}, the correlation matrix.
 #' Stops with a \code{dataexplorer_skip} error when there is nothing of \code{type} to correlate.
 #' @noRd
-#' @import data.table
-#' @importFrom stats cor
 .stats_correlation <- function(dt, meta, type = c("all", "discrete", "continuous"), maxcat, cor_args, call = NULL) {
 	## Errors carry the plot function's call, as they always have; without one, look up the caller's
 	if (is.null(call)) call <- sys.call(sys.parent())

@@ -26,8 +26,6 @@
 #' \item bar chart aggregated by response variable "a"
 #' \item bar chart aggregated by `with` variable "b"`
 #' }
-#' @importFrom utils browseURL
-#' @import rmarkdown
 #' @export
 #' @seealso \link{configure_report}
 #' @examples
