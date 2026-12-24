@@ -396,6 +396,7 @@
 	## Level names are values
 	if (!isTRUE(ctx$values)) {
 		b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
+		b$recipe$action <- sub("^(rare levels lumped .* kept\\)) as .*", "\\1", b$recipe$action)
 		b$recipe$action <- sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", b$recipe$action)
 	}
 	.baseline_table(

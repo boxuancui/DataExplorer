@@ -314,3 +314,13 @@ test_that("the forecast baseline compares with each yardstick that has an error"
 	expect_identical(compared(0, 0, 0), "")
 	expect_identical(compared(NA_real_, 0, 16), "")
 })
+
+test_that("rows that never have both the response and a time are the reason given", {
+	d <- walk_data()
+	d$y[1:200] <- NA
+	d$day[201:400] <- NA
+	reason <- "agent_baseline(goal = \"forecast\") has no series with enough data: the response and day are never present in the same row."
+	expect_error(agent_baseline(d, "y", goal = "forecast"), reason, fixed = TRUE)
+	r <- agent_report(d, response = "y", goal = "forecast")
+	expect_match(r$skipped$reason[r$skipped$section == "baseline"], "the response and day are never present in the same row.", fixed = TRUE)
+})

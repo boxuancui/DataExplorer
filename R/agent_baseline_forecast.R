@@ -182,7 +182,14 @@
 		)))
 	}
 	if (!length(series)) {
-		none(if (any(is.finite(yv))) paste(unique(skipped), collapse = "; ") else "the response has no finite values")
+		none(if (!any(is.finite(yv))) {
+			"the response has no finite values"
+		} else if (!any(ok)) {
+			paste0(.join_words(c("the response", if (any(usable[[1L]] & usable[[2L]])) c(time, key) else time)),
+			       " are never present in the same row")
+		} else {
+			paste(unique(skipped), collapse = "; ")
+		})
 	}
 
 	## The season: the strongest the existing detector finds in the training rows (each series around its own mean)
