@@ -142,7 +142,9 @@
 #'   parentheses and changes from lower to upper case, in lower case: "SalePrice" gives "sale" and "price",
 #'   "is_churned" gives "is" and "churned" (starting with "churn"), "isFraud" gives "is" and "fraud". The outcome
 #'   words are y, target, label, class, outcome, response, result, churn, default, survived, status, price, sales,
-#'   revenue, score, delay and fraud; "y" matches only the whole word "y", not "year".}
+#'   revenue, score, delay and fraud; "y" matches only the whole word "y", not "year". "class" and "label" count only in a
+#'   name without other words, such as "class" or "Labels", or beside another outcome word, as in "target_class": "SubClass"
+#'   and "class_size" name something else.}
 #'   \item{+0.2 for the last column.}
 #'   \item{+0.2 for a binary column (of any type), a discrete one with 3 to 10 levels, or a numeric one with more than
 #'   10 distinct values.}

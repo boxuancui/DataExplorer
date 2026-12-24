@@ -60,6 +60,27 @@ test_that("outcome words inside a name count (SalePrice)", {
 	expect_false(any(vapply(c("year", "yield", "is_rich", "my"), .outcome_name, TRUE)))
 })
 
+test_that("class and label name an outcome by themselves, not inside another name (#340)", {
+	named <- function(names) vapply(names, .outcome_name, TRUE, USE.NAMES = FALSE)
+	expect_true(all(named(c(
+		"class", "Class", "CLASS", "classes", "label", "Labels", "class_label", "target_class", "y_class", "TargetClass", "outcome.class",
+		"churn_label", "class_flag", "price class"
+	))))
+	expect_false(any(named(c(
+		"MS SubClass", "SubClass", "PassengerClass", "Passenger Class", "first_class", "class_size", "ClassSize", "travel.class", "label_size",
+		"axis label", "Pclass", "", "_"
+	))))
+	## Such a column is no outcome by its name, but can still be a guess by its position and type
+	d <- data.frame(a = 1:40 + 0.5, `MS SubClass` = rep(c(20L, 60L, 120L, 180L), 10), x = rep(1:20, 2), check.names = FALSE)
+	expect_false("MS SubClass" %in% unlist(goal_findings(d, "likely_targets")$columns))
+	d <- data.frame(a = 1:40 + 0.5, PassengerClass = rep(c("first", "second"), 20))
+	f <- goal_findings(d, "likely_targets")
+	expect_identical(f$columns, list("PassengerClass"))
+	expect_identical(f$statement, "PassengerClass could be an outcome, judging only by its position and type (last column; binary).")
+	d <- data.frame(a = 1:40 + 0.5, class = rep(c("first", "second"), 20))
+	expect_identical(goal_findings(d, "likely_targets")$statement, "class looks like an outcome (name looks like an outcome; last column; binary).")
+})
+
 test_that("bad responses fail clearly or skip (Review Focus 4)", {
 	expect_error(agent_report(iris, response = "nope"), "`response` is not a column: nope")
 	expect_error(agent_report(iris, goal = "predict"), "needs a response column")

@@ -36,18 +36,28 @@
 	"price", "sales", "revenue", "score", "delay", "fraud"
 )
 
+#' Outcome words that name something else inside a longer name
+#'
+#' MS SubClass is a type of dwelling, and class_size a number of pupils (#340).
+#' @noRd
+.agent_outcome_alone <- c("class", "label")
+
 #' Does a column name look like an outcome?
 #'
 #' A word of the name (see \code{.name_words}) is an outcome word, or starts with one of
 #' \code{.agent_thresholds$outcome_chars} or more letters ("churned", "prices"), or the name ends in _target, _label or
-#' _flag. Short outcome words (y) match whole words only.
+#' _flag. Short outcome words (y) match whole words only. Those of \code{.agent_outcome_alone} count only when every word of the
+#' name is one, as in "class" or "Labels"; "target_class" has another outcome word.
 #' @param name a column name.
 #' @return \code{TRUE} or \code{FALSE}.
 #' @noRd
 .outcome_name <- function(name) {
 	words <- .name_words(name)
-	long <- .agent_outcome_words[nchar(.agent_outcome_words) >= .agent_thresholds$outcome_chars]
-	any(words %in% .agent_outcome_words) || any(outer(words, long, startsWith)) ||
+	says <- function(outcomes) {
+		long <- outcomes[nchar(outcomes) >= .agent_thresholds$outcome_chars]
+		vapply(words, function(w) w %in% outcomes || any(startsWith(w, long)), TRUE)
+	}
+	any(says(setdiff(.agent_outcome_words, .agent_outcome_alone))) || (length(words) > 0L && all(says(.agent_outcome_alone))) ||
 		grepl("_(target|label|flag)$", tolower(name))
 }
 
