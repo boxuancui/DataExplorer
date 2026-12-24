@@ -1,0 +1,388 @@
+## Rules about bad values that look like good ones: codes and text that may stand for missing, levels spelled
+## several ways and infinite values. They read every row, and quote data values only when ctx$values.
+
+## Coded missing values
+
+#' Find the codes for missing in a column of numbers
+#'
+#' Codes beyond the column's other values, so most columns cost one pass. The negative codes come out first, as several
+#' often stand side by side, then the positive ones one by one, from the greatest.
+#' @param x a numeric vector.
+#' @return \code{NULL}, or a list with \code{codes}, a data.table of each \code{code}, its \code{rows} and
+#' \code{far}: is it far from the other values, or only negative where they are not? The most common comes first.
+#' \code{rare} is such a table of the codes in too few rows to be reported by themselves, and \code{other_min} and
+#' \code{other_max} are the least and greatest of the remaining finite values. See \code{coded_missing} in
+#' \code{?agent_report}.
+#' @noRd
+.missing_codes <- function(x) {
+	th <- .agent_thresholds
+	x <- as.numeric(x)
+	x <- x[!is.na(x)]
+	finite <- x[is.finite(x)]
+	if (!length(finite)) return(NULL)
+	listed <- c(th$coded_missing, th$coded_scale)
+	ends <- range(finite)
+	if (!(ends[1L] %in% listed[listed < 0] || ends[2L] %in% listed)) return(NULL)
+	negative <- .negative_codes(x)
+	other <- finite[!(finite %in% negative$codes)]
+	if (!length(other)) return(NULL)
+	found <- list()
+	add <- function(code, rows, far) found[[length(found) + 1L]] <<- list(code = code, rows = rows, far = far)
+	## The positive codes, down from the greatest value until one is a good value. One in too few rows is set aside too, as
+	## it would hide the next
+	rest <- other
+	repeat {
+		code <- max(rest)
+		below <- rest[rest != code]
+		if (!(code > 0 && code %in% listed) || !length(below) || !.far_code(code, below)) break
+		add(code, length(rest) - length(below), TRUE)
+		rest <- below
+	}
+	## Prices such as 9, 29 and 99 are no codes, nor are the steps above a single value, such as 0, 9 and 99
+	tiers <- length(found) > 1L && min(rest) == max(rest)
+	## Numbers from 1e15 have no last digit to speak of, and R warns about it
+	if (tiers || mean(pmin(abs(rest), 1e15) %% 10 == 9) >= th$coded_price_share) found <- list() else other <- rest
+	## -1 is often a good value: a negative number among others, or half of a label of -1 and 1
+	if (min(other) == -1) {
+		rest <- other[other != -1]
+		if (length(rest) && min(rest) >= 0 && !all(rest == 1) && .far_code(-1, rest)) {
+			add(-1, length(other) - length(rest), TRUE)
+			other <- rest
+		}
+	}
+	for (code in negative$codes) {
+		far <- .far_code(code, other)
+		## Among amounts to 250,000, -999 is not far, but negative where nothing else is
+		if (far || negative$alone) add(code, sum(finite == code), far)
+	}
+	codes <- rbindlist(found)
+	if (!any(codes$rows >= th$coded_rows)) return(NULL)
+	codes <- codes[order(-codes$rows, codes$code)]
+	other <- range(finite[!(finite %in% codes$code)])
+	list(codes = codes[codes$rows >= th$coded_rows], rare = codes[codes$rows < th$coded_rows],
+	     other_min = other[1L], other_max = other[2L])
+}
+
+#' Is a number far from the other values?
+#'
+#' Further than they are wide, and not the next step of a scale. Close values have little width: the gap is compared with
+#' the number itself too, so that 99 is not far from 95 and 96. One other value has none, so it must be further away.
+#' @param code the number.
+#' @param other the other values.
+#' @noRd
+.far_code <- function(code, other) {
+	th <- .agent_thresholds
+	from <- min(other)
+	to <- max(other)
+	gap <- if (code < from) from - code else code - to
+	if (gap == 1 && all(other == round(other))) return(FALSE)
+	if (from == to) return(gap >= th$coded_single_gap * abs(code))
+	gap >= th$coded_gap * abs(code) && gap > max(to - from, th$coded_iqr * stats::IQR(other))
+}
+
+#' The negative numbers of a column that may be codes for missing
+#' @param x a numeric vector without missing values.
+#' @return a list with \code{codes}, those of \code{.agent_thresholds$coded_missing} the column has, and
+#' \code{alone}: does it have no other negative value? If so, \code{codes} has the whole numbers that run on from a
+#' listed one too, such as -98 and -97 beside -99.
+#' @noRd
+.negative_codes <- function(x) {
+	th <- .agent_thresholds
+	values <- unique(x[x < 0])
+	codes <- th$coded_missing[th$coded_missing %in% values]
+	if (!length(codes)) return(list(codes = numeric(), alone = FALSE))
+	runs <- unlist(lapply(codes, function(code) {
+		run <- code + seq_len(th$coded_run) - 1
+		enough <- vapply(run, function(value) sum(x == value) >= th$coded_rows, TRUE)
+		run[cumsum(!enough) == 0L]
+	}))
+	alone <- all(values %in% c(codes, runs))
+	list(codes = if (alone) union(codes, runs) else codes, alone = alone)
+}
+
+#' Codes for missing of every numeric column
+#' @param ctx the report's context.
+#' @return a named list of the output of \code{.missing_codes}, for the columns that have any.
+#' @noRd
+.coded_values <- function(ctx) {
+	ctx$memo("coded_values", function() {
+		features <- .cols(ctx$meta, "continuous")
+		Filter(length, lapply(stats::setNames(nm = features), function(f) .missing_codes(ctx$dt[[f]])))
+	})
+}
+
+#' Codes for missing in words
+#' @param found output of \code{.missing_codes}.
+#' @param values may the codes be named?
+#' @return the codes, with their rows when there are 2 or 3, and why each may be a code.
+#' @noRd
+.codes_words <- function(found, values) {
+	codes <- found$codes
+	k <- nrow(codes)
+	only <- function(n) {
+		paste0("only negative value", if (n > 1L) "s",
+		       if (any(found$rare$code < 0)) paste0(" in ", .agent_thresholds$coded_rows, " or more rows"))
+	}
+	## One reason for all the negative codes: when one of them is not far, no other value is negative
+	is_far <- codes$far & !(codes$code < 0 & any(!codes$far))
+	if (!values) {
+		why <- if (all(is_far)) {
+			"far from its other values"
+		} else if (any(is_far)) {
+			paste("far from its other values or its", only(sum(!is_far)))
+		} else {
+			paste("the column's", only(k))
+		}
+		return(paste0(if (k > 1L) paste("one of", k, "values") else "one value", ", ", why))
+	}
+	named <- vapply(codes$code, .count, "")
+	if (k > 1L && k <= 3L) named <- paste0(named, " (", .n_of(codes$rows, "row"), ")")
+	join <- function(x) paste0(if (length(x) > 1L) paste0(paste(x[-length(x)], collapse = ", "), " or "), x[length(x)])
+	paste(c(
+		if (any(is_far)) paste0(join(named[is_far]), ", far from its other values"),
+		if (!all(is_far)) paste0(join(named[!is_far]), ", the column's ", only(sum(!is_far)))
+	), collapse = ", or ")
+}
+
+#' Codes in too few rows, in words
+#' @param rare the table \code{rare} of \code{.missing_codes}.
+#' @param values may the codes be named?
+#' @return the end of the statement: that they may be codes too; "" without any.
+#' @noRd
+.rare_words <- function(rare, values) {
+	k <- nrow(rare)
+	if (!k) return("")
+	who <- if (values) {
+		each <- paste0(vapply(rare$code, .count, ""), " (", .n_of(rare$rows, "row"), ")")
+		paste0(if (k > 1L) paste0(paste(each[-k], collapse = ", "), " and "), each[k])
+	} else {
+		paste0(if (k > 1L) paste(k, "other values") else "another value", " (", .n_of(sum(rare$rows), "row"), ")")
+	}
+	paste0("; ", who, if (k > 1L) " may be too" else " may be one too")
+}
+
+#' Count things in words
+#' @param n counts.
+#' @param what the singular.
+#' @return e.g. "1 row" or "2 rows".
+#' @noRd
+.n_of <- function(n, what) paste0(vapply(n, .count, ""), " ", what, ifelse(n == 1, "", "s"))
+
+#' A number for the evidence, in full
+#'
+#' Evidence is rounded to 3 digits, which would make 9999 into 10000. Integers and strings are not.
+#' @param x a number.
+#' @return an integer, or for other numbers a string.
+#' @noRd
+.in_full <- function(x) {
+	whole <- x == round(x) && abs(x) < 1e15
+	if (whole && abs(x) <= .Machine$integer.max) return(as.integer(x))
+	## Tiny and huge numbers would be hundreds of zeros; the 5 keeps 0.0001 as it is, whatever the session's scipen
+	format(x, digits = if (whole) 15L else 7L, scientific = if (whole) FALSE else 5L)
+}
+
+.rule_coded_missing <- function(ctx) {
+	coded <- .coded_values(ctx)
+	if (!length(coded)) return(.no_findings())
+	values <- isTRUE(ctx$values)
+	rbindlist(lapply(names(coded), function(col) {
+		found <- coded[[col]]
+		codes <- found$codes
+		several <- nrow(codes) > 1L
+		rows <- sum(codes$rows)
+		share <- rows / nrow(ctx$dt)
+		## Codes are whole numbers; as integers they are printed in full
+		rare <- found$rare
+		evidence <- c(
+			list(rows = rows, share = share),
+			if (values) list(code = as.integer(codes$code)),
+			if (several) list(code_rows = codes$rows),
+			if (values && nrow(rare)) list(rare_code = as.integer(rare$code)),
+			if (nrow(rare)) list(rare_code_rows = rare$rows),
+			if (values) lapply(found[c("other_min", "other_max")], .in_full)
+		)
+		## plot_histogram leaves out numbers with at most two values; plot_bar draws them
+		few <- ctx$meta$n_unique[match(col, ctx$meta$name)] <= 2L
+		.finding(
+			"missing", "coded_missing", 0.75,
+			paste0(col, " has ", .n_of(rows, "row"), " (", .pct(share), ") equal to ", .codes_words(found, values),
+			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
+			       " to NA before using the column", .rare_words(rare, values), "."),
+			evidence, col,
+			call = .finding_call(if (few) "plot_bar" else "plot_histogram", ctx, col)
+		)
+	}))
+}
+
+## Text
+
+#' What a text says, whatever its case and spacing
+#' @param x a character vector.
+#' @return \code{x} in lower case, without outer spaces and with one space for each run of inner ones (non-breaking
+#' ones too). Text that is not valid in its encoding is left as it is.
+#' @noRd
+.text_key <- function(x) {
+	## Checked first: R before 4.3 writes the bytes it cannot read as <e9>
+	ok <- validEnc(x)
+	x[ok] <- enc2utf8(x[ok])
+	ok <- ok & validUTF8(x)
+	x[ok] <- tolower(x[ok])
+	## Most texts need no change to their spaces, and finding those that do is faster than changing all
+	spaced <- which(ok)[grepl("^ | $|  |[\\t\\n\\r\\f\\v\u00a0]", x[ok], perl = TRUE)]
+	x[spaced] <- gsub("^ | $", "", gsub("[\\s\u00a0]+", " ", x[spaced], perl = TRUE), perl = TRUE)
+	x
+}
+
+#' Distinct values of every text column
+#' @param ctx the report's context.
+#' @return a list with, for each text or factor column, a data.table of its distinct \code{value}s, the rows of each
+#' (\code{n}) and what each says (\code{key}, see \code{.text_key}), the most common first, ties by value.
+#' @noRd
+#' @import data.table
+.text_values <- function(ctx) {
+	ctx$memo("text_values", function() {
+		features <- .cols(ctx$meta, "discrete")
+		features <- features[vapply(features, function(f) is.character(ctx$dt[[f]]) || is.factor(ctx$dt[[f]]), TRUE)]
+		lapply(stats::setNames(nm = features), function(f) {
+			x <- ctx$dt[[f]]
+			if (is.factor(x)) {
+				t <- data.table(value = levels(x), n = tabulate(x, nlevels(x)))
+				t <- t[t$n > 0L & !is.na(t$value)]
+			} else {
+				x <- x[!is.na(x)]
+				u <- unique(x)
+				t <- data.table(value = u, n = tabulate(match(x, u), length(u)))
+			}
+			set(t, j = "key", value = .text_key(t$value))
+			t[order(-t$n, t$value, method = "radix")]
+		})
+	})
+}
+
+#' Quote texts from the data
+#' @param x a character vector.
+#' @return each text in double quotes, on one line, cut to 40 characters.
+#' @noRd
+.quote_text <- function(x) {
+	long <- nchar(x) > 40L
+	x[long] <- paste0(substr(x[long], 1L, 40L), "...")
+	encodeString(x, quote = "\"")
+}
+
+#' Call drawing a text column, when plot_bar keeps it
+#'
+#' As \code{.bar_call}, but a missing value counts as one of the categories, as \code{plot_bar} counts it.
+#' @noRd
+.text_call <- function(ctx, col) {
+	i <- match(col, ctx$meta$name)
+	.bar_call(ctx, col, ctx$meta$n_unique[i] + (ctx$meta$n_missing[i] > 0L))
+}
+
+#' Texts that may stand for missing, of every text column
+#' @param ctx the report's context.
+#' @return a list with, for each text column, its rows of \code{.text_values} that say one of
+#' \code{.agent_thresholds$missing_text}; "none" only beside another of them, as it is often a real category, and "-"
+#' not beside "+", as in blood groups and DNA strands.
+#' @noRd
+.missing_texts <- function(ctx) {
+	ctx$memo("missing_texts", function() {
+		lapply(.text_values(ctx), function(t) {
+			plus <- "+" %in% t$key
+			t <- t[t$key %in% .agent_thresholds$missing_text & !(plus & t$key == "-")]
+			if (all(t$key == "none")) t[0L] else t
+		})
+	})
+}
+
+.rule_text_missing <- function(ctx) {
+	found <- Filter(nrow, .missing_texts(ctx))
+	if (!length(found)) return(.no_findings())
+	rbindlist(lapply(names(found), function(col) {
+		t <- found[[col]]
+		n <- sum(t$n)
+		share <- n / nrow(ctx$dt)
+		evidence <- list(rows = n, share = share)
+		such <- ""
+		if (isTRUE(ctx$values)) {
+			evidence$texts <- .quote_text(t$value)
+			such <- paste0(" such as ", paste(evidence$texts[seq_len(min(2L, nrow(t)))], collapse = " or "))
+		}
+		.finding(
+			"missing", "text_missing", 0.7,
+			paste0(col, " has ", .n_of(n, "row"), " (", .pct(share), ") holding text", such, " that may mean missing."),
+			evidence, col, call = .text_call(ctx, col)
+		)
+	}))
+}
+
+#' Levels spelled several ways, of every text column
+#' @param ctx the report's context.
+#' @return a list with, for each text column, its rows of \code{.text_values} whose \code{key} another level has too;
+#' none for identifier-like columns, whose case may tell them apart.
+#' @noRd
+.spelling_variants <- function(ctx) {
+	ctx$memo("spelling_variants", function() {
+		values <- .text_values(ctx)
+		s <- .agent_structure(ctx)
+		id_like <- s$name[s$id_like]
+		stats::setNames(lapply(names(values), function(col) {
+			t <- values[[col]]
+			if (col %in% id_like) return(t[0L])
+			t[t$key %in% t$key[duplicated(t$key)]]
+		}), names(values))
+	})
+}
+
+.rule_spelling_variants <- function(ctx) {
+	found <- Filter(nrow, .spelling_variants(ctx))
+	if (!length(found)) return(.no_findings())
+	rbindlist(lapply(names(found), function(col) {
+		t <- found[[col]]
+		groups <- length(unique(t$key))
+		such <- ""
+		if (isTRUE(ctx$values)) {
+			## The group with the most rows, by its most common levels
+			rows <- tapply(t$n, factor(t$key, unique(t$key)), sum)
+			shown <- t$value[t$key == names(rows)[which.max(rows)]]
+			shown <- .quote_text(shown[seq_len(min(3L, length(shown)))])
+			## Texts that look the same once cut would only confuse
+			if (!anyDuplicated(shown)) {
+				such <- paste0(", such as ", paste(shown[-length(shown)], collapse = ", "), " and ", shown[length(shown)])
+			}
+		}
+		.finding(
+			"categories", "spelling_variants", 0.7,
+			paste0(col, " has ", .n_of(groups, "group"), " of levels that differ only in case or spacing", such, " (",
+			       .n_of(sum(t$n), "row"), if (groups > 1L) " in all", "): merge them if they mean the same."),
+			list(groups = groups, levels = nrow(t), rows = sum(t$n)), col, call = .text_call(ctx, col)
+		)
+	}))
+}
+
+## Infinite values
+
+#' Count the infinite values of every numeric column
+#' @param ctx the report's context.
+#' @return a named integer vector.
+#' @noRd
+.infinite_counts <- function(ctx) {
+	ctx$memo("infinite_counts", function() {
+		features <- .cols(ctx$meta, "continuous")
+		vapply(stats::setNames(nm = features), function(f) sum(is.infinite(ctx$dt[[f]])), 0L)
+	})
+}
+
+.rule_infinite_values <- function(ctx) {
+	n <- .infinite_counts(ctx)
+	n <- n[n > 0L]
+	if (!length(n)) return(.no_findings())
+	rbindlist(lapply(names(n), function(col) {
+		## No call: the plots leave infinite values out
+		.finding(
+			"distribution", "infinite_values", 0.8,
+			paste0(col, " has ", .n_of(n[[col]], "infinite value"), ": its mean, correlations and pca cannot use ",
+			       if (n[[col]] > 1L) "them." else "it."),
+			list(infinite = n[[col]], share = n[[col]] / nrow(ctx$dt)), col
+		)
+	}))
+}

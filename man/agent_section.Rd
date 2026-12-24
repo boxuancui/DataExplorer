@@ -30,16 +30,21 @@ numbers are:
   \item{structure: one row per column: its name, kind, missing and distinct values, the checks of the
   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
   of values that are numbers and dates.}
-  \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing} and
+  \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
-  commas.}
+  commas, \code{n_coded}, the rows with likely codes for missing, the \code{code} and its rows, \code{code_rows} (as
+  \code{coded_missing} finds them, several joined by commas), and \code{n_missing_text}, the rows with text that may
+  mean missing (as \code{text_missing} counts them).
+  \code{n_coded} is \code{NA} for columns that are not numeric, \code{n_missing_text} for those that are not text.}
   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
-  \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero} and
-  \code{pct_outlier}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
+  \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero},
+  \code{pct_outlier} and \code{n_infinite}, and for date columns \code{date_min}, \code{date_max}, \code{span_days},
   \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
-  \code{top_share}, \code{n_rare}, \code{rare_share} and \code{high_cardinality}.}
+  \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
+  \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
+  that are not text).}
   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
@@ -75,7 +80,7 @@ numbers are:
 }
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
-\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max} and \code{top_level}.
+\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level} and \code{code}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The
