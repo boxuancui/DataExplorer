@@ -62,8 +62,8 @@ Discrete features will be \link{dummify}-ed first before passing to \link[stats]
 
 Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
 
-The sign of a component says nothing. Its largest loading is always shown as positive, so the same data in another order
-of the rows gives the same chart; the signs of \link[stats]{prcomp} can be the opposite.
+The sign of a component says nothing. Its loading farthest from 0 is always shown as positive, so the same data in
+another order of the rows gives the same chart; the signs of \link[stats]{prcomp} can be the opposite.
 
 Features with zero variance are dropped.
 
