@@ -205,6 +205,20 @@ test_that("missing_together fires for pairs missing in the same rows", {
 	expect_identical(nrow(rule_findings(d, "missing_together")), 0L)
 })
 
+test_that("missing_together names the groups missing in the most rows, whatever their overlap", {
+	n <- 400
+	gone <- function(rows) replace(seq_len(n), rows, NA)
+	## Six pairs missing in the same 24 rows each, then two in about 240 rows, whose Jaccard indices are 0.95 and 0.96
+	few <- lapply(1:6, function(i) gone(24 * i + 1:24))
+	d <- as.data.frame(c(stats::setNames(few, paste0("a", 1:6)), stats::setNames(few, paste0("b", 1:6)),
+	                     list(big1 = gone(1:228), big2 = gone(1:240), top1 = gone(161:400), top2 = gone(161:390))))
+	d$z <- 1:n
+	f <- rule_findings(d, "missing_together")
+	expect_identical(f$columns[1:2], list(c("top1", "top2"), c("big1", "big2")))
+	expect_match(f$statement[nrow(f)], "^6 more columns: in groups missing together")
+	expect_identical(unique(f$score[1:5]), 0.5)
+})
+
 test_that("missing_together gives one finding per group of columns missing in the same rows", {
 	skip_on_cran()
 	## g1 to g3 are missing in rows 1 to 10, g4 in rows 1 to 9: one group, its least Jaccard index 0.9
@@ -213,7 +227,7 @@ test_that("missing_together gives one finding per group of columns missing in th
 	d <- data.frame(x = 1:n, g1 = miss(1:10), g2 = miss(1:10), g3 = miss(1:10), g4 = miss(1:9))
 	f <- rule_findings(d, "missing_together")
 	expect_identical(f$columns, list(c("g1", "g2", "g3", "g4")))
-	expect_identical(f$score, 0.45)
+	expect_identical(f$score, 0.5)
 	expect_identical(f$statement, paste0("g1, g2, g3 and g4 are missing in the same rows (for each pair, at least 90% ",
 	                                     "of the rows missing either)."))
 	expect_identical(f$evidence, list(list(columns = 4L, jaccard = 0.9)))

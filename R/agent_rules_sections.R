@@ -32,10 +32,11 @@
 .rule_missing_together <- function(ctx) {
 	groups <- .missing_groups(ctx)
 	if (!length(groups)) return(.no_findings())
-	## Many groups have an index of 1: those missing in the most rows first
+	## The index is high in every group: those missing in the most rows are the worst
 	p <- .agent_table(ctx, "missing", "profile")
 	share <- vapply(groups, function(g) max(p$pct_missing[p$feature %in% g$columns]), 0)
-	rbindlist(lapply(groups[order(-share)], function(g) {
+	jaccard <- vapply(groups, `[[`, 0, "jaccard")
+	rbindlist(lapply(groups[order(-share, -jaccard)], function(g) {
 		cols <- g$columns
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
@@ -46,7 +47,7 @@
 		}
 		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)
 		.finding(
-			"missing", "missing_together", .score("missing_together", g$jaccard), statement, evidence, cols,
+			"missing", "missing_together", .score("missing_together"), statement, evidence, cols,
 			call = .finding_call("plot_missing", ctx, cols)
 		)
 	}))

@@ -45,10 +45,11 @@
 
 #' Count the rows missing in both of two columns
 #' @param nas a list of logical vectors, one for each column: is the row missing?
-#' @param block the number of rows counted at a time, as the matrix of all rows would take much memory.
+#' @param block the number of rows counted at a time, as the matrix of all rows would take much memory (720 MB for
+#' 300,000 rows of 300 columns).
 #' @return a matrix with a row and a column for each column; its diagonal has the rows missing in one.
 #' @noRd
-.rows_missing_both <- function(nas, block = 1e5L) {
+.rows_missing_both <- function(nas, block = 5000L) {
 	n <- length(nas[[1L]])
 	both <- matrix(0, length(nas), length(nas))
 	for (start in seq(1L, n, by = block)) {

@@ -216,7 +216,7 @@
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
 #'   all-missing ones. Call: \code{plot_missing}.}
-#'   \item{missing_together (missing, score 0.5 x the least Jaccard index)}{Groups of columns, each at least 5\%
+#'   \item{missing_together (missing, score 0.5)}{Groups of columns, each at least 5\%
 #'   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
 #'   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
 #'   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
