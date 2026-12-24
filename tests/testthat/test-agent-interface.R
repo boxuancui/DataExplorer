@@ -65,7 +65,7 @@ test_that("a very long data expression does not take the room of the findings", 
 	## A short name is kept when the places of the date-times make the line long
 	many <- as.data.frame(matrix(1, 10, 600))
 	many[2 * 1:300] <- as.POSIXct("2024-01-01", tz = "UTC") + 1:10
-	many[2 * 1:300] <- lapply(many[2 * 1:300], as.POSIXlt)
+	many[2 * 1:300] <- lapply(many[2 * 1:300], as.POSIXlt, origin = "1970-01-01")
 	r <- agent_report(many, data_expr = "e")
 	expect_gt(nchar(r$header$setup), 1000)
 	expect_match(r$header$setup, "^d <- replace\\(as.data.frame\\(e\\), ")
