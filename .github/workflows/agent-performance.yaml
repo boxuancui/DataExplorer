@@ -7,6 +7,8 @@ on:
 
 name: agent-performance
 
+permissions: read-all
+
 jobs:
   agent-performance:
     runs-on: ubuntu-latest
@@ -20,7 +22,7 @@ jobs:
       NOT_CRAN: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: r-lib/actions/setup-pandoc@v2
 

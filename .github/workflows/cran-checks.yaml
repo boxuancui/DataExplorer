@@ -1,0 +1,106 @@
+# R CMD check on a counterpart of each machine CRAN checks on, in the mode CRAN uses (tests with skip_on_cran() are left out).
+# Machines: https://cran.r-project.org/web/checks/check_flavors.html
+# Containers: https://r-hub.github.io/containers/containers.html
+#
+# The weekly run finds new versions of dependencies that break the package before CRAN reports them. GitHub runs it on the
+# default branch, which holds the released version.
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  push:
+    branches: [main, master, 'release/**']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+name: cran-checks
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cran:
+    runs-on: ${{ matrix.config.os }}
+
+    name: ${{ matrix.config.flavor }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {flavor: r-release-linux-x86_64,   os: ubuntu-latest,  r: 'release'}
+          - {flavor: r-patched-linux-x86_64,   os: ubuntu-latest,  r: 'next'}
+          - {flavor: r-release-macos-arm64,    os: macos-15,       r: 'release'}
+          - {flavor: r-release-macos-x86_64,   os: macos-15-intel, r: 'release'}
+          - {flavor: r-oldrel-macos-arm64,     os: macos-15,       r: 'oldrel'}
+          - {flavor: r-oldrel-macos-x86_64,    os: macos-15-intel, r: 'oldrel'}
+          - {flavor: r-devel-windows-x86_64,   os: windows-2022,   r: 'devel'}
+          - {flavor: r-release-windows-x86_64, os: windows-2022,   r: 'release'}
+          - {flavor: r-oldrel-windows-x86_64,  os: windows-2022,   r: 'oldrel'}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: false
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      # CRAN's Windows machines run in German
+      - name: Use a German locale
+        if: runner.os == 'Windows'
+        run: echo "LC_ALL=German_Germany.utf8" >> "$GITHUB_ENV"
+        shell: bash
+
+      - uses: r-lib/actions/check-r-package@v2
+
+  cran-r-devel:
+    runs-on: ubuntu-latest
+
+    name: ${{ matrix.config.flavor }}
+
+    container:
+      image: ghcr.io/r-hub/containers/${{ matrix.config.r }}:latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {flavor: r-devel-linux-x86_64-debian-clang, r: debian-clang}
+          - {flavor: r-devel-linux-x86_64-debian-gcc,   r: ubuntu-gcc16}
+          - {flavor: r-devel-linux-x86_64-fedora-clang, r: clang23}
+          - {flavor: r-devel-linux-x86_64-fedora-gcc,   r: gcc16}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: false
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # R in the clang containers was built with gfortran, and gives flang an option that it does not have
+      - name: Leave out an option that flang does not have
+        if: contains(matrix.config.r, 'clang')
+        run: echo "F_VISIBILITY =" >> "$R_MAKEVARS_USER"
+
+      - uses: r-hub/actions/setup-deps@v1
+        with:
+          job-config: '{"name": "${{ matrix.config.r }}"}'
+
+      - uses: r-lib/actions/check-r-package@v2
