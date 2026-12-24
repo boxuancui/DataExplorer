@@ -65,12 +65,38 @@ test_that("text_number fires for text holding numbers", {
 	expect_identical(f$score, 0.6)
 	expect_identical(f$statement, "n is text but 100% of its values are numbers.")
 	expect_identical(f$columns[[1]], "n")
-	expect_true(is.na(f$call))
+	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["n"])')
+	expect_calls_run(data.frame(n = c("1", "2", "3.5", NA)))
 	expect_identical(nrow(rule_findings(data.frame(n = c("a", "2")), "text_number")), 0L)
 	expect_identical(nrow(rule_findings(data.frame(n = c(NA_character_, NA)), "text_number")), 0L)
 	expect_identical(nrow(rule_findings(data.frame(n = factor(c("1", "2"))), "text_number")), 0L)
 	## 19 of 20 values (95%) are numbers
 	expect_identical(rule_findings(data.frame(n = c(as.character(1:19), "x")), "text_number")$statement, "n is text but 95% of its values are numbers.")
+})
+
+test_that("text numbers of too many values for bars are drawn as a histogram of the numbers (#340)", {
+	d <- data.frame(n = c(as.character(1:98 / 4), "x", NA), check.names = FALSE)
+	call <- rule_findings(d, "text_number")$call
+	expect_identical(call, paste0(
+		'DataExplorer::plot_histogram(local({x <- as.data.frame(d)["n"]; x[[1]] <- suppressWarnings(as.numeric(x[[1]])); x}))'
+	))
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	p <- expect_no_warning(eval(parse(text = call), list(d = d)))
+	drawn <- p[[1L]]$data
+	expect_identical(sum(!is.na(drawn$value)), 98L)
+	## Names a call must quote, and one that is not valid UTF-8
+	for (names in list(c("a`b \"c\"", "x"), c("caf\xe9", "x"), c("a\nb", "x"))) {
+		d <- stats::setNames(data.frame(as.character(1:98), as.character(98:1)), names)
+		calls <- rule_findings(d, "text_number")$call
+		expect_length(calls, 2L)
+		for (call in calls) expect_no_error(eval(parse(text = call), list(d = d)))
+	}
+	## Many writings of one number are no histogram
+	d <- data.frame(n = paste0(strrep("0", 1:60), "1"))
+	expect_true(is.na(rule_findings(d, "text_number")$call))
+	d <- data.table::data.table(n = as.character(1:98))
+	expect_no_error(eval(parse(text = rule_findings(d, "text_number")$call), list(d = d)))
 })
 
 test_that("text_date fires for text holding dates", {
@@ -126,7 +152,7 @@ test_that("calls parse and run for a data symbol that is not syntactic", {
 	r <- agent_report(`my data`)
 	expect_identical(r$header$data_expr, "`my data`")
 	calls <- r$findings$call[!is.na(r$findings$call)]
-	expect_length(calls, 2L)
+	expect_length(calls, 3L)
 	grDevices::pdf(NULL)
 	on.exit(grDevices::dev.off())
 	for (call in calls) expect_no_error(eval(parse(text = call)))
@@ -660,6 +686,24 @@ test_that("response_time_trend fires for a numeric feature trending with a date 
 	on.exit(grDevices::dev.off())
 	r <- agent_report(d, response = "t", max_findings = 100L, data_expr = "d")
 	for (call in r$findings$call[!is.na(r$findings$call)]) expect_no_error(eval(parse(text = call), list(d = d)))
+})
+
+test_that("the finding of more skewed columns draws them (#340)", {
+	set.seed(1)
+	d <- as.data.frame(lapply(stats::setNames(1:8, paste0("v ", 1:8)), function(i) stats::rexp(200)^(1 + i / 10)), check.names = FALSE)
+	f <- rule_findings(d, "skewed")
+	expect_identical(nrow(f), 6L)
+	more <- f[6L]
+	expect_match(more$statement, "^3 more columns: skewed; ")
+	expect_identical(more$call, paste0("DataExplorer::plot_histogram(as.data.frame(d)[c(", paste0("\"", more$columns[[1L]], "\"", collapse = ", "), ")])"))
+	expect_null(more$evidence[[1L]]$call_draws)
+	expect_calls_run(d)
+	d <- as.data.frame(lapply(stats::setNames(1:18, paste0("v", 1:18)), function(i) stats::rexp(200)))
+	f <- rule_findings(d, "skewed")
+	expect_identical(f$evidence[[6L]]$call_draws, "10 of 13 columns")
+	expect_calls_run(d)
+	## Of the other rules, the section's table has more than a chart
+	expect_true(is.na(rule_findings(d, "outliers")$call[6L]))
 })
 
 test_that("the rest of a capped rule counts each column once, without the response", {

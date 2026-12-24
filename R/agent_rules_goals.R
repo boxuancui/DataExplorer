@@ -123,6 +123,18 @@
 	})
 }
 
+#' The call that draws a column by itself
+#' @param ctx the report's context.
+#' @param col a column with values.
+#' @return a call of \code{plot_histogram} for numbers of more than two values and dates, otherwise of \code{plot_bar} (see
+#' \code{.bar_call}).
+#' @noRd
+.column_call <- function(ctx, col) {
+	i <- match(col, ctx$meta$name)
+	if (ctx$meta$kind[i] == "all_missing") return(NA_character_)
+	if (.assoc_discrete(ctx$meta, col)) .bar_call(ctx, col) else .finding_call("plot_histogram", ctx, col)
+}
+
 .rule_likely_targets <- function(ctx) {
 	th <- .agent_thresholds
 	t <- .target_candidates(ctx)
@@ -135,7 +147,7 @@
 		.finding(
 			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
 			paste0(t$feature[i], looks, t$reason[i], ")."),
-			list(score = t$score[i]), t$feature[i]
+			list(score = t$score[i]), t$feature[i], call = .column_call(ctx, t$feature[i])
 		)
 	})
 }
@@ -477,6 +489,29 @@
 	})
 }
 
+#' The call that draws the response where a feature is missing and elsewhere
+#'
+#' No plot function does it by itself, so the call adds a column that says whether the feature is missing.
+#' @param ctx the report's context.
+#' @param f the feature.
+#' @return a call of \code{plot_boxplot}, or of \code{plot_bar} for a discrete response; \code{NA} when there is none: for a date, or data
+#' whose columns cannot be selected.
+#' @noRd
+.missing_call <- function(ctx, f) {
+	y <- ctx$response
+	if (isFALSE(ctx$select) || ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")) return(NA_character_)
+	cols <- c(f, y)
+	renamed <- .renamed(ctx, cols)
+	exact <- if (renamed) cols else .exact_names(ctx$dt, cols)
+	gone <- paste(exact[1L], "is missing")
+	while (gone %in% c(exact[2L], names(ctx$dt))) gone <- paste0(gone, "?")
+	discrete <- .assoc_discrete(ctx$meta, y)
+	paste0(
+		"DataExplorer::", if (discrete) "plot_bar" else "plot_boxplot", "(local({x <- ", .select_expr(ctx, cols), "; x[[", .code_text(gone),
+		"]] <- as.character(is.na(x[[1]])); x[-1]}), by = ", if (!discrete) .code_text(gone) else if (renamed) "1" else .code_text(exact[2L]), ")"
+	)
+}
+
 .rule_missing_by_target <- function(ctx) {
 	t <- .missing_by_response(ctx)
 	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
@@ -497,7 +532,7 @@
 			"predict", "missing_by_target", .score("missing_by_target"), statement,
 			list(pct_missing = t$pct_missing[i], when_missing = t$target_when_missing[i],
 			     when_present = t$target_when_present[i], difference = t$difference[i]),
-			c(f, y)
+			c(f, y), call = .missing_call(ctx, f)
 		)
 	})
 }

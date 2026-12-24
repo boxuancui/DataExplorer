@@ -36,6 +36,7 @@
          Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Ozone"])
       7. [targets] Day could be an outcome, judging only by its position and type (last column; numeric with many values).
          Evidence: score=0.4
+         Call: DataExplorer::plot_histogram(as.data.frame(airquality)["Day"])
       
       Checked, nothing notable: structure, correlation
       
@@ -68,6 +69,7 @@
          Evidence: columns=2
       3. [structure] n is text but 100% of its values are numbers.
          Evidence: share=1; values=25
+         Call: DataExplorer::plot_bar(as.data.frame(d)["n"])
       4. [structure] d is text but holds dates.
          Evidence: share=1; values=25
       5. [structure] id is unique per row, likely an identifier.

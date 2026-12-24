@@ -239,6 +239,7 @@
 #'   rows when nothing is found, or \code{.not_checked} with the reason when the data has nothing for the rule to compute.}
 #'   \item{summary: a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for rules giving one
 #'   finding per column, and \code{summary_one}, the phrase for a single column, where it differs.}
+#'   \item{chart: optionally, the plot function that draws the columns of the \code{summary} finding together.}
 #'   \item{pairs: \code{TRUE} for a rule giving one finding per pair of columns.}
 #'   \item{in_order: \code{TRUE} for a rule whose findings keep their order when their scores are equal, instead of their
 #'   columns' order. A rule with a \code{summary} gives its worst first, as only the first are named.}
@@ -275,7 +276,7 @@
 	list(id = "text_missing",         section = "missing",      score = c(from = 0.35, to = 0.7),
 	     fun = ".rule_text_missing", summary = "with text that may mean missing", in_order = TRUE),
 	list(id = "skewed",               section = "distribution", score = 0.6,
-	     fun = ".rule_skewed", summary = "skewed", in_order = TRUE),
+	     fun = ".rule_skewed", summary = "skewed", chart = "plot_histogram", in_order = TRUE),
 	list(id = "heavy_tails",          section = "distribution", score = 0.4,
 	     fun = ".rule_heavy_tails", summary = "with heavy tails", in_order = TRUE),
 	list(id = "outliers",             section = "distribution", score = 0.3,

@@ -210,7 +210,8 @@
 #'   \item{constant (overview, score 0.7)}{Columns with a single value (missing values aside).}
 #'   \item{duplicate_rows (overview, score 0.4 to 0.9)}{Rows repeating an earlier row. The score is
 #'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
-#'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
+#'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.
+#'   Call: \code{plot_bar}, or \code{plot_histogram} of the numbers for more than 50 different texts.}
 #'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
 #'   "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
 #'   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
@@ -251,7 +252,7 @@
 #'   groups. \code{values = TRUE} quotes the most common ones. The score is 0.35 + 0.35 x min(1, share of rows / 0.05).
 #'   Call: \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
-#'   at least 10 distinct values. Call: \code{plot_histogram}.}
+#'   at least 10 distinct values. Call: \code{plot_histogram}, also in the finding that counts those beyond the first 5.}
 #'   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
 #'   \code{plot_qq}.}
 #'   \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
@@ -329,7 +330,9 @@
 #'   it. Call: \code{plot_scatterplot}.}
 #'   \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
 #'   highest as likely targets, with a score of at least 0.4 (see "Likely targets"). One whose name is not that of an
-#'   outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.}
+#'   outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.
+#'   Call: \code{plot_histogram} for a number with more than 2 values, otherwise \code{plot_bar}, left out for more than 50
+#'   levels.}
 #'   \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
 #'   (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
 #'   \code{plot_bar} or \code{plot_histogram}.}
@@ -363,7 +366,8 @@
 #'   \item{missing_by_target (predict, score 0.6)}{Features where the response differs between rows with the feature
 #'   missing and present, by at least 0.2: the difference of its means over its standard deviation for a numeric
 #'   response, the total variation distance of its classes for a discrete one, beyond chance. Features at least 1\%
-#'   missing.}
+#'   missing. Call: \code{plot_boxplot} or, for a discrete response, \code{plot_bar}, of the response by a column that the call
+#'   adds, which says whether the feature is missing; left out for a date.}
 #'   \item{baseline_fit (baseline, score 0.9)}{Under the predict goal, with a usable response and at least 50 rows
 #'   where it is not missing: a baseline on the cleaned features (up to 100,000 rows, sampled with seed 1) and its
 #'   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)

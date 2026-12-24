@@ -42,7 +42,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	range <- lapply(Filter(function(s) "from" %in% names(s), score), function(s) c(s, rise = s[["to"]] - s[["from"]]))
 	expected <- list(
 		duplicate_rows = c(range$duplicate_rows[c("from", "to", "from", "rise")], 1, th$duplicate_share, th$duplicate_share),
-		text_number = c(score$text_number, th$text_share),
+		text_number = c(score$text_number, th$text_share, th$bar_maxcat),
 		text_date = c(score$text_date, th$text_share, 2020, 1, 31, 2020, 1, 31, 4, th$date_chars, 2, 3),
 		id_like = c(score$id_like, th$id_min_rows),
 		## Its score is the share alone
@@ -55,7 +55,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		),
 		text_encoding = c(score$text_encoding, 8, 1, 1252, 1252, 81),
 		text_missing = c(range$text_missing[c("from", "to", "from", "rise")], 1, th$missing_full, th$bar_maxcat),
-		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique),
+		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique, th$per_rule),
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
 		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
@@ -70,7 +70,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		pca_drivers = c(score$pca_drivers, th$pca_features, 1),
 		response_strongest = c(score$response_strongest, th$response_top, th$response_strongest, th$bar_maxcat),
 		response_time_trend = c(score$response_time_trend, th$response_time_trend),
-		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]]),
+		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]], 2, th$bar_maxcat),
 		target_balance = c(score$target_balance, th$target_balance, th$target_skew),
 		leakage = c(score$leakage, th$leakage, 1, th$leakage_level_rows),
 		top_predictors = c(score$top_predictors, th$predictors_top, th$top_predictors),

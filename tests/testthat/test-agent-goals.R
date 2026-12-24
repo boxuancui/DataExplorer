@@ -81,6 +81,23 @@ test_that("class and label name an outcome by themselves, not inside another nam
 	expect_identical(goal_findings(d, "likely_targets")$statement, "class looks like an outcome (name looks like an outcome; last column; binary).")
 })
 
+test_that("likely targets have a chart of the column (#340)", {
+	call <- function(d) {
+		f <- goal_findings(d, "likely_targets")
+		expect_goal_calls_run(d)
+		f$call[1L]
+	}
+	expect_identical(call(data.frame(a = 1:40 + 0.5, price = 40:1 / 3)), 'DataExplorer::plot_histogram(as.data.frame(d)["price"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, churn = rep(0:1, 20))), 'DataExplorer::plot_bar(as.data.frame(d)["churn"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, churn = rep(c(TRUE, FALSE), 20))), 'DataExplorer::plot_bar(as.data.frame(d)["churn"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, class = rep(c("a", "b", "c", "d"), 10))), 'DataExplorer::plot_bar(as.data.frame(d)["class"])')
+	## A name of few numbers, and one of too many levels for bars
+	expect_identical(call(data.frame(a = 1:40 + 0.5, score = rep(1:4, 10))), 'DataExplorer::plot_histogram(as.data.frame(d)["score"])')
+	expect_identical(call(data.frame(a = 1:120 + 0.5, outcome = c(sprintf("l%03d", 1:119), "l001"))), NA_character_)
+	expect_goal_calls_run(iris)
+	expect_goal_calls_run(mtcars)
+})
+
 test_that("bad responses fail clearly or skip (Review Focus 4)", {
 	expect_error(agent_report(iris, response = "nope"), "`response` is not a column: nope")
 	expect_error(agent_report(iris, goal = "predict"), "needs a response column")
@@ -265,6 +282,61 @@ test_that("missing_by_target fires when the response differs where a feature is 
 	## Missing where the response has its usual mean: no finding
 	d <- data.frame(y = rep(1:10, 20), m = c(rep(NA, 20), rnorm(180)), x = rnorm(200))
 	expect_identical(nrow(goal_findings(d, "missing_by_target", response = "y")), 0L)
+})
+
+test_that("missing_by_target draws the response by where the feature is missing (#340)", {
+	set.seed(7)
+	n <- 200
+	y <- rnorm(n)
+	m <- replace(rnorm(n), y > 0.5, NA)
+	draw <- function(d, ...) {
+		f <- goal_findings(d, "missing_by_target", ...)
+		expect_identical(nrow(f), 1L)
+		grDevices::pdf(NULL)
+		on.exit(grDevices::dev.off())
+		list(call = f$call, plot = expect_no_warning(eval(parse(text = f$call), list(d = d)))[[1L]])
+	}
+	d <- data.frame(y = y, m = m, x = rnorm(n))
+	p <- draw(d, response = "y")
+	expect_identical(p$call, paste0(
+		'DataExplorer::plot_boxplot(local({x <- as.data.frame(d)[c("m", "y")]; x[["m is missing"]] <- as.character(is.na(x[[1]])); x[-1]}), ',
+		'by = "m is missing")'
+	))
+	expect_identical(draw(d, response = "y", values = FALSE)$call, p$call)
+	expect_equal(sort(p$plot$data$value), sort(y))
+	## A discrete response: its classes where the feature is missing and elsewhere
+	d$y <- ifelse(y > 0.5, "high", ifelse(y > -0.5, "mid", "low"))
+	p <- draw(d, response = "y")
+	expect_identical(p$call, paste0(
+		'DataExplorer::plot_bar(local({x <- as.data.frame(d)[c("m", "y")]; x[["m is missing"]] <- as.character(is.na(x[[1]])); x[-1]}), by = "y")'
+	))
+	expect_setequal(as.character(p$plot$data$value), c("TRUE", "FALSE"))
+	d$y <- +(y > 0.5)
+	draw(d, response = "y")
+	d$y <- y > 0.5
+	draw(d, response = "y")
+	## Names a call must quote, a response that already has the new column's name, and a name that is not valid UTF-8, for which the
+	## call has the column's position
+	high <- ifelse(y > 0.5, "high", "low")
+	latin <- "caf\xe9"
+	for (names in list(c("y `1` \"a\"", "m\nb"), c("m is missing", "m"), c("y", latin), c(latin, "m"))) {
+		for (response in list(y, high)) {
+			d <- stats::setNames(data.frame(response, m), names)
+			p <- draw(d, response = if (identical(names[1L], latin)) "caf\u00e9" else names[1L])
+			expect_identical(nrow(p$plot$data), if (is.character(response)) 2L else 200L, info = p$call)
+		}
+	}
+	## Text, a factor and dates
+	gone <- y > 0.5
+	text <- replace(rep(letters[1:4], 50), gone, NA)
+	for (m in list(text, replace(as.Date("2020-01-01") + 1:n, gone, NA), factor(text))) {
+		p <- draw(data.frame(y = y, m = m), response = "y")
+		expect_identical(sum(p$plot$data$by_f == "TRUE"), sum(gone))
+	}
+	draw(data.table::data.table(y = y, m = replace(y, gone, NA)), response = "y")
+	## No chart of a date by a category
+	d <- data.frame(y = as.Date("2020-01-01") + rank(y), m = replace(y, gone, NA))
+	expect_true(all(is.na(goal_findings(d, "missing_by_target", response = "y")$call)))
 })
 
 ## Reversal within groups

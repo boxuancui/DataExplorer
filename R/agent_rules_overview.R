@@ -163,6 +163,20 @@
 	))
 }
 
+#' The call that draws a text column of numbers
+#' @param ctx the report's context.
+#' @param col the column.
+#' @return a call of \code{plot_bar} for its texts or, when they are too many for it, of \code{plot_histogram} for the numbers; \code{NA}
+#' when those are two or fewer.
+#' @noRd
+.text_number_call <- function(ctx, col) {
+	bar <- .bar_call(ctx, col)
+	if (!is.na(bar) || isFALSE(ctx$select)) return(bar)
+	numbers <- unique(suppressWarnings(as.numeric(unique(ctx$dt[[col]]))))
+	if (sum(is.finite(numbers)) <= 2L) return(NA_character_)
+	paste0("DataExplorer::plot_histogram(local({x <- ", .select_expr(ctx, col), "; x[[1]] <- suppressWarnings(as.numeric(x[[1]])); x}))")
+}
+
 .rule_text_number <- function(ctx) {
 	s <- .agent_structure(ctx)
 	if (all(is.na(s$number_share))) return(.no_structure(ctx))
@@ -173,7 +187,7 @@
 		.finding(
 			"structure", "text_number", .score("text_number"),
 			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers."),
-			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
+			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i], call = .text_number_call(ctx, s$name[i])
 		)
 	}))
 }
