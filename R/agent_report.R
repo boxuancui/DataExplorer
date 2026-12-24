@@ -20,8 +20,8 @@
 #' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
 #' code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
 #' characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
-#' written against \code{d}: they run after that line. When that line would have over 1,000 characters, as with a data
-#' frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
+#' written against \code{d}: they run after that line. When the expression would make that line longer than 1,000 characters, as
+#' with a data frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
 #' name. An expression that uses the name \code{d} gets the first free one of
 #' \code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
 #' \code{POSIXct}, has such a line too: it converts them.
@@ -429,8 +429,9 @@
 #'   value with the time column, beyond chance, unless level_shift describes it. The statement says not to
 #'   extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
 #'   that model has the trend or left it out because its validation was better without it (in every series, and with a
-#'   trend going the same way). Otherwise it says when that baseline found no trend to use, or does no better than the
-#'   last value. Call: \code{plot_scatterplot}.}
+#'   trend going the same way). Otherwise it says why that baseline has no trend (none beyond chance in the
+#'   training part, which can also be too short to validate one, or no better validation with it), or that it does no
+#'   better than the last value. Call: \code{plot_scatterplot}.}
 #'   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
 #'   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
 #'   time and column, as the key of several series in one table: the one making the fewest series, counted on the
@@ -508,11 +509,16 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	}
 	data_expr <- .one_line_code(data_expr)
 	given <- .without_posixlt(data, data_expr)
-	## The Setup line of an expression this long would leave little room for the findings
-	long_expr <- if (isTRUE(nchar(given$setup) > .agent_thresholds$setup_chars)) nchar(data_expr)
-	if (!is.null(long_expr)) {
-		data_expr <- "data"
-		given <- .without_posixlt(data, data_expr)
+	## The Setup line of an expression this long would leave little room for the findings. It must be the expression that makes
+	## most of the line, which also holds the places of POSIXlt columns
+	long_expr <- NULL
+	if (isTRUE(nchar(given$setup) > .agent_thresholds$setup_chars)) {
+		short <- .without_posixlt(data, "data")
+		if (sum(nchar(short$setup)) < nchar(given$setup) / 2) {
+			long_expr <- nchar(data_expr)
+			data_expr <- "data"
+			given <- short
+		}
 	}
 	data <- given$data
 	dt <- .without_nan(.plottable(.as_dt(data)$dt))

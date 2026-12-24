@@ -62,6 +62,16 @@ test_that("a very long data expression does not take the room of the findings", 
 	expect_true("Setup: d <- replace(as.data.frame(data), 3L, lapply(as.data.frame(data)[3L], as.POSIXct))  # run this before any Call line" %in% out)
 	expect_lte(sum(nchar(out)) + length(out), 8000)
 
+	## A short name is kept when the places of the date-times make the line long
+	many <- as.data.frame(matrix(1, 10, 600))
+	many[2 * 1:300] <- as.POSIXct("2024-01-01", tz = "UTC") + 1:10
+	many[2 * 1:300] <- lapply(many[2 * 1:300], as.POSIXlt)
+	r <- agent_report(many, data_expr = "e")
+	expect_gt(nchar(r$header$setup), 1000)
+	expect_match(r$header$setup, "^d <- replace\\(as.data.frame\\(e\\), ")
+	expect_identical(r$header$data_expr, "e")
+	expect_false(any(grepl("stands for an expression", format(r))))
+
 	## One as long as a file's path is still repeated once
 	path <- paste0("data.table::fread(\"", strrep("folder/", 60), "x.csv\")")
 	expect_true(paste0("Setup: d <- ", path, "  # run this before any Call line") %in% format(agent_report(iris, data_expr = path)))

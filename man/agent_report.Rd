@@ -37,8 +37,8 @@ that it follows.}
 expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
 code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
 characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
-written against \code{d}: they run after that line. When that line would have over 1,000 characters, as with a data
-frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
+written against \code{d}: they run after that line. When the expression would make that line longer than 1,000 characters, as
+with a data frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
 name. An expression that uses the name \code{d} gets the first free one of
 \code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
 \code{POSIXct}, has such a line too: it converts them.}
@@ -477,8 +477,9 @@ the jump does the work of a test: random values, random walks and straight lines
   value with the time column, beyond chance, unless level_shift describes it. The statement says not to
   extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
   that model has the trend or left it out because its validation was better without it (in every series, and with a
-  trend going the same way). Otherwise it says when that baseline found no trend to use, or does no better than the
-  last value. Call: \code{plot_scatterplot}.}
+  trend going the same way). Otherwise it says why that baseline has no trend (none beyond chance in the
+  training part, which can also be too short to validate one, or no better validation with it), or that it does no
+  better than the last value. Call: \code{plot_scatterplot}.}
   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
   time and column, as the key of several series in one table: the one making the fewest series, counted on the

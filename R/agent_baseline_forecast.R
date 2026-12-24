@@ -104,7 +104,7 @@
 	list(
 		mae_last = mae(rep(s$y[max(train)], length(test))), mae_seasonal = seasonal, mae_model = full$mae,
 		mae_mean = mae(rep(mean(s$y[train]), length(test))), increase = increase, model = full$model,
-		use_trend = use_trend, val_trend = val_trend, val_level = val_level, trend_slope = trend_slope,
+		found_trend = trend, use_trend = use_trend, val_trend = val_trend, val_level = val_level, trend_slope = trend_slope,
 		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
 		train_time = s$t[train], test_time = s$t[test]
 	)
@@ -309,7 +309,7 @@
 		seed = seed, split = paste("time-based: the last", .pct(th$forecast_holdout), "of each series"),
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
-		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",
+		                                         "train_time", "test_time", "found_trend", "use_trend", "val_trend", "val_level",
 		                                         "trend_slope")]),
 		positive = NULL, majority = NULL, note = NULL, has_date = TRUE
 	), class = "de_agent_baseline")
