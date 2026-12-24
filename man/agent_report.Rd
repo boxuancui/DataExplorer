@@ -37,7 +37,9 @@ that it follows.}
 expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
 code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
 characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
-written against \code{d}: they run after that line. An expression that uses the name \code{d} gets the first free one of
+written against \code{d}: they run after that line. When the expression would make that line longer than 1,000 characters, as
+with a data frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
+name. An expression that uses the name \code{d} gets the first free one of
 \code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
 \code{POSIXct}, has such a line too: it converts them.}
 }
@@ -46,7 +48,8 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
 \itemize{
   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-  \code{rows_total} and \code{seed}), \code{data_expr}, \code{response}, \code{goal}, \code{goal_assumed},
+  \code{rows_total} and \code{seed}), \code{data_expr} ("data" for one too long to print),
+  \code{response}, \code{goal}, \code{goal_assumed},
   \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or the
   name that a setup line assigns), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
   setup line \code{setup}, its code, and, only when the data has any, \code{labels} (a character vector of the column
@@ -68,6 +71,9 @@ an object of class \code{de_agent_report}, printed as text for agents: a list wi
   \item{summaries: the \code{id} of the findings that sum up a rule's further ones.}
   \item{covered: those of \code{checked} whose findings all repeat one of another section (see "Ranking").}
 }
+Code can rely on \code{header}, \code{findings}, \code{sections} and \code{skipped}. The other fields, the names in
+\code{evidence} and the wording of the text may change between versions. Shares (such as \code{pct_missing}) are from 0
+to 1.
 }
 \description{
 Profile a dataset and give AI agents its findings as plain text: what is notable, ranked by importance, with
@@ -198,9 +204,10 @@ is its score times its section's weight:
   \item{forecast: forecast 1.5, baseline 1.4, distribution 1.1;}
   \item{every other weight is 1.}
 }
-Findings are sorted by rank score, then by section in the order above, then by the position of their first
-column; skewed columns come by skewness and components in their order. A rule finding more than 5 columns gives the 5
-most important and one finding summing up the rest. The finding of lone_values on the response takes the goal's largest
+Findings are sorted by rank score, then by section in the order above, then by rule and column: when a rule gives
+several columns the same score, the worst comes first (the most skewed, the one with the most rows of a code, the
+strongest correlation), and otherwise the order is that of the columns; components keep their order. A rule finding
+more than 5 columns gives the 5 worst and one finding summing up the rest, whose call lists them all. The finding of lone_values on the response takes the goal's largest
 weight, so it comes first: most other findings on the response are computed with these values.
 
 A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation
@@ -257,7 +264,7 @@ the jump does the work of a test: random values, random walks and straight lines
   every row, in data with at least 20 rows.}
   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
   all-missing ones. Call: \code{plot_missing}.}
-  \item{missing_together (missing, score 0.5 x the least Jaccard index)}{Groups of columns, each at least 5\%
+  \item{missing_together (missing, score 0.5)}{Groups of columns, each at least 5\%
   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
   group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
@@ -294,8 +301,8 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
   \code{plot_qq}.}
   \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
-  the quartiles. With \code{values = TRUE} the statement quotes the most extreme value. Call:
-  \code{plot_histogram}.}
+  the quartiles, infinite ones aside (see infinite_values). With \code{values = TRUE} the statement quotes the most
+  extreme value. Call: \code{plot_histogram}.}
   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
   Call: \code{plot_histogram}.}
   \item{lone_values (distribution, score 1 for the response, 0.65 for others)}{Numeric columns with a few values far
@@ -470,7 +477,9 @@ the jump does the work of a test: random values, random walks and straight lines
   value with the time column, beyond chance, unless level_shift describes it. The statement says not to
   extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
   that model has the trend or left it out because its validation was better without it (in every series, and with a
-  trend going the same way). Call: \code{plot_scatterplot}.}
+  trend going the same way). Otherwise it says why that baseline has no trend (none beyond chance in the
+  training part, which can also be too short to validate one, or no better validation with it), or that it does no
+  better than the last value. Call: \code{plot_scatterplot}.}
   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
   time and column, as the key of several series in one table: the one making the fewest series, counted on the

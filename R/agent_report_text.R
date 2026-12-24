@@ -2,7 +2,7 @@
 
 #' Format and print an agent report
 #'
-#' The text agents read: the note, the header, the labels of the columns the findings are about, the findings, the
+#' The text agents read: the line about a file read with a warning, the note, the header, the labels of the columns the findings are about, the findings, the
 #' skipped sections, the sections with nothing notable and the Full details block (\code{.format_full_details}). When
 #' the text would be longer than \code{.agent_thresholds$max_chars} characters (counting a newline per line), findings are kept
 #' in rank order as long as each still fits with the block, and those left out are counted with those beyond
@@ -25,7 +25,13 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 	f <- x$findings
 	n <- nrow(f)
 	header <- c(
-		if (is.null(h$setup)) paste0("Data: ", h$data_expr) else paste0("Setup: ", h$setup, "  # run this before any Call line"),
+		if (!is.null(h$long_expr)) {
+			paste0("Data: ", h$data_expr, "  # stands for an expression of ", .count(h$long_expr),
+			       " characters: assign the data to a name and pass that name as `data_expr`")
+		} else if (is.null(h$setup)) {
+			paste0("Data: ", h$data_expr)
+		},
+		if (!is.null(h$setup)) paste0("Setup: ", h$setup, "  # run this before any Call line"),
 		paste0(.n_of(h$rows, "row"), " x ", .n_of(h$columns, "column"), ": ", .format_kinds(h$kinds)),
 		paste0("Response: ", if (is.null(h$response)) "none" else h$response),
 		paste0("Goal: ", h$goal, if (h$goal_assumed) " (assumed)"),
@@ -55,7 +61,7 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 		omitted_sections <- intersect(.agent_sections, c(x$omitted_sections, f$section[setdiff(seq_len(n), kept)]))
 		findings <- c(paste0("Findings (", length(kept), " of ", n + x$omitted, ", most important first):"), unlist(finding_lines[kept]))
 		full <- .format_full_details(x, omitted, omitted_sections)
-		blocks <- list(x$note, header, if (length(labels)) c(.labels_header, labels), findings, skipped, quiet, full)
+		blocks <- list(h$read_note, x$note, header, if (length(labels)) c(.labels_header, labels), findings, skipped, quiet, full)
 		blocks <- blocks[lengths(blocks) > 0L]
 		## A name or a level with a line break must not pass for another line of the report. Calls hold none: deparsed names
 		## write it as an escape, and data_expr is one line.

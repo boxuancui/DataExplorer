@@ -478,11 +478,11 @@ test_that("infinite_values counts the infinite values of a column", {
 	set.seed(1)
 	d <- data.frame(a = c(Inf, -Inf, Inf, rnorm(57)), b = rnorm(60), only = Inf)
 	f <- value_findings(d, "infinite_values")
-	expect_identical(f$columns, list("a", "only"))
+	expect_identical(f$columns, list("only", "a"))
 	expect_identical(f$section, rep("distribution", 2L))
 	expect_identical(f$score, c(0.8, 0.8))
-	expect_identical(f$statement[1L], "a has 3 infinite values: its mean, correlations and pca cannot use them.")
-	expect_identical(f$evidence[[1L]], list(infinite = 3L, share = 0.05))
+	expect_identical(f$statement[2L], "a has 3 infinite values: its mean, correlations and pca cannot use them.")
+	expect_identical(f$evidence[[2L]], list(infinite = 3L, share = 0.05))
 	expect_true(all(is.na(f$call)))
 	expect_identical(nrow(value_findings(data.frame(a = c(1, 2, NaN, NA)), "infinite_values")), 0L)
 	expect_identical(value_findings(data.frame(a = c(1:5, Inf)), "infinite_values")$statement,
@@ -878,7 +878,7 @@ test_that("the section numbers hold every column's counts, and the code only wit
 	d$all <- NA
 	r <- agent_report(d, data_expr = "d")
 	m <- agent_section(r, "missing")
-	expect_identical(names(m), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "code_rows", "n_missing_text"))
+	expect_identical(names(m), c("feature", "n_missing", "pct_missing", "missing_with", "n_coded", "code", "code_rows", "n_missing_text", "n_invalid_text"))
 	expect_identical(m$n_coded, c(12L, NA, 0L, 0L, NA))
 	expect_identical(m$code, c("-9999", NA, NA, NA, NA))
 	expect_identical(m$n_missing_text, c(NA, 8L, NA, NA, NA))

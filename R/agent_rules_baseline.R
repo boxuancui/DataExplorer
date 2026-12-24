@@ -330,12 +330,48 @@
 #' Only what it tested: its model has the trend and does no better than the last value on the held-out points, or its
 #' validation, on the last part of the training data, compared a model with and one without the trend and the latter won.
 #' With several series that holds in each one. The trend it fitted must go the same way as the one found in all the data.
+#' Where neither can be said, a sentence of its own: why the baseline has no trend, or that it does no better than the last
+#' value.
 #' @param b the report's forecast baseline, or \code{NULL}.
 #' @param rho the trend's Spearman correlation.
 #' @return the end of the trend's statement, or \code{NULL}.
 #' @noRd
 .trend_caveat <- function(b, rho) {
-	if (is.null(b) || !.forecast_weak(b$metrics) || b$metrics$skill_model > 0) return(NULL)
+	if (is.null(b)) return(NULL)
+	no_better <- isTRUE(b$metrics$skill_model <= 0)
+	exact <- if (no_better && .forecast_weak(b$metrics)) .tested_trend(b, rho)
+	if (!is.null(exact)) return(exact)
+	why <- .trend_left_out(b$series)
+	if (!is.null(why)) return(why)
+	if (no_better) ". The baseline forecast does no better than repeating the last value"
+}
+
+#' Why the forecast baseline has no trend
+#'
+#' The reasons are those of its recipe (see \code{.forecast_baseline_run}). The trend of the training part may go another way
+#' than that of all the data, so it is not called the same.
+#' @param series the \code{series} of a forecast baseline.
+#' @return a sentence, or \code{NULL} when a series has a trend or the series have different reasons.
+#' @noRd
+.trend_left_out <- function(series) {
+	reason <- unique(vapply(series, function(s) {
+		if (s$use_trend) "used" else if (!s$found_trend) "none" else if (is.na(s$val_trend)) "short" else "no gain"
+	}, ""))
+	if (length(reason) != 1L) return(NULL)
+	switch(
+		reason,
+		none = ". The baseline forecast found no trend to use",
+		short = ". The baseline forecast left out the trend of its training part, which is too short to validate it",
+		"no gain" = ". The baseline forecast left out the trend of its training part, as validation was no better with it"
+	)
+}
+
+#' What the forecast baseline's test of the trend says against extending it
+#' @inheritParams .trend_caveat
+#' @return the end of the trend's statement, or \code{NULL} when the trend was not tested, or not with this result in each
+#' series.
+#' @noRd
+.tested_trend <- function(b, rho) {
 	every <- function(test) all(vapply(b$series, function(s) isTRUE(sign(s$trend_slope) == sign(rho)) && isTRUE(test(s)), TRUE))
 	if (every(function(s) s$use_trend)) {
 		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
@@ -396,6 +432,7 @@
 	## Level names are values
 	if (!isTRUE(ctx$values)) {
 		b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
+		b$recipe$action <- sub("^(rare levels lumped .* kept\\)) as .*", "\\1", b$recipe$action)
 		b$recipe$action <- sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", b$recipe$action)
 	}
 	.baseline_table(

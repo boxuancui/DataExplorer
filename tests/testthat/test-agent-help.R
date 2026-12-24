@@ -191,12 +191,12 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 		help_page("agent_baseline", c("\\value", "\\description", "\\details", "\\section")),
 		c(
 			## Value and description
-			1, 100 * (1 - held), 100 * held, th$name_chars, 3, th$classes,
+			1, 100 * (1 - held), 100 * held, 0, 1, th$name_chars, 3, th$classes,
 			## Cleaning
 			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1, 0,
 			th$baseline_columns, th$baseline_columns,
-			## Split and importance
-			1 - held, held, 0, 1, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
+			## Split and importance, and between them what two large baselines took
+			1 - held, held, 0, 1, 1e5, 24, 100, 10, 22, 300, 2, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
 			## Forecast
 			th$forecast_max_series, th$forecast_holdout, th$forecast_min_holdout, th$forecast_train_seasons, th$forecast_min_train, 2,
 			th$forecast_holdout, 0
@@ -205,7 +205,7 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 	)
 	expect_numbers(
 		help_page("agent_section", c("\\arguments", "\\value", "\\section")),
-		c(th$component_rows, th$level_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),
+		c(th$component_rows, 8, 8, th$level_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),
 		"agent_section"
 	)
 })

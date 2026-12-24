@@ -17,6 +17,10 @@
 #'   (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full details
 #'   line naming the sections to get.}
 #' }
+#' When only part of the file was read, as when a row has more or fewer fields than the others, the text of both tools starts
+#' with a line saying so and at which line reading stopped, or that the last line was left out. Another warning of the reader gets such a line too. The line quotes
+#' nothing of the file.
+#'
 #' \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
 #' it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
 #'
@@ -69,7 +73,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		response <- .agent_arg(response)
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
-		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE))
+		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE, read_note = d$read_note))
 		paste(format(report), collapse = "\n")
 	}
 	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_thresholds$full_rows) {
@@ -83,7 +87,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
 		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_thresholds$full_rows
-		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE))
+		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE, read_note = d$read_note))
 		numbers <- agent_section(report, sections, n = n)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
 		## Every row: print() stops at getOption("max.print") entries
@@ -102,9 +106,10 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 				}
 			)
 		}
-		if (length(sections) == 1L) return(paste(table(sections), collapse = "\n"))
+		note <- if (!is.null(d$read_note)) c(d$read_note, "")
+		if (length(sections) == 1L) return(paste(c(note, table(sections)), collapse = "\n"))
 		out <- lapply(seq_along(sections), function(i) c(if (i > 1L) "", paste0("== ", sections[i], " =="), table(sections[i])))
-		paste(unlist(out), collapse = "\n")
+		paste(c(note, unlist(out)), collapse = "\n")
 	}
 	goal_type <- function() {
 		ellmer::type_enum(.agent_goals, paste(
@@ -131,7 +136,8 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 				"Profile a dataset and get ranked findings in plain text: what is wrong or notable (missing values,",
 				"skew, outliers, constant or identifier-like columns, strong correlations, likely targets and so on),",
 				"each with its numbers and the DataExplorer R call that draws its chart. Call this first, before",
-				"profile_section, and read the findings in the order given."
+				"profile_section, and read the findings in the order given. When only part of the file was read, the first",
+				"line says so: tell the user."
 			),
 			arguments = list(
 				data = ellmer::type_string(paste(
@@ -154,7 +160,8 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 				"Get the full details behind the profile, as tables: the numbers the findings summarise, such as each",
 				"column's importance and the baseline's cleaning recipe. profile_data ends with a Full details line",
 				"naming the sections to get; pass those sections (comma-separated) with the same response, goal and",
-				"values. Call it after profile_data, before suggesting next steps."
+				"values. Call it after profile_data, before suggesting next steps. When only part of the file was read, the",
+				"first line says so."
 			),
 			arguments = list(
 				data = ellmer::type_string(paste(
@@ -204,7 +211,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 #' @param data the argument given to the tool.
 #' @param envir an environment or \code{NULL}.
 #' @param root the normalised folder paths must lie in.
-#' @return a list of the data and its expression.
+#' @return a list of the data, its expression and \code{read_note} (see \code{.with_read_note}; only for a file).
 #' @noRd
 .agent_data <- function(data, envir, root) {
 	if (!(is.character(data) && length(data) == 1L && !is.na(data) && nzchar(data))) {
@@ -251,15 +258,85 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	ext <- tolower(tools::file_ext(path))
 	quoted <- encodeString(path, quote = "\"")
 	if (ext %in% c("csv", "tsv", "txt")) {
-		list(data = data.table::fread(file = path), data_expr = paste0("data.table::fread(file = ", quoted, ")"))
+		read <- .with_read_note(data.table::fread(file = path))
+		list(data = read$value, data_expr = paste0("data.table::fread(file = ", quoted, ")"), read_note = read$note)
 	} else if (ext == "parquet") {
 		if (!.has_package("nanoparquet")) {
 			stop("Reading Parquet needs the nanoparquet package: install.packages(\"nanoparquet\")", call. = FALSE)
 		}
-		list(data = nanoparquet::read_parquet(path), data_expr = paste0("nanoparquet::read_parquet(", quoted, ")"))
+		read <- .with_read_note(nanoparquet::read_parquet(path))
+		list(data = read$value, data_expr = paste0("nanoparquet::read_parquet(", quoted, ")"), read_note = read$note)
 	} else {
 		stop("Unsupported file type: .", ext, ". Use CSV, TSV or Parquet.", call. = FALSE)
 	}
+}
+
+#' Warnings of \code{fread} that hold nothing of the file but counts, with "#" for each number
+#' @noRd
+.plain_read_warnings <- c(
+	paste(
+		"Detected # column names but the data has # columns (i.e. invalid file). Added an extra default column name for the first",
+		"column which is guessed to be row names or an index. Use setnames() afterwards if this guess is not correct, or fix the",
+		"file write command that created the file to create a valid file."
+	),
+	"Detected # column names but the data has # columns (i.e. invalid file). Added # extra default column names at the end.",
+	"Detected # column names but the data has # columns. Filling rows automatically. Set fill=TRUE explicitly to avoid this warning.",
+	paste(
+		"Found and resolved improper quoting in first # rows. If the fields are not quoted (e.g. field separator does not appear",
+		"within any field), try quote=\"\" to avoid this warning."
+	)
+)
+
+#' Read a file, and say what the reader warned about
+#'
+#' An agent never sees a warning of the server's R session, and \code{fread} only warns when it stops at a row with too many or
+#' too few fields, however many rows follow (#333), or leaves out such a row at the end of the file. Its warnings quote that row, so only those of a known text are repeated.
+#' @param expr the call reading the file.
+#' @return a list with \code{value}, what \code{expr} gives, and \code{note}, a line for the start of a tool's text, or
+#' \code{NULL} without a warning.
+#' @noRd
+.with_read_note <- function(expr) {
+	said <- character()
+	value <- withCallingHandlers(.in_english(expr), warning = function(w) {
+		said <<- c(said, conditionMessage(w))
+		invokeRestart("muffleWarning")
+	})
+	## That one is about a call before this one
+	said <- said[!startsWith(said, "Previous fread() session was not cleaned up properly")]
+	## As bytes: the row quoted may not be UTF-8, which these functions refuse, or warn about with the whole row
+	stopped <- "^Stopped early on line ([0-9]+)[.].*$"
+	early <- grep(stopped, said, value = TRUE, useBytes = TRUE)
+	plain <- said[gsub("[0-9]+", "#", said, useBytes = TRUE) %in% .plain_read_warnings]
+	note <- if (length(early)) {
+		paste0("Only part of the file was read: reading stopped at line ", sub(stopped, "\\1", early[1L], useBytes = TRUE),
+		       ", so the rows after it are missing.")
+	} else if (any(grepl("^Discarded single-line footer: ", said, useBytes = TRUE))) {
+		"Only part of the file was read: its last line was left out, as it does not fit the columns."
+	} else if (length(said) > length(plain)) {
+		"The file was read with a warning; read it in R to see it."
+	} else if (length(plain)) {
+		paste("The file was read with a warning:", plain[1L])
+	}
+	list(value = value, note = note)
+}
+
+#' Run code with R's messages in English
+#'
+#' \code{data.table} translates its warnings, and \code{.with_read_note} has to know them.
+#' @param expr the code.
+#' @return its value.
+#' @noRd
+.in_english <- function(expr) {
+	old <- Sys.getenv("LANGUAGE", NA)
+	## A message already translated is kept until the domains are bound again
+	refresh <- function() if (getRversion() >= "4.2.0") bindtextdomain(NULL)
+	on.exit({
+		if (is.na(old)) Sys.unsetenv("LANGUAGE") else Sys.setenv(LANGUAGE = old)
+		refresh()
+	})
+	Sys.setenv(LANGUAGE = "en")
+	refresh()
+	expr
 }
 
 #' Whether a package can be loaded

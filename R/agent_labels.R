@@ -57,7 +57,7 @@
 #' @import data.table
 .same_facts <- function(cols, dt) {
 	setDT(cols)
-	for (name in c("given_names", "labelled", "invalid_text")) {
+	for (name in c("given_names", "labelled", "invalid_text", "integer64")) {
 		value <- attr(dt, name, exact = TRUE)
 		if (!is.null(names(value))) names(value) <- names(cols)[match(names(value), names(dt))]
 		if (!is.null(value)) setattr(cols, name, value)
@@ -185,7 +185,7 @@
 #' The table \code{agent_section(x, "structure")} gives when the data has labels, also as \code{profile_section} prints it.
 #' In a printed data frame a label wider than the console gets a line of its own, where it could pass for a line of the
 #' text, and every row is padded to the longest label. So the labels come in a block below the table instead.
-#' @param x a \code{de_agent_structure}, a data.frame. Without its \code{name} and \code{label} columns it prints as any
+#' @param x a \code{de_agent_structure}, a data.frame. Without its \code{feature} and \code{label} columns it prints as any
 #' other data frame.
 #' @param \dots arguments to \code{print.data.frame}.
 #' @return \code{x}, invisibly.
@@ -194,8 +194,8 @@
 print.de_agent_structure <- function(x, ...) {
 	table <- as.data.frame(x)
 	labels <- character()
-	if (is.character(table[["label"]]) && !is.null(table[["name"]])) {
-		labels <- stats::setNames(table$label, table$name)
+	if (is.character(table[["label"]]) && !is.null(table[["feature"]])) {
+		labels <- stats::setNames(table$label, table$feature)
 		## Clean already, unless the user changed them
 		labels <- vapply(labels[!is.na(labels)], .clean_text, "")
 		table$label <- NULL

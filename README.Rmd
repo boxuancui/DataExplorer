@@ -59,7 +59,7 @@ DataExplorer::create_report(airquality)
 
 ### See it in action
 
-Four [case studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html) show a real AI agent exploring well-known data: [house prices in Ames](https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.html), [New York flight delays](https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.html), [Palmer penguins](https://boxuancui.github.io/DataExplorer/articles/case-penguins.html) and [hourly weather](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.html). [Common EDA questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.html) answers questions such as how to find missing values or likely targets.
+Four [case studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html) show a real AI agent exploring well-known data: [house prices in Ames](https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.html), [New York flight delays](https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.html), [Palmer penguins](https://boxuancui.github.io/DataExplorer/articles/case-penguins.html) and [hourly weather](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.html). [Common EDA questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.html) answers questions such as how to find missing values.
 
 ## Background
 

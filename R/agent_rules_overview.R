@@ -167,6 +167,7 @@
 	s <- .agent_structure(ctx)
 	if (all(is.na(s$number_share))) return(.no_structure(ctx))
 	s <- s[s$text_number]
+	s <- s[order(-s$number_share)]
 	if (!nrow(s)) return(.no_findings())
 	rbindlist(lapply(seq_len(nrow(s)), function(i) {
 		.finding(
@@ -181,6 +182,7 @@
 	s <- .agent_structure(ctx)
 	if (all(is.na(s$date_share))) return(.no_structure(ctx))
 	s <- s[s$text_date]
+	s <- s[order(-s$date_share)]
 	if (!nrow(s)) return(.no_findings())
 	rbindlist(lapply(seq_len(nrow(s)), function(i) {
 		.finding(

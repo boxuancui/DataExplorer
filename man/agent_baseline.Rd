@@ -7,10 +7,10 @@
 agent_baseline(
   data,
   response,
-  seed = 1L,
-  max_rows = 1e+05,
   goal = c("predict", "forecast"),
-  time = NULL
+  time = NULL,
+  seed = 1L,
+  max_rows = 1e+05
 )
 }
 \arguments{
@@ -18,16 +18,16 @@ agent_baseline(
 
 \item{response}{name (or position) of the response column.}
 
-\item{seed}{an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
-it only keeps the seed in its result.}
-
-\item{max_rows}{most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
-
 \item{goal}{"predict" (the default) fits the baseline above. "forecast" scores a time-based holdout instead, as
 described under "Forecast".}
 
 \item{time}{for \code{goal = "forecast"}, the date or date-time column to order by; the first one found when
-\code{NULL}.}
+\code{NULL}. With another goal it is an error.}
+
+\item{seed}{an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
+it only keeps the seed in its result.}
+
+\item{max_rows}{most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
 }
 \value{
 an object of class \code{de_agent_baseline}, a list with
@@ -46,13 +46,15 @@ an object of class \code{de_agent_baseline}, a list with
   importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
-  \item{rows_dropped: rows without a response.}
+  \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
   \item{seed, split: the seed, and "random 80/20".}
   \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
   to clean each of them (for the model's use, on the training rows); the less frequent
   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
   \code{NULL}; and whether the data has a date column.}
 }
+Code can rely on \code{type}, \code{metrics}, \code{importance}, \code{recipe} and \code{rows_dropped}. The other fields,
+such as \code{cleaning}, and the wording of the actions may change between versions. Shares are from 0 to 1.
 A column's name with characters that cannot be seen, or of more than 60 characters, is given as \code{agent_report} prints
 it (see "Text from the data" there).
 }
@@ -74,7 +76,8 @@ The data is cleaned in this order, with every statistic learned on the training 
   flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
   absolute value; the column is then standardised.}
   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
-  flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other";
+  flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other"
+  ("Other levels" when the column has a level "Other" of its own, which the recipe then says);
   a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
   as near-constant.}
   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
@@ -84,12 +87,16 @@ The data is cleaned in this order, with every statistic learned on the training 
   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
-  \item{Of more than 500 model columns, the 500 most correlated with the response (as for near-duplicates) are kept, so
-  that the fit takes seconds; the recipe says so, and names the features left without any.}
+  \item{Of more than 500 model columns, the 500 most correlated with the response (as for near-duplicates) are kept, to
+  limit the time of the fit; the recipe says so, and names the features left without any.}
 }
 Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
 that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
+
+Small data takes a second or less. The time grows with the rows, with the model columns and with the classes, each of
+which has a model of its own: 100,000 rows took 24 seconds with 100 numeric columns and 10 classes, and 22 seconds with
+300 columns and 2 classes, on one machine. A smaller \code{max_rows} makes it faster.
 
 Importance is by permutation on the test rows: each original column is shuffled (a date's parts together), 10 times
 with up to 1,000 test rows and once with more, and the loss, averaged over the shuffles, rises by some amount:
@@ -121,7 +128,8 @@ dropped and the model refitted (negative rises counting as 0), as shares of the 
 \code{mae_mean}, \code{skill_seasonal} and \code{skill_model} (one minus the error over \code{mae_last}),
 \code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
 \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each, with the validation
-errors with and without the trend (\code{val_trend}, \code{val_level}), the choice (\code{use_trend}) and the slope.
+errors with and without the trend (\code{val_trend}, \code{val_level}), whether the training part has a trend
+beyond chance (\code{found_trend}), the choice (\code{use_trend}) and the slope.
 }
 
 \examples{

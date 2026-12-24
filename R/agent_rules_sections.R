@@ -32,22 +32,22 @@
 .rule_missing_together <- function(ctx) {
 	groups <- .missing_groups(ctx)
 	if (!length(groups)) return(.no_findings())
-	rbindlist(lapply(groups, function(g) {
+	## The index is high in every group: those missing in the most rows are the worst
+	p <- .agent_table(ctx, "missing", "profile")
+	share <- vapply(groups, function(g) max(p$pct_missing[p$feature %in% g$columns]), 0)
+	jaccard <- vapply(groups, `[[`, 0, "jaccard")
+	rbindlist(lapply(groups[order(-share, -jaccard)], function(g) {
 		cols <- g$columns
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
 		} else {
-			named <- if (length(cols) <= .agent_thresholds$names_shown) {
-				paste0(paste(cols[-length(cols)], collapse = ", "), " and ", cols[length(cols)])
-			} else {
-				.name_list(cols)
-			}
+			named <- if (length(cols) <= .agent_thresholds$names_shown) .join_words(cols) else .name_list(cols)
 			paste0(named, " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
 			       " of the rows missing either).")
 		}
 		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)
 		.finding(
-			"missing", "missing_together", .score("missing_together", g$jaccard), statement, evidence, cols,
+			"missing", "missing_together", .score("missing_together"), statement, evidence, cols,
 			call = .finding_call("plot_missing", ctx, cols)
 		)
 	}))
@@ -164,6 +164,7 @@
 	t <- .shape_to_check(ctx, "kurtosis")
 	if (.is_not_checked(t)) return(t)
 	t <- t[.shape_flags$heavy_tails(t)]
+	t <- t[order(-t$kurtosis)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -187,7 +188,7 @@
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
 			fence <- iqr * (t$q3[i] - t$q1[i])
-			x <- x[!is.na(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
+			x <- x[is.finite(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
 			if (length(x)) {
 				extreme <- x[which.max(abs(x))]
 				statement <- paste0(statement, "; the most extreme is ", .num(extreme))
@@ -242,6 +243,7 @@
 	t <- t[!is.na(t$n_gaps)]
 	if (NROW(t) == 0L) return(.not_checked("No date column with steps."))
 	t <- t[t$n_gaps >= 1L]
+	t <- t[order(-t$longest_gap_days)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -312,6 +314,7 @@
 	t <- t[t$n >= .agent_thresholds$id_min_rows & t$n_levels >= 2L]
 	if (NROW(t) == 0L) return(.not_checked("No discrete column has two or more categories and enough values."))
 	t <- t[t$high_cardinality %in% TRUE]
+	t <- t[order(-t$n_levels)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -327,6 +330,7 @@
 	if (!any(t$n_levels >= 2L)) return(.not_checked("No discrete column has two or more categories."))
 	th <- .agent_thresholds
 	t <- t[!is.na(t$rare_share) & (t$rare_share >= th$rare_share | t$n_rare >= th$rare_levels)]
+	t <- t[order(-t$rare_share)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		.finding(
@@ -366,6 +370,12 @@
 	p$code_rows[i] <- each("rows")
 	texts <- vapply(.missing_texts(ctx), function(t) sum(t$n), 0L)
 	p$n_missing_text <- unname(texts[p$feature])
+	invalid <- attr(ctx$dt, "invalid_text", exact = TRUE)
+	p$n_invalid_text <- ifelse(p$feature %in% names(texts), 0L, NA_integer_)
+	p$n_invalid_text[match(names(invalid), p$feature)] <- invalid
+	## Few data sets have such a name, so the others go without the column
+	invalid_name <- vapply(p$feature, function(f) .renamed(ctx, f), TRUE, USE.NAMES = FALSE)
+	if (any(invalid_name)) p$invalid_name <- invalid_name
 	p[match(names(ctx$dt), p$feature), , drop = FALSE]
 }
 
@@ -408,9 +418,10 @@
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
 	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
-	## Nor were identifier-like columns looked at
+	## Nor were identifier-like columns looked at, whose levels high_cardinality and rare_levels leave out too
 	s <- .agent_structure(ctx)
-	t[t$feature %in% s$name[s$id_like], c("variant_groups", "variant_rows")] <- NA
+	t$id_like <- t$feature %in% s$name[s$id_like]
+	t[t$id_like, c("variant_groups", "variant_rows")] <- NA
 	t
 }
 
@@ -510,17 +521,28 @@
 }
 
 #' Findings of a correlation rule
+#'
+#' Of 500 columns that go together there are over 100,000 pairs, and a finding for each takes many seconds, though only the
+#' strongest are named. So findings are made for these, and for the pairs with the response, which another rule's finding may
+#' stand for (see \code{.agent_repeats}). The others are counted.
 #' @param ctx the report's context.
 #' @param rule the rule's id.
 #' @param keep a function of the pairs of \code{.correlation_pairs} telling which the rule reports.
 #' @param score a function of the absolute correlations giving scores.
 #' @param describe the words after the two columns, with the correlation.
+#' @return a data.table of findings, the strongest first, with the attribute \code{more} when some pairs have none: a list of the
+#' \code{columns} of each (see \code{.cap_rule}).
 #' @noRd
 .correlation_rule <- function(ctx, rule, keep, score, describe) {
 	p <- .correlation_pairs(ctx)
 	if (!any(!is.na(p$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
 	p <- p[keep(p) & .beyond_chance(p$p_adjusted), , drop = FALSE]
-	.per_row(p, function(i) {
+	p <- p[order(-abs(p$r)), , drop = FALSE]
+	with_response <- .pairs_with(p, ctx$response)
+	made <- with_response | cumsum(!with_response) <= .agent_thresholds$per_rule
+	more <- p[!made, , drop = FALSE]
+	p <- p[made, , drop = FALSE]
+	f <- .per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])
 		.finding(
 			"correlation", rule, score(abs(p$r[i])),
@@ -531,6 +553,8 @@
 			                     list(type = "continuous", cor_args = list(use = "pairwise.complete.obs")))
 		)
 	})
+	if (nrow(more)) setattr(f, "more", Map(c, more$feature_1, more$feature_2, USE.NAMES = FALSE))
+	f
 }
 
 .rule_strong_correlation <- function(ctx) {
@@ -755,9 +779,9 @@
 #'
 #' @param ctx the report's context.
 #' @return a list with \code{trends}, a data.frame of the numeric columns whose Spearman correlation with a date response is
-#' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}), and \code{shifts}, the
-#' \code{.level_shift} of those that jump instead of trending, by name, and \code{tested}: could any be tested? \code{NULL}
-#' when the response is not a date.
+#' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}, \code{p_adjusted}), the strongest first,
+#' \code{all}, the same of every numeric column, \code{shifts}, the \code{.level_shift} of those that jump instead of trending, by
+#' name, the largest jump first, and \code{tested}: could any be tested? \code{NULL} when the response is not a date.
 #' @noRd
 .response_over_time <- function(ctx) {
 	ctx$memo("response_over_time", function() {
@@ -770,16 +794,15 @@
 		## A correlation: from the sample
 		when <- as.numeric(ctx$sample[[y]])
 		rows <- lapply(features, function(f) {
-			x <- as.numeric(ctx$sample[[f]])
-			ok <- is.finite(x) & is.finite(when)
-			rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
-			list(feature = f, rho = rho, n = sum(ok), p = .p_spearman(x[ok], when[ok]))
+			c(list(feature = f), .rank_correlation(as.numeric(ctx$sample[[f]]), when))
 		})
 		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
 		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
 		tested <- any(!is.na(t$p))
-		beyond <- .beyond_chance(.adjust_p(t$p))
-		t <- t[beyond & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+		t$p_adjusted <- .adjust_p(t$p)
+		all <- t
+		t <- t[.beyond_chance(t$p_adjusted) & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+		t <- t[order(-abs(t$rho)), , drop = FALSE]
 		## A jump that counts as one trends by ranks too, so the other columns need no look
 		shifts <- lapply(stats::setNames(nm = t$feature), function(f) {
 			x <- as.numeric(ctx$sample[[f]])
@@ -787,7 +810,8 @@
 			.level_shift(ctx$sample[[y]][ok], x[ok])
 		})
 		shifts <- shifts[vapply(shifts, .is_level_shift, TRUE)]
-		list(trends = t[!(t$feature %in% names(shifts)), , drop = FALSE], shifts = shifts, tested = tested)
+		shifts <- shifts[order(-abs(vapply(shifts, `[[`, 0, "jump_sd")))]
+		list(trends = t[!(t$feature %in% names(shifts)), , drop = FALSE], all = all, shifts = shifts, tested = tested)
 	})
 }
 
@@ -846,5 +870,9 @@
 	if (is.null(t)) return(data.frame())
 	out <- as.data.frame(t)[setdiff(names(t), "uncorrected")]
 	over_time <- .response_over_time(ctx)
-	if (is.null(over_time)) out else cbind(out, .shift_numbers(ctx, lapply(out$feature, function(f) over_time$shifts[[f]])))
+	if (is.null(over_time)) return(out)
+	i <- match(out$feature, over_time$all$feature)
+	out$trend_rho <- over_time$all$rho[i]
+	out$trend_p_adjusted <- over_time$all$p_adjusted[i]
+	cbind(out, .shift_numbers(ctx, lapply(out$feature, function(f) over_time$shifts[[f]])))
 }

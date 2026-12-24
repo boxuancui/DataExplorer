@@ -7,7 +7,7 @@
 #' @return a \code{de_stats} object with table \code{numeric}: one row per continuous column with \code{feature},
 #' \code{n} (non-missing values), \code{n_missing}, \code{mean}, \code{sd}, \code{min}, \code{q1}, \code{median},
 #' \code{q3}, \code{max}, \code{skewness} (g1) and \code{kurtosis} (excess, g2) from population moments (\code{NA}
-#' when \code{sd} is 0 or \code{n < 3}), \code{pct_zero}, \code{pct_outlier} (share of values outside
+#' when \code{sd} is 0 or \code{n < 3}), \code{pct_zero}, \code{pct_outlier} (share of values, infinite ones aside, outside
 #' \code{[q1 - k * IQR, q3 + k * IQR]}, k being \code{.agent_thresholds$outlier_iqr}) and \code{n_unique}.
 #' Missing values are excluded. With infinite values,
 #' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
@@ -43,7 +43,7 @@
 			mean = mu, sd = sd, min = min(x), q1 = q[1], median = q[2], q3 = q[3], max = max(x),
 			skewness = skew, kurtosis = kurt,
 			pct_zero = sum(x == 0) / n,
-			pct_outlier = sum(x < q[1] - fence | x > q[3] + fence) / n,
+			pct_outlier = sum(is.finite(x) & (x < q[1] - fence | x > q[3] + fence)) / n,
 			n_unique = meta$n_unique[match(f, meta$name)]
 		)
 	})

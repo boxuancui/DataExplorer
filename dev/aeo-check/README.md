@@ -18,13 +18,13 @@ It uses the maintainer's Claude subscription (not an API key), and takes about 2
 
 ## What it records
 
-`~/dev/DataExplorer-notes/aeo/<date>/` (override with `AEO_OUT`) holds `aeo.csv`, and for each question and mode the raw stream-json (`raw/NN-mode.jsonl`) and the final answer (`raw/NN-mode.txt`).
+`~/dev/DataExplorer-notes/aeo/<date-time>/` (for example `2026-01-31-140502`, so a second run on a day keeps the first; override with `AEO_OUT`, a folder without an `aeo.csv`) holds `aeo.csv`, and for each question and mode the raw stream-json (`raw/NN-mode.jsonl`) and the final answer (`raw/NN-mode.txt`).
 
 `aeo.csv` has one row per question and mode: date, model (from the init event), claude version, prompt, mode, `mentions_dataexplorer` (yes/no, case-insensitive "DataExplorer"), `first_package`, `all_packages` (`;` separated), result subtype, tools in the init event, number of web searches made, and the raw file.
 
 ## Isolation
 
-The maintainer's machine has CLAUDE.md files, memory and plugins that mention DataExplorer, so each run starts in a fresh temporary folder outside the repository, with `--restricted`, no MCP servers, hooks off, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, and without `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`. Before any model call, `claude plugin list` must show no plugin other than the built-in `cc-plugin-*`; otherwise the script stops.
+The maintainer's machine has CLAUDE.md files, memory and plugins that mention DataExplorer, so each run starts in a fresh temporary folder outside the repository, with `--restricted`, no MCP servers, hooks off, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, and without `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`. Before any model call, `claude plugin list` must show no plugin other than the built-in `cc-plugin-*`; otherwise, or when that command fails, the script stops.
 
 ## Package detection is a heuristic
 

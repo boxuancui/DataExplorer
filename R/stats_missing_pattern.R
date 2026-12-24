@@ -25,22 +25,38 @@
 	na_of <- function(f) .is_na(dt[[f]])
 	together <- data.table(feature_1 = character(), feature_2 = character(), jaccard = numeric())
 	if (length(pair_cols) > 1L) {
-		nas <- lapply(pair_cols, na_of)
-		pairs <- utils::combn(length(pair_cols), 2L)
-		jac <- apply(pairs, 2L, function(p) {
-			both <- sum(nas[[p[1L]]] & nas[[p[2L]]])
-			either <- meta$n_missing[match(pair_cols[p[1L]], meta$name)] + meta$n_missing[match(pair_cols[p[2L]], meta$name)] - both
-			both / either
-		})
+		both <- .rows_missing_both(lapply(pair_cols, na_of))
+		counts <- diag(both)
+		## The pairs below the diagonal, column by column: 1 and 2, 1 and 3, ...
+		pairs <- which(lower.tri(both), arr.ind = TRUE)
+		first <- pairs[, "col"]
+		second <- pairs[, "row"]
+		jac <- both[pairs] / (counts[first] + counts[second] - both[pairs])
 		keep <- which(jac >= .agent_thresholds$missing_together)
 		if (length(keep)) {
-			together <- data.table(feature_1 = pair_cols[pairs[1L, keep]], feature_2 = pair_cols[pairs[2L, keep]], jaccard = jac[keep])
+			together <- data.table(feature_1 = pair_cols[first[keep]], feature_2 = pair_cols[second[keep]], jaccard = jac[keep])
 			together <- together[order(-jaccard)]
 		}
 	}
 	tables <- list(together = together)
 	if (!is.null(target)) tables$by_target <- .missing_by_target(dt, meta, target, share)
 	new_de_stats("missing_pattern", tables = tables)
+}
+
+#' Count the rows missing in both of two columns
+#' @param nas a list of logical vectors, one for each column: is the row missing?
+#' @param block the number of rows counted at a time, as the matrix of all rows would take much memory (720 MB for
+#' 300,000 rows of 300 columns).
+#' @return a matrix with a row and a column for each column; its diagonal has the rows missing in one.
+#' @noRd
+.rows_missing_both <- function(nas, block = 5000L) {
+	n <- length(nas[[1L]])
+	both <- matrix(0, length(nas), length(nas))
+	for (start in seq(1L, n, by = block)) {
+		rows <- start:min(n, start + block - 1L)
+		both <- both + crossprod(matrix(unlist(lapply(nas, function(x) as.numeric(x[rows]))), ncol = length(nas)))
+	}
+	both
 }
 
 #' Missingness against the target

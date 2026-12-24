@@ -72,3 +72,12 @@ test_that(".eta pairs group sums with counts when codes first appear out of orde
 	a <- .stats_association(dt, .col_meta(dt), "t")$tables$association
 	expect_equal(a$value, sqrt(summary(stats::lm(t ~ f, dt))$adj.r.squared))
 })
+
+test_that("the rows missing in both columns are counted in blocks of rows", {
+	set.seed(1)
+	nas <- replicate(4, stats::runif(25) < 0.4, simplify = FALSE)
+	by_pair <- outer(1:4, 1:4, Vectorize(function(i, j) sum(nas[[i]] & nas[[j]])))
+	expect_equal(.rows_missing_both(nas), by_pair)
+	for (block in c(1L, 7L, 25L)) expect_equal(.rows_missing_both(nas, block), by_pair)
+	expect_equal(.rows_missing_both(list(TRUE, FALSE)), diag(c(1, 0)))
+})

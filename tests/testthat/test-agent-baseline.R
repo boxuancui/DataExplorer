@@ -388,3 +388,71 @@ test_that("dep_delay carries the most importance in the flights, and is dominant
 	f <- agent_report(fl, response = "arr_delay", max_findings = 100L)$findings
 	expect_true("baseline_dominant" %in% f$rule)
 })
+
+## Names and arguments (#335)
+
+test_that("levels are lumped under a name that no level has", {
+	set.seed(1)
+	n <- 600
+	rare <- paste0("r", 1:60)
+	lumped <- function(kept, few = character()) {
+		g <- sample(c(rep(kept, each = 100), rep_len(c(few, rare), 60)), n, TRUE)
+		d <- data.frame(g = g, x = stats::rnorm(n))
+		d$y <- 2 * (g == kept[1]) + d$x + stats::rnorm(n)
+		d
+	}
+	## "Other" is a level of its own here, kept or rare
+	d <- lumped(c("Other", "a", "b"))
+	b <- agent_baseline(d, "y")
+	expect_identical(b$cleaning$g$lumped_name, "Other levels")
+	expect_setequal(b$cleaning$g$levels, c("Other", "a", "b", "Other levels"))
+	expect_identical(b$recipe$action[b$recipe$column == "g"], "rare levels lumped (top 10 and >= 1% kept) as \"Other levels\"")
+	x <- .encode_one("g", b$cleaning$g, c("Other", "r1", "a", "never seen"))
+	columns <- paste0("g=", b$cleaning$g$levels[-1L])
+	expect_named(x, columns)
+	is <- function(level) unname(vapply(x, `[`, 0, level))
+	expect_identical(is(1), as.numeric(columns == "g=Other"))
+	expect_identical(is(2), as.numeric(columns == "g=Other levels"))
+	expect_identical(is(4), is(2))
+	expect_identical(agent_baseline(lumped(c("a", "b", "c"), "Other"), "y")$cleaning$g$lumped_name, "Other levels")
+	expect_identical(agent_baseline(lumped(c("Other levels", "Other", "Other levels 2")), "y")$cleaning$g$lumped_name, "Other levels 3")
+	b <- agent_baseline(lumped(c("a", "b", "c")), "y")
+	expect_identical(b$cleaning$g$lumped_name, "Other")
+	expect_identical(b$recipe$action[b$recipe$column == "g"], "rare levels lumped (top 10 and >= 1% kept)")
+	## The name says that the data has the level "Other"
+	detail <- function(values) agent_section(d, "baseline", response = "y", values = values)$detail
+	expect_true("rare levels lumped (top 10 and >= 1% kept) as \"Other levels\"" %in% detail(TRUE))
+	expect_true("rare levels lumped (top 10 and >= 1% kept)" %in% detail(FALSE))
+	expect_false(any(grepl("Other", detail(FALSE))))
+})
+
+test_that("a missing value that is a level of a factor is missing", {
+	set.seed(1)
+	x <- stats::rnorm(200)
+	y <- ifelse(x + stats::rnorm(200) > 0, "yes", "no")
+	g <- sample(c("a", "b"), 200, TRUE)
+	y[1:20] <- NA
+	g[31:60] <- NA
+	plain <- data.frame(y = factor(y), x = x, g = factor(g))
+	level <- data.frame(y = addNA(factor(y)), x = x, g = addNA(factor(g)))
+	b <- agent_baseline(level, "y")
+	expect_identical(b$type, "binary")
+	expect_identical(b$rows_dropped, 20L)
+	same <- c("type", "metrics", "importance", "recipe", "rows_dropped", "cleaning", "positive", "majority")
+	expect_equal(b[same], agent_baseline(plain, "y")[same])
+	## The data given stays as it was
+	keyed <- data.table::as.data.table(level)
+	agent_baseline(keyed, "y")
+	expect_true(anyNA(levels(keyed$y)))
+	r <- agent_report(level, response = "y", max_findings = 100L)
+	expect_equal(agent_section(r, "baseline"), agent_section(plain, "baseline", response = "y"))
+})
+
+test_that("`time` is for a forecast only, and the arguments come in the order of agent_report()", {
+	expect_named(formals(agent_baseline), c("data", "response", "goal", "time", "seed", "max_rows"))
+	d <- data.frame(when = as.Date("2020-01-01") + 1:100, y = stats::rnorm(100), x = stats::rnorm(100))
+	message <- "`time` is only used with goal = \"forecast\"."
+	expect_error(agent_baseline(d, "y", time = "when"), message, fixed = TRUE)
+	expect_error(agent_baseline(d, "y", "predict", "when"), message, fixed = TRUE)
+	expect_identical(agent_baseline(d, "y", "forecast", "when")$type, "forecast")
+})

@@ -4,7 +4,7 @@
       for (f in fs) cat(f, " ", paste(trimws(deparse(args(get(f, ns)))), collapse = " "),
       "\n", sep = "")
     Output
-      agent_baseline function (data, response, seed = 1L, max_rows = 1e+05, goal = c("predict", "forecast"), time = NULL) NULL
+      agent_baseline function (data, response, goal = c("predict", "forecast"), time = NULL, seed = 1L, max_rows = 1e+05) NULL
       agent_report function (data, response = NULL, goal = NULL, values = TRUE, max_findings = 30L, max_rows = 5e+05, data_expr = NULL) NULL
       agent_section function (x, section, ..., n = Inf) NULL
       agent_skill function (dir = NULL) NULL

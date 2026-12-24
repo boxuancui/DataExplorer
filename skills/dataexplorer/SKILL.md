@@ -80,7 +80,7 @@ The goals are `explore`, `predict`, `cluster` and `forecast`.
 Rscript -e 'print(DataExplorer::agent_report(nycflights13::flights, goal = "predict", response = "arr_delay"))'
 ```
 
-Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it. For a long data expression the report prints a Setup line in place of the Data line (`Setup: d <- ...`), and the Call lines and the Full details line are written against the name it assigns: put the assignment, without its comment, before each of them.
+Change the data expression, `goal` and `response` to suit. Add `values = FALSE` for sensitive data. Keep the data expression exactly as you will use it later, because each finding's Call line is written against it. For a long data expression the report prints a Setup line in place of the Data line (`Setup: d <- ...`), and the Call lines and the Full details line are written against the name it assigns: put the assignment, without its comment, before each of them. If the Data line says that `data` stands for an expression, assign that expression to `data` before each of them.
 
 The report starts with a note, a header (rows, columns, types, any sampling) and the findings, most important first. Each finding has a statement, evidence numbers, its section and a Call line. When the goal has sections with full details, the data has labels, or some findings did not fit, the report ends with a Full details line: one `agent_section()` call for those sections. If the report ends with a Full details line, always run it, the same way you ran the report, and let R save what it prints to a file, without a shell redirect, which many agents have to ask permission for:
 
@@ -92,7 +92,7 @@ If the call fails, the file is empty: read the error, fix the call and run it ag
 
 Then read all of `de_full_details.txt`, in parts if it is longer than your tools show at once. It holds a table per section with the numbers the findings summarise: each column's numbers where the findings name only the top few, for `predict` the baseline's scores, every column's importance and its cleaning recipe, and for `forecast` the baseline's errors against each yardstick, what each part of the model adds and how it was set up. Long correlation and pca tables show only their strongest rows; run the call again with `n = Inf` if you need the rest.
 
-MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full details of the sections you name). After `profile_data`, call `profile_section` with the sections its Full details line names, and the same response, goal and values. To add it (other MCP clients take the same command):
+MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full details of the sections you name). After `profile_data`, call `profile_section` with the sections its Full details line names, and the same response, goal and values. If a tool's text starts with the line "Only part of the file was read", tell the user so before any finding. To add it (other MCP clients take the same command):
 
 ```
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"

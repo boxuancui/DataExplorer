@@ -211,18 +211,18 @@ test_that("with a date response, each column that jumps is a change of level", {
 	                line = 1:n / 10 + rnorm(n), none = rnorm(n))
 	f <- shift_findings(d, c("level_shift", "response_time_trend"), response = "when", goal = "explore")
 	expect_identical(f$rule, c("level_shift", "level_shift", "response_time_trend"))
-	expect_identical(vapply(f$columns, `[`, "", 1L), c("jump", "fall", "line"))
+	expect_identical(vapply(f$columns, `[`, "", 1L), c("fall", "jump", "line"))
 	expect_identical(f$section, rep("response", 3L))
 	expect_identical(f$score[1:2], c(0.75, 0.75))
-	expect_match(f$statement[1], "^jump jumps from about [-0-9.]+ to about [0-9.]+ around 2020-02-20, and is flat on both sides: treat")
-	expect_match(f$statement[2], "around 2020-01-31")
-	expect_identical(f$call[1], 'DataExplorer::plot_scatterplot(as.data.frame(d)[c("jump", "when")], by = "when")')
+	expect_match(f$statement[2], "^jump jumps from about [-0-9.]+ to about [0-9.]+ around 2020-02-20, and is flat on both sides: treat")
+	expect_match(f$statement[1], "around 2020-01-31")
+	expect_identical(f$call[2], 'DataExplorer::plot_scatterplot(as.data.frame(d)[c("jump", "when")], by = "when")')
 	## Many of them are summed up under the same rule
 	many <- data.frame(when = shift_day(n), replicate(8, 4 * (1:n > 50) + rnorm(n)))
 	f <- shift_findings(many, c("level_shift", "response_time_trend"), response = "when", goal = "explore")
 	expect_identical(f$rule, rep("level_shift", 6L))
 	expect_identical(f$statement[6], '3 more columns: that jump at one date; DataExplorer::agent_section(d, "response", goal = "explore", response = "when") lists them.')
-	expect_identical(f$columns[[6]], c("X6", "X7", "X8"))
+	expect_setequal(unlist(f$columns), c("when", paste0("X", 1:8)))
 	## The table it points to has the jumps, with their values only when asked for
 	jumps <- c("jump_sd", "jump_share_before", "jump_date", "jump_before", "jump_after")
 	many$line <- 1:n / 10 + rnorm(n)
@@ -242,6 +242,10 @@ test_that("with a date response, each column that jumps is a change of level", {
 with_trend <- "; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
 without_trend <- paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
                         "so do not extend it")
+no_trend <- ". The baseline forecast found no trend to use"
+too_short <- ". The baseline forecast left out the trend of its training part, which is too short to validate it"
+no_gain <- ". The baseline forecast left out the trend of its training part, as validation was no better with it"
+no_better <- ". The baseline forecast does no better than repeating the last value"
 
 test_that("a trend that does not help the forecast says not to extend it", {
 	yearly <- function(x) data.frame(when = as.Date(paste0(floor(time(x)), "-07-01")), y = as.numeric(x))
@@ -266,8 +270,10 @@ test_that("a trend that does not help the forecast says not to extend it", {
 
 test_that("the trend's caveat says only what the baseline tested", {
 	series <- function(use, slope = 1, val_trend = 2, val_level = if (use) 3 else 1) {
-		list(use_trend = use, trend_slope = slope, val_trend = val_trend, val_level = val_level)
+		list(found_trend = TRUE, use_trend = use, trend_slope = slope, val_trend = val_trend, val_level = val_level)
 	}
+	none <- list(found_trend = FALSE, use_trend = FALSE, trend_slope = NA_real_, val_trend = NA_real_, val_level = NA_real_)
+	short <- series(FALSE, NA_real_, NA_real_, NA_real_)
 	caveat <- function(..., skill = -0.1, seasonal = NA_real_, rho = 0.5) {
 		.trend_caveat(list(metrics = data.frame(skill_model = skill, skill_seasonal = seasonal), series = list(...)), rho)
 	}
@@ -278,18 +284,56 @@ test_that("the trend's caveat says only what the baseline tested", {
 	expect_null(.trend_caveat(NULL, 0.5))
 	## A little better than the last value is better
 	expect_null(caveat(series(TRUE), skill = 0.05))
-	expect_null(caveat(series(FALSE), skill = 0.05))
-	expect_null(caveat(series(TRUE), seasonal = 0.2))
-	## The trend was not compared, or was no worse
-	expect_null(caveat(series(FALSE, NA_real_, NA_real_, NA_real_)))
-	expect_null(caveat(series(FALSE, val_level = 2)))
+	expect_identical(caveat(series(FALSE), skill = 0.05), no_gain)
+	expect_identical(caveat(series(TRUE), seasonal = 0.2), no_better)
+	## No trend beyond chance in the training part, one that was not compared, and one that was no worse
+	for (skill in c(-0.1, 0.05)) {
+		expect_identical(caveat(none, skill = skill), no_trend)
+		expect_identical(caveat(short, skill = skill), too_short)
+		expect_identical(caveat(series(FALSE, val_level = 2), skill = skill), no_gain)
+	}
 	## The training part goes the other way
-	expect_null(caveat(series(TRUE, -1)))
-	expect_null(caveat(series(FALSE, -1)))
+	expect_identical(caveat(series(TRUE, -1)), no_better)
+	expect_identical(caveat(series(FALSE, -1)), no_gain)
+	expect_null(caveat(series(TRUE), skill = NA_real_))
 	## Several series that disagree
 	expect_identical(caveat(series(TRUE), series(TRUE)), with_trend)
 	expect_identical(caveat(series(FALSE), series(FALSE)), without_trend)
-	expect_null(caveat(series(TRUE), series(FALSE)))
+	expect_identical(caveat(series(TRUE), series(FALSE)), no_better)
+	expect_null(caveat(series(TRUE), series(FALSE), skill = 0.2))
+	expect_identical(caveat(none, none), no_trend)
+	expect_identical(caveat(short, short, skill = 0.2), too_short)
+	expect_null(caveat(none, short, skill = 0.2))
+	expect_null(caveat(none, series(FALSE), skill = 0.2))
+	expect_identical(caveat(none, short), no_better)
+})
+
+test_that("the trend's caveat gives the reason that the recipe gives", {
+	said <- function(d) {
+		r <- agent_report(d, response = "y", goal = "forecast", data_expr = "d", max_findings = 100L)
+		b <- agent_section(r, "baseline")
+		list(trend = r$findings$statement[r$findings$rule == "trend"], recipe = b$detail[b$part == "recipe" & b$name == "model"])
+	}
+	## 3 years of days with a season of a year: the trend is found, and 2 years are too few to validate it
+	set.seed(1)
+	d <- data.frame(when = as.Date("2021-01-01") + 0:1094)
+	d$y <- 100 + 0.03 * 1:1095 + 20 * sin(2 * pi * as.numeric(format(d$when, "%j")) / 365) + rnorm(1095, sd = 5)
+	s <- said(d)
+	expect_match(s$recipe, "(trend left out: the training part is too short to validate it)", fixed = TRUE)
+	expect_match(s$trend, paste0(too_short, "."), fixed = TRUE)
+	## A trend with a dip in the last part of the training data
+	set.seed(3)
+	d <- data.frame(when = as.POSIXct("2024-01-01", tz = "UTC") + 3600 * 1:480)
+	d$y <- 50 + 0.02 * 1:480 - 3 * (1:480 %in% 301:384) + 6 * sin(2 * pi * 1:480 / 24) + rnorm(480)
+	s <- said(d)
+	expect_match(s$recipe, "trend left out: validation MAE", fixed = TRUE)
+	expect_match(s$trend, paste0(no_gain, "."), fixed = TRUE)
+	## A trend only in the part held out
+	set.seed(2)
+	d <- data.frame(when = shift_day(400), y = pmax(0, 1:400 - 320) / 8 + rnorm(400))
+	s <- said(d)
+	expect_match(s$recipe, "(trend left out: no trend beyond chance in the training part)", fixed = TRUE)
+	expect_match(s$trend, paste0(no_trend, "."), fixed = TRUE)
 })
 
 test_that("beside a jump, the weak forecast points to the values since the jump", {

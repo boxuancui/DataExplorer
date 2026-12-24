@@ -69,13 +69,13 @@
 #' column, a discrete one with 3 to \code{.agent_thresholds$classes} levels or a numeric one with more distinct values,
 #' and \code{against} for an identifier, a date, a constant or a column without values.
 #' @param ctx the report's context.
-#' @return a data.frame with \code{column}, \code{score} and \code{reason} (the terms that applied), one row per
+#' @return a data.frame with \code{feature}, \code{score} and \code{reason} (the terms that applied), one row per
 #' column, by score and then column position.
 #' @noRd
 .target_candidates <- function(ctx) {
 	ctx$memo("target_candidates", function() {
 		meta <- ctx$meta
-		if (!nrow(meta)) return(data.frame(column = character(), score = numeric(), reason = character()))
+		if (!nrow(meta)) return(data.frame(feature = character(), score = numeric(), reason = character()))
 		s <- .agent_structure(ctx)
 		points <- .agent_rules$likely_targets$score
 		most <- .agent_thresholds$classes
@@ -101,10 +101,10 @@
 				"a single value" = meta$constant[j] %in% TRUE, "no values" = kind == "all_missing"
 			)
 			if (any(against)) terms <- c(terms, stats::setNames(points[["against"]], paste(names(against)[against], collapse = ", ")))
-			list(column = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
+			list(feature = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
 		})
 		t <- data.frame(
-			column = vapply(rows, `[[`, "", "column"), score = vapply(rows, `[[`, 0, "score"),
+			feature = vapply(rows, `[[`, "", "feature"), score = vapply(rows, `[[`, 0, "score"),
 			reason = vapply(rows, `[[`, "", "reason"), stringsAsFactors = FALSE
 		)
 		t <- t[order(-t$score, seq_len(p)), , drop = FALSE]
@@ -120,12 +120,12 @@
 	t <- t[seq_len(min(nrow(t), th$likely_targets_top)), , drop = FALSE]
 	.per_row(t, function(i) {
 		## The last column is suggested without a hint in its name too: a guess, which comes after the findings about the data
-		named <- .outcome_name(t$column[i])
+		named <- .outcome_name(t$feature[i])
 		looks <- if (named) " looks like an outcome (" else " could be an outcome, judging only by its position and type ("
 		.finding(
 			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
-			paste0(t$column[i], looks, t$reason[i], ")."),
-			list(score = t$score[i]), t$column[i]
+			paste0(t$feature[i], looks, t$reason[i], ")."),
+			list(score = t$score[i]), t$feature[i]
 		)
 	})
 }
@@ -207,6 +207,7 @@
 	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
 	t <- t[.leaks(t)]
+	t <- t[order(-pmax(t$value, t$uncorrected, na.rm = TRUE))]
 	.association_findings(ctx, t, "leakage", function(v) .score("leakage"), function(f, measure) {
 		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
 		       "check it before using it as a predictor.")
@@ -470,6 +471,7 @@
 	t <- .missing_by_response(ctx)
 	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
 	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target & .beyond_chance(t$p_adjusted)]
+	t <- t[order(-t$difference)]
 	y <- ctx$response
 	discrete <- .assoc_discrete(ctx$meta, y)
 	.per_row(t, function(i) {
@@ -601,7 +603,7 @@
 	if (!any(!is.na(.correlation_pairs(ctx)$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
 	groups <- .correlated_groups(ctx)
 	if (!length(groups)) return(.no_findings())
-	rbindlist(lapply(groups, function(g) {
+	rbindlist(lapply(groups[order(-vapply(groups, function(g) length(g$columns), 0L))], function(g) {
 		.finding(
 			"cluster", "correlated_groups", .score("correlated_groups"),
 			paste0(.name_list(g$columns), " form a group of correlated columns (each linked to another by |r| of ",
@@ -696,7 +698,7 @@
 	} else {
 		.select_expr(ctx, cols)
 	}
-	if (!isFALSE(ctx$select)) data <- .plain_expr(ctx, data, cols)
+	if (!isFALSE(ctx$select)) data <- .double_expr(ctx, .plain_expr(ctx, data, cols), cols)
 	logged <- vapply(.exact_names(ctx$dt, intersect(cols, r$logged)), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts, ")")
@@ -722,13 +724,18 @@
 
 .numbers_predict <- function(ctx) {
 	t <- .response_table(ctx)
-	if (is.null(t)) return(data.frame())
 	m <- .missing_by_response(ctx)
-	missing <- function(column) if (is.null(m)) rep(NA_real_, nrow(t)) else m[[column]][match(t$feature, m$feature)]
+	if (is.null(t) && is.null(m)) return(data.frame())
+	## Dates, columns of one value and those of many levels are not compared with the response, but may be missing by it
+	features <- union(t$feature, m$feature)
+	if (!length(features)) return(data.frame())
+	i <- match(features, t$feature)
+	k <- match(features, m$feature)
+	of <- function(column, rows, none) if (is.null(column)) rep(none, length(rows)) else column[rows]
 	data.frame(
-		feature = t$feature, measure = t$measure, value = t$value, p_adjusted = t$p_adjusted,
-		leakage = .leaks(t),
-		missing_difference = missing("difference"), missing_p_adjusted = missing("p_adjusted"),
+		feature = features, measure = of(t$measure, i, NA_character_), value = of(t$value, i, NA_real_),
+		p_adjusted = of(t$p_adjusted, i, NA_real_), leakage = if (is.null(t)) FALSE else .leaks(t)[i] %in% TRUE,
+		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_),
 		stringsAsFactors = FALSE
 	)
 }
