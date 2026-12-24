@@ -629,3 +629,18 @@ test_that("a test value whose squared error is infinite drops its column, not th
 	d$f <- replace(rnorm(400), setdiff(1:400, test)[1], 1e200)
 	expect_true("f" %in% agent_baseline(d, "y")$features)
 })
+
+test_that("values just below the largest squares leave no importance empty (#349)", {
+	set.seed(1)
+	d <- data.frame(x = rnorm(400), z = rnorm(400), f = rnorm(400))
+	d$y <- d$x + rnorm(400)
+	test <- .with_seed(1L, sample.int(400L))[1:80]
+	for (size in 10^c(150, 152, 153, 154, 155)) {
+		b <- agent_baseline(transform(d, f = replace(f, test[1], size)), "y")
+		expect_true(all(is.finite(b$importance$importance)))
+	}
+	## A response this large is refused, and no feature is blamed for it
+	for (large in list(replace(d$y, test[1], 1e154), d$y * 6e152)) {
+		expect_error(agent_baseline(transform(d, y = large), "y"), "cannot use a response with values this large: y. Rescale it first.", fixed = TRUE)
+	}
+})

@@ -778,7 +778,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (is.numeric(y_all) && any(is.infinite(y_all)) && data.table::uniqueN(y_all[keep]) < 2L) {
 		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
 	}
-	if (is.numeric(y_all) && .too_large(y_all[keep])) {
+	## With room to spare, as the errors of a model can be larger than the values (#349)
+	if (is.numeric(y_all) && .too_large(1e3 * y_all[keep])) {
 		stop("agent_baseline() cannot use a response with values this large: ", response, ". Rescale it first.", call. = FALSE)
 	}
 	if (is.numeric(y_all) && .too_small(y_all[keep])) {
@@ -853,8 +854,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
 		if (!nrow(fit$aliased)) {
 			base <- fit$loss(fit$X_test)
-			if (is.finite(sum(base))) break
-			## A test value so far from the training ones that its squared error is infinite leaves no metric to compute (#349)
+			## A test value so far from the training ones that its squared error is infinite, or nearly so, leaves no metric or
+			## importance to compute (#349)
+			if (is.finite(1e6 * sum(base))) break
 			f <- fit$design$feature[which.max(apply(abs(fit$X_test[, -1L, drop = FALSE]), 2L, max))]
 			recipe <- rbind(recipe, data.frame(column = f, action = "dropped: a test value is too far from the training ones"))
 			zero <- c(zero, f)
