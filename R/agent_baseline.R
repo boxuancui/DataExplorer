@@ -828,19 +828,14 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	specs <- learned$specs
 	numbers <- names(specs)[vapply(specs, function(spec) spec$type == "numeric", TRUE)]
 	relations <- .exact_relations(dt, numbers)
-	recipe <- learned$recipe
-	## Features dropped after learning, reported with an importance of 0
-	zero <- character()
 	if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	dup <- .drop_near_duplicates(specs, .baseline_encode(specs, train), targets)
-	specs <- dup$specs
-	recipe <- rbind(recipe, dup$recipe)
-	zero <- c(zero, dup$dropped)
-	shared <- .share_missing_flags(specs, recipe, train)
+	shared <- .share_missing_flags(dup$specs, rbind(learned$recipe, dup$recipe), train)
 	limited <- .limit_columns(shared$specs, train, targets)
 	specs <- limited$specs
 	recipe <- rbind(shared$recipe, limited$recipe)
-	zero <- c(zero, limited$dropped)
+	## Features dropped after learning, reported with an importance of 0
+	zero <- c(dup$dropped, limited$dropped)
 	repeat {
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
 		if (!nrow(fit$aliased)) break
@@ -858,9 +853,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		}
 		if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	}
-	model <- fit$model
 	metrics <- fit$metrics
-	note <- fit$note
 	metrics$n_train <- length(train_rows)
 	metrics$n_test <- length(test_rows)
 
@@ -893,10 +886,10 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	rownames(recipe) <- NULL
 
 	structure(list(
-		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
+		type = type, model = fit$model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
 		recipe = recipe, rows_dropped = rows_dropped, seed = seed,
 		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
-		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
+		features = used, cleaning = specs, positive = positive, majority = majority, note = fit$note, has_date = has_date
 	), class = "de_agent_baseline")
 }
 
@@ -929,5 +922,4 @@ print.de_agent_baseline <- function(x, ...) {
 	}
 	cat("\nRecipe\n")
 	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
-	invisible(x)
 }

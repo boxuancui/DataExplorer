@@ -346,5 +346,4 @@
 	}
 	cat("\nRecipe\n")
 	print(x$recipe, row.names = FALSE)
-	invisible(x)
 }

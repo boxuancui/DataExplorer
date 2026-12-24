@@ -61,7 +61,6 @@
 	guess <- if (values) classes[1L] else "the majority class"
 	positive <- if (values && !is.null(b$positive)) classes[2L]
 	on <- paste0(" on ", .n_of(k, "cleaned feature"))
-	tested <- paste0(" on ", .n_of(m$n_test, "held-out row"))
 	used <- m$n_train + m$n_test
 	usable <- nrow(ctx$dt) - b$rows_dropped
 	evidence <- c(

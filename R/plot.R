@@ -91,13 +91,13 @@ plotDataExplorer.grid <- function(plot_obj, title, ggtheme, theme_config, plotly
     if (isTRUE(getOption("knitr.in.progress"))) {
       return(do.call(htmltools::tagList, pl_list))
     }
-    invisible(lapply(pl_list, print))
+    lapply(pl_list, print)
   } else {
     if (length(page_layout) > 1) {
-      invisible(lapply(names(page_layout), function(pg_name) {
+      lapply(names(page_layout), function(pg_name) {
         index <- page_layout[[pg_name]]
         suppressMessages(do.call(grid.arrange, c(plot_list[index], ncol = ncol, nrow = nrow, top = title, bottom = pg_name)))
-      }))
+      })
     } else {
       suppressMessages(do.call(grid.arrange, c(plot_list, ncol = ncol, nrow = nrow, top = title)))
     }

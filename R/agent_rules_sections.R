@@ -2,16 +2,6 @@
 ## statistics through ctx$stats and quote data values only when ctx$values. Rules about bad values, in the same sections, are
 ## in agent_rules_values.R.
 
-#' The shape table without flags
-#' @param ctx the report's context.
-#' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
-#' those with at most 2 as discrete, and they are flags, not distributions), or \code{NULL}.
-#' @noRd
-.shape_table <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
-	if (is.null(t)) NULL else t[t$n_unique > 2L]
-}
-
 ## Missing
 
 .rule_missing_heavy <- function(ctx) {
@@ -58,14 +48,12 @@
 #' \code{.agent_thresholds$missing_together_share} too, or \code{NULL}.
 #' @noRd
 .missing_pairs <- function(ctx) {
-	ctx$memo("missing_pairs", function() {
-		t <- .agent_table(ctx, "missing_pattern", "together")
-		p <- .agent_table(ctx, "missing", "profile")
-		if (is.null(t) || is.null(p)) return(NULL)
-		th <- .agent_thresholds
-		share <- stats::setNames(p$pct_missing, as.character(p$feature))
-		t[share[t$feature_1] >= th$missing_together_share & share[t$feature_2] >= th$missing_together_share]
-	})
+	t <- .agent_table(ctx, "missing_pattern", "together")
+	p <- .agent_table(ctx, "missing", "profile")
+	if (is.null(t) || is.null(p)) return(NULL)
+	th <- .agent_thresholds
+	share <- stats::setNames(p$pct_missing, as.character(p$feature))
+	t[share[t$feature_1] >= th$missing_together_share & share[t$feature_2] >= th$missing_together_share]
 }
 
 #' Groups of columns missing together
@@ -119,11 +107,14 @@
 #' The shape table, when a rule can check something in it
 #' @param ctx the report's context.
 #' @param column the column the rule reads.
-#' @return output of \code{.shape_table}, or \code{.not_checked} when it is empty or no column has that number.
+#' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
+#' those with at most 2 as discrete, and they are flags, not distributions), or \code{.not_checked} when there is none or no
+#' column has that number.
 #' @noRd
 .shape_to_check <- function(ctx, column) {
-	t <- .shape_table(ctx)
-	if (!is.null(t) && any(is.finite(t[[column]]))) return(t)
+	t <- .agent_table(ctx, "shape", "numeric")
+	if (!is.null(t)) t <- t[t$n_unique > 2L]
+	if (any(is.finite(t[[column]]))) return(t)
 	.not_checked("No date column, and no numeric column with 3 or more distinct values and enough of them to describe.")
 }
 

@@ -35,7 +35,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   i <- idx <- parent <- NULL
   ## Capture str output, with the characters the parser splits on hidden in names (#230)
   str_output_raw <- capture.output(str(.hide_name_chars(data), vec.len = 0, give.attr = FALSE, give.length = FALSE, list.len = 2e9L))
-  str_output <- unlist(lapply(str_output_raw, function(x) {gsub("\ \\.{2}\\@", "\\$\\@", x)}))
+  str_output <- gsub("\ \\.{2}\\@", "\\$\\@", str_output_raw)
   n <- length(str_output)
   ## Split to calculate nested levels
   base_split <- tstrsplit(str_output[2:n], "\\$")

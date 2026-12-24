@@ -64,7 +64,6 @@
 		plots[[i]] +
 			do.call("facet_wrap", facet_wrap_args) +
 			labs(title = title, caption = ifelse(n > 1, names(layout)[i], "")) +
-			ggtitle(title) +
 			eval(ggtheme) +
 			do.call(theme, theme_config)
 	})
@@ -73,9 +72,9 @@
 		if (isTRUE(getOption("knitr.in.progress"))) {
 			return(do.call(htmltools::tagList, pl_list))
 		}
-		invisible(lapply(pl_list, print))
+		lapply(pl_list, print)
 	} else {
-		invisible(capture.output(print(plot_list)))
+		capture.output(print(plot_list))
 	}
 	invisible(plot_list)
 }

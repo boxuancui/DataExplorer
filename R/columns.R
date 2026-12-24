@@ -242,14 +242,13 @@
 #' @param dt input data.table.
 #' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
 #' @param unique count distinct values? Skipping that pass is much faster on large character columns;
-#' \code{n_unique}, \code{binary} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
+#' \code{n_unique} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
 #' @return a data.table with one row per column, in input order:
 #' \itemize{
 #'   \item{name: original column name}
 #'   \item{kind: "all_missing" (every value missing, including no rows), "date" (Date), "datetime" (POSIXt),
 #'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
 #'   when \code{binary_as_factor} is \code{TRUE})}
-#'   \item{binary: exactly two distinct values?}
 #'   \item{n_missing: number of missing values (\code{is.na}; see \code{.is_na} for integer64)}
 #'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
 #'   \item{constant: exactly one distinct value?}
@@ -286,7 +285,6 @@
 	data.table(
 		name = names(dt),
 		kind = vapply(cols, "[[", "", "kind", USE.NAMES = FALSE),
-		binary = n_unique == 2L,
 		n_missing = vapply(cols, "[[", 0L, "n_missing", USE.NAMES = FALSE),
 		n_unique = n_unique,
 		constant = n_unique == 1L

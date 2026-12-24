@@ -21,29 +21,28 @@ columns_fixture <- function() {
 
 test_that(".col_meta classifies every column type, keeping original names", {
   expected <- data.table::fread(text = "
-name    | kind        | kind_baf    | binary | n_missing | n_unique | constant
-lgl     | discrete    | discrete    | TRUE   | 1         | 2        | FALSE
-int     | continuous  | continuous  | FALSE  | 1         | 3        | FALSE
-dbl     | continuous  | continuous  | FALSE  | 1         | 3        | FALSE
-chr     | discrete    | discrete    | FALSE  | 1         | 3        | FALSE
-fct     | discrete    | discrete    | FALSE  | 0         | 3        | FALSE
-date    | date        | date        | FALSE  | 0         | 4        | FALSE
-dttm    | datetime    | datetime    | FALSE  | 0         | 4        | FALSE
-all_na  | all_missing | all_missing | FALSE  | 4         | 0        | FALSE
-na_date | all_missing | all_missing | FALSE  | 4         | 0        | FALSE
-const   | continuous  | discrete    | FALSE  | 0         | 1        | TRUE
-bin     | continuous  | discrete    | TRUE   | 0         | 2        | FALSE
-a b     | continuous  | continuous  | FALSE  | 0         | 4        | FALSE
-1x      | discrete    | discrete    | TRUE   | 0         | 2        | FALSE
+name    | kind        | kind_baf    | n_missing | n_unique | constant
+lgl     | discrete    | discrete    | 1         | 2        | FALSE
+int     | continuous  | continuous  | 1         | 3        | FALSE
+dbl     | continuous  | continuous  | 1         | 3        | FALSE
+chr     | discrete    | discrete    | 1         | 3        | FALSE
+fct     | discrete    | discrete    | 0         | 3        | FALSE
+date    | date        | date        | 0         | 4        | FALSE
+dttm    | datetime    | datetime    | 0         | 4        | FALSE
+all_na  | all_missing | all_missing | 4         | 0        | FALSE
+na_date | all_missing | all_missing | 4         | 0        | FALSE
+const   | continuous  | discrete    | 0         | 1        | TRUE
+bin     | continuous  | discrete    | 0         | 2        | FALSE
+a b     | continuous  | continuous  | 0         | 4        | FALSE
+1x      | discrete    | discrete    | 0         | 2        | FALSE
 ", sep = "|", strip.white = TRUE, colClasses = list(character = c("name", "kind", "kind_baf"), integer = c("n_missing", "n_unique")))
   dt <- data.table::as.data.table(columns_fixture())
   for (baf in c(FALSE, TRUE)) {
     meta <- .col_meta(dt, binary_as_factor = baf)
     expect_s3_class(meta, "data.table")
-    expect_identical(names(meta), c("name", "kind", "binary", "n_missing", "n_unique", "constant"))
+    expect_identical(names(meta), c("name", "kind", "n_missing", "n_unique", "constant"))
     expect_identical(meta$name, names(columns_fixture()))
     expect_identical(meta$kind, if (baf) expected$kind_baf else expected$kind)
-    expect_identical(meta$binary, expected$binary)
     expect_identical(meta$n_missing, expected$n_missing)
     expect_identical(meta$n_unique, expected$n_unique)
     expect_identical(meta$constant, expected$constant)
@@ -53,7 +52,7 @@ a b     | continuous  | continuous  | FALSE  | 0         | 4        | FALSE
 test_that(".col_meta handles no columns and no rows", {
   meta <- .col_meta(data.table::data.table())
   expect_identical(nrow(meta), 0L)
-  expect_identical(names(meta), c("name", "kind", "binary", "n_missing", "n_unique", "constant"))
+  expect_identical(names(meta), c("name", "kind", "n_missing", "n_unique", "constant"))
   ## With no rows every column has only missing values (as split_columns always counted them)
   meta <- .col_meta(data.table::data.table(a = numeric(0), b = character(0)))
   expect_identical(meta$kind, c("all_missing", "all_missing"))
@@ -206,7 +205,6 @@ test_that(".col_meta(unique = FALSE) skips distinct values and keeps kinds and m
   expect_identical(names(fast), names(full))
   expect_identical(fast[, c("name", "kind", "n_missing")], full[, c("name", "kind", "n_missing")])
   expect_identical(fast$n_unique, rep(NA_integer_, ncol(dt)))
-  expect_identical(fast$binary, rep(NA, ncol(dt)))
   expect_identical(fast$constant, rep(NA, ncol(dt)))
   ## binary_as_factor needs distinct values
   expect_error(.col_meta(dt, binary_as_factor = TRUE, unique = FALSE), "binary_as_factor")
