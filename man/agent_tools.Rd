@@ -39,13 +39,21 @@ The tools, in this order:
 it. CSV and TSV files are read with \code{data.table::fread()}, Parquet with \code{nanoparquet::read_parquet()}.
 
 Paths are confined to \code{root}: a path outside it, including one that reaches it through a symbolic link, is
-refused, and so is a URL. \code{root} is fixed when \code{agent_tools()} is called, and a relative path is read
-against it, not against the working directory. A tool's errors are plain messages, which the agent reads.
+refused, and so is a URL. A network path, so that its host is not contacted, is treated more strictly: a path
+starting with two slashes or backslashes is refused before it is looked up, unless \code{root} is itself a network
+path and the path lies under it as written. \code{root} is fixed when \code{agent_tools()} is called, and a relative
+path is read against it, not against the working directory. A tool's errors are plain messages, which the agent
+reads.
+
+The tools change none of your files, and both say so in their annotations (\code{ellmer::tool_annotations()}):
+read-only, not destructive, idempotent and not open-world, each with a title. An MCP client can use these hints to
+decide whether to ask before a call; what it does with them is up to the client.
 }
 \section{Requirements}{
 
 The \pkg{ellmer} package (version 0.3.0 or later), which is not installed with DataExplorer. Reading Parquet needs
-the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package (0.2.0 or later).
+the \pkg{nanoparquet} package, and serving the tools over MCP the \pkg{mcptools} package
+(1.0.0 or later, the first to pass the annotations on).
 }
 
 \examples{
