@@ -1,8 +1,3 @@
-## Findings of one rule, from a report on `d`
-rule_findings <- function(d, rule_id, ...) {
-	f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
-	f[which(f$rule == rule_id)]
-}
 
 test_that("shape always fires, with a call to plot_intro", {
 	f <- rule_findings(airquality, "shape")
@@ -80,8 +75,7 @@ test_that("text numbers of too many values for bars are drawn as a histogram of 
 	expect_identical(call, paste0(
 		'DataExplorer::plot_histogram(local({x <- as.data.frame(d)["n"]; x[[1]] <- suppressWarnings(as.numeric(x[[1]])); x}))'
 	))
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	p <- expect_no_warning(eval(parse(text = call), list(d = d)))
 	drawn <- p[[1L]]$data
 	expect_identical(sum(!is.na(drawn$value)), 98L)
@@ -153,8 +147,7 @@ test_that("calls parse and run for a data symbol that is not syntactic", {
 	expect_identical(r$header$data_expr, "`my data`")
 	calls <- r$findings$call[!is.na(r$findings$call)]
 	expect_length(calls, 3L)
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	for (call in calls) expect_no_error(eval(parse(text = call)))
 })
 
@@ -593,8 +586,7 @@ test_that("pca_drivers names the top 3 loadings of PC1 and PC2, with na.omit and
 	expect_identical(f$call, 'DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(d)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))')
 	expect_calls_run(airquality)
 	r <- agent_report(d, response = "Ozone", max_findings = 100L, data_expr = "d")
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	for (call in r$findings$call[!is.na(r$findings$call)]) {
 		expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 	}
@@ -649,8 +641,7 @@ test_that("each kind of response_strongest call runs", {
 	run <- function(d, response) {
 		r <- agent_report(d, response = response, goal = "explore", max_findings = 100L, data_expr = "d")
 		f <- r$findings[r$findings$rule == "response_strongest"]
-		grDevices::pdf(NULL)
-		on.exit(grDevices::dev.off())
+		local_device()
 		for (call in f$call[!is.na(f$call)]) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 		f
 	}
@@ -692,8 +683,7 @@ test_that("response_time_trend fires for a numeric feature trending with a date 
 	d$when <- NULL
 	expect_identical(nrow(rule_findings(d, "response_time_trend", response = "t")), 1L)
 	expect_identical(nrow(rule_findings(d, "response_time_trend", response = "flat")), 0L)
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	r <- agent_report(d, response = "t", max_findings = 100L, data_expr = "d")
 	for (call in r$findings$call[!is.na(r$findings$call)]) expect_no_error(eval(parse(text = call), list(d = d)))
 })

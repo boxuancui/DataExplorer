@@ -257,8 +257,7 @@ test_that("the signs of the loadings do not depend on the order of the rows (#34
     p <- plot_prcomp(d)$page_1$data
     p$value[order(p$variable, p$Feature)]
   }
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off())
+  local_device()
   expect_equal(drawn(mtcars[sample(32), ]), drawn(mtcars))
   ## Many columns take another way to the components
   x <- as.data.frame(matrix(stats::rnorm(700 * 230), 700))

@@ -103,8 +103,7 @@ test_that("every call runs, and gives the same, with integer64 columns", {
 	expect_identical(size(big), size(plain))
 
 	## The other calls
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	for (args in list(list(response = "a"), list(goal = "cluster"), list())) {
 		calls <- do.call(agent_report, c(list(big, data_expr = "big", max_findings = 100L), args))$findings$call
 		for (call in calls[!is.na(calls)]) expect_no_error(suppressWarnings(eval(parse(text = call))))

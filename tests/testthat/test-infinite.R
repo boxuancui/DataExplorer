@@ -72,8 +72,7 @@ test_that("the planner gives plot_prcomp's reason (#294)", {
 })
 
 test_that("every plot function draws data with infinite values (#294)", {
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	expect_no_error(suppressWarnings(suppressMessages({
 		d <- infinite_data("both")
 		build(plot_bar(d, with = "a"))
@@ -104,8 +103,7 @@ test_that("every plot function draws data with infinite values (#294)", {
 })
 
 test_that("a feature with infinite values can break the plots down (#294)", {
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	broken_down <- function(kind, funs) {
 		for (fun in funs) expect_no_error(suppressWarnings(build(fun(infinite_data(kind), by = "a"))))
 	}
@@ -120,8 +118,7 @@ test_that("a feature with infinite values can break the plots down (#294)", {
 })
 
 test_that("plot_qq leaves a page without finite values empty (#294)", {
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	d <- data.frame(a = c(Inf, -Inf, Inf), b = c(Inf, -Inf, -Inf))
 	expect_no_error(build(plot_qq(d)))
 	d$g <- c("x", "y", "x")

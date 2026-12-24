@@ -1,5 +1,6 @@
 ## The report's sections, in order: chunk label and heading of each
 plan_headings <- function(...) lapply(.plan_sections(...), "[", c("id", "heading"))
+plan_ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
 
 with_by_config <- configure_report(
   plot_bar_args = list(with = "Sepal.Length"),
@@ -88,16 +89,16 @@ test_that("a configuration missing sections or with unknown names plans only the
 test_that("binary numbers do not count as continuous where the plot treats them as discrete (#223)", {
   set.seed(1)
   binary <- data.frame(y = rnorm(20), a = rep(0:1, 10), b = rep(c(1, 0), 10), g = rep(c("u", "v"), 10))
-  ids <- vapply(.plan_sections(binary, "y", configure_report(add_plot_density = TRUE)), "[[", "", "id")
+  ids <- plan_ids(binary, "y", configure_report(add_plot_density = TRUE))
   ## Histograms, densities and boxplots treat a and b as discrete, so nothing else is left to break down by y
   expect_false(any(c("plot_response_histogram", "plot_response_density", "plot_response_boxplot") %in% ids))
   ## QQ plots treat them as continuous
   expect_true("plot_response_qq" %in% ids)
   ## Unless the configuration says otherwise
   config <- configure_report(plot_histogram_args = list(binary_as_factor = FALSE))
-  expect_true("plot_response_histogram" %in% vapply(.plan_sections(binary, "y", config), "[[", "", "id"))
+  expect_true("plot_response_histogram" %in% plan_ids(binary, "y", config))
   ## With only binary numbers, there is no histogram at all
-  ids <- vapply(.plan_sections(binary[c("a", "b", "g")], NULL, configure_report()), "[[", "", "id")
+  ids <- plan_ids(binary[c("a", "b", "g")], NULL, configure_report())
   expect_false("plot_histogram" %in% ids)
   expect_true("plot_normal_qq" %in% ids)
 })
@@ -107,36 +108,35 @@ test_that("nothing is broken down by, or plotted against, a number or date witho
   data <- data.frame(a = rnorm(10), b = rnorm(10), g = rep(c("u", "v"), 5), y = NA_real_, d = as.Date(NA),
                      t = as.POSIXct(NA))
   for (y in c("y", "d", "t")) {
-    ids <- vapply(.plan_sections(data, y, configure_report()), "[[", "", "id")
+    ids <- plan_ids(data, y, configure_report())
     expect_false(any(c("plot_response_histogram", "plot_response_qq", "plot_response_boxplot", "plot_response_bar",
                        "plot_response_scatterplot") %in% ids))
     ## The same goes for a configured `by`: a scatterplot against a date without values cannot set its axis
     config <- configure_report(plot_scatterplot_args = list(by = y), plot_boxplot_args = list(by = y),
                                plot_qq_args = list(by = y))
-    ids <- vapply(.plan_sections(data, NULL, config), "[[", "", "id")
+    ids <- plan_ids(data, NULL, config)
     expect_false(any(c("plot_by_scatterplot", "plot_by_boxplot", "plot_by_qq") %in% ids))
   }
   ## A discrete y without values is one group, and still plotted against
   data$s <- NA_character_
-  ids <- vapply(.plan_sections(data, "s", configure_report()), "[[", "", "id")
+  ids <- plan_ids(data, "s", configure_report())
   expect_true(all(c("plot_response_boxplot", "plot_response_scatterplot") %in% ids))
 })
 
 test_that("bar charts draw binary and constant numbers, as plot_bar does (#246)", {
-  ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
   set.seed(1)
   x <- rnorm(30)
   ## No discrete feature but a binary number: plot_bar draws it
   data <- data.frame(b = rep(0:1, 15), x = x)
-  expect_true("plot_frequency_bar" %in% ids(data, NULL, configure_report()))
-  expect_true("plot_frequency_bar" %in% ids(data.frame(k = rep(1, 30), x = x), NULL, configure_report()))
+  expect_true("plot_frequency_bar" %in% plan_ids(data, NULL, configure_report()))
+  expect_true("plot_frequency_bar" %in% plan_ids(data.frame(k = rep(1, 30), x = x), NULL, configure_report()))
   ## Unless plot_bar is told not to treat them as discrete
-  expect_false("plot_frequency_bar" %in% ids(data, NULL, configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
+  expect_false("plot_frequency_bar" %in% plan_ids(data, NULL, configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
   ## A binary or constant number as y breaks the bars down, when there is another discrete feature
   data <- data.frame(b = rep(0:1, 15), g = rep(c("u", "v", "w"), 10), x = x)
-  expect_true("plot_response_bar" %in% ids(data, "b", configure_report()))
-  expect_true("plot_response_bar" %in% ids(transform(data, b = 1), "b", configure_report()))
-  expect_false("plot_response_bar" %in% ids(data, "b", configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
+  expect_true("plot_response_bar" %in% plan_ids(data, "b", configure_report()))
+  expect_true("plot_response_bar" %in% plan_ids(transform(data, b = 1), "b", configure_report()))
+  expect_false("plot_response_bar" %in% plan_ids(data, "b", configure_report(plot_bar_args = list(binary_as_factor = FALSE))))
   ## Every planned bar chart draws
   for (y in list(NULL, "b")) {
     for (s in Filter(function(s) identical(s$fun, "plot_bar"), .plan_sections(data, y, configure_report()))) {
@@ -147,25 +147,24 @@ test_that("bar charts draw binary and constant numbers, as plot_bar does (#246)"
 
 test_that("bar charts and principal components need a feature within `maxcat` (#223)", {
   set.seed(1)
-  ids <- function(...) vapply(.plan_sections(...), "[[", "", "id")
   id <- as.character(1:200)
   x <- rnorm(200)
   ## Only discrete feature above `maxcat`: no bar chart, as plot_bar would have nothing to draw
-  expect_false("plot_frequency_bar" %in% ids(data.frame(id = id, x = x), NULL, configure_report()))
+  expect_false("plot_frequency_bar" %in% plan_ids(data.frame(id = id, x = x), NULL, configure_report()))
   ## Unless `maxcat` allows it
   config <- configure_report(plot_bar_args = list(maxcat = 200L))
-  expect_true("plot_frequency_bar" %in% ids(data.frame(id = id, x = x), NULL, config))
+  expect_true("plot_frequency_bar" %in% plan_ids(data.frame(id = id, x = x), NULL, config))
   ## Binary numbers are bars too, as plot_bar draws them
-  expect_true("plot_frequency_bar" %in% ids(data.frame(id = id, b = rep(0:1, 100), x = x), NULL, configure_report()))
+  expect_true("plot_frequency_bar" %in% plan_ids(data.frame(id = id, b = rep(0:1, 100), x = x), NULL, configure_report()))
   ## Nothing besides y, or besides `with`, within `maxcat`
   data <- data.frame(id = id, g = rep(c("u", "v"), 100), x = x)
-  expect_false("plot_response_bar" %in% ids(data, "g", configure_report()))
-  expect_true("plot_response_bar" %in% ids(data, "id", configure_report()))
-  expect_false("plot_with_bar" %in% ids(data.frame(id = id, x = x, w = x), NULL,
-                                        configure_report(plot_bar_args = list(with = "w"))))
+  expect_false("plot_response_bar" %in% plan_ids(data, "g", configure_report()))
+  expect_true("plot_response_bar" %in% plan_ids(data, "id", configure_report()))
+  expect_false("plot_with_bar" %in% plan_ids(data.frame(id = id, x = x, w = x), NULL,
+                                             configure_report(plot_bar_args = list(with = "w"))))
   ## No continuous feature and every discrete one above `maxcat`: principal components are skipped
   plan <- .plan_sections(data.frame(id = id), NULL, configure_report())
-  pca <- plan[[which(ids(data.frame(id = id), NULL, configure_report()) == "principal_component_analysis")]]
+  pca <- plan[[which(plan_ids(data.frame(id = id), NULL, configure_report()) == "principal_component_analysis")]]
   expect_identical(
     pca$reason,
     "No continuous features, and every discrete feature has more than 50 categories! Skipping principal component analysis."

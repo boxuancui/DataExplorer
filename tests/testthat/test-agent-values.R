@@ -1,21 +1,16 @@
 ## Bad values that look like good ones (#297): coded_missing, text_missing, spelling_variants, infinite_values and
 ## lone_values (#325)
 
-## Findings of one rule, from a report on `d`
-value_findings <- function(d, rule_id, ...) {
-	f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
-	f[which(f$rule == rule_id)]
-}
 
 ## Columns of `d` that `rule_id` reports
-flagged <- function(d, rule_id) as.character(unlist(value_findings(d, rule_id)$columns))
+flagged <- function(d, rule_id) as.character(unlist(rule_findings(d, rule_id)$columns))
 
 ## Coded missing values
 
 test_that("coded_missing fires for a repeated code far from the other values", {
 	set.seed(1)
 	d <- data.frame(age = c(rep(-999, 4), sample(18:90, 96, TRUE)), n = rnorm(100))
-	f <- value_findings(d, "coded_missing")
+	f <- rule_findings(d, "coded_missing")
 	expect_identical(f$columns, list("age"))
 	expect_identical(f$section, "missing")
 	expect_equal(f$score, 0.5 + 0.25 * 0.04 / 0.05)
@@ -32,7 +27,7 @@ test_that("coded_missing fires for a repeated code far from the other values", {
 test_that("coded_missing knows every code, at its own end of the column", {
 	for (code in c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999)) {
 		d <- data.frame(x = c(rep(c(1, 2, 3), 20), rep(code, 3)))
-		expect_identical(value_findings(d, "coded_missing")$evidence[[1L]]$code, as.integer(code), info = code)
+		expect_identical(rule_findings(d, "coded_missing")$evidence[[1L]]$code, as.integer(code), info = code)
 		## An integer column too
 		expect_identical(flagged(data.frame(x = as.integer(d$x)), "coded_missing"), "x", info = code)
 	}
@@ -72,11 +67,11 @@ test_that("a negative code needs no gap when it is the column's only negative va
 	add <- function(x, code) c(rep(code, 3), x)
 	income <- round(rlnorm(300, 10.8, 0.5))
 	d <- data.frame(income = add(income, -999))
-	expect_identical(value_findings(d, "coded_missing")$statement, paste0(
+	expect_identical(rule_findings(d, "coded_missing")$statement, paste0(
 		"income has 3 rows (0.99%) equal to -999, the column's only negative value: likely a code for missing, so check and ",
 		"set it to NA before using the column."
 	))
-	expect_identical(value_findings(d, "coded_missing", values = FALSE)$statement, paste0(
+	expect_identical(rule_findings(d, "coded_missing", values = FALSE)$statement, paste0(
 		"income has 3 rows (0.99%) equal to one value, the column's only negative value: likely a code for missing, so check and ",
 		"set it to NA before using the column."
 	))
@@ -86,7 +81,7 @@ test_that("a negative code needs no gap when it is the column's only negative va
 		expect_identical(flagged(data.frame(x = add(age, code)), "coded_missing"), "x", info = code)
 	}
 	## Far away, the distance is the reason
-	expect_match(value_findings(data.frame(x = add(age, -999)), "coded_missing")$statement, "far from its other values", fixed = TRUE)
+	expect_match(rule_findings(data.frame(x = add(age, -999)), "coded_missing")$statement, "far from its other values", fixed = TRUE)
 	## Beside other negative values the gap counts, infinite ones included
 	temperature <- round(rnorm(300, 0, 25))
 	expect_identical(flagged(data.frame(x = add(temperature, -99)), "coded_missing"), character())
@@ -104,7 +99,7 @@ test_that("several codes in a column are one finding that names each", {
 	add <- function(x, code, n = 3L) c(rep(code, n), x)
 	income <- round(rlnorm(300, 10.8, 0.5))
 	age <- sample(18:90, 300, TRUE)
-	statement <- function(x, ...) value_findings(data.frame(x = x), "coded_missing", ...)$statement
+	statement <- function(x, ...) rule_findings(data.frame(x = x), "coded_missing", ...)$statement
 	na <- ": likely codes for missing, so check and set them to NA before using the column."
 	## Neither code hides the other
 	expect_identical(statement(add(add(income, -9), -999, 5L)), paste0(
@@ -156,7 +151,7 @@ test_that("several positive codes are all found, and none is shown as an ordinar
 	set.seed(1)
 	age <- sample(18:60, 300, TRUE)
 	codes <- function(...) {
-		f <- value_findings(data.frame(x = c(...)), "coded_missing")
+		f <- rule_findings(data.frame(x = c(...)), "coded_missing")
 		if (nrow(f)) f$evidence[[1L]][c("code", "code_rows", "other_min", "other_max")]
 	}
 	expect_identical(codes(age, rep(999, 30), rep(9999, 3)), list(code = c(999L, 9999L), code_rows = c(30L, 3L), other_min = 18L, other_max = 60L))
@@ -175,7 +170,7 @@ test_that("several positive codes are all found, and none is shown as an ordinar
 
 test_that("a code in under 3 rows is named as one that may be a code too, and hides nothing", {
 	set.seed(1)
-	finding <- function(x, ...) value_findings(data.frame(x = x), "coded_missing", ...)
+	finding <- function(x, ...) rule_findings(data.frame(x = x), "coded_missing", ...)
 	f <- finding(c(rep(1:5, 50), rep(99, 6), 999, 999))
 	expect_identical(f$statement, paste0(
 		"x has 6 rows (2.33%) equal to 99, far from its other values: likely a code for missing, so check and set it to NA ",
@@ -215,7 +210,7 @@ test_that("a positive code is not the next step, nor close to the one other valu
 })
 
 test_that("price tiers and values close to a code are left alone, and real codes are all still named", {
-	codes <- function(x) value_findings(data.frame(x = x), "coded_missing")$evidence[1L][[1L]]$code
+	codes <- function(x) rule_findings(data.frame(x = x), "coded_missing")$evidence[1L][[1L]]$code
 	tiers <- function(values, rows) expect_null(codes(rep(values, rows)), info = toString(values))
 	## Two or more positive codes above one value
 	for (values in list(c(0, 9, 99), c(0, 99, 999), c(10, 99, 999))) {
@@ -248,8 +243,8 @@ test_that("whole numbers that run on from a negative code are codes too", {
 	add <- function(x, codes, n = 3L) c(rep(codes, n), x)
 	age <- sample(18:90, 300, TRUE)
 	income <- round(rlnorm(300, 10.8, 0.5))
-	statement <- function(x) value_findings(data.frame(x = x), "coded_missing")$statement
-	codes <- function(x) value_findings(data.frame(x = x), "coded_missing")$evidence[[1L]]$code
+	statement <- function(x) rule_findings(data.frame(x = x), "coded_missing")$statement
+	codes <- function(x) rule_findings(data.frame(x = x), "coded_missing")$evidence[[1L]]$code
 	expect_identical(statement(add(income, c(-99, -98, -97))), paste0(
 		"x has 9 rows (2.91%) equal to -99 (3 rows), -98 (3 rows) or -97 (3 rows), the column's only negative values: ",
 		"likely codes for missing, so check and set them to NA before using the column."
@@ -311,7 +306,7 @@ test_that("several codes: evidence and numbers hold each code and its rows, and 
 	expect_false(any(grepl("-9|999", c(format(r), utils::capture.output(print(m))))))
 	## With codes at both ends, the reasons are not told apart
 	d <- data.frame(x = c(rep(-9, 3), rep(999, 3), 18:90))
-	expect_match(value_findings(d, "coded_missing", values = FALSE)$statement,
+	expect_match(rule_findings(d, "coded_missing", values = FALSE)$statement,
 	             "equal to one of 2 values, far from its other values or its only negative value: likely codes", fixed = TRUE)
 	expect_calls_run(d)
 })
@@ -333,11 +328,11 @@ test_that("prices ending in 9 and labels of -1 and 1 hold no codes", {
 
 test_that("coded_missing leaves missing and infinite values out, and draws two values with plot_bar", {
 	d <- data.frame(x = c(rep(NA, 5), rep(20:40, 3), rep(-99, 3), Inf, -Inf))
-	f <- value_findings(d, "coded_missing")
+	f <- rule_findings(d, "coded_missing")
 	expect_identical(f$evidence[[1L]]$rows, 3L)
 	expect_identical(f$evidence[[1L]]$share, 3 / nrow(d))
 	d <- data.frame(x = c(rep(1, 20), rep(-9, 3)), y = 1:23)
-	expect_identical(value_findings(d, "coded_missing")$call, 'DataExplorer::plot_bar(as.data.frame(d)["x"])')
+	expect_identical(rule_findings(d, "coded_missing")$call, 'DataExplorer::plot_bar(as.data.frame(d)["x"])')
 	expect_calls_run(d)
 	for (x in list(rep(-999, 5), rep(Inf, 5), c(-999, NA, NA), numeric())) {
 		expect_identical(flagged(data.frame(x = x), "coded_missing"), character())
@@ -372,7 +367,7 @@ test_that("ordinary columns hold no codes", {
 test_that("text_missing fires for each text, whatever its case and outer spaces, in text and factors", {
 	for (text in c("", "na", "N/A", "#N/A", "NaN", "NULL", "nil", " Missing ", "UNKNOWN", "?", "-", "--", ".", "  ", "\tn/a")) {
 		d <- data.frame(g = c(rep(c("a", "b"), 10), text, text))
-		expect_identical(value_findings(d, "text_missing")$evidence[[1L]]$rows, 2L, info = text)
+		expect_identical(rule_findings(d, "text_missing")$evidence[[1L]]$rows, 2L, info = text)
 		expect_identical(flagged(data.frame(g = factor(d$g)), "text_missing"), "g", info = text)
 	}
 	for (text in c("nab", "n/a?", "unknown road", "0", "...", "not available")) {
@@ -383,7 +378,7 @@ test_that("text_missing fires for each text, whatever its case and outer spaces,
 test_that("text_missing counts the rows and quotes the most common texts", {
 	## The most common text comes last
 	d <- data.frame(g = c(rep(c("a", "b"), 40), "n/a", "", "", rep("?", 8), rep("N/A", 9)), x = 1:100)
-	f <- value_findings(d, "text_missing")
+	f <- rule_findings(d, "text_missing")
 	expect_identical(f$section, "missing")
 	expect_identical(f$score, 0.7)
 	expect_identical(f$statement, "g has 20 rows (20%) holding text such as \"N/A\" or \"?\" that may mean missing.")
@@ -391,25 +386,25 @@ test_that("text_missing counts the rows and quotes the most common texts", {
 	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["g"])')
 	expect_calls_run(d)
 	d <- data.frame(g = c("a", "b", "?"))
-	expect_identical(value_findings(d, "text_missing")$statement, "g has 1 row (33.3%) holding text such as \"?\" that may mean missing.")
+	expect_identical(rule_findings(d, "text_missing")$statement, "g has 1 row (33.3%) holding text such as \"?\" that may mean missing.")
 	## Factor levels without rows are not values
 	expect_identical(flagged(data.frame(g = factor(c("a", "b"), levels = c("a", "b", "?"))), "text_missing"), character())
 	## plot_bar draws at most 50 categories, a missing value counting as one
 	many <- data.frame(g = c(paste0("L", 1:49), "?", NA), h = rep(c("a", "b", "c"), 17))
-	expect_true(is.na(value_findings(many, "text_missing")$call))
+	expect_true(is.na(rule_findings(many, "text_missing")$call))
 	expect_calls_run(many)
 })
 
 test_that("\"none\" counts only next to another text for missing", {
 	expect_identical(flagged(data.frame(fence = rep(c("None", "Wood", "Wire"), 10)), "text_missing"), character())
-	f <- value_findings(data.frame(fence = c(rep(c("None", "Wood", "Wire"), 10), "?")), "text_missing")
+	f <- rule_findings(data.frame(fence = c(rep(c("None", "Wood", "Wire"), 10), "?")), "text_missing")
 	expect_identical(f$evidence[[1L]]$rows, 11L)
 })
 
 test_that("\"-\" does not count beside \"+\"", {
 	expect_identical(flagged(data.frame(rhesus = rep(c("+", "-"), 20)), "text_missing"), character())
 	expect_identical(flagged(data.frame(rhesus = factor(rep(c(" +", "-"), 20))), "text_missing"), character())
-	f <- value_findings(data.frame(strand = c(rep(c("+", "-"), 20), "None", ".")), "text_missing")
+	f <- rule_findings(data.frame(strand = c(rep(c("+", "-"), 20), "None", ".")), "text_missing")
 	expect_identical(f$evidence[[1L]][c("rows", "texts")], list(rows = 2L, texts = c("\".\"", "\"None\"")))
 	expect_identical(flagged(data.frame(g = c(rep(c("+", "-"), 20), "none")), "text_missing"), character())
 	expect_identical(flagged(data.frame(g = rep(c("a+", "-"), 20)), "text_missing"), "g")
@@ -427,7 +422,7 @@ test_that("spelling_variants groups levels that differ only in case or spacing",
 		state = c(rep("NY", 10), rep("ny", 5), rep("NY ", 3), rep("CA", 20), "TX", "tx"),
 		town = rep(c("New York", "Boston"), 20)
 	)
-	f <- value_findings(d, "spelling_variants")
+	f <- rule_findings(d, "spelling_variants")
 	expect_identical(f$columns, list("state"))
 	expect_identical(f$section, "categories")
 	expect_identical(f$score, 0.7)
@@ -439,7 +434,7 @@ test_that("spelling_variants groups levels that differ only in case or spacing",
 	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["state"])')
 	expect_calls_run(d)
 	d <- data.frame(town = factor(rep(c("New  York", "new York", "Boston"), 10)))
-	expect_identical(value_findings(d, "spelling_variants")$statement, paste0(
+	expect_identical(rule_findings(d, "spelling_variants")$statement, paste0(
 		"town has 1 group of levels that differ only in case or spacing, such as \"New  York\" and \"new York\" ",
 		"(20 rows): merge them if they mean the same."
 	))
@@ -465,7 +460,7 @@ test_that("quoted text stays on one line, short and valid", {
 	expect_true(all(nchar(s) < 300L))
 	## Texts that differ only after the cut would look the same: the statement does without them
 	d <- data.frame(g = rep(paste(strrep("a", 45), c("b", "B", "c")), 5), h = rep(c("p", "q", "r"), 5))
-	expect_identical(value_findings(d, "spelling_variants")$statement, paste0(
+	expect_identical(rule_findings(d, "spelling_variants")$statement, paste0(
 		"g has 1 group of levels that differ only in case or spacing (10 rows): merge them if they mean the same."
 	))
 	## Bytes that are not valid text are left alone
@@ -477,15 +472,15 @@ test_that("quoted text stays on one line, short and valid", {
 test_that("infinite_values counts the infinite values of a column", {
 	set.seed(1)
 	d <- data.frame(a = c(Inf, -Inf, Inf, rnorm(57)), b = rnorm(60), only = Inf)
-	f <- value_findings(d, "infinite_values")
+	f <- rule_findings(d, "infinite_values")
 	expect_identical(f$columns, list("only", "a"))
 	expect_identical(f$section, rep("distribution", 2L))
 	expect_identical(f$score, c(0.8, 0.8))
 	expect_identical(f$statement[2L], "a has 3 infinite values: its mean, correlations and pca cannot use them.")
 	expect_identical(f$evidence[[2L]], list(infinite = 3L, share = 0.05))
 	expect_true(all(is.na(f$call)))
-	expect_identical(nrow(value_findings(data.frame(a = c(1, 2, NaN, NA)), "infinite_values")), 0L)
-	expect_identical(value_findings(data.frame(a = c(1:5, Inf)), "infinite_values")$statement,
+	expect_identical(nrow(rule_findings(data.frame(a = c(1, 2, NaN, NA)), "infinite_values")), 0L)
+	expect_identical(rule_findings(data.frame(a = c(1:5, Inf)), "infinite_values")$statement,
 	                 "a has 1 infinite value: its mean, correlations and pca cannot use it.")
 })
 
@@ -514,7 +509,7 @@ even <- function(n = 2000L) rep(seq(0, 10, length.out = 1001L), length.out = n)
 
 test_that("lone_values names a value far from all the others, with the range of the rest (#325)", {
 	d <- data.frame(x = c(even(1999), 1048.361), b = rep(1:10, 200))
-	f <- value_findings(d, "lone_values")
+	f <- rule_findings(d, "lone_values")
 	expect_identical(f$columns, list("x"))
 	expect_identical(f$section, "distribution")
 	expect_equal(f$score, 0.65)
@@ -523,7 +518,7 @@ test_that("lone_values names a value far from all the others, with the range of 
 	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["x"])')
 	expect_calls_run(d)
 	## Without values from the data
-	f <- value_findings(d, "lone_values", values = FALSE)
+	f <- rule_findings(d, "lone_values", values = FALSE)
 	expect_identical(f$statement, "x has 1 value far from all the others, by 104 times the range of the rest; check whether it is an error.")
 	expect_named(f$evidence[[1L]], c("rows", "gap_to_range"))
 	## At every goal, the response too
@@ -536,12 +531,12 @@ test_that("lone_values names a value far from all the others, with the range of 
 })
 
 test_that("lone_values takes each end by itself, and several values (#325)", {
-	says <- function(x) value_findings(data.frame(x = x), "lone_values")$statement
+	says <- function(x) rule_findings(data.frame(x = x), "lone_values")$statement
 	expect_identical(says(c(-500, even(1999))), "x has 1 value far from all the others: -500, while the rest run from 0 to 10; check whether it is an error.")
 	## One at each end: neither hides the other
 	expect_identical(says(c(-500, even(1998), 500)),
 	                 "x has 2 values far from all the others: -500 and 500, while the rest run from 0 to 10; check whether they are errors.")
-	expect_match(value_findings(data.frame(x = c(-500, even(1998), 800)), "lone_values", values = FALSE)$statement,
+	expect_match(rule_findings(data.frame(x = c(-500, even(1998), 800)), "lone_values", values = FALSE)$statement,
 	             "far from all the others, by at least 50 times the range of the rest; check whether they are errors.", fixed = TRUE)
 	## The same value twice; whole numbers in full
 	expect_identical(says(c(even(2998), 220712, 220712)),
@@ -602,7 +597,7 @@ test_that("lone_values leaves out identifiers and reported codes, and reads ever
 	n <- 5000L
 	d <- data.frame(x = c(1e6, even(n - 1L)), y = even(n))
 	## A sample of 500 rows misses it
-	f <- value_findings(d, "lone_values", max_rows = 500)
+	f <- rule_findings(d, "lone_values", max_rows = 500)
 	expect_identical(f$evidence[[1L]]$value, 1000000L)
 	d$id <- c(seq_len(n - 1L), 900000L)
 	expect_identical(flagged(d, "lone_values"), "x")
@@ -611,7 +606,7 @@ test_that("lone_values leaves out identifiers and reported codes, and reads ever
 	expect_identical(flagged(d, "coded_missing"), "x")
 	expect_length(flagged(d, "lone_values"), 0L)
 	d$x[4L] <- 1e6
-	f <- value_findings(d, "lone_values")
+	f <- rule_findings(d, "lone_values")
 	expect_identical(f$statement, paste(
 		"x has 1 value far from all the others: 1000000, while the rest without the likely codes for missing run from 0 to 10;",
 		"check whether it is an error."
@@ -775,7 +770,7 @@ test_that("skew the other way without the lone values is theirs (#325)", {
 test_that("lone_values writes enough digits to tell the values and the ends apart (#325)", {
 	n <- 2999L
 	says <- function(x) {
-		f <- value_findings(data.frame(x = x), "lone_values")
+		f <- rule_findings(data.frame(x = x), "lone_values")
 		## The evidence tells them apart too
 		e <- f$evidence[[1L]]
 		expect_true(all(diff(as.numeric(c(e$other_min, e$other_max))) > 0))
@@ -811,7 +806,7 @@ test_that("the distribution table counts and gives the lone values (#325)", {
 	expect_false("lone_values" %in% names(n))
 	## More columns than are named
 	d <- as.data.frame(stats::setNames(rep(list(c(even(1999), 1e6)), 7), paste0("v", 1:7)))
-	f <- value_findings(d, "lone_values")
+	f <- rule_findings(d, "lone_values")
 	expect_identical(nrow(f), 6L)
 	expect_identical(f$statement[6L],
 	                 '2 more columns: with values far from all the others; DataExplorer::agent_section(d, "distribution") lists them.')
@@ -892,7 +887,7 @@ test_that("the section numbers hold every column's counts, and the code only wit
 
 test_that("more than five columns with codes are summed up", {
 	d <- as.data.frame(stats::setNames(lapply(1:7, function(i) c(rep(i:(i + 5), 5), rep(-99, 3))), paste0("v", 1:7)))
-	f <- value_findings(d, "coded_missing")
+	f <- rule_findings(d, "coded_missing")
 	expect_identical(nrow(f), 6L)
 	expect_identical(f$statement[6L], '2 more columns: with likely codes for missing; DataExplorer::agent_section(d, "missing") lists them.')
 })

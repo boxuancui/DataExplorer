@@ -2,8 +2,7 @@
 
 test_that("integer64 columns do not corrupt other numeric columns (#219)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(a = bit64::as.integer64(c(1, 5, 10, 20, 100)), b = c(2, 1, 4, 3, 5))
   values <- function(p, feature) {
     page <- p[[1]]$data
@@ -39,8 +38,7 @@ test_that("integer64 columns are returned unchanged by functions returning data 
 
 test_that("missing integer64 values are counted (#219)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(a = bit64::as.integer64(c(1, NA, 3, 4)), b = c(1, 2, NA, 4))
   intro <- introduce(d)
   expect_identical(intro$total_missing_values, 2L)
@@ -105,8 +103,7 @@ test_that("reports on data with integer64 columns render without warnings (#219)
 })
 
 test_that("list columns count as discrete (#227)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(x = c(1.5, 2, 3.5, 4), g = c("a", "b", "a", "b"))
   d$l <- list(1:3, "a", NULL, NA)
   intro <- introduce(d)
@@ -193,8 +190,7 @@ test_that("duplicated column names stop every function that selects columns by n
 
 test_that("converting list and integer64 columns leaves a data.table argument as it is (#219, #227)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   dt <- data.table::data.table(a = bit64::as.integer64(c(1, 5, 10, 20)), b = c(2, 1, 4, 3), g = c("x", "y", "x", "y"))
   dt$l <- list(1:3, "a", NULL, NA)
   before <- data.table::copy(dt)
@@ -219,8 +215,7 @@ odd_names <- function() {
 }
 
 test_that("plot_bar uses original column names in `by`, `with` and labels (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(facet_names(plot_bar(d)), list(page_1 = c("c-d", "e f")))
   by <- plot_bar(d, by = "c-d")
@@ -239,8 +234,7 @@ test_that("plot_bar uses original column names in `by`, `with` and labels (#222)
 })
 
 test_that("distribution plots use original column names (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(facet_names(plot_histogram(d)), list(page_1 = c("a b", "1x")))
   expect_identical(facet_names(plot_histogram(d, by = "a b")), list(page_1 = "1x"))
@@ -252,8 +246,7 @@ test_that("distribution plots use original column names (#222)", {
 })
 
 test_that("plot_boxplot and plot_scatterplot use original column names in `by` (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   ## `by` is not plotted against itself
   expect_identical(facet_names(plot_boxplot(d, by = "a b")), list(page_1 = "1x"))
@@ -280,8 +273,7 @@ test_that("dummify selects and keeps original column names (#222)", {
 })
 
 test_that("correlation and principal components label features with original names (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(axis_labels(plot_correlation(d, type = "continuous"), "x"), c("a b", "1x"))
   expect_true(all(c("a b", "1x", "c.d_p") %in% plot_prcomp(d)[[2]]$data$Feature))

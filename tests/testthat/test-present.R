@@ -26,8 +26,7 @@ test_that(".paginate refuses no features: callers say why nothing is left (#226)
 })
 
 test_that(".present_single adds the title and theme and returns the plot invisibly", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   p <- ggplot(data.frame(x = c("a", "b"), y = 1:2), aes(x, y)) + geom_col()
   out <- withVisible(.present_single(p, title = "t", ggtheme = theme_light(), theme_config = list("legend.position" = "top")))
   expect_false(out$visible)
@@ -36,8 +35,7 @@ test_that(".present_single adds the title and theme and returns the plot invisib
 })
 
 test_that(".present_pages names the pages and captions them when there are several", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   dt <- data.frame(variable = rep(c("p", "q", "r"), each = 4), value = 1:12)
   pages <- .paginate(c("p", "q", "r"), 1L, 2L, function(f) ggplot(dt[dt$variable %in% f, ], aes(value)) + geom_histogram(bins = 3))
   out <- withVisible(.present_pages(
@@ -56,8 +54,7 @@ test_that(".present_pages names the pages and captions them when there are sever
 })
 
 test_that("plots no longer carry the internal single/multiple classes", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   internal <- c("single", "multiple")
   expect_false(any(internal %in% class(plot_missing(airquality))))
   expect_false(any(internal %in% class(plot_intro(airquality))))
@@ -72,23 +69,20 @@ test_that("plots no longer carry the internal single/multiple classes", {
 })
 
 test_that(".check_parallel warns once per session, for any value other than FALSE", {
-  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
-  reset()
-  withr::defer(reset())
+  local_warned_once()
   msg <- "`parallel` is deprecated and ignored; plots are built serially."
   expect_no_warning(.check_parallel(FALSE))
   expect_warning(out <- .check_parallel(TRUE), msg, fixed = TRUE)
   expect_null(out)
   expect_no_warning(.check_parallel(TRUE))
   for (value in list(1, NA, "yes")) {
-    reset()
+    local_warned_once()
     expect_warning(.check_parallel(value), msg, fixed = TRUE)
   }
 })
 
 test_that("pages keep their features when a column shares a name used in the page code", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   ## The old code read a column named `x` instead of the page indices; a column named `features` must not break pages either
   for (by in c("x", "features", "rows")) {
     d <- data.frame(a = 1:6, b = 6:1, c = c(2, 4, 1, 5, 3, 6), by = c(1, 2, 3, 1, 2, 3))

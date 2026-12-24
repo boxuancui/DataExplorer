@@ -1,19 +1,3 @@
-## Findings of one rule, from a report on `d`
-goal_findings <- function(d, rule_id, ...) {
-	f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
-	f[which(f$rule == rule_id)]
-}
-
-## Run every call of a report on `d` (written against the expression "d"), with no graphics file
-expect_goal_calls_run <- function(d, ...) {
-	r <- agent_report(d, max_findings = 100L, data_expr = "d", ...)
-	calls <- r$findings$call[!is.na(r$findings$call)]
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
-	for (call in calls) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
-	invisible(calls)
-}
-
 ## The brief's tests
 
 test_that("a response without a goal means predict, and leakage is flagged (nycflights)", {
@@ -72,19 +56,19 @@ test_that("class and label name an outcome by themselves, not inside another nam
 	))))
 	## Such a column is no outcome by its name, but can still be a guess by its position and type
 	d <- data.frame(a = 1:40 + 0.5, `MS SubClass` = rep(c(20L, 60L, 120L, 180L), 10), x = rep(1:20, 2), check.names = FALSE)
-	expect_false("MS SubClass" %in% unlist(goal_findings(d, "likely_targets")$columns))
+	expect_false("MS SubClass" %in% unlist(rule_findings(d, "likely_targets")$columns))
 	d <- data.frame(a = 1:40 + 0.5, PassengerClass = rep(c("first", "second"), 20))
-	f <- goal_findings(d, "likely_targets")
+	f <- rule_findings(d, "likely_targets")
 	expect_identical(f$columns, list("PassengerClass"))
 	expect_identical(f$statement, "PassengerClass could be an outcome, judging only by its position and type (last column; binary).")
 	d <- data.frame(a = 1:40 + 0.5, class = rep(c("first", "second"), 20))
-	expect_identical(goal_findings(d, "likely_targets")$statement, "class looks like an outcome (name looks like an outcome; last column; binary).")
+	expect_identical(rule_findings(d, "likely_targets")$statement, "class looks like an outcome (name looks like an outcome; last column; binary).")
 })
 
 test_that("likely targets have a chart of the column (#340)", {
 	call <- function(d) {
-		f <- goal_findings(d, "likely_targets")
-		expect_goal_calls_run(d)
+		f <- rule_findings(d, "likely_targets")
+		expect_calls_run(d)
 		f$call[1L]
 	}
 	expect_identical(call(data.frame(a = 1:40 + 0.5, price = 40:1 / 3)), 'DataExplorer::plot_histogram(as.data.frame(d)["price"])')
@@ -94,8 +78,8 @@ test_that("likely targets have a chart of the column (#340)", {
 	## A name of few numbers, and one of too many levels for bars
 	expect_identical(call(data.frame(a = 1:40 + 0.5, score = rep(1:4, 10))), 'DataExplorer::plot_histogram(as.data.frame(d)["score"])')
 	expect_identical(call(data.frame(a = 1:120 + 0.5, outcome = c(sprintf("l%03d", 1:119), "l001"))), NA_character_)
-	expect_goal_calls_run(iris)
-	expect_goal_calls_run(mtcars)
+	expect_calls_run(iris)
+	expect_calls_run(mtcars)
 })
 
 test_that("bad responses fail clearly or skip (Review Focus 4)", {
@@ -200,10 +184,10 @@ test_that("likely-target scores add their terms, cap at 1 and list every candida
 
 test_that("likely targets are at most 3, scoring 0.4 or more", {
 	d <- data.frame(price = rnorm(30), score = rnorm(30), sales = rnorm(30), revenue = rnorm(30), x = rnorm(30))
-	f <- goal_findings(d, "likely_targets")
+	f <- rule_findings(d, "likely_targets")
 	expect_identical(nrow(f), 3L)
 	expect_true(all(f$score >= 0.4))
-	expect_identical(nrow(goal_findings(data.frame(a = rnorm(30), b = rep(1:3, 10)), "likely_targets")), 0L)
+	expect_identical(nrow(rule_findings(data.frame(a = rnorm(30), b = rep(1:3, 10)), "likely_targets")), 0L)
 })
 
 ## Predict
@@ -221,7 +205,7 @@ test_that("predict does not repeat response_strongest; top_predictors and leakag
 	expect_true(all(top$score <= 0.8 * 1.5))
 	## Under another goal response_strongest runs as before
 	expect_true("response_strongest" %in% agent_report(iris, response = "Species", goal = "explore")$findings$rule)
-	expect_goal_calls_run(iris, response = "Species")
+	expect_calls_run(iris, response = "Species")
 })
 
 test_that("leakage scores 0.95 and top_predictors value x 0.8, weighted for predict", {
@@ -244,27 +228,27 @@ test_that("leakage scores 0.95 and top_predictors value x 0.8, weighted for pred
 	expect_identical(names(p), c("feature", "measure", "value", "p_adjusted", "leakage", "missing_difference",
 	                              "missing_p_adjusted"))
 	expect_identical(p$leakage[p$feature == "leak"], TRUE)
-	expect_goal_calls_run(d, response = "y")
+	expect_calls_run(d, response = "y")
 })
 
 test_that("target_balance fires for a rare class or a skewed number", {
 	d <- data.frame(x = 1:100, y = c(rep("a", 95), rep("b", 5)))
-	f <- goal_findings(d, "target_balance", response = "y")
+	f <- rule_findings(d, "target_balance", response = "y")
 	expect_identical(nrow(f), 1L)
 	expect_identical(f$section, "predict")
 	expect_equal(f$score, 0.8 * 1.5)
 	expect_identical(f$statement, "y is imbalanced: its smallest class, 'b', holds 5% of rows.")
 	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["y"])')
-	f <- goal_findings(d, "target_balance", response = "y", values = FALSE)
+	f <- rule_findings(d, "target_balance", response = "y", values = FALSE)
 	expect_identical(f$statement, "y is imbalanced: its smallest class holds 5% of rows.")
-	expect_identical(nrow(goal_findings(data.frame(x = 1:100, y = rep(c("a", "b"), 50)), "target_balance", response = "y")), 0L)
+	expect_identical(nrow(rule_findings(data.frame(x = 1:100, y = rep(c("a", "b"), 50)), "target_balance", response = "y")), 0L)
 	set.seed(6)
 	d <- data.frame(x = rnorm(200), y = rexp(200))
-	f <- goal_findings(d, "target_balance", response = "y")
+	f <- rule_findings(d, "target_balance", response = "y")
 	expect_match(f$statement, "^y is skewed to the right \\(skewness [0-9.]+\\)\\.$")
 	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["y"])')
-	expect_identical(nrow(goal_findings(data.frame(x = rnorm(200), y = rnorm(200)), "target_balance", response = "y")), 0L)
-	expect_goal_calls_run(d, response = "y")
+	expect_identical(nrow(rule_findings(data.frame(x = rnorm(200), y = rnorm(200)), "target_balance", response = "y")), 0L)
+	expect_calls_run(d, response = "y")
 })
 
 test_that("missing_by_target fires when the response differs where a feature is missing", {
@@ -274,14 +258,14 @@ test_that("missing_by_target fires when the response differs where a feature is 
 	m <- rnorm(n)
 	m[y > 0.5] <- NA
 	d <- data.frame(y = y, m = m, x = rnorm(n))
-	f <- goal_findings(d, "missing_by_target", response = "y")
+	f <- rule_findings(d, "missing_by_target", response = "y")
 	expect_identical(f$columns, list(c("m", "y")))
 	expect_equal(f$score, 0.6 * 1.5)
 	expect_match(f$statement, "^y differs where m is missing")
 	expect_true(f$evidence[[1]]$difference >= 0.2)
 	## Missing where the response has its usual mean: no finding
 	d <- data.frame(y = rep(1:10, 20), m = c(rep(NA, 20), rnorm(180)), x = rnorm(200))
-	expect_identical(nrow(goal_findings(d, "missing_by_target", response = "y")), 0L)
+	expect_identical(nrow(rule_findings(d, "missing_by_target", response = "y")), 0L)
 })
 
 test_that("missing_by_target draws the response by where the feature is missing (#340)", {
@@ -290,10 +274,9 @@ test_that("missing_by_target draws the response by where the feature is missing 
 	y <- rnorm(n)
 	m <- replace(rnorm(n), y > 0.5, NA)
 	draw <- function(d, ...) {
-		f <- goal_findings(d, "missing_by_target", ...)
+		f <- rule_findings(d, "missing_by_target", ...)
 		expect_identical(nrow(f), 1L)
-		grDevices::pdf(NULL)
-		on.exit(grDevices::dev.off())
+		local_device()
 		list(call = f$call, plot = expect_no_warning(eval(parse(text = f$call), list(d = d)))[[1L]])
 	}
 	d <- data.frame(y = y, m = m, x = rnorm(n))
@@ -336,7 +319,7 @@ test_that("missing_by_target draws the response by where the feature is missing 
 	draw(data.table::data.table(y = y, m = replace(y, gone, NA)), response = "y")
 	## No chart of a date by a category
 	d <- data.frame(y = as.Date("2020-01-01") + rank(y), m = replace(y, gone, NA))
-	expect_true(all(is.na(goal_findings(d, "missing_by_target", response = "y")$call)))
+	expect_true(all(is.na(rule_findings(d, "missing_by_target", response = "y")$call)))
 })
 
 ## Reversal within groups
@@ -373,7 +356,7 @@ test_that("reversal finds both directions, with the numbers of a regression with
 	for (direction in c(1, -1)) {
 		set.seed(41)
 		d <- reversed(direction = direction)
-		f <- goal_findings(d, "reversal", response = "y")
+		f <- rule_findings(d, "reversal", response = "y")
 		expect_identical(nrow(f), 1L)
 		expect_identical(f$section, "predict")
 		expect_equal(f$score, 0.85 * 1.5)
@@ -399,10 +382,10 @@ test_that("reversal finds both directions, with the numbers of a regression with
 })
 
 test_that("reversal needs the opposite sign in every group, and groups that hold most of the rows", {
-	none <- function(d, ...) expect_identical(nrow(goal_findings(d, "reversal", response = "y", ...)), 0L)
+	none <- function(d, ...) expect_identical(nrow(rule_findings(d, "reversal", response = "y", ...)), 0L)
 	set.seed(42)
 	d <- reversed()
-	expect_identical(nrow(goal_findings(d, "reversal", response = "y")), 1L)
+	expect_identical(nrow(rule_findings(d, "reversal", response = "y")), 1L)
 	## The same sign within groups as overall
 	none(transform(d, y = -y - 6 * match(g, letters)))
 	## One group keeps the overall sign
@@ -418,12 +401,12 @@ test_that("reversal needs the opposite sign in every group, and groups that hold
 	none(transform(d, g = "a"))
 	set.seed(43)
 	none(reversed(rep(40, 21)))
-	expect_identical(nrow(goal_findings(reversed(rep(40, 20)), "reversal", response = "y")), 1L)
+	expect_identical(nrow(rule_findings(reversed(rep(40, 20)), "reversal", response = "y")), 1L)
 	## Only a numeric response, for the predict goal
 	none(transform(d, y = ifelse(y > mean(y), "high", "low")))
 	none(transform(d, y = as.numeric(y > mean(y))))
 	none(d, goal = "explore")
-	expect_identical(nrow(goal_findings(d, "reversal", response = "y", goal = "predict")), 1L)
+	expect_identical(nrow(rule_findings(d, "reversal", response = "y", goal = "predict")), 1L)
 })
 
 test_that("reversal leaves small groups out and says so", {
@@ -434,7 +417,7 @@ test_that("reversal leaves small groups out and says so", {
 	## Nor does one of 100 rows, 29 of them with both numbers
 	d <- rbind(d, data.frame(x = c(rnorm(29), rep(NA, 71)), g = "e", y = 0))
 	d$y[d$g == "e"] <- -c(d$x[d$g == "e"][1:29], rnorm(71))
-	f <- goal_findings(d, "reversal", response = "y")
+	f <- rule_findings(d, "reversal", response = "y")
 	expect_match(f$statement, " within every group of g with 30 or more rows where both are present (", fixed = TRUE)
 	expect_identical(f$evidence[[1L]]$groups, 3L)
 	large <- d[d$g %in% c("a", "b", "c"), ]
@@ -450,7 +433,7 @@ test_that("reversal counts the pairs that are there: missing and infinite values
 	d$x[101:103] <- c(Inf, -Inf, NaN)
 	d$y[c(11:15, 201)] <- c(NA, NA, NA, NA, Inf, -Inf)
 	d$g[c(16:20, 299)] <- NA
-	f <- goal_findings(d, "reversal", response = "y")
+	f <- rule_findings(d, "reversal", response = "y")
 	pairs <- d[is.finite(d$x) & is.finite(d$y), ]
 	kept <- pairs[!is.na(pairs$g), ]
 	residual <- function(v) stats::resid(stats::lm(v ~ kept$g))
@@ -459,7 +442,7 @@ test_that("reversal counts the pairs that are there: missing and infinite values
 	## 30 pairs, not 30 rows
 	d <- reversed(c(100, 100, 30))
 	d$x[230] <- NA
-	expect_identical(goal_findings(d, "reversal", response = "y")$evidence[[1L]]$groups, 2L)
+	expect_identical(rule_findings(d, "reversal", response = "y")$evidence[[1L]]$groups, 2L)
 })
 
 test_that("reversal names no level, one category per predictor and at most 3 predictors", {
@@ -470,7 +453,7 @@ test_that("reversal names no level, one category per predictor and at most 3 pre
 	d$noisy <- ifelse(runif(300) < 0.03, sample(d$g), d$g)
 	d$flag <- as.numeric(d$g == "secret3")
 	for (j in 2:4) d[[paste0("x", j)]] <- d$x + rnorm(300, sd = 0.1 * j)
-	f <- goal_findings(d, "reversal", response = "y", values = FALSE)
+	f <- rule_findings(d, "reversal", response = "y", values = FALSE)
 	expect_identical(nrow(f), 3L)
 	expect_identical(anyDuplicated(vapply(f$columns, `[`, "", 1L)), 0L)
 	expect_true(all(vapply(f$evidence, `[[`, "", "group_column") == "g"))
@@ -482,9 +465,8 @@ test_that("reversal's calls colour the groups, whatever the columns are called",
 	set.seed(47)
 	d <- reversed()
 	colours <- function(d) {
-		f <- goal_findings(d, "reversal", response = names(d)[3L])
-		grDevices::pdf(NULL)
-		on.exit(grDevices::dev.off())
+		f <- rule_findings(d, "reversal", response = names(d)[3L])
+		local_device()
 		p <- eval(parse(text = f$call), list(d = d))
 		length(unique(ggplot2::layer_data(p[[1L]])$colour))
 	}
@@ -498,7 +480,7 @@ test_that("reversal's calls colour the groups, whatever the columns are called",
 	d <- d[d$g != "c", ]
 	d$g <- as.numeric(d$g == "a")
 	expect_identical(colours(d), 2L)
-	expect_goal_calls_run(d, response = "y")
+	expect_calls_run(d, response = "y")
 })
 
 ## Cluster
@@ -516,7 +498,7 @@ test_that("scale_spread fires when standard deviations differ 100-fold", {
 	expect_match(f$statement, "scale")
 	## It ties with cluster_tendency on rank, and the column order breaks the tie
 	expect_true("scale_spread" %in% r$findings$rule[1:2])
-	expect_identical(nrow(goal_findings(data.frame(a = rnorm(50), b = rnorm(50, sd = 10)), "scale_spread", goal = "cluster")), 0L)
+	expect_identical(nrow(rule_findings(data.frame(a = rnorm(50), b = rnorm(50, sd = 10)), "scale_spread", goal = "cluster")), 0L)
 	expect_false("scale_spread" %in% agent_report(d)$findings$rule)
 })
 
@@ -544,7 +526,7 @@ test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering"
 	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like", "counts_rows"))
 	expect_identical(n$id_like[n$feature == "id"], TRUE)
 	expect_identical(sum(!is.na(n$correlated_group)), 3L)
-	expect_goal_calls_run(d, goal = "cluster")
+	expect_calls_run(d, goal = "cluster")
 })
 
 ## Why no scales are compared
@@ -591,53 +573,52 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	d <- counted_rows()
 	report <- function(d, ...) agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d", ...)
 	r <- report(d)
-	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
-	ids <- of(r, "ids_to_drop")
+	ids <- rule_of(r, "ids_to_drop")
 	expect_identical(ids$statement, "no counts up by one and starts again; leave it out of the clustering unless it is a real measure.")
 	expect_identical(ids$columns, list("no"))
 	expect_identical(ids$evidence[[1]], list(columns = 1L))
-	t <- of(r, "cluster_tendency")
+	t <- rule_of(r, "cluster_tendency")
 	expect_identical(t$columns[[1]], c("a", "b"))
 	expect_no_match(t$call, "\"no\"", fixed = TRUE)
 	## Its standard deviation is thousands of times the others'
-	expect_identical(nrow(of(r, "scale_spread")), 0L)
-	expect_match(of(r, "pca_structure")$statement, "of 2 components")
-	expect_no_match(of(r, "pca_structure")$call, "\"no\"", fixed = TRUE)
+	expect_identical(nrow(rule_of(r, "scale_spread")), 0L)
+	expect_match(rule_of(r, "pca_structure")$statement, "of 2 components")
+	expect_no_match(rule_of(r, "pca_structure")$call, "\"no\"", fixed = TRUE)
 	expect_identical(unique(agent_section(r, "pca")$feature), c("a", "b"))
 	n <- agent_section(r, "cluster")
 	expect_identical(n$counts_rows, c(TRUE, FALSE, FALSE))
 	expect_identical(is.na(n$sd_ratio), c(TRUE, FALSE, FALSE))
 	expect_equal(min(n$sd_ratio, na.rm = TRUE), 1)
-	expect_goal_calls_run(d, goal = "cluster")
+	expect_calls_run(d, goal = "cluster")
 
 	## Judged on all the rows: a sample breaks the runs
-	expect_identical(of(report(d, max_rows = 200), "ids_to_drop")$statement, ids$statement)
-	expect_identical(of(report(d, max_rows = 200), "cluster_tendency")$columns[[1]], c("a", "b"))
-	expect_identical(of(report(d, values = FALSE), "ids_to_drop")$statement, ids$statement)
+	expect_identical(rule_of(report(d, max_rows = 200), "ids_to_drop")$statement, ids$statement)
+	expect_identical(rule_of(report(d, max_rows = 200), "cluster_tendency")$columns[[1]], c("a", "b"))
+	expect_identical(rule_of(report(d, values = FALSE), "ids_to_drop")$statement, ids$statement)
 
 	## With identifiers, and with more columns than are named
 	d$id <- paste0("bird", 1:340)
-	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+	expect_identical(rule_of(report(d), "ids_to_drop")$statement, paste(
 		"id looks like an identifier (unique per row); leave it out of the clustering.",
 		"no counts up by one and starts again; leave it out of the clustering unless it is a real measure."
 	))
-	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
+	expect_identical(rule_of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
 	d$n1 <- d$no
-	expect_match(of(report(d), "ids_to_drop")$statement, paste(
+	expect_match(rule_of(report(d), "ids_to_drop")$statement, paste(
 		"no and n1 count up by one and start again; leave them out of the clustering unless they are real measures."
 	), fixed = TRUE)
 	d[paste0("n", 2:6)] <- d$no
 	d$key <- rev(d$id)
-	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+	expect_identical(rule_of(report(d), "ids_to_drop")$statement, paste(
 		"id, key look like identifiers (unique per row); leave them out of the clustering.",
 		"no, n1, n2, n3, n4 and 2 more count up by one and start again;",
 		"leave them out of the clustering unless they are real measures."
 	))
 	## An identifier that counts up is named once
 	d <- cbind(row = 1:340, counted_rows()[c("a", "b")])
-	expect_identical(of(report(d), "ids_to_drop")$statement,
+	expect_identical(rule_of(report(d), "ids_to_drop")$statement,
 	                 "row counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
-	expect_identical(nrow(of(report(d), "scale_spread")), 0L)
+	expect_identical(nrow(rule_of(report(d), "scale_spread")), 0L)
 	expect_true(agent_section(d, "cluster", goal = "cluster")$counts_rows[1L])
 
 	## Only to cluster by, and not the response
@@ -867,7 +848,7 @@ test_that("forecast finds the time column, its gaps and a trend", {
 	expect_match(tr$statement, "^sales trends upward over day")
 	expect_equal(tr$score, 0.6 * 1.5)
 	expect_identical(nrow(agent_section(r, "forecast")), 1L)
-	expect_goal_calls_run(d, goal = "forecast", response = "sales")
+	expect_calls_run(d, goal = "forecast", response = "sales")
 	## values = FALSE: no dates
 	r <- agent_report(d, goal = "forecast", response = "sales", values = FALSE)
 	expect_false(any(grepl("2020", format(r))))
@@ -898,17 +879,17 @@ test_that("seasonality fires by month over 2 years, and monthly steps are regula
 	expect_equal(s$score, 0.5 * 1.5)
 	expect_false("irregular_time" %in% r$findings$rule)
 	## Fewer than 24 months: no seasonality by month
-	expect_identical(nrow(goal_findings(d[1:20, ], "seasonality", goal = "forecast", response = "sales")), 0L)
+	expect_identical(nrow(rule_findings(d[1:20, ], "seasonality", goal = "forecast", response = "sales")), 0L)
 })
 
 test_that("seasonality fires by weekday over 4 weeks or more", {
 	day <- as.Date("2021-01-04") + 0:55
 	d <- data.frame(day = day, visits = ifelse(as.POSIXlt(day)$wday %in% c(0, 6), 20, 10))
-	s <- goal_findings(d, "seasonality", goal = "forecast", response = "visits")
+	s <- rule_findings(d, "seasonality", goal = "forecast", response = "visits")
 	expect_identical(nrow(s), 1L)
 	expect_identical(s$evidence[[1]]$period, "weekday")
 	expect_match(s$statement, "day of the week")
-	expect_identical(nrow(goal_findings(d[1:20, ], "seasonality", goal = "forecast", response = "visits")), 0L)
+	expect_identical(nrow(rule_findings(d[1:20, ], "seasonality", goal = "forecast", response = "visits")), 0L)
 })
 
 test_that("seasonality fires by hour of the day for sub-daily data over 14 days or more", {
@@ -917,7 +898,7 @@ test_that("seasonality fires by hour of the day for sub-daily data over 14 days 
 	hour <- as.POSIXlt(when)$hour
 	day_level <- rep(rnorm(21, sd = 5), each = 24)
 	d <- data.frame(when = when, temp = 10 + day_level + 4 * sin(2 * pi * hour / 24) + rnorm(length(when)))
-	s <- goal_findings(d, "seasonality", goal = "forecast", response = "temp")
+	s <- rule_findings(d, "seasonality", goal = "forecast", response = "temp")
 	expect_identical(nrow(s), 1L)
 	expect_identical(s$evidence[[1]]$period, "hour")
 	expect_gt(s$evidence[[1]]$share, 0.8)
@@ -927,18 +908,18 @@ test_that("seasonality fires by hour of the day for sub-daily data over 14 days 
 	expect_identical(s$call, paste0('DataExplorer::plot_boxplot(local({x <- as.data.frame(d)[c("temp", "when")]; ',
 	                                'x[["hour of day"]] <- factor(as.POSIXlt(x[["when"]])$hour); x[c("temp", "hour of day")]}), ',
 	                                'by = "hour of day")'))
-	expect_goal_calls_run(d, goal = "forecast", response = "temp")
+	expect_calls_run(d, goal = "forecast", response = "temp")
 	expect_false(is.na(agent_section(agent_report(d, goal = "forecast", response = "temp"), "forecast")$hour_share))
 	## values = FALSE quotes no time
 	expect_false(any(grepl("2021", format(agent_report(d, goal = "forecast", response = "temp", values = FALSE)))))
 	## No daily cycle: the day levels alone are not a cycle
 	d$temp <- 10 + day_level + rnorm(length(when))
-	expect_identical(nrow(goal_findings(d, "seasonality", goal = "forecast", response = "temp")), 0L)
+	expect_identical(nrow(rule_findings(d, "seasonality", goal = "forecast", response = "temp")), 0L)
 	## Too short: 10 days
 	d$temp <- 10 + day_level + 4 * sin(2 * pi * hour / 24) + rnorm(length(when))
-	expect_identical(nrow(goal_findings(d[seq_len(24 * 10), ], "seasonality", goal = "forecast", response = "temp")), 0L)
+	expect_identical(nrow(rule_findings(d[seq_len(24 * 10), ], "seasonality", goal = "forecast", response = "temp")), 0L)
 	## Daily dates have no hour
-	f <- goal_findings(data.frame(day = as.Date("2020-01-01") + 0:99, y = rnorm(100)), "seasonality", goal = "forecast",
+	f <- rule_findings(data.frame(day = as.Date("2020-01-01") + 0:99, y = rnorm(100)), "seasonality", goal = "forecast",
 	                   response = "y")
 	expect_false(any(vapply(f$evidence, function(e) identical(e$period, "hour"), TRUE)))
 })
@@ -947,23 +928,23 @@ test_that("series_key finds the column that tells repeated times apart", {
 	when <- as.POSIXct("2021-03-01", tz = "UTC") + 3600 * (0:(24 * 10 - 1))
 	## One series: no repeats, no finding
 	d <- data.frame(when = when, temp = seq_along(when), site = "a")
-	expect_identical(nrow(goal_findings(d, "series_key", goal = "forecast", response = "temp")), 0L)
+	expect_identical(nrow(rule_findings(d, "series_key", goal = "forecast", response = "temp")), 0L)
 	## Three series stacked, with a two-level column that does not tell them apart
 	d <- data.frame(when = rep(when, 3), station = rep(c("EWR", "JFK", "LGA"), each = length(when)),
 	                flag = rep(c("x", "y"), length.out = 3 * length(when)), temp = seq_len(3 * length(when)))
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$columns, list(c("when", "station")))
 	expect_identical(f$statement, paste0("when repeats: 720 rows over 240 distinct times. station (3 levels) tells them ",
 	                                     "apart: this looks like 3 series in one table; forecast each separately."))
 	expect_identical(f$evidence, list(list(rows = 720L, distinct_times = 240L, series = 3L, unique_share = 1)))
 	expect_equal(f$score, 0.75 * 1.5)
 	expect_identical(f$call, 'DataExplorer::plot_bar(as.data.frame(d)["station"])')
-	expect_goal_calls_run(d, goal = "forecast", response = "temp")
+	expect_calls_run(d, goal = "forecast", response = "temp")
 	expect_false(any(grepl("EWR", format(agent_report(d, goal = "forecast", response = "temp", values = FALSE)))))
 	expect_identical(agent_section(agent_report(d, goal = "forecast"), "forecast")$series_key, "station")
 	## Repeats with no key: the only other column has a level per row
 	d <- data.frame(when = rep(when, 2), id = paste0("id", seq_len(2 * length(when))), temp = seq_len(2 * length(when)))
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$columns, list("when"))
 	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and no text, factor or ",
 	                                     "whole-number column has 2 to 50 levels to tell them apart; check whether these are ",
@@ -972,7 +953,7 @@ test_that("series_key finds the column that tells repeated times apart", {
 	## Repeats with candidates that do not tell them apart: says how many were tried
 	d$flag <- rep(c("x", "y"), length.out = nrow(d))
 	d$flag[d$when == when[1L]] <- "x"
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$statement, paste0("when repeats: 480 rows over 240 distinct times, and the only column tried ",
 	                                     "(a text, factor or whole-number column with 2 to 50 levels) does not tell them ",
 	                                     "apart; check whether these are separate series or repeated ",
@@ -984,25 +965,25 @@ test_that("series_key counts series without missing keys, and tries whole-number
 	n <- length(when)
 	## A numeric station ID
 	d <- data.frame(when = rep(when, 3), sid = rep(1:3, each = n), temp = seq_len(3 * n) / 7)
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$columns, list(c("when", "sid")))
 	expect_match(f$statement, "sid (3 levels) tells them apart: this looks like 3 series in one table", fixed = TRUE)
 	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["sid"])')
-	expect_goal_calls_run(d, goal = "forecast", response = "temp")
+	expect_calls_run(d, goal = "forecast", response = "temp")
 	## Fractional numbers are not keys
 	d$sid <- d$sid + 0.5
-	expect_identical(goal_findings(d, "series_key", goal = "forecast", response = "temp")$columns, list("when"))
+	expect_identical(rule_findings(d, "series_key", goal = "forecast", response = "temp")$columns, list("when"))
 	## Missing keys: 30 random rows of a 3-station table are not a fourth series
 	set.seed(4)
 	d <- data.frame(when = rep(when, 3), station = rep(c("EWR", "JFK", "LGA"), each = n), temp = seq_len(3 * n))
 	d$station[sample(nrow(d), 30)] <- NA
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$evidence[[1L]]$series, 3L)
 	expect_identical(f$evidence[[1L]]$rows_without_key, 30L)
 	expect_match(f$statement, "station (3 levels) tells them apart: this looks like 3 series in one table; forecast each separately. 30 rows have no station.", fixed = TRUE)
 	## A whole series without a station: two levels, two series
 	d$station <- rep(c("EWR", "JFK", NA), each = n)
-	f <- goal_findings(d, "series_key", goal = "forecast", response = "temp")
+	f <- rule_findings(d, "series_key", goal = "forecast", response = "temp")
 	expect_identical(f$evidence[[1L]]$series, 2L)
 	expect_match(f$statement, "station (2 levels)", fixed = TRUE)
 })
@@ -1018,7 +999,7 @@ test_that("date-times in daylight-saving time zones are evenly spaced; a real ga
 	expect_false("irregular_time" %in% r$findings$rule)
 	## Hourly in UTC with 10 hours missing
 	when <- as.POSIXct("2021-01-01", tz = "UTC") + 3600 * c(0:299, 310:400)
-	f <- goal_findings(data.frame(when = when, x = seq_along(when)), "irregular_time", goal = "forecast")
+	f <- rule_findings(data.frame(when = when, x = seq_along(when)), "irregular_time", goal = "forecast")
 	expect_identical(nrow(f), 1L)
 	expect_identical(f$evidence[[1]]$gaps, 1L)
 })
@@ -1040,10 +1021,10 @@ test_that("a target suggested without a hint in its name is given as a guess, af
 	expect_identical(tail(r$findings$rule, 1L), "likely_targets")
 	expect_match(paste(format(r), collapse = "\n"), "Evidence: score=0.4", fixed = TRUE)
 	expect_equal(agent_section(r, "targets")$score[1L], 0.4)
-	f <- goal_findings(iris, "likely_targets")
+	f <- rule_findings(iris, "likely_targets")
 	expect_identical(f$statement, "Species could be an outcome, judging only by its position and type (last column; discrete with 3 levels).")
 	## A name that looks like an outcome is still said to, and first
 	d <- data.frame(price = rexp(100), area = rexp(100), rooms = rep(1:4, 25), note = rnorm(100))
-	f <- goal_findings(d, "likely_targets")
+	f <- rule_findings(d, "likely_targets")
 	expect_identical(sub(" \\(.*", "", f$statement), c("price looks like an outcome", "note could be an outcome, judging only by its position and type"))
 })

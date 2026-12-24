@@ -22,3 +22,12 @@ expect_calls_run <- function(d, ..., quiet = TRUE) {
 	}
 	invisible(calls)
 }
+
+## Findings of one rule, from a report on `d`
+rule_findings <- function(d, rule_id, ...) {
+	f <- agent_report(d, max_findings = 100L, data_expr = "d", ...)$findings
+	f[which(f$rule == rule_id)]
+}
+
+## Findings of one rule in the report `r`
+rule_of <- function(r, wanted) r$findings[r$findings$rule == wanted]
