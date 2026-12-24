@@ -178,7 +178,7 @@
 .rule_outliers <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_outlier")
 	if (.is_not_checked(t)) return(t)
-	## many_zeros speaks for a column of zeros and a few other values
+	## many_zeros has a finding for each of these
 	t <- t[.shape_flags$outliers(t) & !.only_zeros(t)]
 	iqr <- .agent_thresholds$outlier_iqr
 	.per_row(t, function(i) {
@@ -206,6 +206,8 @@
 }
 
 #' Are both quartiles of a column 0?
+#'
+#' Then at least half of its values are 0, and many_zeros says so.
 #' @param t rows of the shape table.
 #' @noRd
 .only_zeros <- function(t) t$q1 %in% 0 & t$q3 %in% 0

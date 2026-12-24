@@ -493,6 +493,11 @@ test_that("columns that follow exactly from others are found, in the columns' or
 	expect_identical(found(d), list(c("sum", "a", "b", "total")))
 	## Values far apart in size
 	expect_identical(found(data.frame(a = a * 1e9, b = b * 1e9, total = a * 1e9 + b * 1e9, tiny = z * 1e-9)), list(c("sum", "a", "b", "total")))
+	## Seconds since 1970: a duration rounded to seconds is exact, one that is off by up to half a second is not
+	start <- 1.6e9 + round(stats::runif(n, 0, 1e7))
+	secs <- sample(1000, n, TRUE)
+	expect_identical(found(data.frame(start, end = start + secs, secs)), list(c("sum", "start", "end", "secs")))
+	expect_identical(found(data.frame(start, end = start + secs + stats::runif(n, -0.5, 0.5), secs)), list())
 	## With few rows any columns follow from others
 	expect_identical(found(as.data.frame(matrix(stats::rnorm(10 * 9), 10))), list())
 	expect_identical(found(data.frame(a, b)), list())

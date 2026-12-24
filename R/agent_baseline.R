@@ -455,8 +455,10 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 .adds_up <- function(x, weights) {
 	terms <- Map(`*`, x, weights)
 	total <- Reduce(`+`, terms)
-	size <- max(vapply(terms, function(term) max(abs(term), na.rm = TRUE), 0))
-	isTRUE(diff(range(total, na.rm = TRUE)) <= 1e-9 * size)
+	largest <- function(size) max(vapply(terms, size, 0))
+	## Large numbers that vary little, such as times in seconds, are only as exact as their digits allow
+	rounding <- 100 * .Machine$double.eps * largest(function(x) max(abs(x), na.rm = TRUE))
+	isTRUE(diff(range(total, na.rm = TRUE)) <= 1e-9 * largest(function(x) diff(range(x, na.rm = TRUE))) + rounding)
 }
 
 #' What a feature of a baseline adds up with, in words
