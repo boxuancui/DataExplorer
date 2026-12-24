@@ -307,7 +307,8 @@
 #'   with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance, unless level_shift describes
 #'   it. Call: \code{plot_scatterplot}.}
 #'   \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
-#'   highest as likely targets, with a score of at least 0.4 (see "Likely targets").}
+#'   highest as likely targets, with a score of at least 0.4 (see "Likely targets"). One whose name is not that of an
+#'   outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.}
 #'   \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
 #'   (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
 #'   \code{plot_bar} or \code{plot_histogram}.}

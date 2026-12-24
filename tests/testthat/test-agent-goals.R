@@ -856,3 +856,21 @@ test_that("the goal snapshots are stable", {
 	expect_snapshot(print(agent_report(iris, goal = "cluster")))
 	expect_snapshot(print(agent_report(airquality, response = "Ozone")))
 })
+
+test_that("a target suggested without a hint in its name is given as a guess, after the findings about the data (#331)", {
+	r <- agent_report(airquality)
+	f <- r$findings[r$findings$rule == "likely_targets", ]
+	expect_identical(
+		f$statement,
+		"Day could be an outcome, judging only by its position and type (last column; numeric with many values)."
+	)
+	expect_identical(tail(r$findings$rule, 1L), "likely_targets")
+	expect_match(paste(format(r), collapse = "\n"), "Evidence: score=0.4", fixed = TRUE)
+	expect_equal(agent_section(r, "targets")$score[1L], 0.4)
+	f <- goal_findings(iris, "likely_targets")
+	expect_identical(f$statement, "Species could be an outcome, judging only by its position and type (last column; discrete with 3 levels).")
+	## A name that looks like an outcome is still said to, and first
+	d <- data.frame(price = rexp(100), area = rexp(100), rooms = rep(1:4, 25), note = rnorm(100))
+	f <- goal_findings(d, "likely_targets")
+	expect_identical(sub(" \\(.*", "", f$statement), c("price looks like an outcome", "note could be an outcome, judging only by its position and type"))
+})

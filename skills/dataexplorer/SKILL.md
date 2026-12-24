@@ -71,8 +71,8 @@ If the file cannot be read, say which file and why, and ask the user for another
 The goals are `explore`, `predict`, `cluster` and `forecast`.
 
 - Use the goal the user stated. For "what predicts X", use `goal = "predict", response = "X"`.
-- If no goal is stated, run step 4 once with no goal. Read the findings marked `[targets]` (the columns that look like outcomes, each with a reason). Guess the goal, run step 4 again with it, and tell the user what you assumed and why.
-- If nothing suggests a goal, use `explore`.
+- If no goal is stated, run step 4 once with no goal. Read the findings marked `[targets]` (the columns that look like outcomes, each with a reason). Guess the goal, run step 4 again with it, and tell the user what you assumed and why. A finding that says a column "could be an outcome, judging only by its position and type" is a weak hint: predict that column only if it makes sense for this data.
+- If nothing suggests a goal, use `explore`, and end by asking the user whether there is a column they want to predict or explain.
 
 ## 4. Run the report
 

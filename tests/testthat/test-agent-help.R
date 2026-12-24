@@ -69,7 +69,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		pca_drivers = c(score$pca_drivers, th$pca_features, 1),
 		response_strongest = c(score$response_strongest, th$response_top, th$response_strongest, th$bar_maxcat),
 		response_time_trend = c(score$response_time_trend, th$response_time_trend),
-		likely_targets = c(th$likely_targets_top, th$likely_target),
+		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]]),
 		target_balance = c(score$target_balance, th$target_balance, th$target_skew),
 		leakage = c(score$leakage, th$leakage, 1, th$leakage_level_rows),
 		top_predictors = c(score$top_predictors, th$predictors_top, th$top_predictors),
