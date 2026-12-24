@@ -417,7 +417,9 @@
 			       "but all weakly (the strongest is ", t$feature[1L], ", ", closest, ").")
 		}
 	}
-	.finding("predict", "no_predictors", 0.7, statement, list(compared = compared, related = related), y)
+	## With several columns compared, the statement names the strongest
+	named <- if (related && compared > 1L) t$feature[1L]
+	.finding("predict", "no_predictors", 0.7, statement, list(compared = compared, related = related), c(y, named))
 }
 
 .rule_uncertain_predictors <- function(ctx) {

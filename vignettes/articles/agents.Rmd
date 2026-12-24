@@ -108,4 +108,4 @@ DataExplorer does not send data anywhere. What leaves your machine is whatever t
 agent_report(airquality, response = "Ozone", values = FALSE)
 ```
 
-The report then shows column names, counts, shares and statistics such as means and correlations, but no level names, sample strings, minimums, maximums, dates or outlier values.
+The report then shows column names and labels, counts, shares and statistics such as means and correlations, but no level names, sample strings, minimums, maximums, dates or outlier values. If a label is itself sensitive, remove it before the report: `attr(data$column, "label") <- NULL`.
