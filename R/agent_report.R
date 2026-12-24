@@ -43,11 +43,11 @@
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
 #' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-#' holding numbers or dates, duplicated rows, codes and text that may mean missing, infinite values, the levels of
-#' discrete columns and the steps, gaps and months of date columns. Moments and quantiles, correlations, principal
-#' components, associations, missing-value patterns, trend and seasonality, and which sections run, read the sample.
-#' Associations with the response leave infinite values out, and correlation pairs with an infinite value are not
-#' reported. Calls are written against the whole data.
+#' holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
+#' infinite values, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
+#' quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
+#' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
+#' an infinite value are not reported. Calls are written against the whole data.
 #' @section Labels:
 #' Some data carries a label for each column, a short description in the column's \code{label} attribute: data read
 #' from SPSS, Stata and SAS files with the haven package, for example. CSV, TSV and Parquet files have none. After
@@ -67,9 +67,11 @@
 #' Findings belong to one of these sections: overview, structure, missing, distribution, categories,
 #' correlation, pca, response, targets, predict, baseline, cluster and forecast. The first eight follow the sections
 #' of \link{create_report}, under the same rules: a section the report would skip is listed with its reason and
-#' its rules do not run. The last five are about the goal: targets has the likely targets, and predict, baseline,
-#' cluster and forecast the goal's own findings. A goal section whose rules do not run for the goal is left out of the
-#' text altogether.
+#' its rules do not run. Where every discrete column has more than 50 categories (a missing value counting as one), the
+#' report draws no bar chart: the categories section is then listed as skipped, naming the columns, its numbers are
+#' still given, and of its rules only high_cardinality and spelling_variants run. The last five are about the goal:
+#' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
+#' whose rules do not run for the goal is left out of the text altogether.
 #' @section Full numbers:
 #' The printed text ends with a "Full numbers" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
@@ -167,7 +169,8 @@
 #'   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
 #'   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
 #'   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-#'   "2020-01-31" or "2020/01/31".}
+#'   "2020-01-31" or "2020/01/31"; a text of over 80 bytes, without the
+#'   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
 #'   \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
 #'   every row, in data with at least 20 rows.}
 #'   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
@@ -193,6 +196,11 @@
 #'   beside answers from 1 to 5, and negative ones near other negative numbers, such as -99 in temperatures or -9 beside
 #'   -1. The value may also be a cap or a price: the statement asks to check. \code{values = TRUE} names the codes. Call:
 #'   \code{plot_histogram}, or \code{plot_bar} for at most two distinct values.}
+#'   \item{text_encoding (missing, score 0.75)}{Columns whose text, or name, is not valid UTF-8, as in a file saved in
+#'   Latin-1 or Windows-1252 and read without naming its encoding, with the rows of such text. The report, like the
+#'   plots, reads it as Windows-1252, and writes out a byte it cannot read, as "<81>"; the data itself is not changed.
+#'   Two texts that become equal are one level. The calls select a column with such a name by its position. No call, as
+#'   a chart shows the text as it was read.}
 #'   \item{text_missing (missing, score 0.7)}{Text and factor columns with values that, ignoring case and outer spaces,
 #'   are empty or one of "na", "n/a", "#n/a", "nan", "null", "nil", "missing", "unknown", "?", "-", "--" and ".".
 #'   "none" counts only beside another of these, as it is often a real category, and "-" not beside "+", as in blood
@@ -417,11 +425,12 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	if (!(is.character(data_expr) && length(data_expr) == 1L && !is.na(data_expr))) {
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
+	data_expr <- .one_line_code(data_expr)
 
 	input <- .as_dt(data)$dt
-	## From the data as given: the conversions here, and sampling, drop attributes
-	labels <- .col_labels(data, names(input))
 	dt <- .plottable(input)
+	## From the data as given: the conversions here, and sampling, drop attributes
+	labels <- .col_labels(data, names(dt))
 	response <- .check_column(dt, response, "response")
 	meta <- .col_meta(dt)
 	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. Both
@@ -431,10 +440,10 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	## as.data.frame names the columns of a vector or a table otherwise than .as_dt does
 	select <- is.data.frame(data) || (is.matrix(data) && !is.table(data))
 	ctx <- .agent_context(dt, meta, response, goal, values, data_expr, plan, select, goal_assumed, sample$dt)
-	status <- .agent_section_status(plan)
+	status <- .skip_many_levels(.agent_section_status(plan), dt, meta)
 	unusable <- .response_unusable(meta, response)
 	if (!is.null(unusable)) status <- .skip_sections(status, c(if (goal == "predict") c("predict", "baseline"), "response"), unusable)
-	result <- .run_rules(ctx, status$run)
+	result <- .run_rules(ctx, status$run, status$partial)
 	findings <- result$findings
 	kept <- seq_len(min(nrow(findings), max_findings))
 	omitted_sections <- intersect(.agent_sections, findings$section[setdiff(seq_len(nrow(findings)), kept)])
@@ -518,12 +527,13 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
-#'   that are not text).}
+#'   that are not text or look like identifiers, where they are not looked for).}
 #'   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
 #'   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
 #'   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
 #'   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
-#'   are named by source column and level index.}
+#'   are named by source column and level index; otherwise by source column and level, cut to 100 characters when
+#'   longer.}
 #'   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
 #'   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
 #'   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
@@ -753,7 +763,9 @@ format.de_agent_report <- function(x, ...) {
 		full <- .format_full_numbers(x, omitted, omitted_sections)
 		blocks <- list(x$note, header, if (length(labels)) c(.labels_header, labels), findings, skipped, quiet, full)
 		blocks <- blocks[lengths(blocks) > 0L]
-		unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]])))
+		## A name or a level with a line break must not pass for another line of the report. Calls hold none: deparsed names
+		## write it as an escape, and data_expr is one line.
+		.one_line(unlist(lapply(seq_along(blocks), function(i) c(if (i > 1L) "", blocks[[i]]))))
 	}
 	size <- function(lines) sum(nchar(lines)) + length(lines)
 	fits <- function(lines) size(lines) <= .agent_max_chars

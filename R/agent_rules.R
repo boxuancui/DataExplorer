@@ -11,6 +11,8 @@
 #'   \item{duplicate_share: share of duplicated rows at which \code{duplicate_rows} scores highest.}
 #'   \item{text_share: least share of a text column's values that are numbers (\code{text_number}) or dates
 #'   (\code{text_date}).}
+#'   \item{date_chars: most bytes, without outer spaces, of a text that may be a date, with its time and zone
+#'   (\code{text_date}).}
 #'   \item{id_min_rows: least rows for \code{id_like}.}
 #'   \item{missing_heavy: least share of a column missing.}
 #'   \item{missing_together: least Jaccard index of the missing rows of each pair of columns in a group, and least
@@ -107,6 +109,7 @@
 	label_print_chars = 500L,
 	duplicate_share = 0.05,
 	text_share = 0.95,
+	date_chars = 80L,
 	id_min_rows = 20L,
 	missing_heavy = 0.2,
 	missing_together = 0.9,
@@ -272,7 +275,11 @@
 		number_share <- share(function(u) !is.na(suppressWarnings(as.numeric(u))))
 		## Each format is tried on every value, so a first value that is not a date does not hide the others
 		date_share <- share(function(u) {
-			Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u, format = f))))
+			## strptime stops for a text of over 1,000 characters (#309). It skips leading spaces, and none count here.
+			u <- gsub("^ +| +$", "", u)
+			short <- nchar(u, "bytes") <= th$date_chars
+			short[short] <- Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u[short], format = f))))
+			short
 		})
 		above <- function(x) !is.na(x) & x >= th$text_share
 		data.table(
@@ -385,8 +392,9 @@
 #' function of the report's context giving a data.table of findings, see \code{.finding}, with no rows when nothing
 #' is found), \code{summary} (a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for
 #' rules giving one finding per column) and, optionally, \code{summary_one} (the phrase for a single column, where it
-#' differs), \code{pairs} (\code{TRUE} for a rule giving one finding per pair of columns) and
-#' \code{when} (the name of a function of the context: the
+#' differs), \code{pairs} (\code{TRUE} for a rule giving one finding per pair of columns), \code{many_levels}
+#' (\code{TRUE} for a rule that also runs when its section is skipped for too many levels, see
+#' \code{.skip_many_levels}) and \code{when} (the name of a function of the context: the
 #' rule runs only when it gives \code{TRUE}, such as the goal rules for their goal). Rules run in this order, only
 #' for sections the plan keeps.
 #' @noRd
@@ -405,6 +413,7 @@
 	list(id = "missing_heavy", section = "missing", fun = ".rule_missing_heavy", summary = "20% or more missing"),
 	list(id = "missing_together", section = "missing", fun = ".rule_missing_together", summary = "in groups missing together"),
 	list(id = "coded_missing", section = "missing", fun = ".rule_coded_missing", summary = "with likely codes for missing"),
+	list(id = "text_encoding", section = "missing", fun = ".rule_text_encoding", summary = "with text that is not valid UTF-8"),
 	list(id = "text_missing", section = "missing", fun = ".rule_text_missing", summary = "with text that may mean missing"),
 	list(id = "skewed", section = "distribution", fun = ".rule_skewed", summary = "skewed"),
 	list(id = "heavy_tails", section = "distribution", fun = ".rule_heavy_tails", summary = "with heavy tails"),
@@ -415,10 +424,11 @@
 	     summary_one = "a date range"),
 	list(id = "date_gaps", section = "distribution", fun = ".rule_date_gaps", summary = "with gaps in time"),
 	list(id = "dominant_level", section = "categories", fun = ".rule_dominant_level", summary = "dominated by one level"),
-	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels"),
+	list(id = "high_cardinality", section = "categories", fun = ".rule_high_cardinality", summary = "with very many levels",
+	     many_levels = TRUE),
 	list(id = "rare_levels", section = "categories", fun = ".rule_rare_levels", summary = "with many rare levels"),
 	list(id = "spelling_variants", section = "categories", fun = ".rule_spelling_variants",
-	     summary = "with levels spelled several ways"),
+	     summary = "with levels spelled several ways", many_levels = TRUE),
 	list(id = "strong_correlation", section = "correlation", fun = ".rule_strong_correlation", summary = "strongly correlated",
 	     pairs = TRUE),
 	list(id = "near_duplicate", section = "correlation", fun = ".rule_near_duplicate", summary = "near duplicates",

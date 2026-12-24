@@ -22,6 +22,8 @@
 #' @note Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
 #' @note Features with zero variance are dropped.
 #' @note Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
+#' So do values from about 1e155 on, whose variance is infinite, and values under about 1e-160, whose variance is 0:
+#' rescale them first.
 #' @import data.table
 #' @import ggplot2
 #' @importFrom scales percent

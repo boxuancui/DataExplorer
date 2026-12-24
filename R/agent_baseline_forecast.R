@@ -340,7 +340,7 @@
 #' @noRd
 .print_forecast_baseline <- function(x) {
 	m <- x$metrics
-	cat("Baseline forecast of ", x$response, " by ", x$time, " (", x$split, ")\n\n", sep = "")
+	cat("Baseline forecast of ", .one_line(x$response), " by ", .one_line(x$time), " (", x$split, ")\n\n", sep = "")
 	cat("Metrics on ", m$n_test, " held-out points (", m$n_train, " to train), ", m$n_series,
 	    " series", "\n", sep = "")
 	season <- m$season

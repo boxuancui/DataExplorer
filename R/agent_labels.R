@@ -64,6 +64,39 @@
 	trimws(gsub(" +", " ", intToUtf8(points)))
 }
 
+#' Put a text on one line
+#'
+#' A name or a level with a line break must not pass for another line of a report. Unlike \code{.clean_text}, this leaves
+#' everything else as it is.
+#' @param x a character vector.
+#' @return \code{x} with a space for each run of line breaks and tabs.
+#' @noRd
+.one_line <- function(x) {
+	x <- gsub("[\r\n\t\v\f]+", " ", x)
+	for (point in .line_points) x <- gsub(intToUtf8(point), " ", x, fixed = TRUE)
+	x
+}
+
+#' Code points outside ASCII that end a line
+#' @noRd
+.line_points <- c(0x85, 0x2028, 0x2029)
+
+#' Put code on one line
+#' @param code R code, as a string.
+#' @return code on one line that means the same: a line break inside a string is written as an escape. What is no code is
+#' only put on one line.
+#' @noRd
+.one_line_code <- function(code) {
+	if (identical(.one_line(code), code)) return(code)
+	read <- function(text) tryCatch(as.list(parse(text = text, keep.source = FALSE)), error = function(e) NULL)
+	parsed <- read(code)
+	if (!length(parsed)) return(.one_line(code))
+	one <- if (length(parsed) == 1L) deparse1(parsed[[1L]], backtick = TRUE)
+	## Braces lose their line breaks, and several expressions need them
+	if (!is.null(one) && identical(.one_line(one), one) && identical(read(one), parsed)) return(one)
+	paste0("eval(parse(text = ", deparse1(code), "))")
+}
+
 #' Where a text names a column
 #' @param name a column name.
 #' @param text a string.

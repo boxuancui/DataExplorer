@@ -126,9 +126,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' Skewness (g1) of the values
 #' @noRd
 .skew <- function(x) {
-	m2 <- mean((x - mean(x))^2)
+	z <- .centered(x)
+	m2 <- mean(z^2)
 	if (!is.finite(m2) || m2 <= 0) return(0)
-	mean((x - mean(x))^3) / m2^1.5
+	mean(z^3) / m2^1.5
 }
 
 #' Order the levels of a categorical column
@@ -284,6 +285,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	z <- ifelse(is.na(x), med, x)
 	if (log) z <- log1p(z)
 	sdz <- stats::sd(z)
+	## Values too large or too small for a standard deviation are brought to a size the model can use all the same (#307)
+	if (is.infinite(sdz) || (isTRUE(sdz == 0) && any(z != z[1L]))) sdz <- max(abs(z))
 	list(type = "numeric", median = med, log = log, center = mean(z), scale = if (is.finite(sdz) && sdz > 0) sdz else 1, flag = FALSE)
 }
 
@@ -339,6 +342,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		owner <- c(owner, rep(f, length(fc)))
 	}
 	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+	## Making the data frame translates the names, which a C locale cannot do for accents
+	names(out) <- names(cols)
 	attr(out, "owner") <- owner
 	out
 }
@@ -504,7 +509,7 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 			r2 = if (sst > 0) 1 - sse / sst else NA_real_, rmse = sqrt(mean((yt - pred)^2)),
 			rmse_mean = sqrt(mean((yt - mean(as.numeric(y_train)))^2))
 		)
-		p_value <- .p_better(suppressWarnings(stats::cor(pred, yt)), length(yt))
+		p_value <- .p_better(suppressWarnings(stats::cor(.near_one(pred), .near_one(yt))), length(yt))
 		loss <- function(X) (yt - predict_fun(X))^2
 		models <- list(model)
 	} else if (type == "binary") {
@@ -579,6 +584,9 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	## Infinite values count as distinct ones, but their rows are left out (#294)
 	if (is.numeric(y_all) && any(is.infinite(y_all)) && data.table::uniqueN(y_all[keep]) < 2L) {
 		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
+	}
+	if (is.numeric(y_all) && .too_large(y_all[keep])) {
+		stop("agent_baseline() cannot use a response with values this large: ", response, ". Rescale it first.", call. = FALSE)
 	}
 	## The model's type is that of the rows it can use
 	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
@@ -702,12 +710,12 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 print.de_agent_baseline <- function(x, ...) {
 	if (identical(x$type, "forecast")) return(.print_forecast_baseline(x))
 	cat("Baseline ", switch(x$type, regression = "linear regression", binary = "logistic regression",
-	                        multiclass = "one-vs-rest logistic regressions"), " for ", x$response, " (",
+	                        multiclass = "one-vs-rest logistic regressions"), " for ", .one_line(x$response), " (",
 	    x$split, ", seed ", x$seed, ")\n\n", sep = "")
 	cat("Metrics on ", x$metrics$n_test, " held-out rows (", x$metrics$n_train, " to train)\n", sep = "")
 	m <- x$metrics[setdiff(names(x$metrics), c("n_train", "n_test"))]
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
-	if (!is.null(x$note)) cat("Note: ", x$note, "\n", sep = "")
+	if (!is.null(x$note)) cat("Note: ", .one_line(x$note), "\n", sep = "")
 	cat("\nTop features by share of permutation importance\n")
 	top <- utils::head(x$importance, 10L)
 	top$importance <- signif(top$importance, 3)
@@ -762,7 +770,8 @@ print.de_agent_baseline <- function(x, ...) {
 	m <- b$metrics
 	k <- length(b$features)
 	values <- isTRUE(ctx$values)
-	guess <- if (values) b$majority else "the majority class"
+	guess <- if (values) .short_level(b$majority) else "the majority class"
+	positive <- if (values) .short_level(b$positive)
 	evidence <- c(
 		list(type = b$type), as.list(m[setdiff(names(m), c("n_train", "n_test"))]),
 		list(features = k, n_train = m$n_train, n_test = m$n_test)
@@ -775,10 +784,10 @@ print.de_agent_baseline <- function(x, ...) {
 			" on held-out rows (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
 		),
 		binary = {
-			evidence$positive <- if (values) b$positive
+			evidence$positive <- positive
 			paste0(
 				"A logistic regression on ", k, " cleaned features reaches AUC ", .num(m$auc), " for ",
-				if (values) paste0(y, " = ", b$positive) else paste0("the less frequent class of ", y),
+				if (values) paste0(y, " = ", positive) else paste0("the less frequent class of ", y),
 				" on held-out rows (accuracy ", .num(m$accuracy), " vs ", .num(m$accuracy_majority), " always guessing ",
 				guess, ")."
 			)
@@ -1017,7 +1026,8 @@ print.de_agent_baseline <- function(x, ...) {
 		return(if (u[which.max(count)] == 0) "zeros from non-zeros" else "repeated values from the rest")
 	}
 	least <- .agent_thresholds[[if (logged) "cluster_log_skewed" else "skewed"]]
-	tails <- mean((v - mean(v))^4) / mean((v - mean(v))^2)^2 - 3
+	z <- .centered(v)
+	tails <- mean(z^4) / mean(z^2)^2 - 3
 	if (abs(.skew(v)) >= least || isTRUE(tails >= .agent_thresholds$heavy_tails)) return("extreme values from the rest")
 	if (length(u) <= .agent_thresholds$cluster_few_values) "the few distinct values" else NA_character_
 }
@@ -1059,13 +1069,15 @@ print.de_agent_baseline <- function(x, ...) {
 	data <- if (isFALSE(ctx$select)) {
 		paste0("Filter(is.numeric, as.data.frame(", ctx$data_expr, "))")
 	} else {
-		paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(cols), "]")
+		.select_expr(ctx, cols)
 	}
-	logged <- vapply(intersect(cols, r$logged), function(col) deparse1(as.name(col), backtick = TRUE), "")
+	if (!isFALSE(ctx$select)) data <- .plain_expr(ctx, data, cols)
+	logged <- vapply(intersect(cols, r$logged), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
 	## Without column names in the calls, none can name the columns to transform or to leave out
 	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
+	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
 		"cluster", "cluster_tendency", if (shape) 0.4 else 0.7,

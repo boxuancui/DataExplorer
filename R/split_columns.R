@@ -30,8 +30,8 @@ split_columns <- function(data, binary_as_factor = FALSE) {
   continuous <- .select_cols(input$dt, meta, "continuous")
   discrete <- .select_cols(input$dt, meta, c("discrete", "date", "datetime"))
   ## Names are passed through make.names, as split_columns has always returned them (other functions keep them, #222)
-  setnames(continuous, make.names(names(continuous)))
-  setnames(discrete, make.names(names(discrete)))
+  setnames(continuous, make.names(.valid_names(names(continuous))))
+  setnames(discrete, make.names(.valid_names(names(discrete))))
   ## Set return object
   list(
     "discrete" = input$restore(discrete),

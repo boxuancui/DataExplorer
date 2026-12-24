@@ -96,6 +96,59 @@
 #' @noRd
 .no_findings <- function() .finding("overview", "", 0, "")[0L]
 
+#' Were columns given with names that are not valid UTF-8?
+#'
+#' The report's names (see \code{.valid_names}) are then not those of the data, so its calls select by position (#307).
+#' @param ctx the report's context.
+#' @param columns names of columns in the report.
+#' @return \code{TRUE} when one of them has another name in the data.
+#' @noRd
+.renamed <- function(ctx, columns) {
+	given <- attr(ctx$dt, "given_names", exact = TRUE)
+	!is.null(given) && isTRUE(any(given[match(columns, names(ctx$dt))] != columns))
+}
+
+#' Write a selection of columns
+#' @param ctx the report's context.
+#' @param columns the columns.
+#' @return e.g. \code{as.data.frame(x)["a"]}.
+#' @noRd
+.select_expr <- function(ctx, columns) {
+	index <- if (.renamed(ctx, columns)) as.numeric(match(columns, names(ctx$dt))) else columns
+	paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(index), "]")
+}
+
+#' Read columns with value labels by their plain values in a call
+#'
+#' When haven is loaded, base R's functions follow its classes: \code{na.omit} drops SPSS's user-defined missing values,
+#' which the report counts as values. When it is not, some functions stop (#313).
+#' @param ctx the report's context.
+#' @param data an expression of the call, as a string.
+#' @param columns the columns it holds.
+#' @return \code{data}, with a conversion around it only when one of the columns has such a class.
+#' @noRd
+.plain_expr <- function(ctx, data, columns = names(ctx$dt)) {
+	labelled <- attr(ctx$dt, "labelled", exact = TRUE)
+	labelled <- labelled[names(labelled) %in% columns]
+	if (!length(labelled)) return(data)
+	## A vector is one column
+	if (isFALSE(ctx$select)) return(paste0("unclass(", data, ")"))
+	## Every haven_labelled is a vctrs_vctr
+	class <- if (all(labelled == "haven_labelled")) "haven_labelled" else "vctrs_vctr"
+	paste0("rapply(", data, ", unclass, ", deparse1(class), ", how = \"replace\")")
+}
+
+#' Write a column's name as a variable in a call
+#' @param name the name.
+#' @return the name, in backticks when it needs them, or \code{NA} when R cannot read it back: no \code{\\u} escape may
+#' stand between backticks.
+#' @noRd
+.name_expr <- function(name) {
+	code <- deparse1(as.name(name), backtick = TRUE)
+	read <- tryCatch(parse(text = code, keep.source = FALSE)[[1L]], error = function(e) NULL)
+	if (is.name(read)) code else NA_character_
+}
+
 #' Write a finding's call
 #'
 #' One line of R drawing the finding's chart, written against the report's data expression.
@@ -120,7 +173,11 @@
 	if (isFALSE(ctx$select)) {
 		data <- expr
 	} else if (!is.null(drop)) {
-		data <- paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+		data <- if (.renamed(ctx, drop)) {
+			paste0("as.data.frame(", expr, ")[-", match(drop, names(ctx$dt)), "]")
+		} else {
+			paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+		}
 	} else if (is.null(columns)) {
 		data <- expr
 	} else {
@@ -128,7 +185,9 @@
 			drawn <- c(max_columns, length(columns))
 			columns <- columns[seq_len(max_columns)]
 		}
-		data <- paste0("as.data.frame(", expr, ")[", deparse1(columns), "]")
+		data <- .select_expr(ctx, columns)
+		## The position in the selection, as a name made unique among all the columns may differ there
+		if (!is.null(args$by) && .renamed(ctx, columns)) args$by <- as.numeric(match(args$by, columns))
 	}
 	args <- vapply(names(args), function(nm) paste0(nm, " = ", deparse1(args[[nm]])), "", USE.NAMES = FALSE)
 	call <- paste0("DataExplorer::", fun, "(", paste(c(data, args), collapse = ", "), ")")
@@ -324,6 +383,35 @@
 	list(run = run, skipped = skipped)
 }
 
+#' Say that no discrete column is within plot_bar's limit
+#'
+#' \code{create_report} then leaves its bar chart out without a word, so the plan has no section to give a reason
+#' (#310).
+#' @param status output of \code{.agent_section_status}.
+#' @param dt,meta the data and its columns, as in \code{.agent_context}.
+#' @return \code{status}, with the categories section skipped when that is why it does not run. Its rules that work with
+#' many levels still do: \code{partial} then names it. The reason says in which columns \code{.spelling_variants} looks.
+#' @noRd
+.skip_many_levels <- function(status, dt, meta) {
+	columns <- .cols(meta, "discrete")
+	if (!length(columns) || "categories" %in% c(status$run, status$skipped$section)) return(status)
+	maxcat <- .agent_thresholds$bar_maxcat
+	if (any(.n_categories(dt[, columns, with = FALSE]) <= maxcat)) return(status)
+	is_text <- vapply(columns, function(col) is.character(dt[[col]]) || is.factor(dt[[col]]), TRUE)
+	looked <- setdiff(columns[is_text], meta$name[.id_like(dt, meta)])
+	status <- .skip_sections(status, "categories", paste0(
+		"Every discrete column has more than ", maxcat, " categories (", .name_list(columns), "): bar charts and checks of ",
+		"common and rare levels are skipped. Levels that differ only in case or spacing were ",
+		if (!length(looked)) {
+			"not looked for, as columns that look like identifiers or are not text are left out."
+		} else {
+			paste0("looked for", if (length(looked) < length(columns)) paste0(" in ", .name_list(looked)), ".")
+		}
+	))
+	status$partial <- "categories"
+	status
+}
+
 #' Run the rules
 #'
 #' Run the rules of the sections that run, cap each rule's findings (see \code{.cap_rule}), weigh them by goal and
@@ -331,16 +419,18 @@
 #' none of whose rules ran is neither checked nor skipped (the goal sections of other goals).
 #' @param ctx the report's context.
 #' @param run sections that run.
+#' @param partial sections of which only the rules with \code{many_levels} run (see \code{.skip_many_levels}).
 #' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
-#' found nothing, \code{skipped}, the reasons (named by section) of sections whose statistics skipped, and
+#' found nothing (without the \code{partial} ones), \code{skipped}, the reasons (named by section) of sections whose
+#' statistics skipped, and
 #' \code{ran}, the sections that ran rules.
 #' @noRd
 #' @import data.table
-.run_rules <- function(ctx, run) {
+.run_rules <- function(ctx, run, partial = character()) {
 	found <- list()
 	ran <- character()
 	for (rule in .agent_rules) {
-		if (!(rule$section %in% run)) next
+		if (!(rule$section %in% run || (rule$section %in% partial && isTRUE(rule$many_levels)))) next
 		if (!is.null(rule$when) && !isTRUE(get(rule$when, mode = "function")(ctx))) next
 		ran <- union(ran, rule$section)
 		f <- .cap_rule(get(rule$fun, mode = "function")(ctx), rule, ctx)
@@ -355,7 +445,7 @@
 	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), position)]
 	findings$summary <- NULL
 	skipped <- ctx$skipped()
-	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped))))
+	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped), partial)))
 	list(findings = findings, quiet = quiet, skipped = skipped, ran = intersect(.agent_sections, ran))
 }
 
@@ -434,6 +524,15 @@
 	paste0(paste(x[seq_len(max)], collapse = ", "), " and ", .count(length(x) - max), " more")
 }
 
+#' Write numbers in full
+#' @param x numbers.
+#' @param digits the significant digits, or \code{NULL} for the default.
+#' @return strings without an exponent, unless a number is over 20 digits long: 160 zeros cannot be read.
+#' @noRd
+.in_digits <- function(x, digits = NULL) {
+	format(x, digits = digits, scientific = any(is.finite(x) & abs(x) >= 1e20), trim = TRUE, drop0trailing = TRUE)
+}
+
 #' Format evidence
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
@@ -449,7 +548,7 @@
 		if (more > 0L) x <- x[seq_len(max_values)]
 		digits <- attr(x, "digits")
 		if (is.double(x)) x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
-		if (is.numeric(x)) x <- format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+		if (is.numeric(x)) x <- .in_digits(x, digits)
 		x <- as.character(x)
 		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
 		paste(x, collapse = ", ")

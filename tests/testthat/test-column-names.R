@@ -187,7 +187,7 @@ test_that("create_report() runs with a response called `variable` or `value`", {
 test_that("the scatterplot's y title is left to the mapping unless a column had to be renamed", {
 	p <- plot_scatterplot(name_data()[, c("a", "b", "grp"), with = FALSE], by = "grp")[[1]]
 	expect_null(p$labels$y)
-	expect_identical(ggplot2::get_labs(p + aes(y = log(value)))$y, "log(value)")
+	expect_identical(ggplot2::get_labs(p + aes(y = value * 2))$y, "value * 2")
 	renamed <- setnames(name_data()[, c("a", "b", "grp"), with = FALSE], "grp", "value")
 	expect_identical(ggplot2::get_labs(plot_scatterplot(renamed, by = "value")[[1]])$y, "value")
 })

@@ -28,6 +28,13 @@
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
+	## A column given by position, or by a name that .plottable changed, by its name in `dt` (#307); what is no column is left
+	## for the plot function to refuse
+	column_name <- function(x) tryCatch(.check_column(dt, x, "by"), error = function(e) x)
+	if (is.character(response)) response <- column_name(response)
+	for (fun in intersect(names(config), c("plot_bar", "plot_qq", "plot_boxplot", "plot_scatterplot"))) {
+		for (name in intersect(names(config[[fun]]), c("by", "with"))) config[[fun]][name] <- list(column_name(config[[fun]][[name]]))
+	}
 	meta <- .col_meta(dt)
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`
@@ -216,7 +223,8 @@
 #'
 #' The planner's twin of the rules of \code{.stats_correlation} and \code{.stats_prcomp}: they leave dates out, and
 #' \code{dummify} leaves out discrete features with more than \code{maxcat} categories; \code{.stats_prcomp} also
-#' needs a feature with variance (#226), and no infinite value in one (#294). Change them together.
+#' needs a feature with variance (#226), and in one no infinite value (#294) or values too large for it (#307). Change
+#' them together.
 #' @param data data to analyse (complete rows).
 #' @param maxcat maximum categories.
 #' @param type features to analyse: "all", "discrete" or "continuous" (plot_correlation's \code{type}).
@@ -244,7 +252,7 @@
 			return("No features with variance left for PCA")
 		}
 		## Features without variance are dropped before prcomp, whatever they hold (#294)
-		return(.infinite_reason(Filter(varies, data[numeric])))
+		return(.no_pca_reason(Filter(varies, data[numeric])))
 	}
 	NULL
 }

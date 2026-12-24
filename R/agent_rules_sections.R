@@ -26,12 +26,9 @@
 #' Round a number for a statement
 #' @param x a number.
 #' @param digits the significant digits, 3 when \code{NULL}.
-#' @return the number to those digits, in full.
+#' @return the number to those digits, in full (see \code{.in_digits}).
 #' @noRd
-.num <- function(x, digits = NULL) {
-	x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
-	format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
-}
+.num <- function(x, digits = NULL) .in_digits(signif(as.numeric(x), if (is.null(digits)) 3 else digits), digits)
 
 #' Findings of one rule, one per row of a table
 #' @param t the table; rows are the findings' columns.
@@ -269,10 +266,25 @@
 	t[!(t$feature %in% s$name[s$id_like])]
 }
 
-#' Call drawing a discrete column, when plot_bar keeps it
+#' Does plot_bar keep a discrete column?
+#'
+#' It leaves out a column with more than \code{.agent_thresholds$bar_maxcat} categories, and counts a missing value as
+#' one (#308), so its own count is used.
+#' @param ctx the report's context.
+#' @param col the column.
 #' @noRd
-.bar_call <- function(ctx, col, n_levels) {
-	if (n_levels > .agent_thresholds$bar_maxcat) NA_character_ else .finding_call("plot_bar", ctx, col)
+.bar_keeps <- function(ctx, col) {
+	.n_categories(ctx$dt[, col, with = FALSE])[[1L]] <= .agent_thresholds$bar_maxcat
+}
+
+#' Call drawing discrete columns, those plot_bar keeps
+#' @param ctx the report's context.
+#' @param cols the columns.
+#' @return a call, or \code{NA} when \code{plot_bar} keeps none.
+#' @noRd
+.bar_call <- function(ctx, cols) {
+	cols <- cols[vapply(cols, function(col) .bar_keeps(ctx, col), TRUE)]
+	if (length(cols)) .finding_call("plot_bar", ctx, cols) else NA_character_
 }
 
 .rule_dominant_level <- function(ctx) {
@@ -283,13 +295,13 @@
 		col <- t$feature[i]
 		evidence <- list(top_share = t$top_share[i], levels = t$n_levels[i])
 		statement <- if (isTRUE(ctx$values)) {
-			evidence$top_level <- t$top_level[i]
-			paste0(col, " is ", .pct(t$top_share[i]), " '", t$top_level[i], "'.")
+			evidence$top_level <- .short_level(t$top_level[i])
+			paste0(col, " is ", .pct(t$top_share[i]), " '", evidence$top_level, "'.")
 		} else {
 			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of rows.")
 		}
 		.finding("categories", "dominant_level", t$top_share[i] * 0.6, statement, evidence, col,
-		         call = .bar_call(ctx, col, t$n_levels[i]))
+		         call = .bar_call(ctx, col))
 	})
 }
 
@@ -319,7 +331,7 @@
 			paste0(col, " has ", .count(t$n_rare[i]), " rare levels (under 1% of rows each) holding ", .pct(t$rare_share[i]),
 			       " of rows; group_category() can pool them."),
 			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
-			call = .bar_call(ctx, col, t$n_levels[i])
+			call = .bar_call(ctx, col)
 		)
 	})
 }
@@ -384,6 +396,9 @@
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
 	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
+	## Nor were identifier-like columns looked at
+	s <- .agent_structure(ctx)
+	t[t$feature %in% s$name[s$id_like], c("variant_groups", "variant_rows")] <- NA
 	t
 }
 
@@ -495,8 +510,9 @@
 #' @param ctx the report's context.
 #' @return a data.frame with the \code{feature} names of the rotation (a discrete column's dummies are named by
 #' level, such as "Species_setosa"), the \code{source} column of each, and \code{label}, the name the report uses:
-#' the feature itself, or with \code{values = FALSE} the source and the level's index, such as "Species [level 1]",
-#' as levels are values from the data. \code{NULL} when the statistics are skipped.
+#' the feature itself (cut to 100 characters when a level makes it longer), or with \code{values = FALSE} the source and
+#' the level's index, such as "Species [level 1]", as levels are values from the data. \code{NULL} when the statistics are
+#' skipped.
 #' @noRd
 .pca_features <- function(ctx) {
 	ctx$memo("pca_features", function() {
@@ -512,7 +528,15 @@
 		}
 		index <- integer(length(f))
 		for (s in unique(source)) index[source == s] <- seq_len(sum(source == s))
-		label <- if (isTRUE(ctx$values)) f else ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+		label <- if (isTRUE(ctx$values)) {
+			## A dummy of a very long level is cut as findings cut it, and stays distinct
+			cut <- ifelse(source == f, f, .short_level(f))
+			long <- cut != f
+			cut[long] <- make.unique(c(cut[!long], cut[long]), sep = " ")[sum(!long) + seq_len(sum(long))]
+			cut
+		} else {
+			ifelse(source == f, f, paste0(source, " [level ", index, "]"))
+		}
 		data.frame(feature = f, source = source, label = label, stringsAsFactors = FALSE)
 	})
 }
@@ -547,7 +571,9 @@
 		.finding_call("plot_prcomp", ctx, if (!is.null(ctx$response)) cols)
 	}
 	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
-	sub("plot_prcomp\\((.*)\\)$", "plot_prcomp(stats::na.omit(\\1))", call)
+	data <- sub("^DataExplorer::plot_prcomp\\((.*)\\)$", "\\1", call)
+	data <- .plain_expr(ctx, data, if (is.null(cols)) names(ctx$dt) else cols)
+	paste0("DataExplorer::plot_prcomp(stats::na.omit(", data, "))")
 }
 
 #' Components plot_prcomp keeps
@@ -579,6 +605,8 @@
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
 		labels <- feat$label[top]
+		own <- labels == feat$source[top]
+		labels[own] <- .short_level(labels[own])
 		.finding(
 			"pca", "pca_drivers", 0.3,
 			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),
@@ -616,7 +644,7 @@
 	} else if (!fd && yd) {
 		.finding_call("plot_boxplot", ctx, cols, by(y))
 	} else if (fd && yd) {
-		if (n_levels(f) > maxcat) NA_character_ else .finding_call("plot_bar", ctx, cols, by(y))
+		if (.bar_keeps(ctx, f)) .finding_call("plot_bar", ctx, cols, by(y)) else NA_character_
 	} else {
 		## A boxplot cannot draw a date against a discrete feature
 		date_y <- ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")

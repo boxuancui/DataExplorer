@@ -23,6 +23,7 @@
 dummify <- function(data, maxcat = 50L, select = NULL) {
   input <- .as_dt(data)
   data <- input$dt
+  select <- .given_names(data, select)
   ## Split data
   meta <- .col_meta(data)
   continuous <- .select_cols(data, meta, "continuous")
@@ -30,7 +31,7 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
   ## Check select in continuous features
   if (any(select %in% names(continuous))) {
     cont_ind <- which(names(continuous) %in% select)
-    warning("Ignored the following continuous features in `select`:\n", paste0("\t* ", names(continuous)[cont_ind], "\n"))
+    warning("Ignored the following continuous features in `select`:\n", paste0("\t* ", .valid_text(names(continuous)[cont_ind]), "\n"))
     ## Remove continuous names from select
     if (setequal(select, names(continuous)[cont_ind])) {
       select <- NULL
@@ -59,12 +60,14 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
     } else {
       if (n_true_discrete) {
         if (length(ind) & all(select %in% ignored_discrete_names)) {
-          message(length(ind), " features with more than ", maxcat, " categories ignored!\n", paste0(names(ind), ": ", as.numeric(ind), " categories\n"))
+          message(length(ind), " features with more than ", maxcat, " categories ignored!\n", paste0(.valid_text(names(ind)), ": ", as.numeric(ind), " categories\n"))
         }
         ## The dummy names are made here, not inside dcast, where a feature called `x` would be read as `x`
+        ## The name and the values are read as UTF-8 each on its own (#307): one may be valid and the other not
+        valid <- setNames(.valid_names(names(data)), names(data))
         dummies <- lapply(setNames(nm = true_discrete_names), function(x) {
           if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
-          make.names(paste0(x, "_", discrete[[x]]))
+          make.names(paste0(valid[[x]], "_", .valid_text(as.character(.plain_values(discrete[[x]])))))
         })
         ## Set key for discrete features, under a name that no feature and no dummy column has (#304)
         taken <- c(names(discrete), unlist(lapply(dummies, unique), use.names = FALSE))

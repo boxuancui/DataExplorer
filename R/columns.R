@@ -87,7 +87,8 @@
 #' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
 #' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
 #' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
-#' taken it, becomes that column's name.
+#' taken it, becomes that column's name. A name that was not valid UTF-8 may be given as it was or as \code{.plottable}
+#' made it.
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
@@ -103,7 +104,9 @@
 		if (!(x >= 1 && x <= ncol(dt) && x == round(x))) stop("`", arg, "` is not a column: ", format(x), call. = FALSE)
 		return(names(dt)[x])
 	}
-	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
+	i <- match(x, attr(dt, "given_names", exact = TRUE))
+	if (!is.na(i)) return(names(dt)[i])
+	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", .valid_text(x), call. = FALSE)
 	x
 }
 
@@ -133,16 +136,20 @@
 #'
 #' Convert the columns plots and statistics cannot use as they are:
 #' \itemize{
+#'   \item{columns with value labels (haven's) become their plain values, see \code{.plain_values} (#313).}
 #'   \item{integer64 (as \code{data.table::fread} reads large integers) becomes double: data.table reshaping
 #'   reinterprets the bits of other numeric columns molten with it (#219). Values beyond 2^53 lose precision, which
 #'   plots and statistics do not need; bit64's warning about it is muffled. Without bit64 (needed to read the
 #'   values) the column is left as it is.}
 #'   \item{list columns (such as nested tibbles) become character, one deparsed value per row, as dummify labels
 #'   them, so they can be counted as discrete features (#227). Missing values stay missing.}
+#'   \item{text and column names that are not valid UTF-8 are made so, see \code{.valid_text} (#307).}
 #' }
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
-#' input is not modified.
+#' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid,
+#' \code{invalid_text}, the rows of each column whose text was not, and \code{labelled}, the class of each column with
+#' value labels (or another class of vctrs), when there are any.
 #' @noRd
 #' @import data.table
 .plottable <- function(dt) {
@@ -153,12 +160,50 @@
 			return(chr)
 		}
 		if (inherits(x, "integer64") && requireNamespace("bit64", quietly = TRUE)) return(suppressWarnings(as.double(x)))
-		x
+		.plain_values(x)
 	}
-	if (!any(vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE))) return(dt)
-	cols <- lapply(dt, convert)
+	unusable <- vapply(dt, function(x) is.list(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
+	cols <- lapply(dt, function(x) x)
+	if (any(unusable)) cols[unusable] <- lapply(cols[unusable], convert)
+	valid <- vapply(cols, function(x) {
+		if (is.factor(x)) x <- levels(x)
+		!is.character(x) || all(.is_valid_text(x))
+	}, TRUE)
+	given <- names(dt)
+	valid_names <- all(.is_valid_text(given))
+	if (!any(unusable) && all(valid) && valid_names) return(dt)
+	if (!valid_names) names(cols) <- .valid_names(given)
+	invalid <- vapply(cols[!valid], .invalid_rows, 0L)
+	if (!all(valid)) cols[!valid] <- lapply(cols[!valid], .valid_text)
 	setDT(cols)
+	if (!valid_names) setattr(cols, "given_names", given)
+	labelled <- vapply(dt, function(x) {
+		if (inherits(x, "haven_labelled")) return("haven_labelled")
+		if (inherits(x, "vctrs_vctr") && !is.list(x)) "vctrs_vctr" else ""
+	}, "")
+	names(labelled) <- names(cols)
+	if (any(nzchar(labelled))) setattr(cols, "labelled", labelled[nzchar(labelled)])
+	if (any(invalid > 0L)) setattr(cols, "invalid_text", invalid[invalid > 0L])
 	cols
+}
+
+#' Read a column with value labels by its plain values
+#'
+#' haven gives columns read from SPSS, Stata and SAS files a class of the vctrs package, whose methods refuse
+#' conversions that plots and statistics need, and those of haven, once it is loaded, count SPSS's user-defined missing
+#' values as missing. So the values are read as they are stored, without either package (#313). Other columns of that
+#' kind are read in the same way.
+#' @param x a column.
+#' @return \code{x} without its class and attributes when it has such a class; dates and times stay what they are. A
+#' list, and any other column, is returned as it is.
+#' @noRd
+.plain_values <- function(x) {
+	if (!inherits(x, c("haven_labelled", "vctrs_vctr")) || is.list(x)) return(x)
+	kept <- list(tzone = attr(x, "tzone", exact = TRUE), units = attr(x, "units", exact = TRUE))
+	class <- intersect(oldClass(x), c("IDate", "Date", "POSIXct", "POSIXt", "hms", "difftime"))
+	attributes(x) <- NULL
+	if (length(class)) attributes(x) <- c(kept[lengths(kept) > 0L], list(class = class))
+	x
 }
 
 #' Find missing values
@@ -216,6 +261,7 @@
 	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
+		x <- .plain_values(x)
 		## .is_na loads bit64 for integer64 columns, so unique() below also uses its method (#219)
 		n_missing <- sum(.is_na(x))
 		n_unique <- if (count_unique) {

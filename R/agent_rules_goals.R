@@ -150,12 +150,13 @@
 			x <- ctx$dt[[y]]
 			level <- unique(x[!a$na])[j]
 			level <- if (is.list(level)) paste(format(level[[1L]]), collapse = ",") else as.character(level)
+			level <- .short_level(level)
 			evidence$smallest_class <- level
 			paste0(y, " is imbalanced: its smallest class, '", level, "', holds ", .pct(share[j]), " of rows.")
 		} else {
 			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), " of rows.")
 		}
-		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y, length(counts))))
+		return(.finding("predict", "target_balance", 0.8, statement, evidence, y, call = .bar_call(ctx, y)))
 	}
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
@@ -252,7 +253,10 @@
 		x <- column(i)
 		ifelse(x$na, NA_real_, x$value)
 	}
-	unit <- function(x) (x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
+	unit <- function(x) {
+		x <- .near_one(x)
+		(x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
+	}
 	codes <- lapply(categories, function(i) {
 		g <- column(i)
 		ifelse(g$na, NA_integer_, g$value)
@@ -347,14 +351,16 @@
 #' @param f the feature.
 #' @param g the groups' column.
 #' @return a \code{plot_scatterplot} call; without the colours when the data's columns cannot be selected by name (see
-#' \code{.finding_call}).
+#' \code{.finding_call} and \code{.renamed}).
 #' @noRd
 .grouped_call <- function(ctx, f, g) {
 	call <- .response_call(ctx, f)
-	if (isFALSE(ctx$select)) return(call)
-	name <- deparse1(as.name(g), backtick = TRUE)
+	if (isFALSE(ctx$select) || .renamed(ctx, g)) return(call)
+	name <- .name_expr(g)
+	if (is.na(name)) return(call)
 	## Columns of the plot's own data come before the caller's
 	if (g %in% c("variable", "value", "PANEL")) name <- paste0(".env$", name)
+	name <- if (g %in% names(attr(ctx$dt, "labelled", exact = TRUE))) paste0("unclass(", name, ")") else name
 	## As text, so that a 0/1 flag gets two colours rather than a scale, and a list column works
 	paste0(sub("\\)$", "", call), ", geom_point_args = with(as.data.frame(", ctx$data_expr, "), ",
 	       "list(ggplot2::aes(colour = as.character(", name, ")))))")
@@ -984,9 +990,11 @@
 .hour_call <- function(ctx, y, col) {
 	if (isFALSE(ctx$select)) return(NA_character_)
 	hour <- "hour of day"
+	renamed <- .renamed(ctx, c(y, col))
 	paste0(
-		"DataExplorer::plot_boxplot(local({x <- as.data.frame(", ctx$data_expr, ")[", deparse1(c(y, col)), "]; ",
-		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", deparse1(col), "]])$hour); x[", deparse1(c(y, hour)), "]}), ",
+		"DataExplorer::plot_boxplot(local({x <- ", .select_expr(ctx, c(y, col)), "; ",
+		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", if (renamed) "2" else deparse1(col), "]])$hour); ",
+		"x[", if (renamed) "c(1, 3)" else deparse1(c(y, hour)), "]}), ",
 		"by = ", deparse1(hour), ")"
 	)
 }
@@ -1084,11 +1092,11 @@
 	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
 	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
 	call <- if (!length(k$whole)) {
-		.finding_call("plot_bar", ctx, k$key)
+		.bar_call(ctx, k$key)
 	} else if (length(k$whole) == length(k$key)) {
 		.finding_call("plot_histogram", ctx, k$key)
 	} else {
-		.finding_call("plot_bar", ctx, setdiff(k$key, k$whole))
+		.bar_call(ctx, setdiff(k$key, k$whole))
 	}
 	.finding(
 		"forecast", "series_key", 0.75,

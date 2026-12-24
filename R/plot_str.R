@@ -127,7 +127,8 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 #' Replace ":", "$" and spaces in the names of a list, and of the lists nested in it, with
 #' \code{.name_placeholders}, so the parser in plot_str splits a str line only where str does (#230). Lists are
 #' read without their class, so no method (such as POSIXlt's \code{[[}) runs; a list is returned as it is unless a
-#' name changed.
+#' name changed. Columns with value labels are given as their plain values (see \code{.plain_values}), and names and
+#' levels of factors as valid UTF-8 (see \code{.valid_text}).
 #' @param x any object.
 #' @return \code{x}, with those characters in its names replaced.
 #' @noRd
@@ -137,6 +138,13 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 	changed <- FALSE
 	for (i in seq_along(y)) {
 		el <- y[[i]]
+		## str would print the values and value labels of such a column (#313), and it prints a level of a factor (#307)
+		plain <- .plain_values(el)
+		if (is.factor(plain)) plain <- .valid_text(plain)
+		if (!identical(class(plain), class(el)) || !identical(levels(plain), levels(el))) {
+			y[[i]] <- plain
+			changed <- TRUE
+		}
 		if (is.list(el) && !isS4(el)) {
 			hidden <- .hide_name_chars(el)
 			if (!identical(hidden, el)) {
@@ -146,6 +154,11 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 		}
 	}
 	nm <- names(y)
+	if (length(nm) && !all(.is_valid_text(nm))) {
+		nm <- .valid_text(nm)
+		names(y) <- nm
+		changed <- TRUE
+	}
 	if (any(grepl("[:$ ]", nm))) {
 		for (ch in names(.name_placeholders)) nm <- gsub(ch, .name_placeholders[[ch]], nm, fixed = TRUE)
 		names(y) <- nm
