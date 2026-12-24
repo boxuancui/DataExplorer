@@ -1,8 +1,5 @@
 ---
 params:
-  data: data
-  report_config: report_config
-  response: response
   set_title: report_title
   plotly: false
   sections: null

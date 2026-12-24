@@ -150,8 +150,7 @@ create_report <- function(data,
     output_file = output_file,
     output_dir = output_dir,
     intermediates_dir = output_dir,
-    params = list(data = data, report_config = config, response = y, set_title = report_title, plotly = plotly,
-                  sections = sections),
+    params = list(set_title = report_title, plotly = plotly, sections = sections),
     ...
   ))
   ## Open report in interactive sessions (use path returned by render in case extension was normalized)
