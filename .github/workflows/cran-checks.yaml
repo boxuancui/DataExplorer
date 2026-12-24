@@ -94,6 +94,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # R in the clang containers was built with gfortran, and gives flang an option that it does not have
+      - name: Leave out an option that flang does not have
+        if: contains(matrix.config.r, 'clang')
+        run: echo "F_VISIBILITY =" >> "$R_MAKEVARS_USER"
+
       - uses: r-hub/actions/setup-deps@v1
         with:
           job-config: '{"name": "${{ matrix.config.r }}"}'
