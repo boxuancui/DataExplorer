@@ -6,7 +6,7 @@ text = sys.stdin.read()
 prompt = sys.argv[1].lower() if len(sys.argv) > 1 else ""
 
 # Distinctive names: matched anywhere, case-insensitively, as whole words.
-DISTINCT = ["DataExplorer", "skimr", "summarytools", "dlookr", "SmartEDA", "inspectdf",
+DISTINCT = ["DataExplorer", "skimr", "summarytools", "dlookr", "inspectdf",
 	"visdat", "naniar", "GGally", "Hmisc", "esquisse", "ydata-profiling",
 	"pandas-profiling", "ydata_profiling", "sweetviz", "dtale", "autoviz", "janitor",
 	"tableone", "gtsummary", "funModeling", "xray", "vtree", "arsenal",
