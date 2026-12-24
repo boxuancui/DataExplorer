@@ -43,3 +43,10 @@ legend_shares <- function(plot) {
 
 ## The first 2000 diamonds, built on demand so no test file computes anything at load (#253)
 diamonds2000 <- function() ggplot2::diamonds[1:2000, ]
+
+## Forget the warnings given once per session, now and again when the caller ends
+local_warned_once <- function(env = parent.frame()) {
+  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
+  reset()
+  withr::defer(reset(), envir = env)
+}

@@ -1,6 +1,6 @@
 ## Rules of the sections of a goal: likely targets (no goal or response given), predict and cluster. Those of the forecast
 ## and baseline sections are in agent_rules_forecast.R and agent_rules_baseline.R. Each runs only for its goal: the registry's
-## `when` names one of the .when_* functions below, or .when_baseline.
+## `when` names one of the .when_* functions below.
 
 ## When goal rules run
 
@@ -115,7 +115,7 @@
 		})
 		t <- data.frame(
 			feature = vapply(rows, `[[`, "", "feature"), score = vapply(rows, `[[`, 0, "score"),
-			reason = vapply(rows, `[[`, "", "reason"), stringsAsFactors = FALSE
+			reason = vapply(rows, `[[`, "", "reason")
 		)
 		t <- t[order(-t$score, seq_len(p)), , drop = FALSE]
 		rownames(t) <- NULL
@@ -157,12 +157,10 @@
 .rule_target_balance <- function(ctx) {
 	y <- ctx$response
 	meta <- ctx$meta
-	i <- match(y, meta$name)
 	th <- .agent_thresholds
 	if (.assoc_discrete(meta, y)) {
-		a <- .assoc_column(ctx$dt[[y]], meta$kind[i], meta$n_unique[i])
+		a <- .assoc_column(ctx$dt, meta, y)
 		counts <- tabulate(a$value[!a$na], a$levels)
-		if (length(counts) < 2L) return(.not_checked(paste0(y, " has a single class.")))
 		share <- counts / sum(counts)
 		j <- which.min(share)
 		if (share[j] >= th$target_balance) return(.no_findings())
@@ -225,9 +223,8 @@
 }
 
 .rule_leakage <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	t <- t[.leaks(t)]
 	t <- t[order(-pmax(t$value, t$uncorrected, na.rm = TRUE))]
 	.association_findings(ctx, t, "leakage", function(v) .score("leakage"), function(f, measure) {
@@ -237,9 +234,8 @@
 }
 
 .rule_top_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$top_predictors & !.leaks(t) & .beyond_chance(t$p_adjusted)]
@@ -273,7 +269,7 @@
 	t <- t[t$measure == "pearson" & t$value >= th$top_predictors & .beyond_chance(t$p_adjusted)]
 	categories <- setdiff(which(.assoc_discrete(meta, meta$name) & meta$n_unique %in% 2:th$reversal_levels), y)
 	if (!nrow(t) || !length(categories)) return(NULL)
-	column <- function(i) .assoc_column(ctx$sample[[meta$name[i]]], meta$kind[i], meta$n_unique[i])
+	column <- function(i) .assoc_column(ctx$sample, meta, meta$name[i])
 	numbers <- function(i) {
 		x <- column(i)
 		ifelse(x$na, NA_real_, x$value)
@@ -338,7 +334,7 @@
 	data.frame(
 		feature = t$feature[w$row], category = meta$name[w$category],
 		w[c("overall", "within", "within_min", "within_max", "groups")],
-		all_groups = w$groups == meta$n_unique[w$category], w[c("reversed", "p_adjusted")], stringsAsFactors = FALSE
+		all_groups = w$groups == meta$n_unique[w$category], w[c("reversed", "p_adjusted")]
 	)
 }
 
@@ -420,9 +416,8 @@
 }
 
 .rule_no_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
 	## Sorted by value, so the first is the strongest
@@ -455,9 +450,8 @@
 }
 
 .rule_uncertain_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
 	t <- t[t$value >= .agent_thresholds$top_predictors & !.beyond_chance(t$p_adjusted)]
@@ -478,7 +472,6 @@
 #' or \code{NULL}.
 #' @noRd
 .missing_by_response <- function(ctx) {
-	if (is.null(ctx$response)) return(NULL)
 	ctx$memo("missing_by_response", function() {
 		t <- .agent_table(ctx, "missing_pattern", "by_target")
 		if (is.null(t)) return(NULL)
@@ -499,7 +492,7 @@
 #' @noRd
 .missing_call <- function(ctx, f) {
 	y <- ctx$response
-	if (isFALSE(ctx$select) || ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")) return(NA_character_)
+	if (isFALSE(ctx$select) || .when_date_response(ctx)) return(NA_character_)
 	cols <- c(f, y)
 	renamed <- .renamed(ctx, cols)
 	exact <- if (renamed) cols else .exact_names(ctx$dt, cols)
@@ -622,7 +615,7 @@
 #' @noRd
 .cluster_left_out <- function(ctx) {
 	s <- .agent_structure(ctx)
-	union(setdiff(s$name[s$id_like %in% TRUE], ctx$response), .counters(ctx))
+	union(setdiff(s$name[s$id_like], ctx$response), .counters(ctx))
 }
 
 #' Numeric columns with spread, for clustering
@@ -820,8 +813,7 @@
 	data.frame(
 		feature = features, measure = of(t$measure, i, NA_character_), value = of(t$value, i, NA_real_),
 		p_adjusted = of(t$p_adjusted, i, NA_real_), leakage = if (is.null(t)) FALSE else .leaks(t)[i] %in% TRUE,
-		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_),
-		stringsAsFactors = FALSE
+		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_)
 	)
 }
 
@@ -840,7 +832,6 @@
 		feature = meta$name, kind = meta$kind, sd = sd,
 		sd_ratio = ifelse(is.finite(sd) & sd > 0 & !(meta$name %in% .cluster_left_out(ctx)), sd / smallest, NA_real_),
 		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)],
-		counts_rows = meta$name %in% .counters(ctx),
-		stringsAsFactors = FALSE
+		counts_rows = meta$name %in% .counters(ctx)
 	)
 }

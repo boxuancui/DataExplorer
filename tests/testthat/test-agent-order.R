@@ -4,7 +4,7 @@
 n <- 400L
 
 ## 8 columns v1 to v8, each worse than the one before
-eight <- function(make) as.data.frame(lapply(stats::setNames(1:8, paste0("v", 1:8)), make), stringsAsFactors = FALSE)
+eight <- function(make) as.data.frame(lapply(stats::setNames(1:8, paste0("v", 1:8)), make))
 
 ## 8 pairs of columns with the correlations r
 pairs_of <- function(r) {

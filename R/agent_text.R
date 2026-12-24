@@ -64,9 +64,7 @@
 #' @noRd
 .digits_apart <- function(v, write) {
 	v <- sort(v)
-	## Read back with the session's decimal mark
-	number <- function(text) as.numeric(sub(getOption("OutDec"), ".", text, fixed = TRUE))
-	for (more in 0:14) if (all(diff(number(vapply(v, write, "", more))) > 0)) break
+	for (more in 0:14) if (all(diff(as.numeric(vapply(v, write, "", more))) > 0)) break
 	more
 }
 

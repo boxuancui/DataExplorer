@@ -16,8 +16,6 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_boxplot
-#' @import data.table
-#' @import ggplot2
 #' @export
 #' @seealso \link[ggplot2]{geom_boxplot}
 #' @examples
@@ -52,17 +50,16 @@ plot_boxplot <- function(data, by,
   by <- .check_column(data, by, "by")
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
-  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call())
   ## Feature to be broken down (a column, checked above)
   by_feature <- data[[by]]
   ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
-  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "boxplot")
-  dt <- .melt_by(continuous, .groupBy(by_feature), "by_f")
-  dt2 <- dt[variable != by]
-  feature_names <- unique(dt2[["variable"]])
+  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call())
+  dt <- .melt_by(continuous, .groupBy(by_feature), "by_f")[variable != by]
+  feature_names <- unique(dt[["variable"]])
   ## Create list of ggplot objects
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
-    base_plot <- ggplot(.page_rows(dt2, features), aes(x = by_f, y = value)) +
+    base_plot <- ggplot(.page_rows(dt, features), aes(x = by_f, y = value)) +
       do.call("geom_boxplot", geom_boxplot_args) +
       do.call(paste0("scale_y_", scale_y), list()) +
       coord_flip() +

@@ -22,8 +22,6 @@
 #' \code{.bar_draws} mirrors \code{.stats_bar}, and \code{.nothing_to_analyse} mirrors \code{.stats_correlation},
 #' \code{.stats_prcomp} and \code{dummify}. Change them together.
 #' @noRd
-#' @import data.table
-#' @importFrom stats na.omit
 .plan_sections <- function(data, response, config) {
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
@@ -88,6 +86,18 @@
 	plan <- list()
 	add_section <- function(x) plan[[length(plan) + 1L]] <<- x
 	add <- function(...) add_section(section(...))
+	## Sections of the continuous features broken down by y, and by the configured `by`
+	add_by <- function(fun, label, add_to = add) {
+		features <- continuous(fun)
+		if (has_y && besides(features, response)) {
+			add_to(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
+			       c(list(data = input, by = response), opts(fun, "by")))
+		}
+		by <- config[[fun]][["by"]]
+		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
+			add_to(sub("plot_", "plot_by_", fun, fixed = TRUE), paste0(label, " (by ", by, ")"), 4L, fun, c(list(data = input), opts(fun)))
+		}
+	}
 
 	## Basic statistics
 	if (has("introduce")) {
@@ -138,16 +148,8 @@
 		}
 	}
 	if (has("plot_qq") && length(continuous("plot_qq")) > 0) {
-		features <- continuous("plot_qq")
 		add("plot_normal_qq", "QQ Plot", 4L, "plot_qq", c(list(data = input), opts("plot_qq", "by")))
-		if (has_y && besides(features, response)) {
-			add("plot_response_qq", paste0("QQ Plot (by ", response, ")"), 4L, "plot_qq",
-			    c(list(data = input, by = response), opts("plot_qq", "by")))
-		}
-		by <- config[["plot_qq"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add("plot_by_qq", paste0("QQ Plot (by ", by, ")"), 4L, "plot_qq", c(list(data = input), opts("plot_qq")))
-		}
+		add_by("plot_qq", "QQ Plot")
 	}
 
 	## Correlation analysis
@@ -166,31 +168,9 @@
 	## Bivariate distribution, broken down by y or by a configured feature
 	bivariate <- list()
 	add_bivariate <- function(...) bivariate[[length(bivariate) + 1L]] <<- section(...)
-	if (has("plot_boxplot")) {
-		features <- continuous("plot_boxplot")
-		if (has_y && besides(features, response)) {
-			add_bivariate("plot_response_boxplot", paste0("Boxplot (by ", response, ")"), 4L, "plot_boxplot",
-			              c(list(data = input, by = response), opts("plot_boxplot", "by")))
-		}
-		by <- config[["plot_boxplot"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add_bivariate("plot_by_boxplot", paste0("Boxplot (by ", by, ")"), 4L, "plot_boxplot",
-			              c(list(data = input), opts("plot_boxplot")))
-		}
-	}
-	if (has("plot_scatterplot")) {
-		## plot_scatterplot draws the continuous features other than `by` only (#220), against a `by` with values
-		features <- continuous("plot_scatterplot")
-		if (has_y && besides(features, response)) {
-			add_bivariate("plot_response_scatterplot", paste0("Scatterplot (by ", response, ")"), 4L, "plot_scatterplot",
-			              c(list(data = input, by = response), opts("plot_scatterplot", "by")))
-		}
-		by <- config[["plot_scatterplot"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add_bivariate("plot_by_scatterplot", paste0("Scatterplot (by ", by, ")"), 4L, "plot_scatterplot",
-			              c(list(data = input), opts("plot_scatterplot")))
-		}
-	}
+	if (has("plot_boxplot")) add_by("plot_boxplot", "Boxplot", add_bivariate)
+	## plot_scatterplot draws the continuous features other than `by` only (#220), against a `by` with values
+	if (has("plot_scatterplot")) add_by("plot_scatterplot", "Scatterplot", add_bivariate)
 	if (any(has(c("plot_boxplot", "plot_scatterplot"))) && (has_y || length(bivariate) > 0)) {
 		add("bivariate_distribution_header", "Bivariate Distribution", 3L)
 	}

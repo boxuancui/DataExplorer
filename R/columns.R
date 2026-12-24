@@ -33,7 +33,6 @@
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
 #' \code{unique_names = FALSE}: they work by position or in place, so they can repair such data.
 #' @noRd
-#' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
 	.check_not_null(data)
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
@@ -151,7 +150,6 @@
 #' \code{invalid_text}, the rows of each column whose text was not, \code{labelled}, the class of each column with
 #' value labels (or another class of vctrs), and \code{integer64}, \code{TRUE} for each such column, when there are any.
 #' @noRd
-#' @import data.table
 .plottable <- function(dt) {
 	convert <- function(x) {
 		if (is.list(x)) {
@@ -230,7 +228,6 @@
 #' @param dt input data.table.
 #' @return a logical vector, one element per row.
 #' @noRd
-#' @importFrom stats complete.cases
 .complete_cases <- function(dt) {
 	special <- vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE)
 	if (!any(special)) return(complete.cases(dt))
@@ -245,20 +242,18 @@
 #' @param dt input data.table.
 #' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
 #' @param unique count distinct values? Skipping that pass is much faster on large character columns;
-#' \code{n_unique}, \code{binary} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
+#' \code{n_unique} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
 #' @return a data.table with one row per column, in input order:
 #' \itemize{
 #'   \item{name: original column name}
 #'   \item{kind: "all_missing" (every value missing, including no rows), "date" (Date), "datetime" (POSIXt),
 #'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
 #'   when \code{binary_as_factor} is \code{TRUE})}
-#'   \item{binary: exactly two distinct values?}
 #'   \item{n_missing: number of missing values (\code{is.na}; see \code{.is_na} for integer64)}
 #'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
 #'   \item{constant: exactly one distinct value?}
 #' }
 #' @noRd
-#' @import data.table
 .col_meta <- function(dt, binary_as_factor = FALSE, unique = TRUE) {
 	if (binary_as_factor && !unique) stop("`binary_as_factor` needs `unique = TRUE`.")
 	count_unique <- unique
@@ -290,7 +285,6 @@
 	data.table(
 		name = names(dt),
 		kind = vapply(cols, "[[", "", "kind", USE.NAMES = FALSE),
-		binary = n_unique == 2L,
 		n_missing = vapply(cols, "[[", 0L, "n_missing", USE.NAMES = FALSE),
 		n_unique = n_unique,
 		constant = n_unique == 1L
@@ -315,7 +309,6 @@
 #' @param kinds kinds of columns to keep.
 #' @return a data.table.
 #' @noRd
-#' @import data.table
 .select_cols <- function(dt, meta, kinds) {
 	ind <- which(meta$kind %in% kinds)
 	is_num <- vapply(ind, function(j) is.numeric(dt[[j]]), TRUE)
@@ -351,7 +344,6 @@
 #' @param dt input data.table.
 #' @return a data.table.
 #' @noRd
-#' @import data.table
 .drop_dates <- function(dt) dt[, !vapply(dt, .isDate, TRUE), with = FALSE]
 
 #' Drop date columns, keeping column metadata in step
@@ -375,7 +367,6 @@
 #' @param meta output of \code{.col_meta}.
 #' @return a modified copy of \code{meta}.
 #' @noRd
-#' @import data.table
 .binary_as_discrete <- function(meta) {
 	meta <- copy(meta)
 	set(meta, i = which(meta$kind == "continuous" & meta$n_unique <= 2L), j = "kind", value = "discrete")

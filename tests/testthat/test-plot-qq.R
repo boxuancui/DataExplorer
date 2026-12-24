@@ -20,7 +20,6 @@ test_that("a constant `by` is one group (#226)", {
 test_that("no continuous features is a skip, naming plot_qq (#217)", {
   err <- expect_error(plot_qq(data.frame(g = letters[1:5])), "No Continuous Features!", fixed = TRUE,
                       class = "dataexplorer_skip")
-  expect_identical(err$section, "qq")
   expect_identical(conditionCall(err)[[1]], quote(plot_qq))
 })
 

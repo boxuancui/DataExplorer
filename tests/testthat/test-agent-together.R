@@ -2,7 +2,6 @@
 ## checked or skipped, text from the data, and data that would be slow (#317)
 
 printed_ranks <- function(out) as.integer(sub("^([0-9]+)\\..*", "\\1", grep("^[0-9]+\\. \\[", out, value = TRUE)))
-rule_of <- function(r, wanted) r$findings[r$findings$rule == wanted]
 
 ## Long data expressions
 
@@ -621,8 +620,7 @@ test_that("a column from strptime() is read as a time", {
 	env <- new.env()
 	env$d <- d
 	eval(parse(text = setup), env)
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	for (call in stats::na.omit(r$findings$call)) expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), env))))
 	expect_s3_class(agent_baseline(d, "y"), "de_agent_baseline")
 	expect_s3_class(d$when, "POSIXlt")

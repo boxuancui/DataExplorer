@@ -15,7 +15,6 @@
 #' they are the share of its most common level, and \code{difference} is the total variation distance between the two
 #' class distributions.
 #' @noRd
-#' @import data.table
 .stats_missing_pattern <- function(dt, meta, target = NULL) {
 	jaccard <- NULL
 	if (!is.null(target)) .check_target(dt, target)
@@ -40,7 +39,7 @@
 	}
 	tables <- list(together = together)
 	if (!is.null(target)) tables$by_target <- .missing_by_target(dt, meta, target, share)
-	new_de_stats("missing_pattern", tables = tables)
+	new_de_stats(tables)
 }
 
 #' Count the rows missing in both of two columns
@@ -68,8 +67,7 @@
 		feature = character(), pct_missing = numeric(), target_when_missing = numeric(),
 		target_when_present = numeric(), difference = numeric()
 	)
-	row <- match(target, meta$name)
-	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
+	tg <- .assoc_column(dt, meta, target)
 	present <- which(!tg$na)
 	if (!length(present)) return(out)
 	y <- tg$value[present]
@@ -114,8 +112,7 @@
 #' ones; \code{NA} where not tested.
 #' @noRd
 .missing_p <- function(dt, meta, target, by_target, least) {
-	row <- match(target, meta$name)
-	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
+	tg <- .assoc_column(dt, meta, target)
 	y <- tg$value[!tg$na]
 	p <- rep(NA_real_, nrow(by_target))
 	test <- which(by_target$difference >= least)

@@ -334,13 +334,13 @@
 	list(id = "missing_by_target",    section = "predict",      score = 0.6, when = ".when_predict",
 	     fun = ".rule_missing_by_target", summary = "missing where the response differs", in_order = TRUE),
 	## The baseline fits a model once; a failure skips the section (.report_baseline)
-	list(id = "baseline_fit",         section = "baseline",     score = 0.9, when = ".when_baseline",
+	list(id = "baseline_fit",         section = "baseline",     score = 0.9, when = ".when_predict",
 	     fun = ".rule_baseline_fit", summary = NA_character_),
-	list(id = "baseline_importance",  section = "baseline",     score = c(from = 0.5, to = 0.9), when = ".when_baseline",
+	list(id = "baseline_importance",  section = "baseline",     score = c(from = 0.5, to = 0.9), when = ".when_predict",
 	     fun = ".rule_baseline_importance", summary = NA_character_),
-	list(id = "baseline_dominant",    section = "baseline",     score = 0.95, when = ".when_baseline",
+	list(id = "baseline_dominant",    section = "baseline",     score = 0.95, when = ".when_predict",
 	     fun = ".rule_baseline_dominant", summary = NA_character_),
-	list(id = "baseline_weak",        section = "baseline",     score = 0.7, when = ".when_baseline",
+	list(id = "baseline_weak",        section = "baseline",     score = 0.7, when = ".when_predict",
 	     fun = ".rule_baseline_weak", summary = NA_character_),
 	## Under the forecast goal, the same section holds the forecast baseline
 	list(id = "forecast_baseline",    section = "baseline",     score = 0.9, when = ".when_forecast",

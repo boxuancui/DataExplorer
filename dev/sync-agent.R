@@ -9,13 +9,6 @@ check <- "--check" %in% args
 target <- file.path("skills", "dataexplorer", "SKILL.md")
 
 pkgload::load_all(".", quiet = TRUE)
-text <- DataExplorer:::.agent_skill_text()
-
-write_unix <- function(lines, path) {
-	con <- file(path, "wb")
-	on.exit(close(con))
-	writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
-}
 
 check_plugin <- function() {
 	if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -56,8 +49,8 @@ check_plugin <- function() {
 }
 
 if (!check) {
-	dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
-	write_unix(text, target)
+	dir.create("skills", showWarnings = FALSE)
+	DataExplorer::agent_skill("skills")
 	cat("Wrote", target, "\n")
 	quit(status = 0)
 }
@@ -67,8 +60,7 @@ if (!file.exists(target)) {
 	check_plugin()
 	quit(status = 1)
 }
-generated <- tempfile(fileext = ".md")
-write_unix(text, generated)
+generated <- DataExplorer::agent_skill(tempdir())
 same <- identical(readBin(generated, "raw", file.size(generated)), readBin(target, "raw", file.size(target)))
 plugin_ok <- check_plugin()
 if (same) {

@@ -13,7 +13,6 @@
 #' @return \code{num_discrete} number of discrete features
 #' @return \code{num_continuous} number of continuous features
 #' @return \code{num_all_missing} number of features with no observations (all values are missing)
-#' @import data.table
 #' @export
 #' @examples
 #' output <- split_columns(iris)

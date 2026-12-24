@@ -1,7 +1,6 @@
 ## The gaps of a date column: counted in its own unit, and within each series (#339)
 
 gap_report <- function(d, ...) agent_report(d, goal = "forecast", data_expr = "d", max_findings = 100L, ...)
-gap_rule <- function(r, wanted) r$findings[r$findings$rule == wanted]
 gap_numbers <- function(x) {
 	dt <- data.table::data.table(x = x)
 	.stats_time(dt, .col_meta(dt))$tables$dates
@@ -12,7 +11,7 @@ test_that("the gaps of nycflights13::weather are counted by station, and togethe
 	skip_if_not_installed("nycflights13")
 	w <- as.data.frame(nycflights13::weather)
 	r <- gap_report(w, response = "temp")
-	f <- gap_rule(r, "irregular_time")
+	f <- rule_of(r, "irregular_time")
 	expect_identical(f$statement, paste0(
 		"time_hour is not evenly spaced: 45 gaps within the 3 series of origin (most in EWR: 17) where at least one usual ",
 		"step of 1 hour is missing, the longest 6 hours from one row to the next; models expecting regular steps need it ",
@@ -27,7 +26,7 @@ test_that("the gaps of nycflights13::weather are counted by station, and togethe
 	expect_identical(fc$n_gaps[1L], 45L)
 	expect_false(fc$regular[1L])
 	x <- agent_report(w, response = "temp", goal = "explore", max_findings = 100L)
-	expect_identical(gap_rule(x, "date_gaps")$statement, paste0(
+	expect_identical(rule_of(x, "date_gaps")$statement, paste0(
 		"time_hour has 45 gaps in time within the 3 series of origin (most in EWR: 17), the longest 6 hours from one row to the next."
 	))
 	for (report in list(r, x)) {
@@ -75,7 +74,7 @@ test_that("one missing row is one gap, whatever the step, and none without it", 
 	## Fractions of a second, which a number of seconds since 1970 cannot hold exactly
 	expect_identical(gap_numbers(utc + 0.1 * (0:5000))$n_gaps, 0L)
 	expect_identical(gap_numbers(utc + (0.1 * (0:5000))[-90])$n_gaps, 1L)
-	f <- gap_rule(gap_report(data.frame(when = utc + 3600 * (0:99)[-50])), "irregular_time")
+	f <- rule_of(gap_report(data.frame(when = utc + 3600 * (0:99)[-50])), "irregular_time")
 	expect_identical(f$statement, paste0(
 		"when is not evenly spaced: 1 gap where at least one usual step of 1 hour is missing, 2 hours from one row to the next; ",
 		"models expecting regular steps need it filled or aggregated."
@@ -110,12 +109,12 @@ test_that("weekends without rows are counted, and named as such", {
 	day <- day[!(as.POSIXlt(day)$wday %in% c(0, 6))]
 	## A Wednesday is missing too
 	r <- gap_report(data.frame(day = day[day != as.Date("2021-03-10")]))
-	f <- gap_rule(r, "irregular_time")
+	f <- rule_of(r, "irregular_time")
 	expect_match(f$statement, ": 52 gaps where at least one usual step of 1 day is missing (51 of them weekends), the longest 3 days", fixed = TRUE)
 	expect_identical(f$evidence[[1L]][c("gaps", "weekend_gaps")], list(gaps = 52L, weekend_gaps = 51L))
 	for (s in c("forecast", "distribution")) expect_identical(agent_section(r, s)[1L, c("n_gaps", "n_weekend_gaps")], data.frame(n_gaps = 52L, n_weekend_gaps = 51L))
 	x <- agent_report(data.frame(day = day), max_findings = 100L)
-	expect_identical(gap_rule(x, "date_gaps")$statement, "day has 51 gaps in time (all of them weekends), the longest 3 days from one row to the next.")
+	expect_identical(rule_of(x, "date_gaps")$statement, "day has 51 gaps in time (all of them weekends), the longest 3 days from one row to the next.")
 	## Three days without rows elsewhere are no weekend
 	expect_identical(gap_numbers(as.Date("2021-01-04") + c(0:9, 12:20))$n_weekend_gaps, 0L)
 	## Across clock changes
@@ -158,13 +157,13 @@ test_that("an event log without a usual step has no count of gaps", {
 	d <- data.frame(when = utc + cumsum(stats::rexp(500, 1 / 3600)), y = stats::rnorm(500))
 	steps <- diff(as.numeric(d$when)) / 86400
 	r <- gap_report(d, response = "y")
-	f <- gap_rule(r, "irregular_time")
+	f <- rule_of(r, "irregular_time")
 	expect_identical(f$statement, paste0(
 		"when is not evenly spaced: its steps vary from ", .days(min(steps)), " to ", .days(max(steps)),
 		"; models expecting regular steps need it filled or aggregated."
 	))
 	expect_null(f$evidence[[1L]]$gaps)
-	expect_match(gap_rule(r, "time_column")$statement, "with a median step of", fixed = TRUE)
+	expect_match(rule_of(r, "time_column")$statement, "with a median step of", fixed = TRUE)
 	for (s in c("forecast", "distribution")) {
 		t <- agent_section(r, s)
 		t <- t[t$feature == "when", ]
@@ -172,7 +171,7 @@ test_that("an event log without a usual step has no count of gaps", {
 		expect_false(t$regular)
 		expect_equal(t$longest_gap_days, max(steps))
 	}
-	expect_identical(nrow(gap_rule(agent_report(d, max_findings = 100L), "date_gaps")), 0L)
+	expect_identical(nrow(rule_of(agent_report(d, max_findings = 100L), "date_gaps")), 0L)
 	## Uneven steps around a usual one: a missing row is still a gap
 	x <- utc + 600 * (0:300) + stats::runif(301, -60, 60)
 	expect_identical(gap_numbers(x)$n_gaps, 0L)
@@ -189,13 +188,13 @@ test_that("series that start and end at different times, or have other steps, ar
 	d$y <- seq_len(nrow(d)) %% 7
 	r <- gap_report(d, response = "y")
 	expect_identical(agent_section(r, "forecast")$series_key, "s")
-	expect_identical(nrow(gap_rule(r, "irregular_time")), 0L)
+	expect_identical(nrow(rule_of(r, "irregular_time")), 0L)
 	expect_true(agent_section(r, "forecast")$regular)
 	## A row of one station hides the gap of another
 	gone <- d[!(d$s == "b" & d$when == hours(200)), ]
 	r <- gap_report(gone, response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement, "1 gap within the 3 series of s (in b) where", fixed = TRUE)
-	expect_match(gap_rule(gap_report(gone, response = "y", values = FALSE), "irregular_time")$statement,
+	expect_match(rule_of(r, "irregular_time")$statement, "1 gap within the 3 series of s (in b) where", fixed = TRUE)
+	expect_match(rule_of(gap_report(gone, response = "y", values = FALSE), "irregular_time")$statement,
 	             "1 gap within the 3 series of s where", fixed = TRUE)
 	expect_identical(gap_numbers(gone$when)$n_gaps, 0L)
 	dist <- agent_section(r, "distribution")
@@ -203,41 +202,41 @@ test_that("series that start and end at different times, or have other steps, ar
 	expect_false(dist$regular[dist$feature == "when"])
 	## Ties
 	gone <- gone[!(gone$s == "c" & gone$when == hours(600)), ]
-	expect_match(gap_rule(gap_report(gone, response = "y"), "irregular_time")$statement,
+	expect_match(rule_of(gap_report(gone, response = "y"), "irregular_time")$statement,
 	             "2 gaps within the 3 series of s (most in b and 1 other: 1 each) where", fixed = TRUE)
 	## A daily series beside hourly ones has no gap of its own, one with other minutes makes no half-hour steps
 	mixed <- rbind(d[c("when", "s")], data.frame(when = hours(24 * 0:29), s = "daily"), data.frame(when = hours(0:300) + 1800, s = "half"))
 	mixed$y <- seq_len(nrow(mixed)) %% 7
 	r <- gap_report(mixed, response = "y")
-	expect_identical(nrow(gap_rule(r, "irregular_time")), 0L)
+	expect_identical(nrow(rule_of(r, "irregular_time")), 0L)
 	expect_equal(agent_section(r, "forecast")$step_days, 1 / 24)
 	r <- gap_report(mixed[!(mixed$s == "daily" & mixed$when == hours(240)), ], response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement,
+	expect_match(rule_of(r, "irregular_time")$statement,
 	             "1 gap within the 5 series of s (in daily) where at least one usual step of its series (1 hour to 1 day) is missing, 2 days from", fixed = TRUE)
 	## Numbers and pairs as the key, and rows without one
 	d$n <- match(d$s, c("a", "b", "c"))
 	d$s <- NULL
 	d$n[5] <- NA
 	r <- gap_report(d[!(d$n %in% 3 & d$when == hours(500)), ], response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement, "2 gaps within the 3 series of n (most in n 1 and 1 other: 1 each)", fixed = TRUE)
+	expect_match(rule_of(r, "irregular_time")$statement, "2 gaps within the 3 series of n (most in n 1 and 1 other: 1 each)", fixed = TRUE)
 	d <- expand.grid(when = hours(0:99), a = c("u", "v"), b = c("p", "q"), stringsAsFactors = FALSE)
 	d$y <- seq_len(nrow(d)) %% 7
 	r <- gap_report(d[-c(20, 40, 150), ], response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement, "3 gaps within the 4 series of a and b (most in u, p: 2)", fixed = TRUE)
+	expect_match(rule_of(r, "irregular_time")$statement, "3 gaps within the 4 series of a and b (most in u, p: 2)", fixed = TRUE)
 	## Events of several series, on days that together have no gap
 	set.seed(3)
 	d <- data.frame(when = as.Date("2021-01-01") + rep(0:299, 2), s = sample(letters[1:6], 600, TRUE), y = stats::rnorm(600))
 	d <- d[!duplicated(d[c("when", "s")]), ]
 	r <- gap_report(d[d$when != as.Date("2021-05-01"), ], response = "y")
 	expect_identical(agent_section(r, "forecast")$series_key, "s")
-	expect_match(gap_rule(r, "irregular_time")$statement, "when is not evenly spaced: 1 gap where at least one usual step of 1 day is missing, 2 days from", fixed = TRUE)
+	expect_match(rule_of(r, "irregular_time")$statement, "when is not evenly spaced: 1 gap where at least one usual step of 1 day is missing, 2 days from", fixed = TRUE)
 	## Random orders, two or three a day, whose region and product are no series either
 	hole <- as.Date("2020-01-01") + c(0:299, 340:699)
 	for (orders in 2:3) for (seed in 1:3) {
 		set.seed(seed)
 		d <- data.frame(day = rep(hole, orders), region = paste0("r", sample(10, 660 * orders, TRUE)), product = paste0("p", sample(10, 660 * orders, TRUE)))
 		x <- agent_report(d, max_findings = 100L)
-		expect_identical(gap_rule(x, "date_gaps")$statement, "day has 1 gap in time, of 41 days from one row to the next.")
+		expect_identical(rule_of(x, "date_gaps")$statement, "day has 1 gap in time, of 41 days from one row to the next.")
 	}
 })
 
@@ -251,7 +250,7 @@ test_that("the parts of one series that take turns are no series", {
 			expect_identical(t$regular, gaps == 0L)
 		}
 		expect_identical(agent_section(r, "forecast")$series_key, "")
-		gap_rule(r, "series_key")$statement
+		rule_of(r, "series_key")$statement
 	}
 	## The clock of New York read as UTC, with its zone: an hour comes twice in autumn, and one is skipped in spring
 	local <- seq(as.POSIXct("2022-01-01", tz = "America/New_York"), as.POSIXct("2022-12-31 23:00", tz = "America/New_York"), by = "hour")
@@ -306,25 +305,25 @@ test_that("gaps are counted in the series that have a usual step", {
 	d <- data.frame(day = as.Date("2020-01-01") + c(0:699, sample(0:699, 30)), version = rep(c("first", "corrected"), c(700, 30)))
 	for (goal in c("explore", "forecast")) {
 		r <- key_step(d, goal)
-		expect_identical(nrow(gap_rule(r$report, "date_gaps")), 0L)
+		expect_identical(nrow(rule_of(r$report, "date_gaps")), 0L)
 		expect_equal(r$table[c("step_days", "n_gaps", "n_weekend_gaps", "longest_gap_days")], data.frame(1, 0, 0, 1), ignore_attr = TRUE)
 		expect_false(r$table$regular)
 	}
-	expect_match(gap_rule(r$report, "irregular_time")$statement,
+	expect_match(rule_of(r$report, "irregular_time")$statement,
 	             "its steps within the 2 series of version vary from 1 day to [0-9]+ days \\(1 series has no usual step\\); models")
 	## A gap beside them is found, and the sentence says which series it speaks of
 	d <- d[!(d$version == "first" & d$day %in% as.Date("2020-05-06")), ]
 	r <- key_step(d, "forecast")
-	f <- gap_rule(r$report, "irregular_time")
+	f <- rule_of(r$report, "irregular_time")
 	expect_match(f$statement, "1 gap within 1 of the 2 series of version (in first; the other has no usual step) where at least one usual step of 1 day is missing, 2 days from", fixed = TRUE)
 	expect_identical(f$evidence[[1L]][c("gaps", "series", "series_not_counted", "most_gaps")], list(gaps = 1L, series = 2L, series_not_counted = 1L, most_gaps = 1L))
-	expect_identical(gap_rule(key_step(d, "explore")$report, "date_gaps")$statement,
+	expect_identical(rule_of(key_step(d, "explore")$report, "date_gaps")$statement,
 	                 "day has 1 gap in time within 1 of the 2 series of version (in first; the other has no usual step), of 2 days from one row to the next.")
-	expect_match(gap_rule(key_step(d, "explore", values = FALSE)$report, "date_gaps")$statement,
+	expect_match(rule_of(key_step(d, "explore", values = FALSE)$report, "date_gaps")$statement,
 	             "within 1 of the 2 series of version (the other has no usual step), of 2 days", fixed = TRUE)
 	set.seed(9)
 	d <- rbind(d, data.frame(day = as.Date("2020-01-01") + sample(0:699, 40), version = "again"))
-	expect_match(gap_rule(key_step(d, "explore")$report, "date_gaps")$statement,
+	expect_match(rule_of(key_step(d, "explore")$report, "date_gaps")$statement,
 	             "within 1 of the 3 series of version (in first; the others have no usual step), of 2 days", fixed = TRUE)
 	## The usual step is one of the series that have one: weekly, beside many irregular rows
 	x <- as.Date("2020-01-01") + c(7 * (0:39)[-9], cumsum(c(0, rep(c(1, 3, 10, 3, 1, 3, 10, 1, 3, 10, 3, 1, 3, 10, 1), 10))))
@@ -334,7 +333,7 @@ test_that("gaps are counted in the series that have a usual step", {
 	## A series of one row has no step to judge
 	d <- data.frame(day = as.Date("2020-01-01") + c(0:99, 0:99, 5), s = rep(c("a", "b", "c"), c(100, 100, 1)))
 	expect_true(key_step(d, "explore")$table$regular)
-	expect_match(gap_rule(key_step(d[-50, ], "explore")$report, "date_gaps")$statement, "within the 3 series of s (in a), of 2 days", fixed = TRUE)
+	expect_match(rule_of(key_step(d[-50, ], "explore")$report, "date_gaps")$statement, "within the 3 series of s (in a), of 2 days", fixed = TRUE)
 })
 
 test_that("a short series neither makes nor breaks a key", {
@@ -348,12 +347,12 @@ test_that("a short series neither makes nor breaks a key", {
 		info <- paste("rows of C:", length(short))
 		expect_identical(agent_section(r, "forecast")$series_key, "store", info = info)
 		## The 5 rows far apart have no usual step
-		expect_match(gap_rule(r, "irregular_time")$statement, if (400 %in% short) "within 2 of the 3 series of store" else "within the 3 series of store",
+		expect_match(rule_of(r, "irregular_time")$statement, if (400 %in% short) "within 2 of the 3 series of store" else "within the 3 series of store",
 		             fixed = TRUE, info = info)
-		x <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+		x <- rule_of(agent_report(d, max_findings = 100L), "date_gaps")
 		if (max(short) != 1200) expect_match(x$statement, "21 days from one row to the next", fixed = TRUE, info = info)
 		## The only step of a series of 2 rows is no usual one beside longer series
-		expect_match(gap_rule(r, "irregular_time")$statement, "at least one usual step of 1 day is missing", fixed = TRUE, info = info)
+		expect_match(rule_of(r, "irregular_time")$statement, "at least one usual step of 1 day is missing", fixed = TRUE, info = info)
 		## The stores are not pooled
 		expect_identical(agent_baseline(d, response = "y", goal = "forecast")$metrics$n_series, 2L, info = info)
 	}
@@ -366,10 +365,10 @@ test_that("the usual step of series of 2 rows counts when no series is longer", 
 	## Every sentence names the same usual step: 20 people seen twice, beside two seen daily, one with a hole
 	d <- data.frame(day = as.Date("2021-01-01") + c(0:9, 0:5, 8:9, rep(c(0, 100), 20)), id = rep(paste0("p", 1:22), c(10, 8, rep(2, 20))))
 	r <- gap_report(d)
-	expect_match(gap_rule(r, "irregular_time")$statement,
+	expect_match(rule_of(r, "irregular_time")$statement,
 	             "1 gap within the 22 series of id (in p2) where at least one usual step of 1 day is missing, 3 days from one row to the next;", fixed = TRUE)
-	expect_match(gap_rule(r, "time_column")$statement, "with a usual step of 1 day.", fixed = TRUE)
-	f <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+	expect_match(rule_of(r, "time_column")$statement, "with a usual step of 1 day.", fixed = TRUE)
+	f <- rule_of(agent_report(d, max_findings = 100L), "date_gaps")
 	expect_identical(f$statement, "day has 1 gap in time within the 22 series of id (in p2), of 3 days from one row to the next.")
 	expect_identical(f$evidence[[1L]]$step_days, 1)
 	for (s in c("forecast", "distribution")) {
@@ -383,7 +382,7 @@ test_that("a key whose series have uneven steps is told so", {
 	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = sample(letters[1:6], 600, TRUE), y = stats::rnorm(600))
 	d <- d[!duplicated(d[1:2]), ]
 	r <- gap_report(d, response = "y")
-	expect_match(gap_rule(r, "series_key")$statement, "this looks like 6 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
+	expect_match(rule_of(r, "series_key")$statement, "this looks like 6 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
 	## The numbers are those of the distinct times
 	expect_true(agent_section(r, "forecast")$regular)
 	expect_identical(agent_section(r, "forecast")$n_gaps, 0L)
@@ -392,11 +391,11 @@ test_that("a key whose series have uneven steps is told so", {
 	events <- lapply(1:2, function(i) which(stats::runif(4000) < 0.3))
 	d <- data.frame(day = as.Date("2021-01-01") + c((0:399)[-(100:109)], 0:399, unlist(events)),
 	                s = rep(c("A", "B", "log1", "log2"), c(390, 400, lengths(events))))
-	expect_match(gap_rule(gap_report(d), "series_key")$statement, "this looks like 4 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
+	expect_match(rule_of(gap_report(d), "series_key")$statement, "this looks like 4 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
 	## Not when a gap or two is all, nor for even steps
 	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = rep(c("a", "b"), each = 300))
 	for (rows in list(1:600, -c(20, 400))) {
-		expect_match(gap_rule(gap_report(d[rows, ]), "series_key")$statement, "forecast each separately.", fixed = TRUE)
+		expect_match(rule_of(gap_report(d[rows, ]), "series_key")$statement, "forecast each separately.", fixed = TRUE)
 	}
 })
 
@@ -406,7 +405,7 @@ test_that("series on their own clocks have no key, and the finding says that the
 	d$when <- utc + 300 * d$n + 40 * match(d$device, unique(d$device)) + round(stats::runif(2500, -30, 30))
 	r <- gap_report(d[c("when", "device")])
 	expect_identical(agent_section(r, "forecast")$series_key, "")
-	expect_match(gap_rule(r, "series_key")$statement, "does not split them into series that share their times; check", fixed = TRUE)
+	expect_match(rule_of(r, "series_key")$statement, "does not split them into series that share their times; check", fixed = TRUE)
 })
 
 test_that("the key makes the fewest series, and is the first column of those", {
@@ -442,11 +441,11 @@ test_that("series on working days keep their key when days are missing", {
 test_that("without a key, the finding says what was tried", {
 	## More stations than levels are tried
 	d <- data.frame(when = utc + 3600 * (rep(1:80, each = 50) * 40 + 0:49), station = rep(1:80, each = 50))
-	expect_match(gap_rule(gap_report(d), "series_key")$statement,
+	expect_match(rule_of(gap_report(d), "series_key")$statement,
 	             ", and no text, factor or whole-number column has 2 to 50 levels to tell them apart; check", fixed = TRUE)
 	## Few rows
 	key_text <- function(days, a) {
-		gap_rule(gap_report(data.frame(day = as.Date("2020-01-01") + days, a = a)), "series_key")$statement
+		rule_of(gap_report(data.frame(day = as.Date("2020-01-01") + days, a = a)), "series_key")$statement
 	}
 	expect_match(key_text(c(0, 0), c("x", "y")), "^day repeats: 2 rows over 1 distinct time, too few to look for several series; check")
 	expect_match(key_text(c(0, 0, 1), c("x", "y", "x")), "^day repeats: 3 rows over 2 distinct times, too few to look for several series; check")
@@ -472,7 +471,7 @@ test_that("a few repeated rows make no column the key of series", {
 			expect_equal(time_numbers(report, time), data.frame(step_days = longest[1L], n_gaps = gaps, longest_gap_days = longest[2L], regular = gaps == 0L),
 			             ignore_attr = TRUE)
 		}
-		expect_identical(nrow(gap_rule(x, "date_gaps")), as.integer(gaps > 0L))
+		expect_identical(nrow(rule_of(x, "date_gaps")), as.integer(gaps > 0L))
 		expect_identical(agent_section(r, "forecast")$series_key[1L], "")
 		r
 	}
@@ -493,7 +492,7 @@ test_that("a few repeated rows make no column the key of series", {
 	d$dow <- weekdays(d$day)
 	d$y <- 5 * (as.POSIXlt(d$day)$wday %in% c(0, 6)) + stats::rnorm(700)
 	r <- same_as_one_series(d[c(1:700, 5), ], "day", 0L, c(1, 1))
-	expect_match(gap_rule(r, "seasonality")$statement, "y varies with the day of the week", fixed = TRUE)
+	expect_match(rule_of(r, "seasonality")$statement, "y varies with the day of the week", fixed = TRUE)
 	## A real gap stays, with up to 10% of the rows repeated at random
 	set.seed(7)
 	hole <- as.Date("2020-01-01") + c(0:299, 340:699)
@@ -509,7 +508,7 @@ test_that("a few repeated rows make no column the key of series", {
 	w <- w[w$origin == "EWR", ]
 	w$when <- ISOdatetime(w$year, w$month, w$day, w$hour, 0, 0, tz = "UTC")
 	r <- agent_report(w[c("when", "month", "day", "hour", "temp", "humid")], max_findings = 100L)
-	expect_match(gap_rule(r, "date_gaps")$statement, "^when has 18 gaps in time, the longest")
+	expect_match(rule_of(r, "date_gaps")$statement, "^when has 18 gaps in time, the longest")
 })
 
 test_that("a column with a level for almost each row is no key", {
@@ -533,7 +532,7 @@ test_that("a column with a level for almost each row is no key", {
 		}
 		expect_identical(agent_section(r, "forecast")$series_key, "")
 	}
-	expect_match(gap_rule(r, "series_key")$statement, "no text, factor or whole-number column has 2 to 20 levels to tell them apart", fixed = TRUE)
+	expect_match(rule_of(r, "series_key")$statement, "no text, factor or whole-number column has 2 to 20 levels to tell them apart", fixed = TRUE)
 	## Nor is a pair of columns with one row for each combination
 	d <- data.frame(day = as.Date("2021-01-01") + rep(c(0, 1, 5, 6, 30), each = 20), a = rep(1:10, 10), b = rep(1:10, each = 10))
 	expect_identical(agent_section(gap_report(d), "forecast")$series_key, "")
@@ -569,7 +568,7 @@ test_that("the longest gap is a gap, not the usual step of another series", {
 	d <- rbind(data.frame(when = utc + 3600 * (0:999)[-500], s = "hourly"), data.frame(when = utc + 86400 * (0:41), s = "daily"))
 	d$y <- seq_len(nrow(d)) %% 7 + 0.5
 	r <- gap_report(d, response = "y")
-	f <- gap_rule(r, "irregular_time")
+	f <- rule_of(r, "irregular_time")
 	expect_match(f$statement, "1 gap within the 2 series of s (in hourly) where at least one usual step of its series (1 hour to 1 day) is missing, 2 hours from one row to the next", fixed = TRUE)
 	expect_equal(f$evidence[[1L]]$longest_gap_days, 2 / 24)
 	expect_equal(f$evidence[[1L]]$max_step_days, 1)
@@ -578,10 +577,10 @@ test_that("the longest gap is a gap, not the usual step of another series", {
 		expect_equal(t$longest_gap_days[t$feature == "when"], 2 / 24)
 	}
 	x <- agent_report(d, max_findings = 100L)
-	expect_match(gap_rule(x, "date_gaps")$statement, "1 gap in time within the 2 series of s (in hourly), of 2 hours from one row to the next", fixed = TRUE)
+	expect_match(rule_of(x, "date_gaps")$statement, "1 gap in time within the 2 series of s (in hourly), of 2 hours from one row to the next", fixed = TRUE)
 	## One row entered twice changes nothing
 	r <- gap_report(d[c(seq_len(nrow(d)), 1), ], response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement, "1 gap within the 2 series of s (in hourly)", fixed = TRUE)
+	expect_match(rule_of(r, "irregular_time")$statement, "1 gap within the 2 series of s (in hourly)", fixed = TRUE)
 	## Without gaps
 	r <- gap_report(rbind(d, data.frame(when = utc + 3600 * 499, s = "hourly", y = 1)), response = "y")
 	expect_true(agent_section(r, "forecast")$regular)
@@ -591,7 +590,7 @@ test_that("a blank level of the key is named", {
 	for (blank in c("", "  ")) {
 		d <- expand.grid(day = as.Date("2021-01-01") + 0:199, s = c(blank, "b"), stringsAsFactors = FALSE)
 		d <- d[-c(20, 30, 220), ]
-		f <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+		f <- rule_of(agent_report(d, max_findings = 100L), "date_gaps")
 		expect_match(f$statement, paste0("(most in \"", blank, "\": 2)"), fixed = TRUE)
 	}
 })

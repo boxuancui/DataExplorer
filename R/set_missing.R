@@ -10,7 +10,6 @@
 #' Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
 #' When supplying a list of two values, only one numeric and one non-numeric is allowed.
 #' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
-#' @import data.table
 #' @export
 #' @examples
 #' # Load packages

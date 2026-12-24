@@ -138,15 +138,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 ## Cleaning
 
-#' Order the levels of a categorical column
-#' @param x a character vector.
-#' @return the distinct non-missing values, most frequent first, ties by name.
-#' @noRd
-.levels_by_count <- function(x) {
-	tab <- table(x[!is.na(x)])
-	names(tab)[order(-as.integer(tab), names(tab), method = "radix")]
-}
-
 #' Learn the cleaning of the features
 #'
 #' The statistics every cleaning step needs, from the training rows only.
@@ -252,7 +243,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (length(flagged) < 2L) return(list(specs = specs, recipe = recipe))
 	key <- vapply(flagged, function(f) {
 		x <- train[[f]]
-		miss <- if (is.numeric(x)) is.na(x) | !is.finite(x) else is.na(x)
+		miss <- if (is.numeric(x)) !is.finite(x) else is.na(x)
 		paste(which(miss), collapse = ",")
 	}, "")
 	for (k in unique(key)) {
@@ -316,9 +307,10 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' \code{lumped_name} (\code{NULL} when nothing was lumped) and \code{n_kept}, the number of levels kept.
 #' @noRd
 .learn_categorical <- function(x, max_levels, min_share = 0) {
-	lv <- .levels_by_count(x)
-	share <- vapply(lv, function(l) sum(x == l, na.rm = TRUE), 0) / length(x)
-	keep <- seq_along(lv) <= max_levels & share >= min_share
+	counts <- table(x)
+	counts <- counts[order(-as.integer(counts), names(counts), method = "radix")]
+	lv <- names(counts)
+	keep <- seq_along(lv) <= max_levels & as.integer(counts) / length(x) >= min_share
 	lumped <- !all(keep)
 	name <- if (lumped) .lumped_name(lv)
 	lv <- c(lv[keep], name)
@@ -360,7 +352,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		cols <- c(cols, fc)
 		owner <- c(owner, rep(f, length(fc)))
 	}
-	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+	out <- as.data.frame(cols, optional = TRUE)
 	## Making the data frame translates the names, which a C locale cannot do for accents
 	names(out) <- names(cols)
 	attr(out, "owner") <- owner
@@ -507,6 +499,18 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @noRd
 .log_loss <- function(p) -log(pmin(pmax(p, 1e-15), 1 - 1e-15))
 
+#' Drop the calling frame a fitted model holds
+#'
+#' A formula keeps the frame it was written in, here all the training and test data, and saving the model saves them too.
+#' @param model an \code{lm} or \code{glm}.
+#' @return \code{model}, with the global environment in the place of that frame.
+#' @noRd
+.without_frame <- function(model) {
+	environment(model$terms) <- environment(attr(model$model, "terms")) <- globalenv()
+	if (!is.null(model$formula)) environment(model$formula) <- globalenv()
+	model
+}
+
 #' Predict with a fitted lm or glm
 #'
 #' By hand, so that a column the fit could not estimate (aliased, with a missing coefficient) counts for nothing
@@ -572,9 +576,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	nums <- names(specs)[vapply(specs, function(sp) sp$type == "numeric", TRUE)]
 	if (length(nums) < 2L) return(none)
 	cm <- suppressWarnings(stats::cor(X[nums]))
-	relevance <- .relevance(X[nums], targets)
 	pairs <- which(upper.tri(cm) & is.finite(cm) & abs(cm) >= .agent_thresholds$baseline_duplicate_r, arr.ind = TRUE)
 	if (!nrow(pairs)) return(none)
+	relevance <- .relevance(X[nums], targets)
 	pairs <- pairs[order(-abs(cm[pairs]), pairs[, 1L], pairs[, 2L]), , drop = FALSE]
 	alive <- stats::setNames(rep(TRUE, length(nums)), nums)
 	actions <- list()
@@ -589,7 +593,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			column = drop, kept = keep, action = paste0("dropped: near-duplicate of ", keep, " (r = ", signif(cm[a, b], 3), ")")
 		)
 	}
-	if (!length(actions)) return(none)
 	recipe <- do.call(rbind, actions)
 	## The column kept may have gone later, as a duplicate of a third
 	for (i in which(recipe$kept %in% recipe$column)) {
@@ -636,7 +639,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		action = c(
 			paste0("the ", .count(most), " of ", .count(ncol(x)), " model columns most correlated with the response are kept"),
 			rep(paste0("dropped: not among the ", .count(most), " model columns kept"), length(gone))
-		), stringsAsFactors = FALSE
+		)
 	)
 	list(specs = specs[setdiff(names(specs), gone)], recipe = recipe, dropped = gone)
 }
@@ -718,8 +721,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		}
 		models <- model
 	}
+	model <- if (type == "multiclass") lapply(model, .without_frame) else .without_frame(model)
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
-	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
+	design <- data.frame(feature = unname(owner), column = original)
 	aliased <- design[safe %in% na_terms, , drop = FALSE]
 	list(model = model, metrics = metrics, p_value = p_value, note = note, loss = loss, X_test = X_test,
 	     aliased = aliased, design = design)
@@ -741,7 +745,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param dt a data.table, which is not changed.
 #' @return \code{dt}, or a copy in which the factors with such a level have none.
 #' @noRd
-#' @import data.table
 .without_missing_level <- function(dt) {
 	with_level <- names(dt)[vapply(dt, function(x) is.factor(x) && anyNA(levels(x)), TRUE)]
 	if (!length(with_level)) return(dt)
@@ -757,7 +760,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param max_rows most rows to use.
 #' @return a \code{de_agent_baseline} (see \code{agent_baseline}).
 #' @noRd
-#' @import data.table
 .baseline_run <- function(dt, response, seed, max_rows) {
 	dt <- .without_missing_level(dt)
 	y_all <- dt[[response]]
@@ -831,19 +833,14 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	specs <- learned$specs
 	numbers <- names(specs)[vapply(specs, function(spec) spec$type == "numeric", TRUE)]
 	relations <- .exact_relations(dt, numbers)
-	recipe <- learned$recipe
-	## Features dropped after learning, reported with an importance of 0
-	zero <- character()
 	if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	dup <- .drop_near_duplicates(specs, .baseline_encode(specs, train), targets)
-	specs <- dup$specs
-	recipe <- rbind(recipe, dup$recipe)
-	zero <- c(zero, dup$dropped)
-	shared <- .share_missing_flags(specs, recipe, train)
+	shared <- .share_missing_flags(dup$specs, rbind(learned$recipe, dup$recipe), train)
 	limited <- .limit_columns(shared$specs, train, targets)
 	specs <- limited$specs
 	recipe <- rbind(shared$recipe, limited$recipe)
-	zero <- c(zero, limited$dropped)
+	## Features dropped after learning, reported with an importance of 0
+	zero <- c(dup$dropped, limited$dropped)
 	repeat {
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
 		if (!nrow(fit$aliased)) break
@@ -861,9 +858,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		}
 		if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	}
-	model <- fit$model
 	metrics <- fit$metrics
-	note <- fit$note
 	metrics$n_train <- length(train_rows)
 	metrics$n_test <- length(test_rows)
 
@@ -889,17 +884,17 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	share <- if (sum(rise) > 0) rise / sum(rise) else rise
 	importance <- data.frame(
 		feature = c(used, zero), importance = c(share, rep(0, length(zero))),
-		p_adjusted = c(.adjust_p(rises[2L, ]), rep(NA_real_, length(zero))), stringsAsFactors = FALSE
+		p_adjusted = c(.adjust_p(rises[2L, ]), rep(NA_real_, length(zero)))
 	)
 	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
 	rownames(importance) <- NULL
 	rownames(recipe) <- NULL
 
 	structure(list(
-		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
-		recipe = recipe, rows_dropped = as.integer(rows_dropped), seed = seed,
+		type = type, model = fit$model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
+		recipe = recipe, rows_dropped = rows_dropped, seed = seed,
 		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
-		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
+		features = used, cleaning = specs, positive = positive, majority = majority, note = fit$note, has_date = has_date
 	), class = "de_agent_baseline")
 }
 
@@ -932,5 +927,4 @@ print.de_agent_baseline <- function(x, ...) {
 	}
 	cat("\nRecipe\n")
 	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
-	invisible(x)
 }

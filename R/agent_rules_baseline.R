@@ -3,9 +3,17 @@
 
 ## Predict
 
-#' Does the baseline run?
+#' A baseline, fitted once
+#' @param ctx the report's context.
+#' @param fit a function fitting it.
+#' @return what \code{fit} gives, or \code{NULL} when it fails: the baseline section is then skipped, with the error's message.
 #' @noRd
-.when_baseline <- function(ctx) .when_predict(ctx) && !is.null(ctx$response)
+.fit_once <- function(ctx, fit) {
+	b <- ctx$memo("baseline", function() tryCatch(fit(), error = conditionMessage))
+	if (!is.character(b)) return(b)
+	ctx$skip("baseline", b)
+	NULL
+}
 
 #' The report's baseline
 #'
@@ -21,17 +29,7 @@
 		ctx$skip("baseline", paste0("Too few rows with ", ctx$response, " for a baseline model (", .count(rows), "; it needs ", least, ")."))
 		return(NULL)
 	}
-	b <- ctx$memo("baseline", function() {
-		tryCatch(
-			.baseline_run(ctx$dt, ctx$response, 1L, .agent_thresholds$baseline_max_rows),
-			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
-		)
-	})
-	if (inherits(b, "baseline_error")) {
-		ctx$skip("baseline", b$message)
-		return(NULL)
-	}
-	b
+	.fit_once(ctx, function() .baseline_run(ctx$dt, ctx$response, 1L, .agent_thresholds$baseline_max_rows))
 }
 
 #' The response's values in the rows that the report's baseline used
@@ -48,7 +46,8 @@
 #' The baseline findings' call
 #' @noRd
 .baseline_call <- function(ctx) {
-	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)), ")")
+	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)),
+	       if (.when_forecast(ctx)) ", goal = \"forecast\"", ")")
 }
 
 .rule_baseline_fit <- function(ctx) {
@@ -62,7 +61,6 @@
 	guess <- if (values) classes[1L] else "the majority class"
 	positive <- if (values && !is.null(b$positive)) classes[2L]
 	on <- paste0(" on ", .n_of(k, "cleaned feature"))
-	tested <- paste0(" on ", .n_of(m$n_test, "held-out row"))
 	used <- m$n_train + m$n_test
 	usable <- nrow(ctx$dt) - b$rows_dropped
 	evidence <- c(
@@ -203,23 +201,7 @@
 		ctx$skip("baseline", reason)
 		return(NULL)
 	}
-	b <- ctx$memo("forecast_baseline", function() {
-		tryCatch(
-			.forecast_baseline_run(ctx, .time_columns(ctx)$feature[1L]),
-			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
-		)
-	})
-	if (inherits(b, "baseline_error")) {
-		ctx$skip("baseline", b$message)
-		return(NULL)
-	}
-	b
-}
-
-#' The forecast baseline findings' call
-#' @noRd
-.forecast_baseline_call <- function(ctx) {
-	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)), ", goal = \"forecast\")")
+	.fit_once(ctx, function() .forecast_baseline_run(ctx))
 }
 
 #' The forecast model's form, for a statement
@@ -305,7 +287,7 @@
 	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
 	## The rows left out may be those without a series key
 	.finding("baseline", "forecast_baseline", .score("forecast_baseline"), statement, evidence, c(y, b$time, b$key),
-	         call = .forecast_baseline_call(ctx))
+	         call = .baseline_call(ctx))
 }
 
 .rule_forecast_drivers <- function(ctx) {
@@ -323,7 +305,7 @@
 		.finding(
 			"baseline", "forecast_drivers", .score("forecast_drivers", t$importance[i]),
 			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of what the forecast model gains over its parts."),
-			list(importance = signif(t$importance[i], 3)), c(ctx$response, b$time), call = .forecast_baseline_call(ctx)
+			list(importance = signif(t$importance[i], 3)), c(ctx$response, b$time), call = .baseline_call(ctx)
 		)
 	})
 }
@@ -428,7 +410,7 @@
 			paste0(neither, "forecast ", y, " from its values since the jump, or from other columns.")
 		},
 		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
-		c(y, b$time), call = .forecast_baseline_call(ctx)
+		c(y, b$time), call = .baseline_call(ctx)
 	)
 }
 
@@ -474,7 +456,7 @@
 #' Rows of the baseline's table
 #' @noRd
 .baseline_part <- function(part, name, value, detail) {
-	data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
+	data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail)
 }
 
 #' The baseline's table

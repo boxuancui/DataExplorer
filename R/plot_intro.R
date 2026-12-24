@@ -9,9 +9,6 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the ggplot object
 #' @keywords plot_intro
-#' @import ggplot2
-#' @importFrom stats reorder
-#' @importFrom scales comma percent
 #' @export
 #' @seealso \link{introduce}
 #' @examples

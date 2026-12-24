@@ -6,7 +6,6 @@
 #' @param what either a function or a non-empty character string naming the function to be called. See \link[base]{do.call}.
 #' @keywords drop_columns
 #' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
-#' @import data.table
 #' @export
 #' @examples
 #' str(update_columns(iris, 1L, as.factor))

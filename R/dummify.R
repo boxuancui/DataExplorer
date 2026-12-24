@@ -9,7 +9,6 @@
 #' @details \code{select} features will be ignored if categories exceed \code{maxcat}.
 #' @note This is different from \link[stats]{model.matrix}, where the latter aims to create a full rank matrix for regression-like use cases. If your intention is to create a design matrix, use \link[stats]{model.matrix} instead.
 #' @return dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}.
-#' @import data.table
 #' @export
 #' @examples
 #' ## Dummify iris dataset
@@ -62,28 +61,30 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
         if (length(ind) & all(select %in% ignored_discrete_names)) {
           message(length(ind), " features with more than ", maxcat, " categories ignored!\n", paste0(.valid_text(names(ind)), ": ", as.numeric(ind), " categories\n"))
         }
-        ## The dummy names are made here, not inside dcast, where a feature called `x` would be read as `x`
+        ## The name of each row's dummy column
         ## The name and the values are read as UTF-8 each on its own (#307): one may be valid and the other not
         valid <- setNames(.valid_names(names(data)), names(data))
         dummies <- lapply(setNames(nm = true_discrete_names), function(x) {
           if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
-          make.names(paste0(valid[[x]], "_", .valid_text(as.character(.plain_values(discrete[[x]])))))
+          values <- as.character(.plain_values(discrete[[x]]))
+          distinct <- unique(values)
+          make.names(paste0(valid[[x]], "_", .valid_text(distinct)))[match(values, distinct)]
         })
         ## Set key for discrete features, under a name that no feature and no dummy column has (#304)
         taken <- c(names(discrete), unlist(lapply(dummies, unique), use.names = FALSE))
         id <- .unused_names(taken, "discrete_id")[[1L]]
         set(discrete, j = id, value = seq_len(nrow(discrete)))
-        ## Join ignored and valid discrete features based on key
+        ## Join ignored and valid discrete features based on key. A name two features share gets a suffix from merge
         discrete_pivot <- Reduce(
           function(x, y) {merge(x, y, by = id)},
           c(
             ## Get ignored discrete features
             list(discrete[, c(id, ignored_discrete_names), with = FALSE]),
-            ## Pivot valid discrete features
-            lapply(true_discrete_names, function(x) {
-              long <- data.table(discrete[[id]], dummies[[x]])
-              setnames(long, c(id, "dummy"))
-              dcast.data.table(long, paste(id, "~ dummy"), length, value.var = id)
+            ## Pivot valid discrete features, their columns in the order data.table sorts text (sort() follows the locale)
+            lapply(unname(dummies), function(dummy) {
+              columns <- setorderv(data.table(dummy = unique(dummy)), "dummy")$dummy
+              flags <- lapply(setNames(nm = columns), function(column) as.integer(dummy == column))
+              setDT(c(setNames(list(discrete[[id]]), id), flags), key = id)
             })
           )
         )

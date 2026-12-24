@@ -31,7 +31,7 @@
 	if (is.na(months)) months <- length(unique(.month_of(lt)))
 	weeks <- span_days / 7
 	season <- function(period, share, units, p) {
-		data.frame(period = period, share = share, units = units, p = p, stringsAsFactors = FALSE)
+		data.frame(period = period, share = share, units = units, p = p)
 	}
 	## Months are tested on the means of the calendar months, and weekdays on those of the days: the values within one
 	## move together, so counting each of them would make a season of any slow drift

@@ -44,8 +44,7 @@ test_that("a sudden jump is a change of level, not a trend", {
 	expect_equal(c(e$before, e$after), c(before, after))
 	## The trend rule's call, and it runs
 	expect_identical(f$call, 'DataExplorer::plot_scatterplot(as.data.frame(d)[c("y", "when")], by = "when")')
-	grDevices::pdf(NULL)
-	on.exit(grDevices::dev.off())
+	local_device()
 	expect_no_error(eval(parse(text = f$call)))
 	## A jump down has a negative jump_sd
 	d$y <- -d$y

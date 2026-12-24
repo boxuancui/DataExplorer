@@ -2,16 +2,6 @@
 ## statistics through ctx$stats and quote data values only when ctx$values. Rules about bad values, in the same sections, are
 ## in agent_rules_values.R.
 
-#' The shape table without flags
-#' @param ctx the report's context.
-#' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
-#' those with at most 2 as discrete, and they are flags, not distributions), or \code{NULL}.
-#' @noRd
-.shape_table <- function(ctx) {
-	t <- .agent_table(ctx, "shape", "numeric")
-	if (is.null(t)) NULL else t[t$n_unique > 2L]
-}
-
 ## Missing
 
 .rule_missing_heavy <- function(ctx) {
@@ -58,14 +48,12 @@
 #' \code{.agent_thresholds$missing_together_share} too, or \code{NULL}.
 #' @noRd
 .missing_pairs <- function(ctx) {
-	ctx$memo("missing_pairs", function() {
-		t <- .agent_table(ctx, "missing_pattern", "together")
-		p <- .agent_table(ctx, "missing", "profile")
-		if (is.null(t) || is.null(p)) return(NULL)
-		th <- .agent_thresholds
-		share <- stats::setNames(p$pct_missing, as.character(p$feature))
-		t[share[t$feature_1] >= th$missing_together_share & share[t$feature_2] >= th$missing_together_share]
-	})
+	t <- .agent_table(ctx, "missing_pattern", "together")
+	p <- .agent_table(ctx, "missing", "profile")
+	if (is.null(t) || is.null(p)) return(NULL)
+	th <- .agent_thresholds
+	share <- stats::setNames(p$pct_missing, as.character(p$feature))
+	t[share[t$feature_1] >= th$missing_together_share & share[t$feature_2] >= th$missing_together_share]
 }
 
 #' Groups of columns missing together
@@ -119,11 +107,14 @@
 #' The shape table, when a rule can check something in it
 #' @param ctx the report's context.
 #' @param column the column the rule reads.
-#' @return output of \code{.shape_table}, or \code{.not_checked} when it is empty or no column has that number.
+#' @return the \code{.stats_shape} table for numeric columns with more than 2 distinct values (the plots treat
+#' those with at most 2 as discrete, and they are flags, not distributions), or \code{.not_checked} when there is none or no
+#' column has that number.
 #' @noRd
 .shape_to_check <- function(ctx, column) {
-	t <- .shape_table(ctx)
-	if (!is.null(t) && any(is.finite(t[[column]]))) return(t)
+	t <- .agent_table(ctx, "shape", "numeric")
+	if (!is.null(t)) t <- t[t$n_unique > 2L]
+	if (any(is.finite(t[[column]]))) return(t)
 	.not_checked("No date column, and no numeric column with 3 or more distinct values and enough of them to describe.")
 }
 
@@ -421,8 +412,7 @@
 .numbers_missing <- function(ctx) {
 	p <- .agent_table(ctx, "missing", "profile")
 	if (is.null(p)) return(data.frame())
-	p <- data.frame(feature = as.character(p$feature), n_missing = p$num_missing, pct_missing = p$pct_missing,
-	                stringsAsFactors = FALSE)
+	p <- data.frame(feature = as.character(p$feature), n_missing = p$num_missing, pct_missing = p$pct_missing)
 	groups <- .missing_groups(ctx)
 	with <- vapply(p$feature, function(f) {
 		for (g in groups) if (f %in% g$columns) return(paste(setdiff(g$columns, f), collapse = ", "))
@@ -487,14 +477,13 @@
 	if (is.null(t)) return(data.frame())
 	t <- as.data.frame(t)
 	if (isTRUE(ctx$values)) t$top_level <- .short_level(t$top_level) else t$top_level <- NULL
-	## NA for columns that are not text, such as TRUE and FALSE
+	## NA for columns that were not looked at
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
 	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
-	## Nor were identifier-like columns looked at, whose levels high_cardinality and rare_levels leave out too
+	## high_cardinality and rare_levels leave these columns out
 	s <- .agent_structure(ctx)
 	t$id_like <- t$feature %in% s$name[s$id_like]
-	t[t$id_like, c("variant_groups", "variant_rows")] <- NA
 	t
 }
 
@@ -514,7 +503,7 @@
 		m <- as.matrix(m)
 		i <- which(upper.tri(m), arr.ind = TRUE)
 		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i],
-		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]), stringsAsFactors = FALSE)
+		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]))
 		p <- p[is.finite(p$r), , drop = FALSE]
 		p$p_adjusted <- .adjust_p(p$p_adjusted)
 		i <- which(abs(p$r) >= min(.agent_thresholds$strong_correlation, .agent_thresholds$correlated_groups) &
@@ -664,7 +653,7 @@
 		}
 		same <- coded & label %in% label[duplicated(label)]
 		label[same] <- paste0(label[same], " (a category of ", source[same], ")")
-		data.frame(source = source, label = label, stringsAsFactors = FALSE)
+		data.frame(source = source, label = label)
 	})
 }
 
@@ -796,8 +785,7 @@
 		if (.bar_keeps(ctx, f)) .finding_call("plot_bar", ctx, cols, by(y)) else NA_character_
 	} else {
 		## A boxplot cannot draw a date against a discrete feature
-		date_y <- ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")
-		if (n_levels(f) > maxcat || date_y) NA_character_ else .finding_call("plot_boxplot", ctx, cols, by(f))
+		if (n_levels(f) > maxcat || .when_date_response(ctx)) NA_character_ else .finding_call("plot_boxplot", ctx, cols, by(f))
 	}
 }
 
@@ -841,19 +829,19 @@
 	evidence
 }
 
-#' Why no column was tested against the response
+#' The response's associations, for a rule to check
 #' @param ctx the report's context.
-#' @return a sentence, or \code{NULL} when one was.
+#' @return the table of \code{.response_table}, or \code{.not_checked} when no column was tested against the response.
 #' @noRd
-.no_associations <- function(ctx) {
-	if (any(!is.na(.response_table(ctx)$p_adjusted))) return(NULL)
-	paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them.")
+.associations_to_check <- function(ctx) {
+	t <- .response_table(ctx)
+	if (any(!is.na(t$p_adjusted))) return(t)
+	.not_checked(paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them."))
 }
 
 .rule_response_strongest <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]
@@ -880,10 +868,8 @@
 #' @noRd
 .response_over_time <- function(ctx) {
 	ctx$memo("response_over_time", function() {
+		if (!.when_date_response(ctx)) return(NULL)
 		y <- ctx$response
-		if (is.null(y) || !(y %in% ctx$meta$name) || !(ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime"))) {
-			return(NULL)
-		}
 		meta <- ctx$meta
 		features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
 		## A correlation: from the sample
@@ -892,7 +878,7 @@
 			c(list(feature = f), .rank_correlation(as.numeric(ctx$sample[[f]]), when))
 		})
 		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
-		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
+		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"))
 		tested <- any(!is.na(t$p))
 		t$p_adjusted <- .adjust_p(t$p)
 		all <- t
@@ -955,7 +941,7 @@
 	feat <- .pca_features(ctx)
 	rows <- lapply(seq_len(.pca_kept(v)), function(j) {
 		data.frame(component = v$pc[j], feature = feat$label, loading = rot[[j + 1L]], variance_share = v$pct[j],
-		           cumulative_share = v$cum_pct[j], stringsAsFactors = FALSE)
+		           cumulative_share = v$cum_pct[j])
 	})
 	do.call(rbind, rows)
 }

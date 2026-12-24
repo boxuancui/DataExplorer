@@ -68,13 +68,14 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	}
 	root <- normalizePath(root, winslash = "/", mustWork = TRUE)
 
-	profile_data <- function(data, response = NULL, goal = NULL, values = TRUE) {
+	## The report behind both tools
+	report_of <- function(data, response, goal, values) {
 		d <- .agent_data(data, envir, root)
-		response <- .agent_arg(response)
-		goal <- .agent_arg(goal)
 		if (is.null(values) || is.na(values)) values <- TRUE
-		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE, read_note = d$read_note))
-		paste(format(report), collapse = "\n")
+		.with_point(.build_report(d$data, .agent_arg(response), .agent_arg(goal), values, d$data_expr, tool = TRUE, read_note = d$read_note))
+	}
+	profile_data <- function(data, response = NULL, goal = NULL, values = TRUE) {
+		paste(format(report_of(data, response, goal, values)), collapse = "\n")
 	}
 	profile_section <- function(data, section, response = NULL, goal = NULL, values = TRUE, n = .agent_thresholds$full_rows) {
 		if (!(is.character(section) && length(section) >= 1L && !anyNA(section))) {
@@ -82,12 +83,8 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 		}
 		sections <- trimws(unlist(strsplit(section, ",", fixed = TRUE)))
 		sections <- sections[nzchar(sections)]
-		d <- .agent_data(data, envir, root)
-		response <- .agent_arg(response)
-		goal <- .agent_arg(goal)
-		if (is.null(values) || is.na(values)) values <- TRUE
 		if (is.null(n) || (length(n) == 1L && is.na(n))) n <- .agent_thresholds$full_rows
-		report <- .with_point(.build_report(d$data, response, goal, values, d$data_expr, tool = TRUE, read_note = d$read_note))
+		report <- report_of(data, response, goal, values)
 		numbers <- agent_section(report, sections, n = n)
 		if (length(sections) == 1L) numbers <- stats::setNames(list(numbers), sections)
 		## Every row: print() stops at getOption("max.print") entries
@@ -106,7 +103,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 				}
 			)
 		}
-		note <- if (!is.null(d$read_note)) c(d$read_note, "")
+		note <- if (!is.null(report$header$read_note)) c(report$header$read_note, "")
 		if (length(sections) == 1L) return(paste(c(note, table(sections)), collapse = "\n"))
 		out <- lapply(seq_along(sections), function(i) c(if (i > 1L) "", paste0("== ", sections[i], " =="), table(sections[i])))
 		paste(c(note, unlist(out)), collapse = "\n")

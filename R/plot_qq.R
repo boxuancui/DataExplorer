@@ -17,8 +17,6 @@
 #' since plotly cannot convert the default \code{abline} in these facets.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_qq
-#' @import data.table
-#' @import ggplot2
 #' @export
 #' @examples
 #' plot_qq(iris)
@@ -50,24 +48,20 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   data <- .sample_plot_rows(data, sampled_rows)
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data), "continuous")
-  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "qq")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call())
   ## Check feature to be broken down
   if (!is.null(by)) {
     by_feature <- data[[by]]
     ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
-    if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "qq")
-    dt <- .melt_by(continuous, .groupBy(by_feature), "group")
-    dt2 <- dt[variable != by]
+    if (all(names(continuous) == by)) .stats_skip_by(by, sys.call())
+    dt <- .melt_by(continuous, .groupBy(by_feature), "group")[variable != by]
   } else {
-    dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))
+    dt <- suppressWarnings(melt.data.table(continuous, measure.vars = names(continuous)))
   }
-  feature_names <- unique(dt2[["variable"]])
-  ## Count features to plot (when by is continuous it is removed from plot, so nplots is one less)
-  nplots <- ncol(continuous)
-  if (!is.null(by) && by %in% names(continuous)) nplots <- nplots - 1L
+  feature_names <- unique(dt[["variable"]])
   ## Create list of ggplot objects
-  pages <- .paginate(feature_names[seq_len(nplots)], nrow, ncol, function(features) {
-    page <- .page_rows(dt2, features)
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
+    page <- .page_rows(dt, features)
     ## ggplot2 cannot compute quantiles for panels none of which has a finite value: leave them empty (#294)
     if (!any(is.finite(page$value))) return(ggplot(page) + geom_blank())
     if (is.null(by)) {

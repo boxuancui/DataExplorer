@@ -18,8 +18,6 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the named list of ggplot objects
 #' @keywords plot_scatterplot
-#' @import data.table
-#' @import ggplot2
 #' @export
 #' @seealso \link[ggplot2]{geom_point}
 #' @examples
@@ -78,14 +76,13 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
       paste0(ignored$name, ": ", kind_label[ignored$kind], "\n")
     ), collapse = "")), sys.call())
   }
-  ## A `by` that is not a column is left to melt, which stops as it always has
-  keep <- intersect(c(by, setdiff(.cols(meta, "continuous"), by)), names(data))
+  keep <- c(by, setdiff(.cols(meta, "continuous"), by))
   ## The melted columns make way for a `by` of the same name, which geom arguments may refer to (#304)
   cols <- .unused_names(by, c("variable", "value"))
   dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by,
                                          variable.name = cols[["variable"]], value.name = cols[["value"]]))
   ## The report planner has a twin of this rule in plan_sections.R: change them together
-  if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
+  if (all(keep == by)) .stats_skip_by(by, sys.call())
   feature_names <- unique(dt[[cols[["variable"]]]])
   ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
   by_col <- .unused_names("PANEL", by)[[1L]]

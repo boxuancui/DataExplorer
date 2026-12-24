@@ -6,7 +6,6 @@
 #' @param n number of features.
 #' @return a list of integer feature indices, named "Page 1", "Page 2", ...; an empty list when \code{n} is 0.
 #' @noRd
-#' @importFrom stats setNames
 .page_layout <- function(nrow, ncol, n) {
 	if (n == 0) return(list())
 	pp <- nrow * ncol
@@ -59,16 +58,12 @@
 #' @return invisibly return the ggplot objects named "page_1", "page_2", ...,
 #' or a \code{tagList} of plotly objects for plotly in knitr.
 #' @noRd
-#' @import ggplot2
-#' @importFrom stats setNames
-#' @importFrom utils capture.output
 .present_pages <- function(plots, layout, facet_wrap_args = list(), title, ggtheme, theme_config, plotly = FALSE) {
 	n <- length(layout)
 	plot_list <- lapply(setNames(seq.int(n), paste0("page_", seq.int(n))), function(i) {
 		plots[[i]] +
 			do.call("facet_wrap", facet_wrap_args) +
 			labs(title = title, caption = ifelse(n > 1, names(layout)[i], "")) +
-			ggtitle(title) +
 			eval(ggtheme) +
 			do.call(theme, theme_config)
 	})
@@ -77,9 +72,9 @@
 		if (isTRUE(getOption("knitr.in.progress"))) {
 			return(do.call(htmltools::tagList, pl_list))
 		}
-		invisible(lapply(pl_list, print))
+		lapply(pl_list, print)
 	} else {
-		invisible(capture.output(print(plot_list)))
+		capture.output(print(plot_list))
 	}
 	invisible(plot_list)
 }
@@ -94,7 +89,6 @@
 #' @param plotly convert to an interactive plotly object?
 #' @return invisibly return the ggplot object, or the plotly object for plotly in knitr.
 #' @noRd
-#' @import ggplot2
 .present_single <- function(plot, title, ggtheme, theme_config, plotly = FALSE) {
 	plot <- plot +
 		ggtitle(title) +

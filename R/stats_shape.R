@@ -13,10 +13,9 @@
 #' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
 #' Skips when there are no continuous columns.
 #' @noRd
-#' @import data.table
 .stats_shape <- function(dt, meta) {
 	features <- .cols(meta, "continuous")
-	if (!length(features)) .stats_skip("No continuous features!", section = "shape")
+	if (!length(features)) .stats_skip("No continuous features!")
 	rows <- lapply(features, function(f) {
 		x <- as.numeric(dt[[f]])
 		x <- x[!is.na(x)]
@@ -47,9 +46,7 @@
 			n_unique = meta$n_unique[match(f, meta$name)]
 		)
 	})
-	tbl <- rbindlist(rows)
-	set(tbl, j = "n", value = as.integer(tbl$n))
-	new_de_stats("shape", tables = list(numeric = tbl))
+	new_de_stats(list(numeric = rbindlist(rows)))
 }
 
 #' Differences from the mean, for moments

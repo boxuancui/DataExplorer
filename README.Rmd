@@ -136,7 +136,7 @@ plot_bar(diamonds)
 plot_bar(diamonds, with = "price")
 ```
 
-```{r plot-bar-prepare, include=FALSE, echo=FALSE, eval=TRUE}
+```{r plot-bar-prepare, include=FALSE, echo=FALSE, eval=TRUE, fig.keep="none"}
 plot_bar_a <- plot_bar(diamonds, nrow = 3L, ncol = 1L)
 plot_bar_b <- plot_bar(diamonds, with = "price", nrow = 3L, ncol = 1L)
 ```

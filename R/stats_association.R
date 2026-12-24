@@ -13,15 +13,16 @@
 #'
 #' Discrete columns (and numeric ones with at most two distinct values) become integer codes, numeric columns
 #' (and dates and date-times) become doubles.
-#' @param x a column.
-#' @param kind its kind in \code{.col_meta}.
-#' @param n_unique its number of distinct values.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @param name name of the column.
 #' @return a list with \code{discrete} (logical), \code{value} (codes or doubles), \code{na} (missing, or an
 #' infinite number?) and \code{levels} (number of codes).
 #' @noRd
-.assoc_column <- function(x, kind, n_unique) {
+.assoc_column <- function(dt, meta, name) {
+	x <- dt[[name]]
 	na <- .is_na(x)
-	if (kind == "discrete" || (kind == "continuous" && n_unique <= 2L)) {
+	if (.assoc_discrete(meta, name)) {
 		if (is.list(x)) x <- vapply(x, function(e) paste(format(e), collapse = ","), "")
 		u <- unique(x[!na])
 		list(discrete = TRUE, value = match(x, u), na = na, levels = length(u))
@@ -180,26 +181,17 @@
 #' significant, its p-value is given instead. Sorted by \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
 #' @noRd
-#' @import data.table
 .stats_association <- function(dt, meta, target, maxcat = .agent_thresholds$bar_maxcat) {
 	value <- NULL
 	.check_target(dt, target)
-	row <- match(target, meta$name)
-	if (meta$kind[row] %in% c("all_missing")) {
-		.stats_skip(paste0("No features to compare with ", target, "."), section = "association")
-	}
-	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
+	if (target %in% .cols(meta, "all_missing")) .stats_skip(paste0("No features to compare with ", target, "."))
+	tg <- .assoc_column(dt, meta, target)
 	ok <- meta$name != target & !meta$kind %in% c("date", "datetime", "all_missing") & !(meta$constant %in% TRUE)
 	ok <- ok & !(meta$kind == "discrete" & meta$n_unique > maxcat)
-	ok <- ok & !(meta$kind == "continuous" & meta$n_unique <= 2L & meta$n_unique > maxcat)
 	features <- meta$name[ok]
-	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."), section = "association")
-	column <- function(f) {
-		i <- match(f, meta$name)
-		.assoc_column(dt[[f]], meta$kind[i], meta$n_unique[i])
-	}
+	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."))
 	rows <- lapply(features, function(f) {
-		ft <- column(f)
+		ft <- .assoc_column(dt, meta, f)
 		keep <- !ft$na & !tg$na
 		n <- sum(keep)
 		out <- list(feature = f, measure = NA_character_, value = NA_real_, n = n, sign = NA_real_, p_adjusted = NA_real_,
@@ -225,10 +217,9 @@
 	tbl <- rbindlist(rows)
 	tbl <- tbl[!is.na(value)]
 	tbl <- tbl[order(-value)]
-	set(tbl, j = "n", value = as.integer(tbl$n))
 	set(tbl, j = "p_adjusted", value = .adjust_p(tbl$p_adjusted))
 	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
-	p <- vapply(tbl$feature[i], function(f) .p_ranks(column(f), tg), 0)
+	p <- vapply(tbl$feature[i], function(f) .p_ranks(.assoc_column(dt, meta, f), tg), 0)
 	set(tbl, j = "p_adjusted", value = .confirm_p(tbl$p_adjusted, i, p))
-	new_de_stats("association", tables = list(association = tbl))
+	new_de_stats(list(association = tbl))
 }

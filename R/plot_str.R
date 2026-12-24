@@ -8,9 +8,6 @@
 #' @param \dots other arguments to be passed to plotting functions. See \link[networkD3]{diagonalNetwork} and \link[networkD3]{radialNetwork}.
 #' @keywords plot_str
 #' @return input data structure in nested list. Could be transformed to json format with most JSON packages.
-#' @import data.table
-#' @importFrom networkD3 diagonalNetwork radialNetwork
-#' @importFrom utils capture.output str
 #' @export
 #' @seealso \link[utils]{str}
 #' @examples
@@ -38,7 +35,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   i <- idx <- parent <- NULL
   ## Capture str output, with the characters the parser splits on hidden in names (#230)
   str_output_raw <- capture.output(str(.hide_name_chars(data), vec.len = 0, give.attr = FALSE, give.length = FALSE, list.len = 2e9L))
-  str_output <- unlist(lapply(str_output_raw, function(x) {gsub("\ \\.{2}\\@", "\\$\\@", x)}))
+  str_output <- gsub("\ \\.{2}\\@", "\\$\\@", str_output_raw)
   n <- length(str_output)
   ## Split to calculate nested levels
   base_split <- tstrsplit(str_output[2:n], "\\$")
@@ -59,8 +56,6 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
     max_level <- max(nest_level)
   } else if (max_level <= 0 | max_level > max(nest_level)) {
     stop(paste0("max_level should be between 1 and ", max(nest_level)))
-  } else {
-    max_level <- max_level
   }
   ## Split to retrieve level components: the name runs to the first colon (names have theirs hidden), and the
   ## type from there to str's next separator; a value may hold "$" and ":" too (#230)

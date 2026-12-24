@@ -7,12 +7,9 @@ doc
 .Rproj.user
 report.html
 .idea
-inst/doc
 report_files/
 /revdep/.cache.rds
 .Rdata
 .httr-oauth
 docs
-/doc/
-/Meta/
 dev/agent-eval/out/

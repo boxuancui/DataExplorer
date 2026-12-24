@@ -54,12 +54,9 @@
 #' Weight of a section for a goal
 #' @param goal one of \code{.agent_goals}.
 #' @param section one of \code{.agent_sections}.
-#' @return the weight, 1 when none is set.
+#' @return the weight.
 #' @noRd
-.goal_weight <- function(goal, section) {
-	w <- .agent_goal_weight[[goal]][[section]]
-	if (is.null(w)) 1 else w
-}
+.goal_weight <- function(goal, section) .agent_goal_weight[[goal]][[section]]
 
 #' Create a finding
 #'
@@ -73,7 +70,6 @@
 #' @return a data.table with one row and columns \code{section, rule, score, statement, evidence, columns, call};
 #' \code{evidence} and \code{columns} are list columns.
 #' @noRd
-#' @import data.table
 .finding <- function(section, rule, score, statement, evidence = list(), columns = character(), call = NA_character_) {
 	if (!(length(section) == 1L && section %in% .agent_sections)) stop("`section` must be one of .agent_sections.")
 	if (!(is.numeric(score) && length(score) == 1L && !is.na(score) && score >= 0 && score <= 1)) {
@@ -310,7 +306,7 @@
 				correlation = suppressWarnings(.stats_correlation(sample, smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
 				prcomp = .agent_prcomp(ctx),
 				stop("Unknown statistics: ", name)
-			), name)
+			))
 			if (!is.null(s$skipped)) return(s$skipped)
 			if (name == "shape" && nrow(sample) < nrow(dt)) {
 				t <- copy(s$tables$numeric)
@@ -358,7 +354,6 @@
 #' \code{source} column and \code{level}, the level as \code{dummify} writes it (\code{NA} for a numeric column). The
 #' rotation's \code{Feature} is "<column>_<level>", or the numeric column.
 #' @noRd
-#' @import data.table
 .agent_prcomp <- function(ctx) {
 	th <- .agent_thresholds
 	out <- .pca_left_out(ctx)
@@ -367,7 +362,7 @@
 		.stats_skip(paste0(
 			"No column is left besides ", if (length(left)) "dates and ", "those to leave out (", .name_list(out),
 			"), and components need two or more."
-		), section = "prcomp")
+		))
 	}
 	data <- ctx$sample
 	data <- stats::na.omit(if (length(out)) data[, setdiff(names(data), out), with = FALSE] else data)
@@ -380,7 +375,7 @@
 		.stats_skip(paste0(
 			"Only one column ", if (length(out)) paste0("besides ", .name_list(out), " "),
 			"has values that vary in the complete rows, and components need two or more."
-		), section = "prcomp")
+		))
 	}
 	wide <- numbers + sum(categories)
 	if (length(categories) && ((wide > th$pca_columns && numbers <= th$pca_columns) || (wide > nrow(data) && numbers <= nrow(data)))) {
@@ -388,7 +383,7 @@
 			"As one column per category the data has ", .count(wide), " columns, ",
 			if (wide > nrow(data)) paste0("more than its ", .n_of(nrow(data), "complete row"))
 			else paste0("more than the ", .count(th$pca_columns), " that components are computed for"), "."
-		), section = "prcomp")
+		))
 	}
 	## dummify's message about columns with too many levels is for people; the agent report prints only itself.
 	## variance_cap 2 keeps every component's rotation: rules choose the components they describe
@@ -423,7 +418,6 @@
 #' @return \code{meta}, with the sample's \code{n_missing} and its all-missing columns when \code{sample} has fewer
 #' rows than \code{n_rows}.
 #' @noRd
-#' @import data.table
 .sample_meta <- function(meta, sample, n_rows) {
 	if (nrow(sample) == n_rows) return(meta)
 	n_missing <- vapply(sample, function(x) sum(.is_na(x)), 0L, USE.NAMES = FALSE)
@@ -485,7 +479,6 @@
 #' @return a list with \code{run}, the sections that run, and \code{skipped}, a data.table with \code{section} and
 #' \code{reason}, both in \code{.agent_sections} order.
 #' @noRd
-#' @import data.table
 .agent_section_status <- function(plan) {
 	ids <- vapply(plan, function(s) s$id, "")
 	mapped <- .plan_to_agent[ids]
@@ -552,7 +545,6 @@
 #' section) of sections whose statistics skipped or in which no rule had anything to check, and \code{with_numbers}, the
 #' sections that ran rules and were not skipped by their statistics.
 #' @noRd
-#' @import data.table
 .run_rules <- function(ctx, run, partial = character()) {
 	found <- list(.no_findings())
 	from <- integer()
@@ -692,7 +684,6 @@
 #' @param reason why.
 #' @return \code{status}, without \code{sections} in \code{run} and with them in \code{skipped}, in section order.
 #' @noRd
-#' @import data.table
 .skip_sections <- function(status, sections, reason) {
 	status$run <- setdiff(status$run, sections)
 	skipped <- status$skipped[!(status$skipped$section %in% sections)]
@@ -714,7 +705,6 @@
 #' with the same score: the position of their first column, 0 without one, and after all columns for one that is not in the
 #' data. A rule with \code{in_order} has its findings in their order, so they share out their places in that order.
 #' @noRd
-#' @import data.table
 .cap_rule <- function(f, rule, ctx, more = list()) {
 	f$summary <- rep(FALSE, nrow(f))
 	f$place <- vapply(f$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)

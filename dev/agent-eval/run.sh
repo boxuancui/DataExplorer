@@ -67,8 +67,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Local CRAN-like repo with the release candidate (version 1.0.0), rebuilt for
-# every run so it always matches the working tree.
+# Local CRAN-like repo with the release candidate, rebuilt for every run so it
+# always matches the working tree.
 Rscript "$here/make-repo.R" "$repo_root" "$base" || { echo "make-repo.R failed" >&2; exit 1; }
 
 # Rprofile.site: the local repo is first, CRAN second (--cran drops the local one).

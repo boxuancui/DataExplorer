@@ -16,7 +16,6 @@
 #' @param x input vector.
 #' @return a factor for numeric and date features, otherwise \code{x}.
 #' @noRd
-#' @import ggplot2
 .groupBy <- function(x) {
 	if (!is.numeric(x) && !.isDate(x)) return(x)
 	values <- x[!is.na(x)]
@@ -59,7 +58,6 @@
 #' @param name name of the column holding \code{groups} in the result.
 #' @return a long data.table of \code{name}, \code{variable} and \code{value}.
 #' @noRd
-#' @import data.table
 .melt_by <- function(features, groups, name) {
 	## A feature may be called `name`, and melting would then take it for the groups (#304)
 	id <- .unused_names(names(features), name)[[1L]]
@@ -76,7 +74,6 @@
 #' @param sampled_rows number of rows to draw; all rows are kept when there are no more.
 #' @return \code{data}, or a random sample of its rows.
 #' @noRd
-#' @import data.table
 .sample_plot_rows <- function(data, sampled_rows) {
 	if (sampled_rows >= nrow(data)) return(data)
 	## Drawn outside `[`, where a column called `data` or `sampled_rows` would be read instead (#304)
@@ -95,7 +92,6 @@
 #' @param FUN function to create a ggplot object from the melted data of one page.
 #' @return a list containing \code{plots} and \code{layout} for \code{.present_pages}.
 #' @noRd
-#' @import ggplot2
 .distributionPages <- function(groups, scale_x, nrow, ncol, FUN) {
 	pages <- lapply(unname(groups), function(dt) {
 		value <- dt[["value"]]
