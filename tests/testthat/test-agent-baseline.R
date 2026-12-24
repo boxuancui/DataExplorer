@@ -575,3 +575,57 @@ test_that("Ames: the floor areas and the basement areas add up exactly", {
 		c("BsmtFin SF 1", "BsmtFin SF 2", "Bsmt Unf SF", "Total Bsmt SF"), c("1st Flr SF", "2nd Flr SF", "Low Qual Fin SF", "Gr Liv Area")
 	))
 })
+
+## Text spelled "NaN", and huge values (#349)
+
+## Does `f` print the same for `d` as for `d` with another spelling of "NaN", apart from the spelling?
+expect_same_as_nan_respelled <- function(d, f) {
+	other <- d
+	for (col in names(d)) if (is.character(d[[col]])) other[[col]] <- sub("^NaN$", "Nan", d[[col]])
+	out <- utils::capture.output(print(f(d)))
+	expect_identical(gsub("NaN", "Nan", out), utils::capture.output(print(f(other))))
+}
+
+test_that("the text \"NaN\" is a class or a level like any other (#349)", {
+	set.seed(1)
+	d <- data.frame(y = rep(c("NaN", "b", "c"), c(200, 100, 100)), g = sample(c("NaN", "u", "v", NA), 400, TRUE))
+	d$x <- rnorm(400) + 2 * (d$y == "NaN") + (d$g %in% "NaN")
+	b <- agent_baseline(d, "y")
+	expect_identical(b$type, "multiclass")
+	expect_named(b$model, c("NaN", "b", "c"))
+	expect_identical(b$majority, "NaN")
+	expect_identical(agent_baseline(d[d$y != "c", ], "y")$majority, "NaN")
+	## As a level, and missing values are still none
+	expect_setequal(agent_baseline(d, "x")$cleaning$g$levels, c("NaN", "u", "v"))
+	for (y in c("y", "x", "g")) {
+		expect_same_as_nan_respelled(d, function(d) agent_baseline(d, y))
+		expect_same_as_nan_respelled(d, function(d) agent_report(d, response = y, max_findings = 100L, data_expr = "d"))
+	}
+})
+
+test_that("a test value whose squared error is infinite drops its column, not the baseline (#349)", {
+	set.seed(1)
+	d <- data.frame(x = rnorm(400), g = c("a", "b"))
+	d$y <- d$x + rnorm(400)
+	test <- .with_seed(1L, sample.int(400L))[1:80]
+	far <- "dropped: a test value is too far from the training ones"
+	for (size in c(1e160, -1e200, 1e300)) {
+		d$f <- replace(rnorm(400), test[1], size)
+		b <- agent_baseline(d, "y")
+		expect_identical(b$recipe$action[b$recipe$column == "f"], far)
+		expect_identical(b$features, c("x", "g"))
+		without <- agent_baseline(d[names(d) != "f"], "y")
+		expect_identical(b$metrics, without$metrics)
+		expect_identical(b$importance$importance, c(without$importance$importance, 0))
+		expect_false("baseline" %in% agent_report(d, response = "y")$skipped$section)
+	}
+	## Two such columns, and no other column
+	d$h <- replace(rnorm(400), test[2], 1e250)
+	b <- agent_baseline(d, "y")
+	expect_setequal(b$recipe$column[b$recipe$action == far], c("f", "h"))
+	expect_error(agent_baseline(d[c("y", "f")], "y"), "agent_baseline() has no features left after cleaning.", fixed = TRUE)
+	## A model of classes has no such error, and neither has a model that saw the value in training
+	expect_true("f" %in% agent_baseline(d, "g")$features)
+	d$f <- replace(rnorm(400), setdiff(1:400, test)[1], 1e200)
+	expect_true("f" %in% agent_baseline(d, "y")$features)
+})

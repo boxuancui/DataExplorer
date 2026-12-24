@@ -343,3 +343,18 @@ test_that("rows that never have both the response and a time are the reason give
 	r <- agent_report(d, response = "y", goal = "forecast")
 	expect_match(r$skipped$reason[r$skipped$section == "baseline"], "the response and day are never present in the same row.", fixed = TRUE)
 })
+
+test_that("a series whose key is the text \"NaN\" is forecast like the others (#349)", {
+	set.seed(1)
+	d <- expand.grid(day = as.Date("2024-01-01") + 0:199, s = c("NaN", "p", "q"), stringsAsFactors = FALSE)
+	d$y <- cumsum(rnorm(600))
+	other <- transform(d, s = sub("NaN", "Nan", s))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$metrics$n_series, 3L)
+	expect_identical(b$metrics, agent_baseline(other, "y", goal = "forecast")$metrics)
+	statements <- function(d) {
+		f <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)$findings
+		gsub("NaN", "Nan", f$statement)
+	}
+	expect_identical(statements(d), statements(other))
+})
