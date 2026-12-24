@@ -60,6 +60,44 @@ test_that("outcome words inside a name count (SalePrice)", {
 	expect_false(any(vapply(c("year", "yield", "is_rich", "my"), .outcome_name, TRUE)))
 })
 
+test_that("class and label name an outcome by themselves, not inside another name (#340)", {
+	named <- function(names) vapply(names, .outcome_name, TRUE, USE.NAMES = FALSE)
+	expect_true(all(named(c(
+		"class", "Class", "CLASS", "classes", "label", "Labels", "class_label", "target_class", "y_class", "TargetClass", "outcome.class",
+		"churn_label", "class_flag", "price class"
+	))))
+	expect_false(any(named(c(
+		"MS SubClass", "SubClass", "PassengerClass", "Passenger Class", "first_class", "class_size", "ClassSize", "travel.class", "label_size",
+		"axis label", "Pclass", "", "_"
+	))))
+	## Such a column is no outcome by its name, but can still be a guess by its position and type
+	d <- data.frame(a = 1:40 + 0.5, `MS SubClass` = rep(c(20L, 60L, 120L, 180L), 10), x = rep(1:20, 2), check.names = FALSE)
+	expect_false("MS SubClass" %in% unlist(goal_findings(d, "likely_targets")$columns))
+	d <- data.frame(a = 1:40 + 0.5, PassengerClass = rep(c("first", "second"), 20))
+	f <- goal_findings(d, "likely_targets")
+	expect_identical(f$columns, list("PassengerClass"))
+	expect_identical(f$statement, "PassengerClass could be an outcome, judging only by its position and type (last column; binary).")
+	d <- data.frame(a = 1:40 + 0.5, class = rep(c("first", "second"), 20))
+	expect_identical(goal_findings(d, "likely_targets")$statement, "class looks like an outcome (name looks like an outcome; last column; binary).")
+})
+
+test_that("likely targets have a chart of the column (#340)", {
+	call <- function(d) {
+		f <- goal_findings(d, "likely_targets")
+		expect_goal_calls_run(d)
+		f$call[1L]
+	}
+	expect_identical(call(data.frame(a = 1:40 + 0.5, price = 40:1 / 3)), 'DataExplorer::plot_histogram(as.data.frame(d)["price"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, churn = rep(0:1, 20))), 'DataExplorer::plot_bar(as.data.frame(d)["churn"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, churn = rep(c(TRUE, FALSE), 20))), 'DataExplorer::plot_bar(as.data.frame(d)["churn"])')
+	expect_identical(call(data.frame(a = 1:40 + 0.5, class = rep(c("a", "b", "c", "d"), 10))), 'DataExplorer::plot_bar(as.data.frame(d)["class"])')
+	## A name of few numbers, and one of too many levels for bars
+	expect_identical(call(data.frame(a = 1:40 + 0.5, score = rep(1:4, 10))), 'DataExplorer::plot_histogram(as.data.frame(d)["score"])')
+	expect_identical(call(data.frame(a = 1:120 + 0.5, outcome = c(sprintf("l%03d", 1:119), "l001"))), NA_character_)
+	expect_goal_calls_run(iris)
+	expect_goal_calls_run(mtcars)
+})
+
 test_that("bad responses fail clearly or skip (Review Focus 4)", {
 	expect_error(agent_report(iris, response = "nope"), "`response` is not a column: nope")
 	expect_error(agent_report(iris, goal = "predict"), "needs a response column")
@@ -244,6 +282,61 @@ test_that("missing_by_target fires when the response differs where a feature is 
 	## Missing where the response has its usual mean: no finding
 	d <- data.frame(y = rep(1:10, 20), m = c(rep(NA, 20), rnorm(180)), x = rnorm(200))
 	expect_identical(nrow(goal_findings(d, "missing_by_target", response = "y")), 0L)
+})
+
+test_that("missing_by_target draws the response by where the feature is missing (#340)", {
+	set.seed(7)
+	n <- 200
+	y <- rnorm(n)
+	m <- replace(rnorm(n), y > 0.5, NA)
+	draw <- function(d, ...) {
+		f <- goal_findings(d, "missing_by_target", ...)
+		expect_identical(nrow(f), 1L)
+		grDevices::pdf(NULL)
+		on.exit(grDevices::dev.off())
+		list(call = f$call, plot = expect_no_warning(eval(parse(text = f$call), list(d = d)))[[1L]])
+	}
+	d <- data.frame(y = y, m = m, x = rnorm(n))
+	p <- draw(d, response = "y")
+	expect_identical(p$call, paste0(
+		'DataExplorer::plot_boxplot(local({x <- as.data.frame(d)[c("m", "y")]; x[["m is missing"]] <- as.character(is.na(x[[1]])); x[-1]}), ',
+		'by = "m is missing")'
+	))
+	expect_identical(draw(d, response = "y", values = FALSE)$call, p$call)
+	expect_equal(sort(p$plot$data$value), sort(y))
+	## A discrete response: its classes where the feature is missing and elsewhere
+	d$y <- ifelse(y > 0.5, "high", ifelse(y > -0.5, "mid", "low"))
+	p <- draw(d, response = "y")
+	expect_identical(p$call, paste0(
+		'DataExplorer::plot_bar(local({x <- as.data.frame(d)[c("m", "y")]; x[["m is missing"]] <- as.character(is.na(x[[1]])); x[-1]}), by = "y")'
+	))
+	expect_setequal(as.character(p$plot$data$value), c("TRUE", "FALSE"))
+	d$y <- +(y > 0.5)
+	draw(d, response = "y")
+	d$y <- y > 0.5
+	draw(d, response = "y")
+	## Names a call must quote, a response that already has the new column's name, and a name that is not valid UTF-8, for which the
+	## call has the column's position
+	high <- ifelse(y > 0.5, "high", "low")
+	latin <- "caf\xe9"
+	for (names in list(c("y `1` \"a\"", "m\nb"), c("m is missing", "m"), c("y", latin), c(latin, "m"))) {
+		for (response in list(y, high)) {
+			d <- stats::setNames(data.frame(response, m), names)
+			p <- draw(d, response = if (identical(names[1L], latin)) "caf\u00e9" else names[1L])
+			expect_identical(nrow(p$plot$data), if (is.character(response)) 2L else 200L, info = p$call)
+		}
+	}
+	## Text, a factor and dates
+	gone <- y > 0.5
+	text <- replace(rep(letters[1:4], 50), gone, NA)
+	for (m in list(text, replace(as.Date("2020-01-01") + 1:n, gone, NA), factor(text))) {
+		p <- draw(data.frame(y = y, m = m), response = "y")
+		expect_identical(sum(p$plot$data$by_f == "TRUE"), sum(gone))
+	}
+	draw(data.table::data.table(y = y, m = replace(y, gone, NA)), response = "y")
+	## No chart of a date by a category
+	d <- data.frame(y = as.Date("2020-01-01") + rank(y), m = replace(y, gone, NA))
+	expect_true(all(is.na(goal_findings(d, "missing_by_target", response = "y")$call)))
 })
 
 ## Reversal within groups
@@ -500,7 +593,7 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	r <- report(d)
 	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
 	ids <- of(r, "ids_to_drop")
-	expect_identical(ids$statement, "no counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+	expect_identical(ids$statement, "no counts up by one and starts again; leave it out of the clustering unless it is a real measure.")
 	expect_identical(ids$columns, list("no"))
 	expect_identical(ids$evidence[[1]], list(columns = 1L))
 	t <- of(r, "cluster_tendency")
@@ -526,18 +619,18 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	d$id <- paste0("bird", 1:340)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id looks like an identifier (unique per row); leave it out of the clustering.",
-		"no counts up by one from row to row; leave it out of the clustering unless it is a real measure."
+		"no counts up by one and starts again; leave it out of the clustering unless it is a real measure."
 	))
 	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
 	d$n1 <- d$no
 	expect_match(of(report(d), "ids_to_drop")$statement, paste(
-		"no and n1 count up by one from row to row; leave them out of the clustering unless they are real measures."
+		"no and n1 count up by one and start again; leave them out of the clustering unless they are real measures."
 	), fixed = TRUE)
 	d[paste0("n", 2:6)] <- d$no
 	d$key <- rev(d$id)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id, key look like identifiers (unique per row); leave them out of the clustering.",
-		"no, n1, n2, n3, n4 and 2 more count up by one from row to row;",
+		"no, n1, n2, n3, n4 and 2 more count up by one and start again;",
 		"leave them out of the clustering unless they are real measures."
 	))
 	## An identifier that counts up is named once
@@ -555,6 +648,86 @@ test_that("a column that counts up row by row is left out of the clustering, and
 		expect_true("no" %in% agent_section(r, "pca")$feature)
 	}
 	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
+})
+
+test_that("a column that starts to count again is not said to count from row to row (#340)", {
+	statement <- function(...) {
+		d <- data.frame(...)
+		d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(nrow(d)), b = stats::rnorm(nrow(d)))))
+		f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+		f$statement[f$rule == "ids_to_drop"]
+	}
+	advice <- "leave it out of the clustering unless it is a real measure."
+	expect_identical(statement(no = c(1:60, 1:40)), paste("no counts up by one and starts again;", advice))
+	## Also after a missing value
+	expect_identical(statement(no = c(1:60, NA, 1:40, NA, 41:78)), paste("no counts up by one and starts again;", advice))
+	## Missing values where the numbers go on are no other step
+	expect_identical(statement(no = c(1:50, NA, 52:100)), paste("no counts up by one from row to row;", advice))
+	expect_identical(statement(no = c(1:50, NA, 51:100)), paste("no counts up by one from row to row;", advice))
+	## Columns that differ in this
+	expect_identical(statement(row = 1:100, no = c(1:60, 1:40), x = c(1:40, 1:60), y = c(1:33, 1:34, 1:33)), paste(
+		"row counts up by one from row to row; leave it out of the clustering unless it is a real measure.",
+		"no, x and y count up by one and start again; leave them out of the clustering unless they are real measures."
+	))
+	expect_identical(statement(no = c(1:60, 1:40), x = c(1:40, 1:60)),
+	                 "no and x count up by one and start again; leave them out of the clustering unless they are real measures.")
+	## More than are named
+	d <- as.data.frame(lapply(stats::setNames(33:39, paste0("n", 1:7)), function(k) c(seq_len(k), seq_len(100 - k))))
+	d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(100), b = stats::rnorm(100))))
+	f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	f <- f[f$rule == "ids_to_drop"]
+	expect_match(f$statement, "^n1, n2, n3, n4, n5 and 2 more count up by one and start again; leave them out")
+	expect_identical(f$evidence[[1L]], list(columns = 7L))
+})
+
+test_that("late, swapped and missing rows are no new start of a count (#340)", {
+	of <- function(...) {
+		d <- data.frame(...)
+		d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(nrow(d)), b = stats::rnorm(nrow(d)))))
+		f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+		f[f$rule == "ids_to_drop"]
+	}
+	advice <- "leave it out of the clustering unless it is a real measure."
+	nearly <- paste("no counts up by one in nearly all rows;", advice)
+	late <- withr::with_seed(7, order(1:5000 + stats::rexp(5000, 1 / 2) * stats::rbinom(5000, 1, 0.02)))
+	expect_gt(sum(diff(late) < 0), 20)
+	f <- of(no = late)
+	expect_identical(f$statement, nearly)
+	swapped <- replace(1:400, c(100, 101, 300, 301), c(101, 100, 301, 300))
+	for (x in list(
+		c(1:100, 37, 101:300), swapped, c(1:60, 62:100), c(1, 2, 4:100),
+		## The first number itself comes late, twice, or last
+		c(2:3, 1, 4:300), c(3, 4, 1, 2, 5:300), c(1:100, 1, 101:300), c(2:300, 1)
+	)) {
+		expect_identical(of(no = as.numeric(x))$statement, nearly)
+	}
+	nearly_again <- paste("no counts up by one in nearly all rows and starts again;", advice)
+	again <- paste("no counts up by one and starts again;", advice)
+	## Blocks in another order, a code between the numbers, also in the last row, and a first row that is there twice
+	zeros <- replace(1:300, c(50, 120, 300), 0)
+	for (x in list(c(1:100, 201:300, 101:200), c(101:200, 1:100), zeros, c(1, 1:300))) expect_identical(of(no = as.numeric(x))$statement, nearly)
+	## A number that was there before, from which the count goes on, is one, wherever each group begins and ends
+	first <- withr::with_seed(3, sample(c(1950, 1960, 1971, 1980), 40, TRUE))
+	## The sample numbers of datasets::penguins_raw, which older versions of R do not have
+	sample_no <- c(1:152, 1:124, 1:68)
+	for (x in list(
+		unlist(lapply(first, function(year) year:2023)), c(1:365, 32:365, 60:365, 1:365), sample_no, sample_no[-153], c(1:100, NA, 2:100)
+	)) {
+		expect_identical(of(no = as.numeric(x))$statement, again)
+	}
+	## Also when the smallest number comes with a later group
+	expect_identical(of(no = c(30:100, 1:100, 30:100))$statement, again)
+	## Also when some rows are out of line
+	for (x in list(c(late, late), c(1:40, late), c(1:50, 1:49, 51:100), c(1:40, 1, 1:40), datasets::infert$stratum)) {
+		expect_identical(of(no = as.numeric(x))$statement, nearly_again)
+	}
+	## Several columns at once
+	expect_identical(of(row = 1:400, no = c(1:200, 1:200), gap = c(1:200, 202:401), late = swapped, both = c(swapped[1:350], 1:50))$statement, paste(
+		"row counts up by one from row to row; leave it out of the clustering unless it is a real measure.",
+		"gap and late count up by one in nearly all rows; leave them out of the clustering unless they are real measures.",
+		"no counts up by one and starts again; leave it out of the clustering unless it is a real measure.",
+		"both counts up by one in nearly all rows and starts again; leave it out of the clustering unless it is a real measure."
+	))
 })
 
 test_that("a column that counts up is described the same way as integers and as doubles (#323)", {

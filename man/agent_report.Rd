@@ -184,7 +184,9 @@ A column's candidate score is the sum of these terms, capped at 1:
   parentheses and changes from lower to upper case, in lower case: "SalePrice" gives "sale" and "price",
   "is_churned" gives "is" and "churned" (starting with "churn"), "isFraud" gives "is" and "fraud". The outcome
   words are y, target, label, class, outcome, response, result, churn, default, survived, status, price, sales,
-  revenue, score, delay and fraud; "y" matches only the whole word "y", not "year".}
+  revenue, score, delay and fraud; "y" matches only the whole word "y", not "year". "class" and "label" count only in a
+  name without other words, such as "class" or "Labels", or beside another outcome word, as in "target_class": "SubClass"
+  and "class_size" name something else.}
   \item{+0.2 for the last column.}
   \item{+0.2 for a binary column (of any type), a discrete one with 3 to 10 levels, or a numeric one with more than
   10 distinct values.}
@@ -256,7 +258,8 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{constant (overview, score 0.7)}{Columns with a single value (missing values aside).}
   \item{duplicate_rows (overview, score 0.4 to 0.9)}{Rows repeating an earlier row. The score is
   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
-  \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.}
+  \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.
+  Call: \code{plot_bar}, or \code{plot_histogram} of the numbers for more than 50 different texts.}
   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
   "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
@@ -297,14 +300,17 @@ the jump does the work of a test: random values, random walks and straight lines
   groups. \code{values = TRUE} quotes the most common ones. The score is 0.35 + 0.35 x min(1, share of rows / 0.05).
   Call: \code{plot_bar}, left out for more than 50 levels.}
   \item{skewed (distribution, score 0.6 x min(1, |skewness| / 5))}{Numeric columns with |skewness| of at least 1 and
-  at least 10 distinct values. Call: \code{plot_histogram}.}
+  at least 10 distinct values. Call: \code{plot_histogram}, also in the finding that counts those beyond the first 5.}
   \item{heavy_tails (distribution, score 0.4)}{Numeric columns with excess kurtosis of at least 7. Call:
   \code{plot_qq}.}
   \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
   the quartiles, infinite ones aside (see infinite_values). With \code{values = TRUE} the statement quotes the most
-  extreme value. Call: \code{plot_histogram}.}
+  extreme value, the one farthest beyond. When the quartiles are equal their IQR is zero, and every other value would be an
+  outlier: the statement then says instead how common that one value is and, with \code{values = TRUE}, from where to where
+  the others run. When both quartiles are zero only many_zeros has a finding. Call: \code{plot_histogram}.}
   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
-  Call: \code{plot_histogram}.}
+  With \code{values = TRUE} the evidence has the ends of the other values where both quartiles are zero. Call:
+  \code{plot_histogram}.}
   \item{lone_values (distribution, score 1 for the response, 0.65 for others)}{Numeric columns with a few values far
   from all the others, such as an impossible wind speed or a mistyped year: at the high or the low end, at most 5
   rows and at most 0.1\% of the values, so a column needs 1,000. The gap to the others is at least as wide as their
@@ -355,9 +361,9 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
-  Over 200 columns with at least twice as many rows, the components come from the correlation matrix, which is faster:
-  they are the same, except that a component can have the opposite sign when some columns follow exactly from others, as
-  the levels of a category do, or a numeric column that is the sum of others. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
+  When under half of the rows are complete, the statement says of how many the components are.
+  Over 200 columns with at least twice as many rows, the same components come from the correlation matrix, which is
+  faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}
@@ -372,7 +378,9 @@ the jump does the work of a test: random values, random walks and straight lines
   it. Call: \code{plot_scatterplot}.}
   \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
   highest as likely targets, with a score of at least 0.4 (see "Likely targets"). One whose name is not that of an
-  outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.}
+  outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.
+  Call: \code{plot_histogram} for a number with more than 2 values, otherwise \code{plot_bar}, left out for more than 50
+  levels.}
   \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
   (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
   \code{plot_bar} or \code{plot_histogram}.}
@@ -406,7 +414,8 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{missing_by_target (predict, score 0.6)}{Features where the response differs between rows with the feature
   missing and present, by at least 0.2: the difference of its means over its standard deviation for a numeric
   response, the total variation distance of its classes for a discrete one, beyond chance. Features at least 1\%
-  missing.}
+  missing. Call: \code{plot_boxplot} or, for a discrete response, \code{plot_bar}, of the response by a column that the call
+  adds, which says whether the feature is missing; left out for a date.}
   \item{baseline_fit (baseline, score 0.9)}{Under the predict goal, with a usable response and at least 50 rows
   where it is not missing: a baseline on the cleaned features (up to 100,000 rows, sampled with seed 1) and its
   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)
@@ -419,10 +428,12 @@ the jump does the work of a test: random values, random walks and straight lines
   Call: \code{agent_baseline}.}
   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
   importance on the held-out rows, each with a share of at least 5\% of the total and a rise in the held-out rows'
-  loss that is beyond chance (a one-sided paired t test, adjusted over the features). Not when baseline_weak fires:
-  shares of nothing say nothing.}
+  loss that is beyond chance (a one-sided paired t test, adjusted over the features). The statement names the columns
+  that a feature adds up with exactly, such as a total and its parts, or follows from: the split between them is arbitrary, as
+  the model could do without any one of them. Not when baseline_weak fires: shares of nothing say nothing.}
   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance,
-  beyond chance as for baseline_importance: check that it is known at prediction time. Not when baseline_weak fires.}
+  beyond chance as for baseline_importance: check that it is known at prediction time. It names columns that add up as
+  baseline_importance does. Not when baseline_weak fires.}
   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
@@ -435,7 +446,9 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
   columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
   unless they are real measures, as a year or a day of the year may be. The statement says so of an identifier that counts
-  up too. They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
+  up too, and that a count starts again: it falls to a number that was there before and goes on from there. A row that comes
+  late is no new start, and a column with such rows, or with numbers left out, counts up "in nearly all rows".
+  They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
   least 32 rows on average (days of the month have runs of at most 31). It goes by the order of the rows, all of them also
   when the data is sampled. The clustering, the comparison of scales, the near duplicates, the groups of correlated columns
   and the principal components of this goal leave all these columns out.}
@@ -532,8 +545,8 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
-  below 0 counting as 0, as shares of the total (a model of one term gives it 1). When level_shift fires the trend is
-  left out, as the jump makes it.}
+  below 0 counting as 0, as shares of the total. Not for a model of one term, which has all of the gain whatever the data.
+  When level_shift fires the trend is left out, as the jump makes it.}
   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
   behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
   jump instead, and says so when the baseline found no season where the jump hides one.}

@@ -456,3 +456,122 @@ test_that("`time` is for a forecast only, and the arguments come in the order of
 	expect_error(agent_baseline(d, "y", "predict", "when"), message, fixed = TRUE)
 	expect_identical(agent_baseline(d, "y", "forecast", "when")$type, "forecast")
 })
+
+## Columns that add up (#340)
+
+test_that("columns that follow exactly from others are found, in the columns' order", {
+	found <- function(d) {
+		d <- data.table::as.data.table(d)
+		lapply(.exact_relations(d, names(d)), function(r) c(if (r$sum) "sum" else "other", r$columns))
+	}
+	set.seed(1)
+	n <- 300
+	a <- stats::rexp(n)
+	b <- round(stats::rnorm(n), 2)
+	c <- sample(0:9, n, TRUE)
+	z <- stats::rnorm(n)
+	expect_identical(found(data.frame(z, a, b, total = a + b + c, c)), list(c("sum", "a", "b", "total", "c")))
+	expect_identical(found(data.frame(a, b, less = a - b, z)), list(c("sum", "a", "b", "less")))
+	## Parts of 100, and a mean, which follows from its parts but is not their sum
+	expect_identical(found(data.frame(a, b, rest = 100 - a - b)), list(c("sum", "a", "b", "rest")))
+	expect_identical(found(data.frame(a, b, mean = (a + b) / 2)), list(c("other", "a", "b", "mean")))
+	## Two sums
+	expect_identical(found(data.frame(a, b, ab = a + b, c, z, cz = c + z)), list(c("sum", "a", "b", "ab"), c("sum", "c", "z", "cz")))
+	## The 0/1 columns of a category
+	g <- sample(3, n, TRUE)
+	expect_identical(found(data.frame(z, g1 = +(g == 1), g2 = +(g == 2), g3 = +(g == 3))), list(c("sum", "g1", "g2", "g3")))
+	## Neither a near sum, one that fails in a single row, a copy in other units nor a sum of logs
+	expect_identical(found(data.frame(a, b, total = a + b + stats::rnorm(n, sd = 1e-4))), list())
+	expect_identical(found(data.frame(a, b, total = round(a + b, 1))), list())
+	expect_identical(found(data.frame(a, b, total = a + b + (seq_len(n) == 7))), list())
+	expect_identical(found(data.frame(a, km = a / 1000, z)), list())
+	expect_identical(found(data.frame(a, c, product = a * c)), list())
+	## Rows with a missing value of these columns say nothing, and one column mostly missing hides no sum
+	d <- data.frame(a, b, total = a + b, gone = replace(z, 1:280, NA))
+	d$a[1:20] <- NA
+	d$total[31:50] <- Inf
+	expect_identical(found(d), list(c("sum", "a", "b", "total")))
+	## Values far apart in size
+	expect_identical(found(data.frame(a = a * 1e9, b = b * 1e9, total = a * 1e9 + b * 1e9, tiny = z * 1e-9)), list(c("sum", "a", "b", "total")))
+	## Seconds since 1970: a duration rounded to seconds is exact, one that is off by up to half a second is not
+	start <- 1.6e9 + round(stats::runif(n, 0, 1e7))
+	secs <- sample(1000, n, TRUE)
+	expect_identical(found(data.frame(start, end = start + secs, secs)), list(c("sum", "start", "end", "secs")))
+	expect_identical(found(data.frame(start, end = start + secs + stats::runif(n, -0.5, 0.5), secs)), list())
+	## Whole numbers, or cents, that are off by one somewhere do not add up exactly, however large they are
+	m <- round(stats::rlnorm(217, 15.5, 2))
+	m[1] <- 7.2e8
+	w <- round(m * stats::runif(217, 0.9, 1.1))
+	off <- sample(-1:1, 217, TRUE)
+	expect_identical(found(data.frame(m, w, total = m + w + off)), list())
+	expect_identical(found(data.frame(m, w, total = m + w)), list(c("sum", "m", "w", "total")))
+	expect_identical(found(data.frame(m, w, total = m + w) / 100), list(c("sum", "m", "w", "total")))
+	expect_identical(found(data.frame(m, w, total = m + w + off) / 100), list())
+	expect_identical(found(data.frame(m, w, mean = (m + w) / 2)), list(c("other", "m", "w", "mean")))
+	expect_identical(found(data.frame(m, w, mean = round((m + w) / 2))), list())
+	expect_identical(found(data.frame(m, w, coded = 100 * m + w + off)), list())
+	expect_identical(found(data.frame(m, w, coded = 100 * m + w)), list(c("other", "m", "w", "coded")))
+	## More columns than the model takes are not searched: that would take as long as the model
+	wide <- as.data.frame(matrix(stats::rnorm(1200 * 501), 1200))
+	wide$V500 <- wide$V1 + wide$V2
+	expect_identical(found(wide[1:500]), list(c("sum", "V1", "V2", "V500")))
+	expect_identical(found(wide), list())
+	## With few rows any columns follow from others
+	expect_identical(found(as.data.frame(matrix(stats::rnorm(10 * 9), 10))), list())
+	expect_identical(found(data.frame(a, b)), list())
+	expect_identical(found(data.frame(a, b, one = 1)), list())
+})
+
+sums_data <- function(n = 400) {
+	set.seed(1)
+	d <- data.frame(first = stats::rnorm(n, 100, 20), second = stats::rnorm(n, 50, 20), low = stats::rexp(n, 1 / 20), other = stats::rnorm(n))
+	d$total <- d$first + d$second + d$low
+	d$y <- d$first + 2 * d$second + d$low + 20 * d$other + stats::rnorm(n, sd = 10)
+	d
+}
+
+test_that("the importance of a column that adds up with others says that the split is arbitrary", {
+	d <- sums_data()
+	r <- agent_report(d, response = "y", max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$rule == "baseline_importance"]
+	of <- function(name) f$statement[vapply(f$columns, function(x) x[1L] == name, TRUE)]
+	expect_match(of("second"), paste0(
+		"^second carries [0-9.]+% of the baseline's importance, but adds up exactly with first, low and total: the split between them ",
+		"is arbitrary\\.$"
+	))
+	expect_match(of("other"), "^other carries [0-9.]+% of the baseline's importance\\.$")
+	n <- agent_section(r, "baseline")
+	n <- n[n$part == "importance", ]
+	expect_match(n$detail[n$name == "second"], "; adds up exactly with first, low and total$")
+	expect_no_match(n$detail[n$name == "other"], "adds up")
+	## The baseline by itself says so too, of the columns it prints
+	b <- agent_baseline(d, "y")
+	out <- utils::capture.output(print(b))
+	expect_true("first, second, low and total add up exactly: the split of the importance between them is arbitrary." %in% out)
+	expect_false(any(grepl("arbitrary", utils::capture.output(print(agent_baseline(d[names(d) != "total"], "y"))))))
+	d$total <- (d$first + 3 * d$second) / 4
+	d$low <- NULL
+	f <- agent_report(d, response = "y", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "baseline_importance"], "^total carries [0-9.]+% .*, but follows exactly from first and second: the split between them", all = FALSE)
+	expect_true("first, second and total follow exactly from each other: the split of the importance between them is arbitrary." %in%
+		utils::capture.output(print(agent_baseline(d, "y"))))
+})
+
+test_that("a dominant feature that adds up with others says so", {
+	d <- sums_data()
+	d$y <- d$second + stats::rnorm(400)
+	f <- agent_report(d, response = "y", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "baseline_dominant"], paste0(
+		"^second alone carries [0-9.]+% of the baseline's importance, but adds up exactly with first, low and total: the split between ",
+		"them is arbitrary\\. Check that it is known at prediction time\\.$"
+	))
+})
+
+test_that("Ames: the floor areas and the basement areas add up exactly", {
+	skip_if_not_installed("AmesHousing")
+	skip_on_cran()
+	b <- agent_baseline(AmesHousing::ames_raw, "SalePrice")
+	expect_identical(lapply(b$relations, `[[`, "columns"), list(
+		c("BsmtFin SF 1", "BsmtFin SF 2", "Bsmt Unf SF", "Total Bsmt SF"), c("1st Flr SF", "2nd Flr SF", "Low Qual Fin SF", "Gr Liv Area")
+	))
+})

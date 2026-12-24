@@ -92,6 +92,11 @@
 #'   \item{importance: a data.frame of \code{feature}, \code{importance} and \code{p_adjusted}, in decreasing order of
 #'   importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
 #'   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
+#'   \item{relations: a list of the numeric columns that follow exactly from each other, such as a total and its parts, in all
+#'   rows with values: for each relation its \code{columns}, and in \code{sum} whether they add up as they are, or only
+#'   with weights. The split of the importance between them is arbitrary, as any of them could be left out. A total can be
+#'   missed when many values are missing, or when one of its parts is nearly always 0. More than 500 numeric columns are not
+#'   searched, as that would take as long as the model. Not there for a forecast.}
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
 #'   \item{seed, split: the seed, and "random 80/20".}
@@ -378,6 +383,108 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (!length(lv)) return(list())
 	out <- lapply(lv, function(l) as.numeric(x == l))
 	stats::setNames(out, paste0(name, "=", lv))
+}
+
+## Columns that add up
+
+#' Find the numeric columns that follow exactly from others
+#'
+#' Such as a total and its parts. The model can give the importance of one of them to the others, whichever it leaves out or
+#' transforms, so their shares say little (#340). The fit itself finds such columns only when none was transformed by
+#' \code{log1p}, so they are looked for in the data: in a decomposition of up to 1,000 rows (more for over 250 columns), each
+#' relation of which is then checked on every row. Its time grows with the cube of the columns, so more than the model takes
+#' (\code{.agent_thresholds$baseline_columns}) are not searched.
+#' @param dt the rows the baseline uses, a data.table.
+#' @param columns names of numeric columns.
+#' @return a list with, for each relation, a list of its \code{columns}, three or more, in the order given, and \code{sum}: is one of
+#' them the sum of the others, some of them subtracted, or do they add up to a constant? Columns with a missing value in most rows
+#' are left out, and so are the last ones where there are too few rows to tell.
+#' @noRd
+.exact_relations <- function(dt, columns) {
+	if (length(columns) > .agent_thresholds$baseline_columns) return(list())
+	number <- function(col, rows = NULL) {
+		x <- as.numeric(if (is.null(rows)) dt[[col]] else dt[[col]][rows])
+		x[!is.finite(x)] <- NA_real_
+		x
+	}
+	gone <- lapply(columns, function(col) which(is.na(number(col))))
+	## The most columns, the most complete first, of which enough rows are complete
+	first <- order(lengths(gone))
+	complete <- rep(TRUE, nrow(dt))
+	use <- integer()
+	for (j in first) {
+		left <- replace(complete, gone[[j]], FALSE)
+		if (sum(left) < max(nrow(dt) / 2, 2 * (length(use) + 2))) break
+		complete <- left
+		use <- c(use, j)
+	}
+	if (length(use) < 3L) return(list())
+	columns <- columns[sort(use)]
+	rows <- which(complete)
+	most <- max(1000L, 4L * length(columns))
+	if (length(rows) > most) rows <- sort(rows[.with_seed(1L, sample.int(length(rows), most))])
+	x <- vapply(columns, number, numeric(length(rows)), rows)
+	mean <- colMeans(x)
+	sd <- apply(x, 2L, stats::sd)
+	ok <- is.finite(sd) & sd > 0
+	if (sum(ok) < 3L) return(list())
+	x <- x[, ok, drop = FALSE]
+	columns <- columns[ok]
+	sd <- sd[ok]
+	q <- qr(sweep(sweep(x, 2L, mean[ok]), 2L, sd, "/"), tol = 1e-7)
+	r <- qr.R(q)
+	free <- seq_len(q$rank)
+	found <- lapply(seq_along(columns)[-free], function(k) {
+		b <- backsolve(r[free, free, drop = FALSE], r[free, k])
+		from <- which(abs(b) > 1e-6)
+		if (length(from) < 2L) return(NULL)
+		own <- q$pivot[k]
+		others <- q$pivot[from]
+		b <- b[from] * sd[own] / sd[others]
+		sum <- all(abs(abs(b) - 1) < 1e-6)
+		## Weights are found but for rounding
+		whole <- round(b)
+		b <- ifelse(whole != 0 & abs(b - whole) < 1e-6, whole, b)
+		if (!.adds_up(lapply(columns[c(own, others)], number), c(-1, b))) return(NULL)
+		list(columns = columns[sort(c(own, others))], sum = sum)
+	})
+	found <- Filter(length, found)
+	found[order(vapply(found, function(relation) match(relation$columns[1L], columns), 0L))]
+}
+
+#' Do weighted columns add up to the same number in every row?
+#' @param x a list of numeric vectors; rows with a missing value in one of them are left out.
+#' @param weights a number for each.
+#' @return \code{TRUE} when they do but for rounding: in the last digits of the largest numbers and, when a weight is not whole, in
+#' those of the weight. Whole numbers that are off by one are never taken for rounding.
+#' @noRd
+.adds_up <- function(x, weights) {
+	terms <- Map(`*`, x, weights)
+	total <- Reduce(`+`, terms)
+	largest <- function(size) max(vapply(terms, size, 0))
+	most <- largest(function(x) max(abs(x), na.rm = TRUE))
+	whole <- function(x) all(x == round(x), na.rm = TRUE)
+	numbers <- all(vapply(x, whole, TRUE))
+	## Sums of whole numbers up to 2^53 have no rounding
+	rounding <- if (numbers && whole(weights) && most * length(x) < 2^53) 0 else 100 * .Machine$double.eps * most
+	if (!whole(weights)) {
+		spread <- 1e-9 * largest(function(x) diff(range(x, na.rm = TRUE)))
+		rounding <- rounding + if (numbers) min(spread, 0.01 * min(abs(weights))) else spread
+	}
+	isTRUE(diff(range(total, na.rm = TRUE)) <= rounding)
+}
+
+#' What a feature of a baseline adds up with, in words
+#' @param b a \code{de_agent_baseline}.
+#' @param feature a feature.
+#' @return e.g. "adds up exactly with a, b and c", of the smallest relation the feature is in (see \code{.exact_relations});
+#' \code{NULL} when it is in none.
+#' @noRd
+.adds_up_with <- function(b, feature) {
+	among <- Filter(function(relation) feature %in% relation$columns, b$relations)
+	if (!length(among)) return(NULL)
+	relation <- among[[which.min(vapply(among, function(relation) length(relation$columns), 0L))]]
+	paste(if (relation$sum) "adds up exactly with" else "follows exactly from", .some_names(setdiff(relation$columns, feature)))
 }
 
 ## Metrics
@@ -722,6 +829,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 	learned <- .baseline_learn(train, features, .col_meta(train))
 	specs <- learned$specs
+	numbers <- names(specs)[vapply(specs, function(spec) spec$type == "numeric", TRUE)]
+	relations <- .exact_relations(dt, numbers)
 	recipe <- learned$recipe
 	## Features dropped after learning, reported with an importance of 0
 	zero <- character()
@@ -787,8 +896,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	rownames(recipe) <- NULL
 
 	structure(list(
-		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, recipe = recipe,
-		rows_dropped = as.integer(rows_dropped), seed = seed,
+		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
+		recipe = recipe, rows_dropped = as.integer(rows_dropped), seed = seed,
 		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
 		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
 	), class = "de_agent_baseline")
@@ -815,6 +924,12 @@ print.de_agent_baseline <- function(x, ...) {
 	top$importance <- signif(top$importance, 3)
 	top$p_adjusted <- signif(top$p_adjusted, 3)
 	print(top, row.names = FALSE)
+	for (relation in x$relations) {
+		## Not of columns that carry nothing, or are not in this table
+		if (!any(relation$columns %in% top$feature[top$importance > 0])) next
+		cat(.some_names(relation$columns), if (relation$sum) " add up exactly" else " follow exactly from each other",
+		    ": the split of the importance between them is arbitrary.\n", sep = "")
+	}
 	cat("\nRecipe\n")
 	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
 	invisible(x)

@@ -345,10 +345,14 @@
 	m <- m[setdiff(names(m), c("n_train", "n_test", "season"))]
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
 	cat("Season: ", if (is.na(season)) "none" else season, "\n", sep = "")
-	cat("\nShare of what the model gains over its parts\n")
 	top <- x$importance
-	top$importance <- signif(top$importance, 3)
-	print(top, row.names = FALSE)
+	if (nrow(top) == 1L) {
+		cat("\nThe model has one part: ", top$feature, "\n", sep = "")
+	} else {
+		cat("\nShare of what the model gains over its parts\n")
+		top$importance <- signif(top$importance, 3)
+		print(top, row.names = FALSE)
+	}
 	cat("\nRecipe\n")
 	print(x$recipe, row.names = FALSE)
 	invisible(x)

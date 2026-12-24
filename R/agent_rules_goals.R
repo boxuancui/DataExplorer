@@ -36,18 +36,28 @@
 	"price", "sales", "revenue", "score", "delay", "fraud"
 )
 
+#' Outcome words that name something else inside a longer name
+#'
+#' MS SubClass is a type of dwelling, and class_size a number of pupils (#340).
+#' @noRd
+.agent_outcome_alone <- c("class", "label")
+
 #' Does a column name look like an outcome?
 #'
 #' A word of the name (see \code{.name_words}) is an outcome word, or starts with one of
 #' \code{.agent_thresholds$outcome_chars} or more letters ("churned", "prices"), or the name ends in _target, _label or
-#' _flag. Short outcome words (y) match whole words only.
+#' _flag. Short outcome words (y) match whole words only. Those of \code{.agent_outcome_alone} count only when every word of the
+#' name is one, as in "class" or "Labels"; "target_class" has another outcome word.
 #' @param name a column name.
 #' @return \code{TRUE} or \code{FALSE}.
 #' @noRd
 .outcome_name <- function(name) {
 	words <- .name_words(name)
-	long <- .agent_outcome_words[nchar(.agent_outcome_words) >= .agent_thresholds$outcome_chars]
-	any(words %in% .agent_outcome_words) || any(outer(words, long, startsWith)) ||
+	says <- function(outcomes) {
+		long <- outcomes[nchar(outcomes) >= .agent_thresholds$outcome_chars]
+		vapply(words, function(w) w %in% outcomes || any(startsWith(w, long)), TRUE)
+	}
+	any(says(setdiff(.agent_outcome_words, .agent_outcome_alone))) || (length(words) > 0L && all(says(.agent_outcome_alone))) ||
 		grepl("_(target|label|flag)$", tolower(name))
 }
 
@@ -113,6 +123,18 @@
 	})
 }
 
+#' The call that draws a column by itself
+#' @param ctx the report's context.
+#' @param col a column with values.
+#' @return a call of \code{plot_histogram} for numbers of more than two values and dates, otherwise of \code{plot_bar} (see
+#' \code{.bar_call}).
+#' @noRd
+.column_call <- function(ctx, col) {
+	i <- match(col, ctx$meta$name)
+	if (ctx$meta$kind[i] == "all_missing") return(NA_character_)
+	if (.assoc_discrete(ctx$meta, col)) .bar_call(ctx, col) else .finding_call("plot_histogram", ctx, col)
+}
+
 .rule_likely_targets <- function(ctx) {
 	th <- .agent_thresholds
 	t <- .target_candidates(ctx)
@@ -125,7 +147,7 @@
 		.finding(
 			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
 			paste0(t$feature[i], looks, t$reason[i], ")."),
-			list(score = t$score[i]), t$feature[i]
+			list(score = t$score[i]), t$feature[i], call = .column_call(ctx, t$feature[i])
 		)
 	})
 }
@@ -467,6 +489,29 @@
 	})
 }
 
+#' The call that draws the response where a feature is missing and elsewhere
+#'
+#' No plot function does it by itself, so the call adds a column that says whether the feature is missing.
+#' @param ctx the report's context.
+#' @param f the feature.
+#' @return a call of \code{plot_boxplot}, or of \code{plot_bar} for a discrete response; \code{NA} when there is none: for a date, or data
+#' whose columns cannot be selected.
+#' @noRd
+.missing_call <- function(ctx, f) {
+	y <- ctx$response
+	if (isFALSE(ctx$select) || ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")) return(NA_character_)
+	cols <- c(f, y)
+	renamed <- .renamed(ctx, cols)
+	exact <- if (renamed) cols else .exact_names(ctx$dt, cols)
+	gone <- paste(exact[1L], "is missing")
+	while (gone %in% c(exact[2L], names(ctx$dt))) gone <- paste0(gone, "?")
+	discrete <- .assoc_discrete(ctx$meta, y)
+	paste0(
+		"DataExplorer::", if (discrete) "plot_bar" else "plot_boxplot", "(local({x <- ", .select_expr(ctx, cols), "; x[[", .code_text(gone),
+		"]] <- as.character(is.na(x[[1]])); x[-1]}), by = ", if (!discrete) .code_text(gone) else if (renamed) "1" else .code_text(exact[2L]), ")"
+	)
+}
+
 .rule_missing_by_target <- function(ctx) {
 	t <- .missing_by_response(ctx)
 	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
@@ -487,7 +532,7 @@
 			"predict", "missing_by_target", .score("missing_by_target"), statement,
 			list(pct_missing = t$pct_missing[i], when_missing = t$target_when_missing[i],
 			     when_present = t$target_when_present[i], difference = t$difference[i]),
-			c(f, y)
+			c(f, y), call = .missing_call(ctx, f)
 		)
 	})
 }
@@ -524,6 +569,51 @@
 		cols <- setdiff(.cols(ctx$meta, "continuous"), ctx$response)
 		cols[vapply(cols, function(col) .counts_rows(ctx$dt[[col]]), TRUE)]
 	})
+}
+
+#' Does a column that counts up start again, and is every other step one up?
+#'
+#' It starts again where it falls to a number that was there before and goes on from there with the next one, as a sample number
+#' does at the next species. A late row, blocks in another order or a code such as 0 between the numbers is no new start (#340).
+#' @param x a numeric vector for which \code{.counts_rows} holds.
+#' @return a logical vector: \code{again}, and \code{all_rows}, \code{TRUE} when every step but those to a new start is 1. Rows with a
+#' missing value do not count when the numbers go on after them.
+#' @noRd
+.counter_steps <- function(x) {
+	x <- as.numeric(x)
+	at <- which(is.finite(x))
+	x <- x[at]
+	step <- diff(x)
+	even <- step == 1 | step == diff(at)
+	## A number in several rows in a row is there once
+	kept <- which(c(TRUE, step != 0))
+	step <- diff(x[kept])
+	start <- which(step[-length(step)] < 0 & step[-1L] == 1) + 1L
+	again <- any(duplicated(x[kept])[start])
+	if (again) even[kept[start] - 1L] <- TRUE
+	c(again = again, all_rows = all(even))
+}
+
+#' Columns that count up, in words
+#'
+#' A sentence for the columns that count alike: from row to row, starting again, or in nearly all rows, as they are no row
+#' numbers when they start again or skip some (#340).
+#' @param steps a matrix with a named column for each of \code{.counters}, the output of \code{.counter_steps}.
+#' @return the sentences.
+#' @noRd
+.counters_words <- function(steps) {
+	describe <- function(again, all_rows) {
+		cols <- colnames(steps)[steps["again", ] == again & steps["all_rows", ] == all_rows]
+		if (!length(cols)) return(NULL)
+		one <- length(cols) == 1L
+		paste0(
+			.some_names(cols), if (one) " counts" else " count", " up by one", if (!all_rows) " in nearly all rows",
+			if (again) paste0(" and ", if (one) "starts" else "start", " again") else if (all_rows) " from row to row",
+			"; leave ", if (one) "it" else "them", " out of the clustering unless ",
+			if (one) "it is a real measure." else "they are real measures."
+		)
+	}
+	c(describe(FALSE, TRUE), describe(FALSE, FALSE), describe(TRUE, TRUE), describe(TRUE, FALSE))
 }
 
 #' Columns to leave out of the clustering
@@ -623,15 +713,11 @@
 	## must not depend on that
 	counters <- cols[cols %in% .counters(ctx)]
 	ids <- setdiff(cols, counters)
-	one <- length(counters) == 1L
+	steps <- vapply(stats::setNames(nm = counters), function(col) .counter_steps(ctx$dt[[col]]), c(again = TRUE, all_rows = TRUE))
 	statement <- c(
 		if (length(ids) == 1L) paste(ids, "looks like an identifier (unique per row); leave it out of the clustering."),
 		if (length(ids) > 1L) paste(.name_list(ids), "look like identifiers (unique per row); leave them out of the clustering."),
-		if (length(counters)) paste0(
-			if (length(counters) > .agent_thresholds$names_shown) .name_list(counters) else .join_words(counters),
-			if (one) " counts" else " count", " up by one from row to row; leave ", if (one) "it" else "them",
-			" out of the clustering unless ", if (one) "it is a real measure." else "they are real measures."
-		)
+		.counters_words(steps)
 	)
 	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), paste(statement, collapse = " "), list(columns = length(cols)), cols)
 }
@@ -648,11 +734,10 @@
 	} else {
 		"; the components do not reduce the dimensions to cluster in."
 	}
+	explained <- .pca_explained(ctx, v)
 	.finding(
 		"cluster", "pca_structure", .score("pca_structure"),
-		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]),
-		       " of the variance", tail),
-		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		paste0(explained$words, tail), explained$evidence,
 		call = .prcomp_call(ctx)
 	)
 }

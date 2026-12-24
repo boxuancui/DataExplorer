@@ -408,6 +408,7 @@
 	level[of_level] <- substring(feature[of_level], end + 1L)
 	set(rotation, j = "Feature", value = ifelse(of_level, paste0(source, "_", level), source))
 	s$features <- data.table(source = source, level = level)
+	s$rows <- nrow(data)
 	s
 }
 
@@ -735,7 +736,8 @@
 		rule$section, f$rule[1L], 0,
 		paste0(.n_of(k, paste("more", counted)), ": ", if (one && !is.null(rule$summary_one)) rule$summary_one else rule$summary,
 		       "; ", .section_pointer(ctx, rule$section), " lists ", if (one) "it." else "them."),
-		stats::setNames(list(k), paste0(counted, "s")), columns
+		stats::setNames(list(k), paste0(counted, "s")), columns,
+		call = if (is.null(rule$chart)) NA_character_ else .finding_call(rule$chart, ctx, columns)
 	)
 	## A rank score can be over 1
 	summary$score <- min(f$score)

@@ -103,6 +103,25 @@ test_that("without a season and without a validated trend the model is level-onl
 	expect_identical(nrow(b$importance), 0L)
 })
 
+test_that("a model of one part has no drivers, as that part has all of the gain by itself (#340)", {
+	d <- level_data(function(day) ifelse(day < 40, 0.5 * day, 20 - 2 * (day - 40)))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$features, "hour of day", ignore_attr = TRUE)
+	expect_identical(b$importance$importance, 1)
+	## The model must beat the last value for the test to say something
+	d <- level_data(function(day) ifelse(seq_along(day) > 1150, 12, 0) * (day < 48))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_length(b$features, 1L)
+	expect_gt(b$metrics$skill_model, 0.1)
+	expect_false("forecast_drivers" %in% fc_findings(d)$rule)
+	out <- utils::capture.output(print(b))
+	expect_true("The model has one part: hour of day" %in% out)
+	expect_false(any(grepl("gains over its parts", out)))
+	## Of two parts, each has a share
+	out <- utils::capture.output(print(agent_baseline(hourly_data(), "y", goal = "forecast")))
+	expect_true("Share of what the model gains over its parts" %in% out)
+})
+
 test_that("forecast_drivers does not fire when the model does not beat the last value", {
 	d <- level_data(function(day) ifelse(day < 30, day, 30))
 	b <- agent_baseline(d, "y", goal = "forecast")

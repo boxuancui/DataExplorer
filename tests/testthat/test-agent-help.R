@@ -42,7 +42,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	range <- lapply(Filter(function(s) "from" %in% names(s), score), function(s) c(s, rise = s[["to"]] - s[["from"]]))
 	expected <- list(
 		duplicate_rows = c(range$duplicate_rows[c("from", "to", "from", "rise")], 1, th$duplicate_share, th$duplicate_share),
-		text_number = c(score$text_number, th$text_share),
+		text_number = c(score$text_number, th$text_share, th$bar_maxcat),
 		text_date = c(score$text_date, th$text_share, 2020, 1, 31, 2020, 1, 31, 4, th$date_chars, 2, 3),
 		id_like = c(score$id_like, th$id_min_rows),
 		## Its score is the share alone
@@ -55,7 +55,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		),
 		text_encoding = c(score$text_encoding, 8, 1, 1252, 1252, 81),
 		text_missing = c(range$text_missing[c("from", "to", "from", "rise")], 1, th$missing_full, th$bar_maxcat),
-		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique),
+		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique, th$per_rule),
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
 		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
@@ -70,7 +70,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		pca_drivers = c(score$pca_drivers, th$pca_features, 1),
 		response_strongest = c(score$response_strongest, th$response_top, th$response_strongest, th$bar_maxcat),
 		response_time_trend = c(score$response_time_trend, th$response_time_trend),
-		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]]),
+		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]], 2, th$bar_maxcat),
 		target_balance = c(score$target_balance, th$target_balance, th$target_skew),
 		leakage = c(score$leakage, th$leakage, 1, th$leakage_level_rows),
 		top_predictors = c(score$top_predictors, th$predictors_top, th$top_predictors),
@@ -114,7 +114,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 			score$forecast_baseline, th$forecast_max_series, 1 - th$forecast_holdout, th$forecast_holdout, th$forecast_min_holdout,
 			th$forecast_train_seasons, th$forecast_min_train, th$forecast_holdout, th$forecast_same_error
 		),
-		forecast_drivers = c(range$forecast_drivers[c("from", "rise")], th$forecast_drivers_top, th$forecast_driver_share, 0, 0, 1),
+		forecast_drivers = c(range$forecast_drivers[c("from", "rise")], th$forecast_drivers_top, th$forecast_driver_share, 0, 0),
 		forecast_weak = c(score$forecast_weak, th$forecast_weak_skill)
 	)
 	## The other rules' texts have no number but the score
@@ -131,9 +131,9 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	## The text has these in words: half, a quarter, PC1 and PC2
 	expect_equal(
 		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "usual_steps", "high_cardinality", "pca_components",
-		     "level_shift_second_size")],
+		     "pca_rows", "level_shift_second_size")],
 		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, usual_steps = 0.5, high_cardinality = 0.5,
-		     pca_components = 2L, level_shift_second_size = 0.25)
+		     pca_components = 2L, pca_rows = 0.5, level_shift_second_size = 0.25)
 	)
 })
 
@@ -195,7 +195,7 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 		help_page("agent_baseline", c("\\value", "\\description", "\\details", "\\section")),
 		c(
 			## Value and description
-			1, 100 * (1 - held), 100 * held, 0, 1, th$name_chars, 3, th$classes,
+			1, 0, th$baseline_columns, 100 * (1 - held), 100 * held, 0, 1, th$name_chars, 3, th$classes,
 			## Cleaning
 			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1, 0,
 			th$baseline_columns, th$baseline_columns,

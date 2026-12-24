@@ -117,6 +117,7 @@
 	pca_columns = 1000L, # most columns, one per category, that principal components are computed for
 	pca_wide = 200L, # most columns for which prcomp does it (see .prcomp_wide)
 	pca_variance = 0.8, # share of the variance up to which components are kept: plot_prcomp's default variance_cap
+	pca_rows = 0.5, # share of the rows without a missing value under which pca_compact and pca_structure say it
 	pca_components = 2L, # components pca_drivers describes
 	pca_features = 3L, # features it names for each
 
@@ -238,6 +239,7 @@
 #'   rows when nothing is found, or \code{.not_checked} with the reason when the data has nothing for the rule to compute.}
 #'   \item{summary: a short phrase describing the findings beyond \code{.agent_thresholds$per_rule}, for rules giving one
 #'   finding per column, and \code{summary_one}, the phrase for a single column, where it differs.}
+#'   \item{chart: optionally, the plot function that draws the columns of the \code{summary} finding together.}
 #'   \item{pairs: \code{TRUE} for a rule giving one finding per pair of columns.}
 #'   \item{in_order: \code{TRUE} for a rule whose findings keep their order when their scores are equal, instead of their
 #'   columns' order. A rule with a \code{summary} gives its worst first, as only the first are named.}
@@ -274,11 +276,11 @@
 	list(id = "text_missing",         section = "missing",      score = c(from = 0.35, to = 0.7),
 	     fun = ".rule_text_missing", summary = "with text that may mean missing", in_order = TRUE),
 	list(id = "skewed",               section = "distribution", score = 0.6,
-	     fun = ".rule_skewed", summary = "skewed", in_order = TRUE),
+	     fun = ".rule_skewed", summary = "skewed", chart = "plot_histogram", in_order = TRUE),
 	list(id = "heavy_tails",          section = "distribution", score = 0.4,
 	     fun = ".rule_heavy_tails", summary = "with heavy tails", in_order = TRUE),
 	list(id = "outliers",             section = "distribution", score = 0.3,
-	     fun = ".rule_outliers", summary = "with outliers"),
+	     fun = ".rule_outliers", summary = "with outliers or mostly one value"),
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
 	## On the response it comes first: .run_rules gives it the goal's largest weight

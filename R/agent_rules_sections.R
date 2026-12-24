@@ -41,8 +41,7 @@
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
 		} else {
-			named <- if (length(cols) <= .agent_thresholds$names_shown) .join_words(cols) else .name_list(cols)
-			paste0(named, " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
+			paste0(.some_names(cols), " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
 			       " of the rows missing either).")
 		}
 		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)
@@ -179,18 +178,22 @@
 .rule_outliers <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_outlier")
 	if (.is_not_checked(t)) return(t)
-	t <- t[.shape_flags$outliers(t)]
+	## many_zeros has a finding for each of these
+	t <- t[.shape_flags$outliers(t) & !.only_zeros(t)]
 	iqr <- .agent_thresholds$outlier_iqr
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		if (t$q1[i] == t$q3[i]) return(.mostly_one_value(ctx, t[i]))
 		statement <- paste0(col, " has ", .pct(t$pct_outlier[i]), " outliers, beyond ", iqr, " IQR from the quartiles")
 		evidence <- list(pct_outlier = t$pct_outlier[i], outliers = as.integer(round(t$pct_outlier[i] * t$n[i])))
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
 			fence <- iqr * (t$q3[i] - t$q1[i])
-			x <- x[is.finite(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
-			if (length(x)) {
-				extreme <- x[which.max(abs(x))]
+			## How far each value is beyond the nearer fence
+			beyond <- pmax(t$q1[i] - fence - x, x - t$q3[i] - fence)
+			far <- which(is.finite(x) & beyond > 0)
+			if (length(far)) {
+				extreme <- x[far[which.max(beyond[far])]]
 				statement <- paste0(statement, "; the most extreme is ", .num(extreme))
 				evidence$extreme <- extreme
 			}
@@ -202,16 +205,85 @@
 	})
 }
 
+#' Are both quartiles of a column 0?
+#'
+#' Then at least half of its values are 0, and many_zeros says so.
+#' @param t rows of the shape table.
+#' @noRd
+.only_zeros <- function(t) t$q1 %in% 0 & t$q3 %in% 0
+
+#' The ends of the values that differ from a column's most common one
+#' @param ctx the report's context.
+#' @param col the column.
+#' @param value its most common value.
+#' @return a list with \code{value}, \code{other_min} and \code{other_max}, the least and greatest of the other finite values in all
+#' the data; empty when there are none.
+#' @noRd
+.other_range <- function(ctx, col, value) {
+	x <- as.numeric(ctx$dt[[col]])
+	x <- x[is.finite(x) & x != value]
+	if (length(x)) list(value = value, other_min = min(x), other_max = max(x)) else list()
+}
+
+#' Numbers for the evidence, with the digits that tell them apart
+#' @param v a list of numbers.
+#' @return the list, each number as \code{.in_full} gives it.
+#' @noRd
+.apart_in_full <- function(v) {
+	digits <- function(more) min(17L, 7L + more)
+	more <- .digits_apart(unique(unlist(v)), function(x, more) as.character(.in_full(x, digits(more))))
+	lapply(v, .in_full, digits(more))
+}
+
+#' The finding of outliers on a column whose quartiles are equal
+#'
+#' At least half of its values are then the same, and every other one is beyond any number of IQRs, which are 0. So it says
+#' how common the value is, and where the others lie (#340).
+#' @param ctx the report's context.
+#' @param t the column's row of the shape table.
+#' @return a finding.
+#' @noRd
+.mostly_one_value <- function(ctx, t) {
+	col <- t$feature
+	x <- ctx$sample[[col]]
+	infinite <- if (is.double(x)) sum(is.infinite(x)) / sum(!is.na(x)) else 0
+	of <- paste0(" in ", .pct(1 - t$pct_outlier - infinite), " of its rows", if (t$n_missing > 0L) " with a value")
+	evidence <- list(pct_outlier = t$pct_outlier, other_rows = as.integer(round(t$pct_outlier * t$n)))
+	others <- if (isTRUE(ctx$values)) .other_range(ctx, col, t$q1)
+	statement <- if (length(others)) {
+		evidence <- c(evidence, .apart_in_full(others))
+		ends <- c(others$other_min, others$other_max)
+		## As many digits as tell them from the value, or the sentence would contradict itself
+		more <- .digits_apart(unique(c(t$q1, ends)), .lone_text)
+		text <- function(v) .lone_text(v, more)
+		## Infinite values are neither of the two
+		paste0(
+			col, " is ", text(t$q1), of, "; ", if (infinite > 0) "another " else "the other ", .pct(t$pct_outlier),
+			if (ends[1L] == ends[2L]) paste0(" are ", text(ends[1L])) else paste0(" run from ", text(ends[1L]), " to ", text(ends[2L]))
+		)
+	} else {
+		paste0(col, " has the same value", of)
+	}
+	.finding(
+		"distribution", "outliers", .score("outliers", plus = t$pct_outlier), paste0(statement, "."), evidence, col,
+		call = .finding_call("plot_histogram", ctx, col)
+	)
+}
+
 .rule_many_zeros <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_zero")
 	if (.is_not_checked(t)) return(t)
 	t <- t[!is.na(t$pct_zero) & t$pct_zero >= .agent_thresholds$many_zeros]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		evidence <- list(pct_zero = t$pct_zero[i])
+		## The numbers that outliers leaves to this finding; none when the others are infinite
+		others <- if (isTRUE(ctx$values) && .only_zeros(t[i])) .other_range(ctx, col, 0)
+		if (length(others)) evidence <- c(evidence, .apart_in_full(others)[c("other_min", "other_max")])
 		.finding(
 			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
 			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),
-			list(pct_zero = t$pct_zero[i]), col,
+			evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})
@@ -637,14 +709,36 @@
 #' @noRd
 .pca_kept <- function(v) max(1L, sum(v$cum_pct <= .agent_thresholds$pca_variance))
 
+#' How much of the variance the kept components explain
+#' @param ctx the report's context.
+#' @param v the variance of every component.
+#' @return a list with \code{words}, such as "2 of 4 components explain 95.8% of the variance", and the \code{evidence}. When under
+#' \code{.agent_thresholds$pca_rows} of the rows are complete, both say how many the components are of.
+#' @noRd
+.pca_explained <- function(ctx, v) {
+	k <- .pca_kept(v)
+	words <- paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance")
+	evidence <- list(components = k, total = nrow(v), variance_share = v$cum_pct[k])
+	rows <- ctx$stats("prcomp")$rows
+	share <- rows / nrow(ctx$sample)
+	if (share < .agent_thresholds$pca_rows) {
+		## Columns that are not analysed can have missing values in these rows
+		out <- .pca_left_out(ctx)
+		aside <- if (rows > sum(stats::complete.cases(ctx$sample))) out[vapply(out, function(col) anyNA(ctx$sample[[col]]), TRUE)]
+		words <- paste0(words, ", in the ", .pct(share), " of the rows without a missing value", if (length(aside)) {
+			paste0(", ", .some_names(aside), " aside")
+		})
+		evidence <- c(evidence, list(rows = rows, rows_share = share))
+	}
+	list(words = words, evidence = evidence)
+}
+
 .rule_pca_compact <- function(ctx) {
 	v <- .pca_table(ctx, "variance")
 	if (is.null(v)) return(.no_findings())
-	k <- .pca_kept(v)
+	explained <- .pca_explained(ctx, v)
 	.finding(
-		"pca", "pca_compact", .score("pca_compact"),
-		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance."),
-		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		"pca", "pca_compact", .score("pca_compact"), paste0(explained$words, "."), explained$evidence,
 		call = .prcomp_call(ctx)
 	)
 }
