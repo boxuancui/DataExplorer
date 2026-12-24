@@ -332,8 +332,8 @@ the jump does the work of a test: random values, random walks and straight lines
   distinct times. The days before a series starts and after it ends are no gap, nor is an hour that a change of the clocks
   skips or repeats, in a column with a time zone. In daily data the weekends without rows are gaps too, and the statement
   counts those from a Friday to the Monday after it. Not for a column where under half of the steps are about as long as the
-  usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Call:
-  \code{plot_histogram}.}
+  usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Nor are gaps counted in
+  such a series beside others, and the statement says that it is left out. Call: \code{plot_histogram}.}
   \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
   least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
   \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as

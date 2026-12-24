@@ -284,8 +284,8 @@
 #'   distinct times. The days before a series starts and after it ends are no gap, nor is an hour that a change of the clocks
 #'   skips or repeats, in a column with a time zone. In daily data the weekends without rows are gaps too, and the statement
 #'   counts those from a Friday to the Monday after it. Not for a column where under half of the steps are about as long as the
-#'   usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Call:
-#'   \code{plot_histogram}.}
+#'   usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Nor are gaps counted in
+#'   such a series beside others, and the statement says that it is left out. Call: \code{plot_histogram}.}
 #'   \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
 #'   least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
 #'   \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as
@@ -656,7 +656,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days} (the usual step), \code{n_gaps} (as date_gaps in
 #'   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
 #'   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
-#'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
+#'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
+#'   Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns

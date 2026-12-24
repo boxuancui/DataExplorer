@@ -51,12 +51,14 @@
 #' step that only a change of the clocks makes longer or shorter counts as the usual one (see \code{.clock_changes}).
 #' @param x dates or date-times, all finite.
 #' @param series the series of each, as whole numbers from 1 on, or \code{NULL} for one series. Steps are those within a series.
-#' @return a list with, in days, \code{step_days} (the usual step, over all series; \code{NA} without steps),
+#' @return a list with, in days, \code{step_days} (the usual step, over the series that have one; \code{NA} without steps),
 #' \code{min_step_days}, \code{max_step_days} and \code{longest_gap_days} (the longest step that is a gap; without gaps the
-#' longest step); \code{n_unique}, the distinct times; \code{n_gaps}, \code{NA} when less than
-#' \code{.agent_thresholds$usual_steps} of the steps are about as long as the usual one, as in a log of events: nothing is
-#' missing there; \code{n_weekend_gaps}, those of daily steps from a Friday to the Monday after it; \code{regular}: no gaps, and constant steps; \code{usual}, the shortest and the longest
-#' usual step of a series; and \code{gaps}, the number in each series.
+#' longest step); \code{n_unique}, the distinct times; \code{n_gaps}; \code{n_weekend_gaps}, those of daily steps from a
+#' Friday to the Monday after it; \code{regular}: no gaps, and constant steps; \code{usual}, the shortest and the longest
+#' usual step of a series; \code{gaps}, the number in each series; and \code{irregular}, how many series have steps but no
+#' usual one: less than \code{.agent_thresholds$usual_steps} of them are about as long as it, as in a log of events. Nothing
+#' is missing there, so their gaps are not counted, and they are never regular. When that share is too small over the steps
+#' of all series, or in each of them, \code{n_gaps} is \code{NA}.
 #' @noRd
 #' @import data.table
 .time_steps <- function(x, series = NULL) {
@@ -72,7 +74,7 @@
 		return(list(
 			step_days = NA_real_, min_step_days = NA_real_, max_step_days = NA_real_, n_gaps = if (n) 0L else NA_integer_,
 			n_weekend_gaps = if (n) 0L else NA_integer_, longest_gap_days = NA_real_, regular = if (n) TRUE else NA,
-			n_unique = n_unique, usual = c(NA_real_, NA_real_), gaps = integer()
+			n_unique = n_unique, usual = c(NA_real_, NA_real_), gaps = integer(), irregular = 0L
 		))
 	}
 	from <- rows$time[after - 1L]
@@ -88,23 +90,29 @@
 	eps <- 4 * .Machine$double.eps * max(abs(rows$time))
 	tolerance <- ifelse(usual >= day - hour, hour, pmin(1e-8 * day, usual / 100)) + eps
 	is_gap <- function() step >= th$gap_steps * usual - eps
-	about_usual <- mean(step > usual / 2 & !is_gap()) >= th$usual_steps
+	## Which series have a usual step? By chance some short ones of random times do, so the steps of all must have one too
+	about <- step > usual / 2 & !is_gap()
+	last <- max(s$series)
+	counted <- (tabulate(s$series[about], last) / tabulate(s$series, last))[s$series] >= th$usual_steps
+	about_usual <- any(counted) && mean(about) >= th$usual_steps
+	irregular <- uniqueN(s$series[!counted])
 	if (day > 1 && about_usual) {
-		odd <- which(abs(step - usual) > tolerance & abs(step - usual) <= day + eps)
+		odd <- which(counted & abs(step - usual) > tolerance & abs(step - usual) <= day + eps)
 		odd <- odd[.clock_changes(x, from[odd], step[odd], usual[odd], tolerance[odd])]
 		step[odd] <- usual[odd]
 	}
-	gap <- is_gap()
-	longest <- if (about_usual && any(gap)) max(step[gap]) else max(step)
+	gap <- is_gap() & counted
+	judged <- if (about_usual) counted else rep(TRUE, length(step))
+	longest <- max(step[if (about_usual && any(gap)) gap else judged])
 	within <- function(lo, hi) all(step >= lo * day - hour - eps & step <= hi * day + hour + eps)
 	constant <- all(abs(step - usual) <= tolerance) || within(28, 31) || within(89, 92) || within(365, 366)
 	weekend <- which(gap & abs(usual - day) <= hour + eps & abs(step - 3 * day) <= hour + eps)
 	weekend <- weekend[as.POSIXlt(.at_time(x, from[weekend]))$wday == 5L]
 	list(
-		step_days = middle(step) / day, min_step_days = min(step) / day, max_step_days = max(step) / day,
+		step_days = middle(step[judged]) / day, min_step_days = min(step) / day, max_step_days = max(step) / day,
 		n_gaps = if (about_usual) sum(gap) else NA_integer_, n_weekend_gaps = if (about_usual) length(weekend) else NA_integer_,
-		longest_gap_days = longest / day, regular = about_usual && !any(gap) && constant, n_unique = n_unique,
-		usual = range(usual) / day, gaps = tabulate(s$series[gap], max(rows$series))
+		longest_gap_days = longest / day, regular = !irregular && !any(gap) && constant, n_unique = n_unique,
+		usual = range(usual[judged]) / day, irregular = irregular, gaps = tabulate(s$series[gap], max(rows$series))
 	)
 }
 

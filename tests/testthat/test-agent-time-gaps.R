@@ -295,6 +295,48 @@ test_that("series are measured by the times when they can meet", {
 	expect_equal(meet(1, 1), c(met = 0, due = 0))
 })
 
+test_that("gaps are counted in the series that have a usual step", {
+	key_step <- function(d, goal, ...) {
+		r <- agent_report(d, goal = goal, max_findings = 100L, ...)
+		t <- agent_section(r, "distribution")
+		list(report = r, table = t[t$feature == "day", ])
+	}
+	## A few rows that a column marks as corrected are no gaps
+	set.seed(8)
+	d <- data.frame(day = as.Date("2020-01-01") + c(0:699, sample(0:699, 30)), version = rep(c("first", "corrected"), c(700, 30)))
+	for (goal in c("explore", "forecast")) {
+		r <- key_step(d, goal)
+		expect_identical(nrow(gap_rule(r$report, "date_gaps")), 0L)
+		expect_equal(r$table[c("step_days", "n_gaps", "n_weekend_gaps", "longest_gap_days")], data.frame(1, 0, 0, 1), ignore_attr = TRUE)
+		expect_false(r$table$regular)
+	}
+	expect_match(gap_rule(r$report, "irregular_time")$statement,
+	             "its steps within the 2 series of version vary from 1 day to [0-9]+ days \\(1 series has no usual step\\); models")
+	## A gap beside them is found, and the sentence says which series it speaks of
+	d <- d[!(d$version == "first" & d$day %in% as.Date("2020-05-06")), ]
+	r <- key_step(d, "forecast")
+	f <- gap_rule(r$report, "irregular_time")
+	expect_match(f$statement, "1 gap within 1 of the 2 series of version (in first; the other has no usual step) where at least one usual step of 1 day is missing, 2 days from", fixed = TRUE)
+	expect_identical(f$evidence[[1L]][c("gaps", "series", "series_not_counted", "most_gaps")], list(gaps = 1L, series = 2L, series_not_counted = 1L, most_gaps = 1L))
+	expect_identical(gap_rule(key_step(d, "explore")$report, "date_gaps")$statement,
+	                 "day has 1 gap in time within 1 of the 2 series of version (in first; the other has no usual step), of 2 days from one row to the next.")
+	expect_match(gap_rule(key_step(d, "explore", values = FALSE)$report, "date_gaps")$statement,
+	             "within 1 of the 2 series of version (the other has no usual step), of 2 days", fixed = TRUE)
+	set.seed(9)
+	d <- rbind(d, data.frame(day = as.Date("2020-01-01") + sample(0:699, 40), version = "again"))
+	expect_match(gap_rule(key_step(d, "explore")$report, "date_gaps")$statement,
+	             "within 1 of the 3 series of version (in first; the others have no usual step), of 2 days", fixed = TRUE)
+	## The usual step is one of the series that have one: weekly, beside many irregular rows
+	x <- as.Date("2020-01-01") + c(7 * (0:39)[-9], cumsum(c(0, rep(c(1, 3, 10, 3, 1, 3, 10, 1, 3, 10, 3, 1, 3, 10, 1), 10))))
+	steps <- .time_steps(x, rep(1:2, c(39, 151)))
+	expect_equal(steps[c("step_days", "n_gaps", "longest_gap_days", "irregular", "usual")],
+	             list(step_days = 7, n_gaps = 1L, longest_gap_days = 14, irregular = 1L, usual = c(7, 7)))
+	## A series of one row has no step to judge
+	d <- data.frame(day = as.Date("2020-01-01") + c(0:99, 0:99, 5), s = rep(c("a", "b", "c"), c(100, 100, 1)))
+	expect_true(key_step(d, "explore")$table$regular)
+	expect_match(gap_rule(key_step(d[-50, ], "explore")$report, "date_gaps")$statement, "within the 3 series of s (in a), of 2 days", fixed = TRUE)
+})
+
 test_that("a short series neither makes nor breaks a key", {
 	a <- as.Date("2019-01-01") + 0:1399
 	b <- as.Date("2022-06-01") + c(0:49, 70:599)
@@ -305,9 +347,11 @@ test_that("a short series neither makes nor breaks a key", {
 		r <- gap_report(d, response = "y")
 		info <- paste("rows of C:", length(short))
 		expect_identical(agent_section(r, "forecast")$series_key, "store", info = info)
-		expect_match(gap_rule(r, "irregular_time")$statement, "within the 3 series of store", fixed = TRUE, info = info)
+		## The 5 rows far apart have no usual step
+		expect_match(gap_rule(r, "irregular_time")$statement, if (400 %in% short) "within 2 of the 3 series of store" else "within the 3 series of store",
+		             fixed = TRUE, info = info)
 		x <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
-		if (max(short) < 20) expect_match(x$statement, "21 days from one row to the next", fixed = TRUE, info = info)
+		if (max(short) != 1200) expect_match(x$statement, "21 days from one row to the next", fixed = TRUE, info = info)
 		## The stores are not pooled
 		expect_identical(agent_baseline(d, response = "y", goal = "forecast")$metrics$n_series, 2L, info = info)
 	}

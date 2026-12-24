@@ -77,19 +77,23 @@
 		gaps <- s$steps$gaps
 		most <- max(gaps)
 		top <- which(gaps == most)
-		evidence <- c(evidence, list(series = s$series, most_gaps = most))
+		out <- s$steps$irregular
+		evidence <- c(evidence, list(series = s$series), if (out > 0L) list(series_not_counted = out), list(most_gaps = most))
 		where <- if (!isTRUE(ctx$values)) {
-			if (n > 1L) paste0(" (at most ", .count(most), " in one series)")
+			if (n > 1L) paste0("at most ", .count(most), " in one series")
 		} else {
 			evidence$most_gaps_in <- s$labels[top[1L]]
 			if (most == n) {
-				paste0(" (", if (n > 1L) "all ", "in ", s$labels[top], ")")
+				paste0(if (n > 1L) "all ", "in ", s$labels[top])
 			} else {
-				paste0(" (most in ", s$labels[top[1L]], if (length(top) > 1L) paste0(" and ", .count(length(top) - 1L), " other", if (length(top) > 2L) "s"),
-				       ": ", .count(most), if (length(top) > 1L) " each", ")")
+				paste0("most in ", s$labels[top[1L]], if (length(top) > 1L) paste0(" and ", .count(length(top) - 1L), " other", if (length(top) > 2L) "s"),
+				       ": ", .count(most), if (length(top) > 1L) " each")
 			}
 		}
-		within <- paste0(" within the ", .count(s$series), " series of ", .join_words(s$key), where)
+		left_out <- if (out > 0L) if (out == 1L) "the other has no usual step" else "the others have no usual step"
+		note <- paste(c(where, left_out), collapse = "; ")
+		within <- paste0(" within ", if (out > 0L) paste(.count(s$series - out), "of "), "the ", .count(s$series), " series of ", .join_words(s$key),
+		                 if (nzchar(note)) paste0(" (", note, ")"))
 		## Series of different steps, not months of 30 and 31 days
 		range <- s$steps$usual
 		if (range[2L] >= .agent_thresholds$gap_steps * range[1L]) {
@@ -166,8 +170,9 @@
 		paste0(.n_of(t$n_gaps, "gap"), w$within, " where at least one usual ", w$usual, " is missing", w$weekends, ", ", w$longest)
 	} else {
 		s <- .series_steps(ctx)
+		out <- if (is.null(s)) 0L else s$steps$irregular
 		paste0("its steps", if (!is.null(s)) paste0(" within the ", .count(s$series), " series of ", .join_words(s$key)), " vary from ",
-		       .days(t$min_step_days), " to ", .days(t$max_step_days))
+		       .days(t$min_step_days), " to ", .days(t$max_step_days), if (out > 0L) paste0(" (", .count(out), " series ", if (out == 1L) "has" else "have", " no usual step)"))
 	}
 	.finding(
 		"forecast", "irregular_time", .score("irregular_time"),
