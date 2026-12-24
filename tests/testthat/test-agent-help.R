@@ -59,6 +59,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
 		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
+		date_gaps = c(score$date_gaps, th$gap_steps, 6, 5, 0.5, th$gap_steps),
 		dominant_level = c(score$dominant_level, 2, th$dominant_level),
 		high_cardinality = c(score$high_cardinality, th$bar_maxcat, th$id_min_rows),
 		rare_levels = c(score$rare_levels, th$rare_level, th$rare_share, th$rare_levels, th$bar_maxcat),
@@ -102,7 +103,10 @@ test_that("the help page gives each rule's section, score and thresholds as they
 			th$level_shift_series, th$level_shift_points
 		),
 		trend = c(score$trend, th$trend),
-		series_key = c(score$series_key, 2, th$series_key_levels, th$series_key_columns, th$series_key_unique),
+		series_key = c(
+			score$series_key, 2, th$series_key_levels, th$series_key_columns, th$series_key_rows, th$series_key_unique,
+			th$series_key_together, 3
+		),
 		seasonality = c(
 			score$seasonality, th$seasonality, th$seasonality_months, th$seasonality_weeks, th$seasonality_days, th$seasonality_hour
 		),
@@ -124,11 +128,11 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	## The help page names one rule for both, and a share alone as the score
 	expect_equal(score$response_level_shift, score$level_shift)
 	expect_identical(score$missing_heavy, 1)
-	## The text has these in words: half, a quarter, twice, PC1 and PC2
+	## The text has these in words: half, a quarter, PC1 and PC2
 	expect_equal(
-		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "gap_steps", "high_cardinality", "pca_components",
+		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "usual_steps", "high_cardinality", "pca_components",
 		     "level_shift_second_size")],
-		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, gap_steps = 2, high_cardinality = 0.5,
+		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, usual_steps = 0.5, high_cardinality = 0.5,
 		     pca_components = 2L, level_shift_second_size = 0.25)
 	)
 })

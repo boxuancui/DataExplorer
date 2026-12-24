@@ -309,7 +309,7 @@ test_that("date_gaps fires for dates with gaps, counting them", {
 	d <- data.frame(when = as.Date("2020-01-01") + c(0:20, 60:80))
 	f <- rule_findings(d, "date_gaps")
 	expect_identical(f$score, 0.5)
-	expect_identical(f$statement, "when has 1 gap in time, of 40 days.")
+	expect_identical(f$statement, "when has 1 gap in time, of 40 days from one row to the next.")
 	expect_identical(nrow(rule_findings(data.frame(when = as.Date("2020-01-01") + 0:30), "date_gaps")), 0L)
 	expect_calls_run(d)
 })

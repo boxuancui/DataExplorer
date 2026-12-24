@@ -9,40 +9,124 @@
 	if (is.null(y) || ctx$meta$kind[match(y, ctx$meta$name)] != "continuous") NULL else y
 }
 
+#' The dates table, with the steps within each series
+#'
+#' When the time column repeats and a column tells its rows apart (see \code{.series_key}), a row of one series would hide the
+#' gap of another, so its steps are those within each series. The other date columns keep the steps between their
+#' distinct values. Every finding and table about steps and gaps reads this one.
+#' @param ctx the report's context.
+#' @return the \code{.stats_time} table, or \code{NULL} without a date column.
+#' @noRd
+.dates_table <- function(ctx) {
+	ctx$memo("dates_table", function() {
+		t <- .agent_table(ctx, "time", "dates")
+		s <- .series_steps(ctx)
+		if (is.null(s)) return(t)
+		t <- copy(t)
+		set(t, match(s$column, t$feature), .step_columns, s$steps[.step_columns])
+		t
+	})
+}
+
+#' The steps of the time column within each series
+#' @param ctx the report's context.
+#' @return \code{NULL} without a series key, or when the steps within the series have no usual length, as in logs of events:
+#' the distinct times then say more. Else a list with \code{column}, the time column, \code{key}, \code{series} (how
+#' many), \code{steps} (see \code{.time_steps}) and \code{labels}, a text for each series. Rows without a key are left out.
+#' @noRd
+#' @import data.table
+.series_steps <- function(ctx) {
+	ctx$memo("series_steps", function() {
+		k <- .series_key(ctx)
+		if (!length(k$key)) return(NULL)
+		x <- ctx$dt[[k$column]]
+		keys <- ctx$dt[, k$key, with = FALSE]
+		ok <- which(is.finite(as.numeric(x)) & stats::complete.cases(keys))
+		keys <- keys[ok]
+		series <- frankv(keys, ties.method = "dense")
+		steps <- .time_steps(x[ok], series)
+		if (is.na(steps$n_gaps)) return(NULL)
+		first <- keys[match(seq_len(max(series)), series)]
+		labels <- lapply(k$key, function(col) {
+			text <- as.character(first[[col]])
+			blank <- !nzchar(trimws(text))
+			text <- .short_level(text)
+			text[blank] <- .quote_text(text[blank])
+			## A number alone says little
+			if (col %in% k$whole) paste(col, text) else text
+		})
+		list(column = k$column, key = k$key, series = nrow(first), steps = steps,
+		     labels = do.call(paste, c(labels, sep = ", ")))
+	})
+}
+
+#' The gaps of a date column in words
+#' @param ctx the report's context.
+#' @param t a row of \code{.dates_table} with at least one gap.
+#' @return a list with \code{within} (" within the 3 series of origin (most in EWR: 17)", or "" for one series),
+#' \code{weekends} (" (51 of them weekends)", or ""), \code{longest}, \code{usual} (the usual step) and \code{evidence}.
+#' @noRd
+.gap_words <- function(ctx, t) {
+	n <- t$n_gaps
+	s <- .series_steps(ctx)
+	if (!identical(s$column, t$feature)) s <- NULL
+	evidence <- list(gaps = n)
+	within <- ""
+	usual <- paste("step of", .days(t$step_days))
+	if (!is.null(s)) {
+		gaps <- s$steps$gaps
+		most <- max(gaps)
+		top <- which(gaps == most)
+		out <- s$steps$irregular
+		evidence <- c(evidence, list(series = s$series), if (out > 0L) list(series_not_counted = out), list(most_gaps = most))
+		where <- if (!isTRUE(ctx$values)) {
+			if (n > 1L) paste0("at most ", .count(most), " in one series")
+		} else {
+			evidence$most_gaps_in <- s$labels[top[1L]]
+			if (most == n) {
+				paste0(if (n > 1L) "all ", "in ", s$labels[top])
+			} else {
+				paste0("most in ", s$labels[top[1L]], if (length(top) > 1L) paste0(" and ", .count(length(top) - 1L), " other", if (length(top) > 2L) "s"),
+				       ": ", .count(most), if (length(top) > 1L) " each")
+			}
+		}
+		left_out <- if (out > 0L) if (out == 1L) "the other has no usual step" else "the others have no usual step"
+		note <- paste(c(where, left_out), collapse = "; ")
+		within <- paste0(" within ", if (out > 0L) paste(.count(s$series - out), "of "), "the ", .count(s$series), " series of ", .join_words(s$key),
+		                 if (nzchar(note)) paste0(" (", note, ")"))
+		## Series of different steps, not months of 30 and 31 days
+		range <- s$steps$usual
+		if (range[2L] >= .agent_thresholds$gap_steps * range[1L]) {
+			usual <- paste0("step of its series (", .days(range[1L]), " to ", .days(range[2L]), ")")
+		}
+	}
+	weekends <- ""
+	if (t$n_weekend_gaps > 0L) {
+		evidence$weekend_gaps <- t$n_weekend_gaps
+		weekends <- if (t$n_weekend_gaps < n) {
+			paste0(" (", .count(t$n_weekend_gaps), " of them ", if (t$n_weekend_gaps == 1L) "a weekend)" else "weekends)")
+		} else {
+			if (n == 1L) " (a weekend)" else " (all of them weekends)"
+		}
+	}
+	list(
+		within = within, weekends = weekends, usual = usual,
+		longest = paste0(if (n > 1L) "the longest ", .days(t$longest_gap_days), " from one row to the next"),
+		evidence = c(evidence, list(longest_gap_days = t$longest_gap_days, step_days = t$step_days))
+	)
+}
+
 #' Date columns to forecast with
 #' @param ctx the report's context.
-#' @return the \code{.stats_time} table without the response, or \code{NULL} when there is no other date column.
+#' @return the \code{.dates_table} without the response, or \code{NULL} when there is no other date column.
 #' The first row is the time column.
 #' @noRd
-.time_columns <- function(ctx) {
-	t <- .agent_table(ctx, "time", "dates")
+.time_columns <- function(ctx) .without_response(ctx, .dates_table(ctx))
+
+.without_response <- function(ctx, t) {
 	if (is.null(t)) return(NULL)
 	t <- t[!(t$feature %in% ctx$response) & !is.na(t$span_days)]
 	if (nrow(t)) t else NULL
-}
-
-#' Steps of a date column
-#'
-#' Calendar months (28 to 31 days), quarters (89 to 92) and years (365 or 366) count as constant steps. Steps are
-#' measured in absolute time, so a date-time on a wall clock that changes for daylight saving time moves by an hour:
-#' steps of a day or more may differ from the usual step by an hour, and the calendar windows are an hour wider.
-#' @param ctx the report's context.
-#' @param col a date or date-time column.
-#' @return a list with \code{min} and \code{max} step in days, and \code{constant}.
-#' @noRd
-.time_steps <- function(ctx, col) {
-	ctx$memo(paste0("time_steps:", col), function() {
-		x <- ctx$dt[[col]]
-		days <- sort(unique(.time_days(x[is.finite(as.numeric(x))])))
-		steps <- diff(days)
-		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
-		step <- stats::median(steps)
-		hour <- 1 / 24 + 1e-8
-		tolerance <- if (step >= 1) hour else 1e-8 * max(1, step)
-		within <- function(lo, hi) all(steps >= lo - hour & steps <= hi + hour)
-		constant <- all(abs(steps - step) <= tolerance) || within(28, 31) || within(89, 92) || within(365, 366)
-		list(min = min(steps), max = max(steps), constant = constant)
-	})
 }
 
 .rule_time_column <- function(ctx) {
@@ -61,7 +145,9 @@
 		} else {
 			paste0("it spans ", .days(t$span_days[i]))
 		}
-		step <- if (is.na(t$step_days[i])) "" else paste0(", with a usual step of ", .days(t$step_days[i]))
+		step <- if (is.na(t$step_days[i])) "" else paste0(
+			if (is.na(t$n_gaps[i])) ", with a median step of " else ", with a usual step of ", .days(t$step_days[i])
+		)
 		.finding(
 			"forecast", "time_column", .score("time_column"),
 			paste0(col, if (i == 1L) " is the time column: " else " is another date column: ", span, step, "."),
@@ -76,19 +162,22 @@
 	if (is.null(t)) return(.no_findings())
 	t <- t[1L]
 	col <- t$feature
-	steps <- .time_steps(ctx, col)
-	if (t$n_gaps == 0L && steps$constant) return(.no_findings())
-	what <- if (t$n_gaps > 0L) {
-		paste0(.count(t$n_gaps), if (t$n_gaps == 1L) " gap" else " gaps", " longer than twice its usual step of ",
-		       .days(t$step_days), ", the longest ", .days(t$longest_gap_days))
+	if (t$regular) return(.no_findings())
+	evidence <- list(step_days = t$step_days)
+	what <- if (isTRUE(t$n_gaps > 0L)) {
+		w <- .gap_words(ctx, t)
+		evidence <- w$evidence
+		paste0(.n_of(t$n_gaps, "gap"), w$within, " where at least one usual ", w$usual, " is missing", w$weekends, ", ", w$longest)
 	} else {
-		paste0("its steps vary from ", .days(steps$min), " to ", .days(steps$max))
+		s <- .series_steps(ctx)
+		out <- if (is.null(s)) 0L else s$steps$irregular
+		paste0("its steps", if (!is.null(s)) paste0(" within the ", .count(s$series), " series of ", .join_words(s$key)), " vary from ",
+		       .days(t$min_step_days), " to ", .days(t$max_step_days), if (out > 0L) paste0(" (", .count(out), " series ", if (out == 1L) "has" else "have", " no usual step)"))
 	}
 	.finding(
 		"forecast", "irregular_time", .score("irregular_time"),
 		paste0(col, " is not evenly spaced: ", what, "; models expecting regular steps need it filled or aggregated."),
-		list(gaps = t$n_gaps, longest_gap_days = t$longest_gap_days, step_days = t$step_days, min_step_days = steps$min,
-		     max_step_days = steps$max),
+		c(evidence, list(min_step_days = t$min_step_days, max_step_days = t$max_step_days)),
 		col,
 		call = .finding_call("plot_histogram", ctx, col)
 	)
@@ -354,59 +443,134 @@
 #' When the time column repeats, columns with 2 to \code{.agent_thresholds$series_key_levels} distinct values (not
 #' the response) are tried as a key: discrete columns, then numeric columns holding only whole numbers (such as a
 #' station number). One column first, then pairs of the first \code{series_key_columns}. A key qualifies when at least
-#' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key; the one making
-#' the fewest series wins (the first such: discrete columns first, then in column order). Series are counted on the
-#' rows with a key. Counts read all the data.
+#' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key, and its series have at
+#' least \code{series_key_rows} rows on average: a name for each row makes no series. The one making the fewest series wins
+#' (the first such: discrete columns first, then in column order). Series are counted on the rows with a key. Counts read
+#' all the data.
+#'
+#' When few times repeat, almost any column passes that, and one repeated row would make a shift or a weekday the key. So
+#' the series must also share their times: of those when they can meet, at least \code{series_key_together} (see
+#' \code{.series_meetings}).
 #' @param ctx the report's context.
 #' @return \code{NULL} when the times do not repeat (or there is no time column), else a list with \code{column},
-#' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{key} (\code{character()}
-#' when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
+#' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{levels} (the most
+#' levels tried), \code{apart} (does a column tell the rows apart, but not make such series?), \code{key}
+#' (\code{character()} when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
 #' @noRd
 #' @import data.table
 .series_key <- function(ctx) {
 	ctx$memo("series_key", function() {
-		t <- .time_columns(ctx)
+		## Not .time_columns, whose steps are those within the series found here
+		t <- .without_response(ctx, .agent_table(ctx, "time", "dates"))
 		if (is.null(t)) return(NULL)
 		th <- .agent_thresholds
 		col <- t$feature[1L]
 		dt <- ctx$dt
 		ok <- is.finite(as.numeric(dt[[col]]))
 		rows <- sum(ok)
-		distinct <- uniqueN(dt[[col]][ok])
+		if (rows < 2L) return(NULL)
+		## The distinct times in order, and the place of each row's time among them
+		time <- as.numeric(dt[[col]])[ok]
+		in_order <- order(time)
+		times <- time[in_order]
+		new <- c(TRUE, times[-1L] != times[-rows])
+		distinct <- sum(new)
 		if (distinct >= rows) return(NULL)
+		at <- integer(rows)
+		at[in_order] <- cumsum(new)
+		times <- times[new]
+		most_levels <- min(th$series_key_levels, rows %/% th$series_key_rows)
 		meta <- ctx$meta
-		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= th$series_key_levels & !(meta$name %in% c(col, ctx$response))
+		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= most_levels & !(meta$name %in% c(col, ctx$response))
 		discrete <- meta$name[levels_ok & meta$kind == "discrete"]
 		discrete <- discrete[!vapply(discrete, function(k) is.list(dt[[k]]), TRUE)]
 		whole <- meta$name[levels_ok & meta$kind == "continuous"]
 		whole <- whole[vapply(whole, function(k) {
+			if (is.integer(dt[[k]])) return(TRUE)
 			x <- as.numeric(dt[[k]])
 			x <- x[!is.na(x)]
 			length(x) > 0L && all(x == round(x))
 		}, TRUE)]
 		candidates <- c(discrete, whole)
-		sub <- dt[ok]
-		try_keys <- function(keys) {
-			share <- uniqueN(sub, by = c(col, keys)) / rows
-			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
-			list(key = keys, share = share, series = uniqueN(sub[keyed], by = keys), rows_without_key = sum(!keyed))
+		sub <- dt[ok, c(col, candidates), with = FALSE]
+		shared <- sub[tabulate(at)[at] > 1L]
+		## Most columns are no key, and few rows are enough to see it: with as many repeated rows among the earliest times
+		## as a key may leave in all, or too few levels to tell the rows apart
+		early <- if (nrow(shared) > rows / 5) sub[at <= at[in_order[ceiling(rows / 5)]]]
+		no_key <- function(keys) {
+			distinct * prod(meta$n_unique[match(keys, meta$name)] + 1) < th$series_key_unique * rows ||
+				!is.null(early) && nrow(early) - uniqueN(early, by = c(col, keys)) > (1 - th$series_key_unique) * rows + 1
 		}
+		## The rows of some levels of a column, two or more and 2.5 times as many rows as share their time; none when that is
+		## most of them
+		some <- list()
+		some_rows <- function(k) {
+			if (is.null(some[[k]])) {
+				few <- sub[[k]][round(seq(1, rows, length.out = min(rows, 1000L)))]
+				level <- unique(few[!is.na(few)])
+				share <- cumsum(tabulate(match(few, level), length(level))) / length(few)
+				enough <- which(share * rows >= 2.5 * nrow(shared) & share < 0.5 & seq_along(share) > 1L)
+				some[[k]] <<- if (length(enough)) which(sub[[k]] %in% level[seq_len(enough[1L])]) else integer()
+			}
+			some[[k]]
+		}
+		## The series of each row, or of the rows i, as whole numbers from 1 on, NA without a key
+		number <- function(x) match(x, unique(x[!is.na(x)]))
+		levels_of <- list()
+		series_of <- function(keys, i = NULL) {
+			if (is.null(i)) for (k in setdiff(keys, names(levels_of))) levels_of[[k]] <<- number(sub[[k]])
+			series <- 1L
+			for (k in keys) {
+				series <- series + max(series, 0L, na.rm = TRUE) * ((if (is.null(i)) levels_of[[k]] else number(sub[[k]][i])) - 1L)
+			}
+			series
+		}
+		## When the series could meet more often than this, the times that repeat are too few
+		most <- nrow(shared) / th$series_key_together
+		not_distinct <- function(keys) nrow(shared) - uniqueN(shared, by = c(col, keys))
+		apart <- FALSE
+		may_be_key <- function(keys) {
+			if (no_key(keys) || not_distinct(keys) > (1 - th$series_key_unique) * rows) return(FALSE)
+			apart <<- TRUE
+			## Some of the series are often enough to see that they could meet too often
+			i <- some_rows(keys[1L])
+			if (!length(i)) return(TRUE)
+			series <- series_of(keys, i)
+			i <- i[!is.na(series)]
+			!length(i) || .series_meetings(at[i], times, series[!is.na(series)], least = 3L, most = most)$due <= most
+		}
+		together <- function(series) {
+			keyed <- !is.na(series)
+			m <- if (all(keyed)) .series_meetings(at, times, series, most = most) else .series_meetings(at[keyed], times, series[keyed], most = most)
+			m$due > 0 && m$due <= most && m$met >= th$series_key_together * m$due
+		}
+		## The first key that holds, from the fewest series on
 		pick <- function(tried) {
-			tried <- Filter(function(k) k$share >= th$series_key_unique, tried)
-			if (!length(tried)) return(NULL)
-			tried[[which.min(vapply(tried, function(k) k$series, 0L))]]
+			## With few repeated times this is quick, and leaves few keys whose series are to be counted
+			few <- is.null(early)
+			if (few) tried <- Filter(may_be_key, tried)
+			n <- vapply(tried, function(keys) sum(tabulate(series_of(keys)) > 0L), 0L)
+			for (i in order(n)) {
+				keys <- tried[[i]]
+				if (!few && !may_be_key(keys)) next
+				series <- series_of(keys)
+				keyed <- sum(!is.na(series))
+				if (keyed < th$series_key_rows * n[i] || !together(series)) next
+				return(list(key = keys, share = (rows - not_distinct(keys)) / rows, series = n[i], rows_without_key = rows - keyed))
+			}
+			NULL
 		}
-		best <- pick(lapply(candidates, try_keys))
+		best <- pick(as.list(candidates))
 		if (is.null(best) && length(candidates) >= 2L) {
 			pairs <- utils::combn(utils::head(candidates, th$series_key_columns), 2L, simplify = FALSE)
-			best <- pick(lapply(pairs, try_keys))
+			best <- pick(pairs)
 		}
 		if (is.null(best)) {
 			best <- list(key = character(), share = distinct / rows, series = NA_integer_, rows_without_key = NA_integer_)
 		}
-		list(column = col, rows = rows, distinct = distinct, tried = length(candidates), key = best$key,
-		     series = best$series, rows_without_key = best$rows_without_key, unique_share = best$share,
-		     whole = intersect(best$key, whole))
+		list(column = col, rows = rows, distinct = distinct, tried = length(candidates), levels = most_levels,
+		     apart = apart, key = best$key, series = best$series, rows_without_key = best$rows_without_key,
+		     unique_share = best$share, whole = intersect(best$key, whole))
 	})
 }
 
@@ -417,13 +581,20 @@
 	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .n_of(k$distinct, "distinct time"))
 	check <- "check whether these are separate series or repeated measurements before forecasting."
 	if (!length(k$key)) {
-		none <- if (k$tried == 0L) {
-			paste0(", and no text, factor or whole-number column has 2 to ", th$series_key_levels, " levels to tell them apart; ")
+		levels <- paste(if (k$levels > 2L) paste("2 to", k$levels) else "2", "levels")
+		none <- if (k$levels < 2L) {
+			", too few to look for several series; "
+		} else if (k$tried == 0L) {
+			paste0(", and no text, factor or whole-number column has ", levels, " to tell them apart; ")
 		} else {
+			fails <- if (k$apart) {
+				paste(if (k$tried == 1L) "does not split" else "splits", "them into series that share their times; ")
+			} else {
+				paste(if (k$tried == 1L) "does not tell" else "tells", "them apart; ")
+			}
 			paste0(", and ", if (k$tried == 1L) "the only column tried (a" else paste0("none of the ", .count(k$tried), " columns tried ("),
-			       if (k$tried == 1L) " text, factor or whole-number column" else "text, factor or whole-number columns", " with 2 to ",
-			       th$series_key_levels, " levels", if (k$tried > 1L) paste(", and pairs of the first", th$series_key_columns), ") ",
-			       if (k$tried == 1L) "does not tell" else "tells", " them apart; ")
+			       if (k$tried == 1L) " text, factor or whole-number column" else "text, factor or whole-number columns", " with ", levels,
+			       if (k$tried > 1L) paste(", and pairs of the first", th$series_key_columns), ") ", fails)
 		}
 		return(.finding(
 			"forecast", "series_key", .score("series_key"), paste0(repeats, none, check),
@@ -441,6 +612,8 @@
 	} else {
 		""
 	}
+	## Then the numbers about steps and gaps are those of the distinct times
+	uneven <- if (is.null(.series_steps(ctx))) " (not all of them have even steps)" else ""
 	evidence <- list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share)
 	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
 	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
@@ -454,7 +627,7 @@
 	.finding(
 		"forecast", "series_key", .score("series_key"),
 		paste0(repeats, ". ", key, " them apart: this looks like ", .count(k$series),
-		       " series in one table; forecast each separately.", no_key),
+		       " series in one table; forecast each separately", uneven, ".", no_key),
 		evidence, c(k$column, k$key), call = call
 	)
 }
@@ -464,12 +637,10 @@
 .numbers_forecast <- function(ctx) {
 	t <- .time_columns(ctx)
 	if (is.null(t)) return(data.frame())
-	steps <- lapply(t$feature, function(col) .time_steps(ctx, col))
 	out <- data.frame(
 		feature = t$feature, time_column = seq_len(nrow(t)) == 1L, span_days = t$span_days, step_days = t$step_days,
-		min_step_days = vapply(steps, `[[`, 0, "min"), max_step_days = vapply(steps, `[[`, 0, "max"),
-		n_gaps = t$n_gaps, longest_gap_days = t$longest_gap_days,
-		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
+		min_step_days = t$min_step_days, max_step_days = t$max_step_days, n_gaps = t$n_gaps,
+		n_weekend_gaps = t$n_weekend_gaps, longest_gap_days = t$longest_gap_days, regular = t$regular,
 		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
 		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
 		stringsAsFactors = FALSE

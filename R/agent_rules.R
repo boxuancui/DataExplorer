@@ -99,7 +99,8 @@
 	lone_step = 3, # how many times that step it is at least
 	lone_next = 20L, # how many values further on that step ends
 	lone_unique = 10L, # least distinct values among the others
-	gap_steps = 2, # a gap in time is longer than this many times the usual step (irregular_time says "twice")
+	gap_steps = 1.5, # a gap in time is a step of at least this many times the usual one: at least one is missing
+	usual_steps = 0.5, # least share of the steps about as long as the usual one: with fewer, no gaps are counted
 
 	## Categories
 	dominant_level = 0.9, # least share of the most common level
@@ -164,6 +165,8 @@
 	seasonality_weeks = 4L, # least weeks of data
 	seasonality_days = 14L, # least days of data with steps under a day
 	seasonality_hour = 0.2, # least share of the response's variance within a day between hours of the day
+	series_key_together = 0.3, # least share of the times due in several series at once that they do share
+	series_key_rows = 2L, # least rows for each series, on average
 	series_key_levels = 50L, # most levels of a column tried as the key of repeated times
 	series_key_unique = 0.99, # least share of rows a key makes distinct
 	series_key_columns = 10L, # how many of the first columns are tried in pairs

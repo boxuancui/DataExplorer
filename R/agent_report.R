@@ -275,8 +275,17 @@
 #'   them out.}
 #'   \item{date_range (distribution, score 0.35)}{Each date column: its span in days, and with \code{values = TRUE}
 #'   its first and last date. Call: \code{plot_histogram}.}
-#'   \item{date_gaps (distribution, score 0.5)}{Date columns with differences over twice their usual step: the
-#'   number of gaps and the longest, in days. Call: \code{plot_histogram}.}
+#'   \item{date_gaps (distribution, score 0.5)}{Date columns with gaps, places where at least one step is missing: their
+#'   number, and the longest time from one row to the next. A gap is a step of at least 1.5 times the usual one, the median
+#'   (the lower of the two middle ones). In a series of one row per hour, 6 hours from one row to the next are one gap, with 5
+#'   rows missing. When the time column (the first date column other than the response) repeats and a column tells its rows
+#'   apart (see series_key), gaps are counted within each series, against its own usual step: the statement gives the total,
+#'   the number of series and, with \code{values = TRUE}, the series with the most. Otherwise they are counted between the
+#'   distinct times. The days before a series starts and after it ends are no gap, nor is an hour that a change of the clocks
+#'   skips or repeats, in a column with a time zone. In daily data the weekends without rows are gaps too, and the statement
+#'   counts those from a Friday to the Monday after it. Not for a column where under half of the steps are about as long as the
+#'   usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Nor are gaps counted in
+#'   such a series beside others, and the statement says that it is left out. Call: \code{plot_histogram}.}
 #'   \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
 #'   least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
 #'   \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as
@@ -402,9 +411,9 @@
 #'   plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
 #'   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
 #'   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
-#'   column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
+#'   column: its span and usual step (within each series, see date_gaps), and with \code{values = TRUE} its first and last date. Call:
 #'   \code{plot_histogram}.}
-#'   \item{irregular_time (forecast, score 0.7)}{The time column has gaps over twice its usual step, or steps that
+#'   \item{irregular_time (forecast, score 0.7)}{The time column has gaps, counted as for date_gaps, or steps that
 #'   vary (calendar months, quarters and years count as even, and steps of a day or more may vary by an hour, as
 #'   date-times do across daylight saving time). Call: \code{plot_histogram}.}
 #'   \item{level_shift (forecast, score 0.75)}{A numeric response that jumps once from one level to another, with at least
@@ -433,11 +442,18 @@
 #'   training part, which can also be too short to validate one, or no better validation with it), or that it does no
 #'   better than the last value. Call: \code{plot_scatterplot}.}
 #'   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
-#'   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
-#'   time and column, as the key of several series in one table: the one making the fewest series, counted on the
-#'   rows with a key. Discrete columns are tried first, then numeric columns holding only whole numbers. The rows
-#'   without a key are counted. Without a key, it says how many columns were tried, and to check whether the rows
-#'   are separate series or repeated measurements. Call: \code{plot_bar} on the key (its discrete columns), or
+#'   else a pair of the first 10 such columns), not the response, that has at least 2 rows for each level on average and
+#'   makes at least 99\% of the rows distinct in time and column, as the key of several series in one
+#'   table: the one making the fewest series, counted on the rows with a key. Discrete columns are tried first, then
+#'   numeric columns holding only whole numbers. The rows without a key are counted. The series must also
+#'   share their times, as the parts of one series, such as its shifts, take turns: while one runs beside others, from
+#'   its first time to its last, it could share a time with them as often as the rarer of the two is due by its usual step,
+#'   and at least 30\% of these times must be shared, over all series with at least 3 rows. So series that never write at
+#'   the same time, such as devices that each keep their own clock, are read as one. Without a key, it says how many
+#'   columns were tried, and to check whether the rows are separate series or repeated measurements. When the steps within
+#'   the series have no usual length (see date_gaps), the statement says that not all of them have even
+#'   steps, and gaps, steps and seasons are those of the distinct times. Call:
+#'   \code{plot_bar} on the key (its discrete columns), or
 #'   \code{plot_histogram} for a whole-number key.}
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
 #'   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
@@ -639,8 +655,13 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
 #'   \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
 #'   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
-#'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and
-#'   \code{regular}. Other cells are \code{NA}.}
+#'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days} (the usual step), \code{n_gaps} (as date_gaps in
+#'   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
+#'   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
+#'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
+#'   When the steps within the series have no usual length, the steps, the gaps and \code{regular} are those of the
+#'   distinct times.
+#'   Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
@@ -681,7 +702,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   does it count up by one from row to row (see ids_to_drop in \link{agent_report})?}
 #'   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
 #'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
-#'   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
+#'   \code{n_weekend_gaps}, \code{longest_gap_days}, \code{regular} (these as in distribution), and for the time column with a numeric response \code{trend_rho},
 #'   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
 #'   months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
 #'   finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
