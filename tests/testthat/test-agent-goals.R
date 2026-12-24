@@ -708,7 +708,8 @@ test_that("late, swapped and missing rows are no new start of a count (#340)", {
 	for (x in list(c(1:100, 201:300, 101:200), c(101:200, 1:100), zeros, c(1, 1:300))) expect_identical(of(no = as.numeric(x))$statement, nearly)
 	## A number that was there before, from which the count goes on, is one, wherever each group begins and ends
 	first <- withr::with_seed(3, sample(c(1950, 1960, 1971, 1980), 40, TRUE))
-	sample_no <- datasets::penguins_raw[["Sample Number"]]
+	## The sample numbers of datasets::penguins_raw, which older versions of R do not have
+	sample_no <- c(1:152, 1:124, 1:68)
 	for (x in list(
 		unlist(lapply(first, function(year) year:2023)), c(1:365, 32:365, 60:365, 1:365), sample_no, sample_no[-153], c(1:100, NA, 2:100)
 	)) {
