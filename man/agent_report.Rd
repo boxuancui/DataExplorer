@@ -360,9 +360,9 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
-  Over 200 columns with at least twice as many rows, the components come from the correlation matrix, which is faster:
-  they are the same, except that a component can have the opposite sign when some columns follow exactly from others, as
-  the levels of a category do, or a numeric column that is the sum of others. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
+  When under half of the rows are complete, the statement says of how many the components are.
+  Over 200 columns with at least twice as many rows, the same components come from the correlation matrix, which is
+  faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}

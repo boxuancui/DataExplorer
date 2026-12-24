@@ -322,7 +322,7 @@ test_that("skewed columns are in order of skewness, and components in their orde
 
 ## Time
 
-test_that("components from the correlation matrix are those of prcomp, signs included", {
+test_that("components from the correlation matrix are those of prcomp", {
 	set.seed(1)
 	x <- matrix(stats::rnorm(700 * 230), 700)
 	x[, 2:60] <- x[, 2:60] + 2 * x[, 1]
@@ -341,7 +341,7 @@ test_that("components from the correlation matrix are those of prcomp, signs inc
 	expect_error(.stats_prcomp(d, 50L, list(scale. = TRUE), 2), "the slow path")
 })
 
-test_that("components of 0/1 columns agree with prcomp but for signs, which are fixed", {
+test_that("components of 0/1 columns agree with prcomp", {
 	set.seed(1)
 	d <- data.table::as.data.table(replicate(6, sample(sprintf("l%02d", 1:40), 900, TRUE), simplify = FALSE))
 	d$x <- stats::rnorm(900)
@@ -350,8 +350,7 @@ test_that("components of 0/1 columns agree with prcomp but for signs, which are 
 	expect_equal(new$variance$pct, old$variance$pct, tolerance = 1e-8)
 	a <- as.matrix(old$rotation[, 2:20])
 	b <- as.matrix(new$rotation[, 2:20])
-	expect_lt(max(abs(abs(a) - abs(b))), 1e-6)
-	expect_true(all(apply(b, 2L, function(v) v[which(abs(v) >= max(abs(v)) * (1 - 1e-6))[1L]]) > 0))
+	expect_lt(max(abs(a - b)), 1e-6)
 })
 
 test_that("cross products by groups are crossprod", {

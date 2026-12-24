@@ -695,14 +695,36 @@
 #' @noRd
 .pca_kept <- function(v) max(1L, sum(v$cum_pct <= .agent_thresholds$pca_variance))
 
+#' How much of the variance the kept components explain
+#' @param ctx the report's context.
+#' @param v the variance of every component.
+#' @return a list with \code{words}, such as "2 of 4 components explain 95.8% of the variance", and the \code{evidence}. When under
+#' \code{.agent_thresholds$pca_rows} of the rows are complete, both say how many the components are of.
+#' @noRd
+.pca_explained <- function(ctx, v) {
+	k <- .pca_kept(v)
+	words <- paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance")
+	evidence <- list(components = k, total = nrow(v), variance_share = v$cum_pct[k])
+	rows <- ctx$stats("prcomp")$rows
+	share <- rows / nrow(ctx$sample)
+	if (share < .agent_thresholds$pca_rows) {
+		## Columns that are not analysed can have missing values in these rows
+		out <- .pca_left_out(ctx)
+		aside <- if (rows > sum(stats::complete.cases(ctx$sample))) out[vapply(out, function(col) anyNA(ctx$sample[[col]]), TRUE)]
+		words <- paste0(words, ", in the ", .pct(share), " of the rows without a missing value", if (length(aside)) {
+			paste0(", ", .some_names(aside), " aside")
+		})
+		evidence <- c(evidence, list(rows = rows, rows_share = share))
+	}
+	list(words = words, evidence = evidence)
+}
+
 .rule_pca_compact <- function(ctx) {
 	v <- .pca_table(ctx, "variance")
 	if (is.null(v)) return(.no_findings())
-	k <- .pca_kept(v)
+	explained <- .pca_explained(ctx, v)
 	.finding(
-		"pca", "pca_compact", .score("pca_compact"),
-		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance."),
-		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		"pca", "pca_compact", .score("pca_compact"), paste0(explained$words, "."), explained$evidence,
 		call = .prcomp_call(ctx)
 	)
 }

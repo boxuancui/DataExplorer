@@ -299,6 +299,36 @@ test_that(".stats_correlation skips data it cannot correlate, with today's messa
   expect_identical(conditionCall(cnd), quote(plot_correlation(data.frame(x = c(1, 2, 4)), type = "d")))
 })
 
+test_that("the signs of the loadings do not depend on the order of the rows (#340)", {
+  largest <- function(r) apply(as.matrix(r[, -1L]), 2L, function(v) v[which(abs(v) >= max(abs(v)) * (1 - 1e-6))[1L]])
+  rotation <- function(d, ...) .stats_prcomp(data.table::as.data.table(d), 50L, list(scale. = TRUE), 1, ...)$tables$rotation
+  set.seed(1)
+  for (d in list(iris[, 1:4], mtcars, stats::na.omit(airquality))) {
+    r <- rotation(d)
+    expect_true(all(largest(r) > 0))
+    for (i in 1:5) expect_equal(rotation(d[sample(nrow(d)), ]), r)
+    expect_equal(rotation(d[rev(seq_len(nrow(d))), ]), r)
+    p <- unname(stats::prcomp(d, scale. = TRUE)$rotation)
+    expect_equal(abs(unname(as.matrix(r[, -1L]))), abs(p))
+  }
+  ## Also with fewer components, by other arguments, and in the plot
+  r <- .stats_prcomp(data.table(mtcars), 50L, list(scale. = TRUE, rank. = 3L), 0.8)$tables$rotation
+  expect_true(all(largest(r) > 0))
+  expect_true(all(largest(.stats_prcomp(data.table(mtcars), 50L, list(), 1)$tables$rotation) > 0))
+  drawn <- function(d) {
+    p <- plot_prcomp(d)$page_1$data
+    p$value[order(p$variable, p$Feature)]
+  }
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_equal(drawn(mtcars[sample(32), ]), drawn(mtcars))
+  ## Many columns take another way to the components
+  x <- as.data.frame(matrix(stats::rnorm(700 * 230), 700))
+  r <- rotation(x, wide = TRUE)
+  expect_true(all(largest(r) > 0))
+  expect_equal(rotation(x[sample(700), ], wide = TRUE), r, tolerance = 1e-6)
+})
+
 test_that(".stats_prcomp computes explained variance and rotation", {
   dt <- data.table(iris[, 1:4])
   s <- .stats_prcomp(dt, 50L, list(scale. = TRUE), 0.8)

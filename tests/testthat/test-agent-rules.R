@@ -515,6 +515,33 @@ test_that("pca_compact states the components kept, computed from prcomp on the d
 	expect_identical(nrow(pn), 7L * k)
 })
 
+test_that("the components of under half of the rows are said to be of those (#340)", {
+	set.seed(1)
+	d <- data.frame(a = stats::rnorm(200), b = stats::rnorm(200), c = stats::rnorm(200), y = stats::rnorm(200))
+	of <- function(d, rule_id = "pca_compact", ...) rule_findings(d, rule_id, ...)
+	d$c[1:100] <- NA
+	f <- of(d)
+	expect_match(f$statement, "of the variance\\.$")
+	expect_named(f$evidence[[1L]], c("components", "total", "variance_share"))
+	d$c[101] <- NA
+	f <- of(d)
+	expect_match(f$statement, "^3 of 4 components explain [0-9.]+% of the variance, in the 49.5% of the rows without a missing value\\.$")
+	expect_equal(f$evidence[[1L]][c("rows", "rows_share")], list(rows = 99L, rows_share = 0.495))
+	expect_identical(of(d, values = FALSE)$statement, f$statement)
+	f <- of(d, "pca_structure", goal = "cluster")
+	expect_match(f$statement, paste0(
+		"^3 of 4 components explain [0-9.]+% of the variance, in the 49.5% of the rows without a missing value; ",
+		"clustering on them uses 3 dimensions instead of 4 and leaves out the other [0-9.]+% of the variance\\.$"
+	))
+	expect_equal(f$evidence[[1L]]$rows, 99L)
+	## The response is not among the columns: its own missing values take no row away
+	d$y[150:200] <- NA
+	expect_match(of(d, response = "y")$statement, ", in the 49.5% of the rows without a missing value, y aside\\.$")
+	expect_match(of(d)$statement, ", in the 24% of the rows without a missing value\\.$")
+	d$c <- NULL
+	expect_match(of(d, response = "y")$statement, "of the variance\\.$")
+})
+
 test_that("pca_drivers names the top 3 loadings of PC1 and PC2, with na.omit and the response left out of the call", {
 	skip_on_cran()
 	f <- rule_findings(iris, "pca_drivers")

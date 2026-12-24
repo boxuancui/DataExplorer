@@ -131,9 +131,9 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	## The text has these in words: half, a quarter, PC1 and PC2
 	expect_equal(
 		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "usual_steps", "high_cardinality", "pca_components",
-		     "level_shift_second_size")],
+		     "pca_rows", "level_shift_second_size")],
 		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, usual_steps = 0.5, high_cardinality = 0.5,
-		     pca_components = 2L, level_shift_second_size = 0.25)
+		     pca_components = 2L, pca_rows = 0.5, level_shift_second_size = 0.25)
 	)
 })
 

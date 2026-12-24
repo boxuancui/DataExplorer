@@ -20,6 +20,8 @@
 #' @details Date and date-time features are left out.
 #' @note Discrete features will be \link{dummify}-ed first before passing to \link[stats]{prcomp}.
 #' @note Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
+#' @note The sign of a component says nothing. Its largest loading is always shown as positive, so the same data in another order
+#' of the rows gives the same chart; the signs of \link[stats]{prcomp} can be the opposite.
 #' @note Features with zero variance are dropped.
 #' @note Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
 #' So do values from about 1e155 on, whose variance is infinite, and values under about 1e-160, whose variance is 0:

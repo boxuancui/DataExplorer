@@ -63,6 +63,8 @@
 		}
 	)
 
+	pca$rotation <- .fixed_signs(pca$rotation)
+
 	## Calculate principal components standard deviation
 	var_exp <- pca$sdev ^ 2
 	pc_var <- data.table(
@@ -93,9 +95,7 @@
 #' What \code{prcomp(x, retx = FALSE, scale. = TRUE)} gives, for at least twice as many rows as columns, without a singular
 #' value decomposition of all the rows, which takes minutes for 100,000 rows of 800 columns (#317).
 #' @param x a data.frame of numeric columns that vary, without missing values.
-#' @return a list with \code{sdev} and \code{rotation}. A component's sign says nothing, but the same data should always print
-#' the same: when no column follows from others the signs are those of \code{prcomp}. When some do (the 0/1 columns of a
-#' category add up to 1) rounding decides \code{prcomp}'s signs, so the first of a component's largest loadings is positive.
+#' @return a list with \code{sdev} and \code{rotation}, whose signs say nothing (see \code{.fixed_signs}).
 #' @noRd
 .prcomp_wide <- function(x) {
 	n <- nrow(x)
@@ -112,20 +112,30 @@
 	m <- (.cross_products(x, flag) - n * tcrossprod(mean)) / tcrossprod(unit)
 	e <- eigen(m, symmetric = TRUE)
 	if (min(e$values) > 1e-9 * max(e$values)) {
-		r <- chol(m)
-		## The first rows of the standardised columns, as prcomp's own decomposition starts from them
-		top <- sweep(sweep(x[seq_len(p), , drop = FALSE], 2L, mean), 2L, unit, "/")
-		s <- La.svd(.householder_signs(t(backsolve(r, t(top), transpose = TRUE))) * r, 0L, p)
+		s <- La.svd(chol(m), 0L, p)
 		sdev <- s$d / sqrt(n - 1)
 		rotation <- t(s$vt)
 	} else {
 		sdev <- sqrt(pmax(e$values, 0) / (n - 1))
 		rotation <- e$vectors
-		first <- apply(abs(rotation), 2L, function(v) which(v >= max(v) * (1 - 1e-6))[1L])
-		rotation <- sweep(rotation, 2L, sign(rotation[cbind(first, seq_len(p))]), "*")
 	}
 	dimnames(rotation) <- list(features, paste0("PC", seq_len(p)))
 	list(sdev = sdev, rotation = rotation)
+}
+
+#' Loadings with signs that depend on the components alone
+#'
+#' A component and its opposite are the same, and which of the two \code{prcomp} gives depends on the order of the rows and on
+#' the platform. Here the largest loading of each is positive, the first one when several are as large but for rounding (#340).
+#' @param rotation a matrix of loadings, a column for each component.
+#' @return the matrix with the signs of some columns changed.
+#' @noRd
+.fixed_signs <- function(rotation) {
+	for (j in seq_len(ncol(rotation))) {
+		size <- abs(rotation[, j])
+		if (isTRUE(rotation[which(size >= max(size) * (1 - 1e-6))[1L], j] < 0)) rotation[, j] <- -rotation[, j]
+	}
+	rotation
 }
 
 #' Cross products of columns, many of which are 0/1
@@ -160,22 +170,6 @@
 	if (length(columns)) add(code, columns)
 	if (!all(flag)) out[!flag, !flag] <- crossprod(x[, !flag, drop = FALSE])
 	out
-}
-
-#' The signs a Householder decomposition gives the rows of R
-#' @param q the first rows, as many as columns, of the Q of a decomposition whose R has a positive diagonal.
-#' @return 1 or -1 for each row of R, found as each reflection is chosen: away from the sign of the element it starts from.
-#' @noRd
-.householder_signs <- function(q) {
-	p <- ncol(q)
-	s <- numeric(p)
-	for (j in seq_len(p)) {
-		s[j] <- if (q[j, j] >= 0) -1 else 1
-		if (j == p) break
-		below <- (j + 1L):p
-		q[below, below] <- q[below, below] - tcrossprod(q[below, j] / (q[j, j] - s[j]), q[j, below])
-	}
-	s
 }
 
 #' Why the values of some features stop principal components

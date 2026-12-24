@@ -408,6 +408,7 @@
 	level[of_level] <- substring(feature[of_level], end + 1L)
 	set(rotation, j = "Feature", value = ifelse(of_level, paste0(source, "_", level), source))
 	s$features <- data.table(source = source, level = level)
+	s$rows <- nrow(data)
 	s
 }
 

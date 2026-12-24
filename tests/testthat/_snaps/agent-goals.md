@@ -100,10 +100,10 @@
          Evidence: components=3; total=5; variance_share=0.763
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
       11. [pca] PC1 (35% of the variance) is driven by Temp, Wind, Month.
-         Evidence: variance_share=0.35; features=Temp, Wind, Month; loadings=-0.662, 0.518, -0.421
+         Evidence: variance_share=0.35; features=Temp, Wind, Month; loadings=0.662, -0.518, 0.421
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
       12. [pca] PC2 (23.3% of the variance) is driven by Solar.R, Day, Month.
-         Evidence: variance_share=0.233; features=Solar.R, Day, Month; loadings=-0.661, 0.558, 0.471
+         Evidence: variance_share=0.233; features=Solar.R, Day, Month; loadings=0.661, -0.558, -0.471
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
       13. [missing] Ozone is 24.2% missing.
          Evidence: missing=37; pct_missing=0.242

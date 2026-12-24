@@ -117,6 +117,7 @@
 	pca_columns = 1000L, # most columns, one per category, that principal components are computed for
 	pca_wide = 200L, # most columns for which prcomp does it (see .prcomp_wide)
 	pca_variance = 0.8, # share of the variance up to which components are kept: plot_prcomp's default variance_cap
+	pca_rows = 0.5, # share of the rows without a missing value under which pca_compact and pca_structure say it
 	pca_components = 2L, # components pca_drivers describes
 	pca_features = 3L, # features it names for each
 

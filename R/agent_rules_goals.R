@@ -700,11 +700,10 @@
 	} else {
 		"; the components do not reduce the dimensions to cluster in."
 	}
+	explained <- .pca_explained(ctx, v)
 	.finding(
 		"cluster", "pca_structure", .score("pca_structure"),
-		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]),
-		       " of the variance", tail),
-		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
+		paste0(explained$words, tail), explained$evidence,
 		call = .prcomp_call(ctx)
 	)
 }
