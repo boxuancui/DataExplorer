@@ -50,11 +50,11 @@ plot_boxplot <- function(data, by,
   by <- .check_column(data, by, "by")
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data, binary_as_factor = binary_as_factor), "continuous")
-  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "boxplot")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call())
   ## Feature to be broken down (a column, checked above)
   by_feature <- data[[by]]
   ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
-  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "boxplot")
+  if (all(names(continuous) == by)) .stats_skip_by(by, sys.call())
   dt <- .melt_by(continuous, .groupBy(by_feature), "by_f")
   dt2 <- dt[variable != by]
   feature_names <- unique(dt2[["variable"]])

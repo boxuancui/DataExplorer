@@ -306,7 +306,7 @@
 				correlation = suppressWarnings(.stats_correlation(sample, smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
 				prcomp = .agent_prcomp(ctx),
 				stop("Unknown statistics: ", name)
-			), name)
+			))
 			if (!is.null(s$skipped)) return(s$skipped)
 			if (name == "shape" && nrow(sample) < nrow(dt)) {
 				t <- copy(s$tables$numeric)
@@ -362,7 +362,7 @@
 		.stats_skip(paste0(
 			"No column is left besides ", if (length(left)) "dates and ", "those to leave out (", .name_list(out),
 			"), and components need two or more."
-		), section = "prcomp")
+		))
 	}
 	data <- ctx$sample
 	data <- stats::na.omit(if (length(out)) data[, setdiff(names(data), out), with = FALSE] else data)
@@ -375,7 +375,7 @@
 		.stats_skip(paste0(
 			"Only one column ", if (length(out)) paste0("besides ", .name_list(out), " "),
 			"has values that vary in the complete rows, and components need two or more."
-		), section = "prcomp")
+		))
 	}
 	wide <- numbers + sum(categories)
 	if (length(categories) && ((wide > th$pca_columns && numbers <= th$pca_columns) || (wide > nrow(data) && numbers <= nrow(data)))) {
@@ -383,7 +383,7 @@
 			"As one column per category the data has ", .count(wide), " columns, ",
 			if (wide > nrow(data)) paste0("more than its ", .n_of(nrow(data), "complete row"))
 			else paste0("more than the ", .count(th$pca_columns), " that components are computed for"), "."
-		), section = "prcomp")
+		))
 	}
 	## dummify's message about columns with too many levels is for people; the agent report prints only itself.
 	## variance_cap 2 keeps every component's rotation: rules choose the components they describe

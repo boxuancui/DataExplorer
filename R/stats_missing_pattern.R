@@ -39,7 +39,7 @@
 	}
 	tables <- list(together = together)
 	if (!is.null(target)) tables$by_target <- .missing_by_target(dt, meta, target, share)
-	new_de_stats("missing_pattern", tables = tables)
+	new_de_stats(tables)
 }
 
 #' Count the rows missing in both of two columns

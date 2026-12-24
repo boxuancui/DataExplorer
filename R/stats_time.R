@@ -10,7 +10,7 @@
 #' @noRd
 .stats_time <- function(dt, meta) {
 	features <- .cols(meta, c("date", "datetime"))
-	if (!length(features)) .stats_skip("No date features!", section = "time")
+	if (!length(features)) .stats_skip("No date features!")
 	rows <- lapply(features, function(f) {
 		x <- dt[[f]]
 		x <- x[is.finite(as.numeric(x))]
@@ -26,8 +26,7 @@
 		}
 		c(row, steps[.step_columns])
 	})
-	tbl <- rbindlist(rows)
-	new_de_stats("time", tables = list(dates = tbl))
+	new_de_stats(list(dates = rbindlist(rows)))
 }
 
 #' The columns of a dates table that hold the steps

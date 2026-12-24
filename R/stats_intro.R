@@ -17,7 +17,7 @@
 		"total_observations" = .count_values(nrow(dt), ncol(dt)),
 		"memory_usage" = as.numeric(object.size(dt))
 	)
-	new_de_stats("intro", tables = list(intro = intro))
+	new_de_stats(list(intro = intro))
 }
 
 #' Count the values of a table

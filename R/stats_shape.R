@@ -15,7 +15,7 @@
 #' @noRd
 .stats_shape <- function(dt, meta) {
 	features <- .cols(meta, "continuous")
-	if (!length(features)) .stats_skip("No continuous features!", section = "shape")
+	if (!length(features)) .stats_skip("No continuous features!")
 	rows <- lapply(features, function(f) {
 		x <- as.numeric(dt[[f]])
 		x <- x[!is.na(x)]
@@ -46,8 +46,7 @@
 			n_unique = meta$n_unique[match(f, meta$name)]
 		)
 	})
-	tbl <- rbindlist(rows)
-	new_de_stats("shape", tables = list(numeric = tbl))
+	new_de_stats(list(numeric = rbindlist(rows)))
 }
 
 #' Differences from the mean, for moments

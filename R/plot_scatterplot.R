@@ -82,7 +82,7 @@ plot_scatterplot <- function(data, by, sampled_rows = nrow(data),
   dt <- suppressWarnings(melt.data.table(data[, keep, with = FALSE], id.vars = by,
                                          variable.name = cols[["variable"]], value.name = cols[["value"]]))
   ## The report planner has a twin of this rule in plan_sections.R: change them together
-  if (all(keep == by)) .stats_skip_by(by, sys.call(), "scatterplot")
+  if (all(keep == by)) .stats_skip_by(by, sys.call())
   feature_names <- unique(dt[[cols[["variable"]]]])
   ## ggplot2 overwrites a column called PANEL with its panel numbers (#304)
   by_col <- .unused_names("PANEL", by)[[1L]]

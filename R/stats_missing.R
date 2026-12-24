@@ -15,5 +15,5 @@
 	missing_value <- data.table("feature" = names(dt), "num_missing" = meta$n_missing)
 	missing_value[, feature := factor(feature, levels = feature[order(-rank(num_missing))])]
 	missing_value[, pct_missing := num_missing / nrow(dt)][]
-	new_de_stats("missing", tables = list(profile = missing_value))
+	new_de_stats(list(profile = missing_value))
 }

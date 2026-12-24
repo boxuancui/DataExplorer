@@ -185,13 +185,13 @@
 	.check_target(dt, target)
 	row <- match(target, meta$name)
 	if (meta$kind[row] == "all_missing") {
-		.stats_skip(paste0("No features to compare with ", target, "."), section = "association")
+		.stats_skip(paste0("No features to compare with ", target, "."))
 	}
 	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
 	ok <- meta$name != target & !meta$kind %in% c("date", "datetime", "all_missing") & !(meta$constant %in% TRUE)
 	ok <- ok & !(meta$kind == "discrete" & meta$n_unique > maxcat)
 	features <- meta$name[ok]
-	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."), section = "association")
+	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."))
 	column <- function(f) {
 		i <- match(f, meta$name)
 		.assoc_column(dt[[f]], meta$kind[i], meta$n_unique[i])
@@ -227,5 +227,5 @@
 	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
 	p <- vapply(tbl$feature[i], function(f) .p_ranks(column(f), tg), 0)
 	set(tbl, j = "p_adjusted", value = .confirm_p(tbl$p_adjusted, i, p))
-	new_de_stats("association", tables = list(association = tbl))
+	new_de_stats(list(association = tbl))
 }

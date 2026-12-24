@@ -48,12 +48,12 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
   data <- .sample_plot_rows(data, sampled_rows)
   ## Stop if no continuous features
   continuous <- .select_cols(data, .col_meta(data), "continuous")
-  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call(), "qq")
+  if (ncol(continuous) == 0) .stats_skip("No Continuous Features!", sys.call())
   ## Check feature to be broken down
   if (!is.null(by)) {
     by_feature <- data[[by]]
     ## The report planner has a twin of this rule, besides() in plan_sections.R: change them together
-    if (all(names(continuous) == by)) .stats_skip_by(by, sys.call(), "qq")
+    if (all(names(continuous) == by)) .stats_skip_by(by, sys.call())
     dt <- .melt_by(continuous, .groupBy(by_feature), "group")
     dt2 <- dt[variable != by]
   } else {
