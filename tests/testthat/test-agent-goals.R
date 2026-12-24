@@ -593,9 +593,9 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	r <- report(d)
 	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
 	ids <- of(r, "ids_to_drop")
-	expect_identical(ids$statement, "no counts up by one and starts again 2 times; leave it out of the clustering unless it is a real measure.")
+	expect_identical(ids$statement, "no counts up by one and starts again; leave it out of the clustering unless it is a real measure.")
 	expect_identical(ids$columns, list("no"))
-	expect_identical(ids$evidence[[1]], list(columns = 1L, starts_again = 2L))
+	expect_identical(ids$evidence[[1]], list(columns = 1L))
 	t <- of(r, "cluster_tendency")
 	expect_identical(t$columns[[1]], c("a", "b"))
 	expect_no_match(t$call, "\"no\"", fixed = TRUE)
@@ -619,18 +619,18 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	d$id <- paste0("bird", 1:340)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id looks like an identifier (unique per row); leave it out of the clustering.",
-		"no counts up by one and starts again 2 times; leave it out of the clustering unless it is a real measure."
+		"no counts up by one and starts again; leave it out of the clustering unless it is a real measure."
 	))
 	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
 	d$n1 <- d$no
 	expect_match(of(report(d), "ids_to_drop")$statement, paste(
-		"no and n1 count up by one and start again (2 times each); leave them out of the clustering unless they are real measures."
+		"no and n1 count up by one and start again; leave them out of the clustering unless they are real measures."
 	), fixed = TRUE)
 	d[paste0("n", 2:6)] <- d$no
 	d$key <- rev(d$id)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id, key look like identifiers (unique per row); leave them out of the clustering.",
-		"no, n1, n2, n3, n4 and 2 more count up by one and start again (2 times each);",
+		"no, n1, n2, n3, n4 and 2 more count up by one and start again;",
 		"leave them out of the clustering unless they are real measures."
 	))
 	## An identifier that counts up is named once
@@ -658,27 +658,26 @@ test_that("a column that starts to count again is not said to count from row to 
 		f$statement[f$rule == "ids_to_drop"]
 	}
 	advice <- "leave it out of the clustering unless it is a real measure."
-	expect_identical(statement(no = c(1:60, 1:40)), paste("no counts up by one and starts again 1 time;", advice))
+	expect_identical(statement(no = c(1:60, 1:40)), paste("no counts up by one and starts again;", advice))
 	## Also after a missing value
-	expect_identical(statement(no = c(1:60, NA, 1:40, NA, 41:78)), paste("no counts up by one and starts again 1 time;", advice))
+	expect_identical(statement(no = c(1:60, NA, 1:40, NA, 41:78)), paste("no counts up by one and starts again;", advice))
 	## Missing values where the numbers go on are no other step
 	expect_identical(statement(no = c(1:50, NA, 52:100)), paste("no counts up by one from row to row;", advice))
 	expect_identical(statement(no = c(1:50, NA, 51:100)), paste("no counts up by one from row to row;", advice))
 	## Columns that differ in this
 	expect_identical(statement(row = 1:100, no = c(1:60, 1:40), x = c(1:40, 1:60), y = c(1:33, 1:34, 1:33)), paste(
 		"row counts up by one from row to row; leave it out of the clustering unless it is a real measure.",
-		"no, x and y count up by one and start again (1, 1 and 2 times); leave them out of the clustering unless they are real measures."
+		"no, x and y count up by one and start again; leave them out of the clustering unless they are real measures."
 	))
 	expect_identical(statement(no = c(1:60, 1:40), x = c(1:40, 1:60)),
-	                 "no and x count up by one and start again (1 time each); leave them out of the clustering unless they are real measures.")
-	## The numbers of more than are named are in the evidence
+	                 "no and x count up by one and start again; leave them out of the clustering unless they are real measures.")
+	## More than are named
 	d <- as.data.frame(lapply(stats::setNames(33:39, paste0("n", 1:7)), function(k) c(seq_len(k), seq_len(100 - k))))
 	d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(100), b = stats::rnorm(100))))
-	d$n7 <- c(1:33, 1:33, 1:34)
 	f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
 	f <- f[f$rule == "ids_to_drop"]
 	expect_match(f$statement, "^n1, n2, n3, n4, n5 and 2 more count up by one and start again; leave them out")
-	expect_identical(f$evidence[[1L]], list(columns = 7L, starts_again = c(rep(1L, 6), 2L)))
+	expect_identical(f$evidence[[1L]], list(columns = 7L))
 })
 
 test_that("late, swapped and missing rows are no new start of a count (#340)", {
@@ -694,7 +693,6 @@ test_that("late, swapped and missing rows are no new start of a count (#340)", {
 	expect_gt(sum(diff(late) < 0), 20)
 	f <- of(no = late)
 	expect_identical(f$statement, nearly)
-	expect_null(f$evidence[[1L]]$starts_again)
 	swapped <- replace(1:400, c(100, 101, 300, 301), c(101, 100, 301, 300))
 	for (x in list(
 		c(1:100, 37, 101:300), swapped, c(1:60, 62:100), c(1, 2, 4:100),
@@ -703,25 +701,31 @@ test_that("late, swapped and missing rows are no new start of a count (#340)", {
 	)) {
 		expect_identical(of(no = as.numeric(x))$statement, nearly)
 	}
-	## A real start is counted whatever else is out of order
-	starts <- function(x) unname(.counter_steps(x)["starts"])
-	expect_identical(of(no = c(1:40, 1, 1:40))$statement, paste("no counts up by one and starts again 2 times;", advice))
-	expect_equal(starts(datasets::infert$stratum), 2)
-	expect_equal(starts(datasets::infert$stratum[-c(5, 90)]), 2)
-	expect_equal(starts(c(late, late)), 1)
-	expect_equal(starts(c(1:40, late)), 1)
-	expect_equal(starts(c(1:50, 1:49, 51:100)), 1)
-	expect_equal(starts(c(5:60, 1:60, 1:60)), 2)
-	expect_equal(starts(c(-3:60, -3:60)), 1)
-	expect_identical(of(no = c(late, late))$statement, paste("no counts up by one in nearly all rows and starts again 1 time;", advice))
-	## One of its runs leaves a number out
-	expect_identical(of(stratum = datasets::infert$stratum)$statement, paste("stratum counts up by one in nearly all rows and starts again 2 times;", advice))
+	nearly_again <- paste("no counts up by one in nearly all rows and starts again;", advice)
+	again <- paste("no counts up by one and starts again;", advice)
+	## Blocks in another order, a code between the numbers, also in the last row, and a first row that is there twice
+	zeros <- replace(1:300, c(50, 120, 300), 0)
+	for (x in list(c(1:100, 201:300, 101:200), c(101:200, 1:100), zeros, c(1, 1:300))) expect_identical(of(no = as.numeric(x))$statement, nearly)
+	## A number that was there before, from which the count goes on, is one, wherever each group begins and ends
+	first <- withr::with_seed(3, sample(c(1950, 1960, 1971, 1980), 40, TRUE))
+	sample_no <- datasets::penguins_raw[["Sample Number"]]
+	for (x in list(
+		unlist(lapply(first, function(year) year:2023)), c(1:365, 32:365, 60:365, 1:365), sample_no, sample_no[-153], c(1:100, NA, 2:100)
+	)) {
+		expect_identical(of(no = as.numeric(x))$statement, again)
+	}
+	## Also when the smallest number comes with a later group
+	expect_identical(of(no = c(30:100, 1:100, 30:100))$statement, again)
+	## Also when some rows are out of line
+	for (x in list(c(late, late), c(1:40, late), c(1:50, 1:49, 51:100), c(1:40, 1, 1:40), datasets::infert$stratum)) {
+		expect_identical(of(no = as.numeric(x))$statement, nearly_again)
+	}
 	## Several columns at once
 	expect_identical(of(row = 1:400, no = c(1:200, 1:200), gap = c(1:200, 202:401), late = swapped, both = c(swapped[1:350], 1:50))$statement, paste(
 		"row counts up by one from row to row; leave it out of the clustering unless it is a real measure.",
 		"gap and late count up by one in nearly all rows; leave them out of the clustering unless they are real measures.",
-		"no counts up by one and starts again 1 time; leave it out of the clustering unless it is a real measure.",
-		"both counts up by one in nearly all rows and starts again 1 time; leave it out of the clustering unless it is a real measure."
+		"no counts up by one and starts again; leave it out of the clustering unless it is a real measure.",
+		"both counts up by one in nearly all rows and starts again; leave it out of the clustering unless it is a real measure."
 	))
 })
 

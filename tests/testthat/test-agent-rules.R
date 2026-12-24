@@ -367,6 +367,10 @@ test_that("many_zeros speaks for a column whose quartiles are both 0 (#340)", {
 	f <- agent_report(d, max_findings = 100L, data_expr = "d")$findings
 	expect_setequal(unlist(f$columns[f$rule == "lone_values"]), c("rain", "visib"))
 	expect_true(all(vapply(f$evidence[f$rule == "lone_values"], function(e) e$value >= 500, TRUE)))
+	## Only infinite values beside the zeros
+	f <- rule_findings(data.frame(x = c(rep(0, 90), rep(Inf, 5), rep(-Inf, 5)), z = (1:100)^2), "many_zeros")
+	expect_identical(f$statement, "x is 90% zeros.")
+	expect_identical(f$evidence[[1L]], list(pct_zero = 0.9))
 })
 
 test_that("many_zeros fires when half the values or more are zero", {

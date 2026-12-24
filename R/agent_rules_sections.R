@@ -277,8 +277,9 @@
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		evidence <- list(pct_zero = t$pct_zero[i])
-		## The numbers that outliers leaves to this finding
-		if (isTRUE(ctx$values) && .only_zeros(t[i])) evidence <- c(evidence, .apart_in_full(.other_range(ctx, col, 0))[c("other_min", "other_max")])
+		## The numbers that outliers leaves to this finding; none when the others are infinite
+		others <- if (isTRUE(ctx$values) && .only_zeros(t[i])) .other_range(ctx, col, 0)
+		if (length(others)) evidence <- c(evidence, .apart_in_full(others)[c("other_min", "other_max")])
 		.finding(
 			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
 			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),

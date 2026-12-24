@@ -571,36 +571,27 @@
 	})
 }
 
-#' The steps of a column that counts up which are not one up
+#' Does a column that counts up start again, and is every other step one up?
 #'
-#' The count starts again where it goes back to its smallest value, as a sample number does at the next species, and goes on from
-#' there. A row that comes late or in another place is no new start (#340): the numbers soon jump back to where they were, or,
-#' for one at the end, its number was not there before.
+#' It starts again where it falls to a number that was there before and goes on from there with the next one, as a sample number
+#' does at the next species. A late row, blocks in another order or a code such as 0 between the numbers is no new start (#340).
 #' @param x a numeric vector for which \code{.counts_rows} holds.
-#' @return an integer vector: \code{starts}, the times it starts again, and \code{other}, the other steps that are not 1, those over
-#' rows with a missing value aside when the numbers go on after them.
+#' @return a logical vector: \code{again}, and \code{all_rows}, \code{TRUE} when every step but those to a new start is 1. Rows with a
+#' missing value do not count when the numbers go on after them.
 #' @noRd
 .counter_steps <- function(x) {
 	x <- as.numeric(x)
 	at <- which(is.finite(x))
 	x <- x[at]
-	n <- length(x)
-	low <- which(x == min(x))
-	## The most before each row
-	most <- cummax(x)
-	new <- vapply(seq_along(low), function(k) {
-		i <- low[k]
-		if (i == 1L) return(FALSE)
-		part <- i:(if (k < length(low)) low[k + 1L] - 1L else n)
-		## The first row that is beyond all those before the start
-		beyond <- which(x[part] > most[i - 1L])[1L]
-		if (min(beyond - 1L, length(part), na.rm = TRUE) >= .agent_thresholds$counter_run) return(TRUE)
-		if (is.na(beyond)) k > 1L else x[part[beyond - 1L]] == most[i - 1L]
-	}, TRUE)
 	step <- diff(x)
 	even <- step == 1 | step == diff(at)
-	even[low[new] - 1L] <- TRUE
-	c(starts = sum(new), other = sum(!even))
+	## A number in several rows in a row is there once
+	kept <- which(c(TRUE, step != 0))
+	step <- diff(x[kept])
+	start <- which(step[-length(step)] < 0 & step[-1L] == 1) + 1L
+	again <- any(duplicated(x[kept])[start])
+	if (again) even[kept[start] - 1L] <- TRUE
+	c(again = again, all_rows = all(even))
 }
 
 #' Columns that count up, in words
@@ -611,35 +602,18 @@
 #' @return the sentences.
 #' @noRd
 .counters_words <- function(steps) {
-	describe <- function(starts, all_rows) {
-		if (!length(starts)) return(NULL)
-		one <- length(starts) == 1L
-		many <- length(starts) > .agent_thresholds$names_shown
-		same <- length(unique(starts)) == 1L
-		again <- if (all(starts == 0L)) {
-			if (all_rows) " from row to row"
-		} else if (one) {
-			paste0(" and starts again ", .n_of(starts, "time"))
-		} else {
-			paste0(" and start again", if (same) {
-				paste0(" (", .n_of(starts[[1L]], "time"), " each)")
-			} else if (!many) {
-				paste0(" (", .join_words(vapply(starts, .count, "")), " times)")
-			})
-		}
+	describe <- function(again, all_rows) {
+		cols <- colnames(steps)[steps["again", ] == again & steps["all_rows", ] == all_rows]
+		if (!length(cols)) return(NULL)
+		one <- length(cols) == 1L
 		paste0(
-			.some_names(names(starts)), if (one) " counts" else " count", " up by one", if (!all_rows) " in nearly all rows", again,
+			.some_names(cols), if (one) " counts" else " count", " up by one", if (!all_rows) " in nearly all rows",
+			if (again) paste0(" and ", if (one) "starts" else "start", " again") else if (all_rows) " from row to row",
 			"; leave ", if (one) "it" else "them", " out of the clustering unless ",
 			if (one) "it is a real measure." else "they are real measures."
 		)
 	}
-	starts <- stats::setNames(steps["starts", ], colnames(steps))
-	again <- starts > 0L
-	all_rows <- steps["other", ] == 0L
-	c(
-		describe(starts[!again & all_rows], TRUE), describe(starts[!again & !all_rows], FALSE),
-		describe(starts[again & all_rows], TRUE), describe(starts[again & !all_rows], FALSE)
-	)
+	c(describe(FALSE, TRUE), describe(FALSE, FALSE), describe(TRUE, TRUE), describe(TRUE, FALSE))
 }
 
 #' Columns to leave out of the clustering
@@ -739,16 +713,13 @@
 	## must not depend on that
 	counters <- cols[cols %in% .counters(ctx)]
 	ids <- setdiff(cols, counters)
-	steps <- vapply(stats::setNames(nm = counters), function(col) .counter_steps(ctx$dt[[col]]), c(starts = 0L, other = 0L))
-	starts <- unname(steps["starts", ])
+	steps <- vapply(stats::setNames(nm = counters), function(col) .counter_steps(ctx$dt[[col]]), c(again = TRUE, all_rows = TRUE))
 	statement <- c(
 		if (length(ids) == 1L) paste(ids, "looks like an identifier (unique per row); leave it out of the clustering."),
 		if (length(ids) > 1L) paste(.name_list(ids), "look like identifiers (unique per row); leave them out of the clustering."),
 		.counters_words(steps)
 	)
-	evidence <- list(columns = length(cols))
-	if (any(starts > 0L)) evidence$starts_again <- starts[starts > 0L]
-	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), paste(statement, collapse = " "), evidence, cols)
+	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), paste(statement, collapse = " "), list(columns = length(cols)), cols)
 }
 
 .rule_pca_structure <- function(ctx) {
