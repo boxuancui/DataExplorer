@@ -55,8 +55,8 @@
 #' \code{min_step_days}, \code{max_step_days} and \code{longest_gap_days} (the longest step that is a gap; without gaps the
 #' longest step); \code{n_unique}, the distinct times; \code{n_gaps}; \code{n_weekend_gaps}, those of daily steps from a
 #' Friday to the Monday after it; \code{regular}: no gaps, and constant steps; \code{usual}, the shortest and the longest
-#' usual step of a series; \code{gaps}, the number in each series; and \code{irregular}, how many series have steps but no
-#' usual one: less than \code{.agent_thresholds$usual_steps} of them are about as long as it, as in a log of events. Nothing
+#' usual step of a series (one of 2 rows counts only when none has more); \code{gaps}, the number in each series; and
+#' \code{irregular}, how many series have steps but no usual one: less than \code{.agent_thresholds$usual_steps} of them are about as long as it, as in a log of events. Nothing
 #' is missing there, so their gaps are not counted, and they are never regular. When that share is too small over the steps
 #' of all series, or in each of them, \code{n_gaps} is \code{NA}.
 #' @noRd
@@ -104,6 +104,8 @@
 	gap <- is_gap() & counted
 	judged <- if (about_usual) counted else rep(TRUE, length(step))
 	longest <- max(step[if (about_usual && any(gap)) gap else judged])
+	## The only step of a series of 2 rows is no usual one, when others have more
+	several <- judged & tabulate(s$series, last)[s$series] > 1L
 	within <- function(lo, hi) all(step >= lo * day - hour - eps & step <= hi * day + hour + eps)
 	constant <- all(abs(step - usual) <= tolerance) || within(28, 31) || within(89, 92) || within(365, 366)
 	weekend <- which(gap & abs(usual - day) <= hour + eps & abs(step - 3 * day) <= hour + eps)
@@ -112,14 +114,16 @@
 		step_days = middle(step[judged]) / day, min_step_days = min(step) / day, max_step_days = max(step) / day,
 		n_gaps = if (about_usual) sum(gap) else NA_integer_, n_weekend_gaps = if (about_usual) length(weekend) else NA_integer_,
 		longest_gap_days = longest / day, regular = !irregular && !any(gap) && constant, n_unique = n_unique,
-		usual = range(usual[judged]) / day, irregular = irregular, gaps = tabulate(s$series[gap], max(rows$series))
+		usual = range(usual[if (any(several)) several else judged]) / day, irregular = irregular,
+		gaps = tabulate(s$series[gap], max(rows$series))
 	)
 }
 
-#' Do series run at the same time?
+#' Do series share their times?
 #'
-#' Separate series meet: while two of them run, from the first time of each to its last, they share the times when both are
-#' due. The parts of one series, such as its shifts, its suppliers or random labels, take turns and almost never do. A
+#' Separate series on one clock meet: while two of them run, from the first time of each to its last, they share the times
+#' when both are due. The parts of one series, such as its shifts, its suppliers or random labels, take turns and almost
+#' never do. Nor do series that each write at times of their own, which this cannot tell from such parts. A
 #' series is due once in each of its usual steps (see \code{.time_steps}), and the others together as often as all of those
 #' that run. So while a series runs, it can meet the others as often as the rarer of the two is due: once a month for an hourly
 #' series and a monthly one.
@@ -128,11 +132,11 @@
 #' @param series the series of each row, as whole numbers from 1 on.
 #' @param least the least rows of a series that takes part. One of 1 or 2 rows is too short for a usual step, but when none is
 #' longer, as when each person was seen twice, those of 2 rows have to do.
-#' @param count \code{FALSE} to leave out \code{met}.
+#' @param most the most \code{due} for which \code{met} is counted.
 #' @return a list with \code{due}, how often the series can meet the others, summed over the series, and \code{met}, how
-#' often they do; both 0 when no two of them run at the same time.
+#' often they do (\code{NA} above \code{most}); both 0 when none runs beside another.
 #' @noRd
-.series_meetings <- function(at, times, series, least = min(3L, max(2L, tabulate(series))), count = TRUE) {
+.series_meetings <- function(at, times, series, least = min(3L, max(2L, tabulate(series))), most = Inf) {
 	force(least)
 	if (!length(at)) return(list(due = 0, met = 0))
 	o <- order(series, at)
@@ -173,7 +177,7 @@
 	## Not when only the end of one is the start of the next. Between the first and the last of n times there are n - 1 steps
 	some <- due > 1e-6
 	due <- sum(due[some] + 1)
-	if (!count) return(list(due = due))
+	if (due > most) return(list(due = due, met = NA_integer_))
 	id <- series[first[long]]
 	row <- c(TRUE, !same | time[-1L] > time[-n]) & series %in% id
 	shared <- tabulate(at[row], length(times)) > 1L

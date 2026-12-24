@@ -257,7 +257,7 @@ test_that("the parts of one series that take turns are no series", {
 	local <- seq(as.POSIXct("2022-01-01", tz = "America/New_York"), as.POSIXct("2022-12-31 23:00", tz = "America/New_York"), by = "hour")
 	d <- data.frame(when = as.POSIXct(format(local, "%Y-%m-%d %H:%M"), tz = "UTC"), zone = format(local, "%Z"))
 	statement <- one_series(d, 1 / 24, 1L, 2 / 24)
-	expect_match(statement, "the only column tried (a text, factor or whole-number column with 2 to 50 levels) does not split them into series that run at the same time; check", fixed = TRUE)
+	expect_match(statement, "the only column tried (a text, factor or whole-number column with 2 to 50 levels) does not split them into series that share their times; check", fixed = TRUE)
 	d$zone <- as.integer(d$zone == "EDT")
 	one_series(d, 1 / 24, 1L, 2 / 24)
 	one_series(d[d$when >= as.POSIXct("2022-06-01", tz = "UTC"), ], 1 / 24, 0L, 1 / 24)
@@ -352,9 +352,58 @@ test_that("a short series neither makes nor breaks a key", {
 		             fixed = TRUE, info = info)
 		x <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
 		if (max(short) != 1200) expect_match(x$statement, "21 days from one row to the next", fixed = TRUE, info = info)
+		## The only step of a series of 2 rows is no usual one beside longer series
+		expect_match(gap_rule(r, "irregular_time")$statement, "at least one usual step of 1 day is missing", fixed = TRUE, info = info)
 		## The stores are not pooled
 		expect_identical(agent_baseline(d, response = "y", goal = "forecast")$metrics$n_series, 2L, info = info)
 	}
+})
+
+test_that("the usual step of series of 2 rows counts when no series is longer", {
+	x <- c(0:9, 0, 50, 0, 90)
+	expect_equal(.time_steps(as.Date("2020-01-01") + x, rep(1:3, c(10, 2, 2)))$usual, c(1, 1))
+	expect_equal(.time_steps(as.Date("2020-01-01") + x[11:14], rep(1:2, each = 2))$usual, c(50, 90))
+})
+
+test_that("a key whose series have uneven steps is told so", {
+	set.seed(3)
+	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = sample(letters[1:6], 600, TRUE), y = stats::rnorm(600))
+	d <- d[!duplicated(d[1:2]), ]
+	r <- gap_report(d, response = "y")
+	expect_match(gap_rule(r, "series_key")$statement, "this looks like 6 series in one table; forecast each separately (their own steps are uneven).", fixed = TRUE)
+	## The numbers are those of the distinct times
+	expect_true(agent_section(r, "forecast")$regular)
+	expect_identical(agent_section(r, "forecast")$n_gaps, 0L)
+	## Not when a gap or two is all, nor for even steps
+	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = rep(c("a", "b"), each = 300))
+	for (rows in list(1:600, -c(20, 400))) {
+		expect_match(gap_rule(gap_report(d[rows, ]), "series_key")$statement, "forecast each separately.", fixed = TRUE)
+	}
+})
+
+test_that("series on their own clocks have no key, and the finding says that they share no times", {
+	set.seed(1)
+	d <- expand.grid(n = 0:499, device = paste0("d", 1:5), stringsAsFactors = FALSE)
+	d$when <- utc + 300 * d$n + 40 * match(d$device, unique(d$device)) + round(stats::runif(2500, -30, 30))
+	r <- gap_report(d[c("when", "device")])
+	expect_identical(agent_section(r, "forecast")$series_key, "")
+	expect_match(gap_rule(r, "series_key")$statement, "does not split them into series that share their times; check", fixed = TRUE)
+})
+
+test_that("the key makes the fewest series, and is the first column of those", {
+	key <- function(d) agent_section(gap_report(d), "forecast")$series_key
+	d <- expand.grid(when = utc + 3600 * (0:199), part = c("x", "y"), unit = c("a", "b", "c"), stringsAsFactors = FALSE)
+	d <- d[(as.numeric(d$when) / 3600) %% 2 == (d$part == "x"), ]
+	d$both <- paste(d$unit, d$part)
+	d$copy <- toupper(d$unit)
+	d$number <- match(d$unit, letters)
+	expect_identical(key(d[c("when", "both", "unit", "copy", "number")]), "unit")
+	expect_identical(key(d[c("when", "number", "both", "copy", "unit")]), "copy")
+	expect_identical(key(d[c("when", "number", "both")]), "number")
+	## Of pairs too
+	d <- expand.grid(when = utc + 3600 * (0:99), a = letters[1:4], b = letters[1:3], stringsAsFactors = FALSE)
+	d$c <- paste0(d$b, ifelse(as.numeric(d$when) %% 7200 == 0, 1, 2))
+	expect_identical(key(d[c("when", "a", "c", "b")]), "a, b")
 })
 
 test_that("series on working days keep their key when days are missing", {
@@ -386,6 +435,10 @@ test_that("without a key, the finding says what was tried", {
 	d <- data.frame(day = as.Date("2020-01-01") + c(0:59, 0:59), a = rep(c("x", "y", NA, NA), 30), b = rep(c(NA, NA, "u", "v"), 30))
 	expect_identical(agent_section(gap_report(d), "forecast")$series_key, "")
 	expect_match(key_text(c(0, 0, 1, 2), c("x", "x", "y", "x")), "column with 2 levels) does not tell them apart", fixed = TRUE)
+	## A column with levels only in the rows without a time
+	d <- data.frame(day = as.Date("2020-01-01") + c(0:59, 0:59, rep(NA, 20)), a = c(rep(NA, 120), rep(c("x", "y"), 10)), b = rep(c("u", "v", "v", "u"), 35))
+	expect_no_warning(r <- gap_report(d))
+	expect_identical(agent_section(r, "forecast")$series_key, "")
 })
 
 test_that("a few repeated rows make no column the key of series", {
@@ -478,7 +531,7 @@ test_that("tables of several series keep their key", {
 	d$y <- stats::rnorm(1000)
 	r <- gap_report(d[-sample(1000, 200), ], response = "y")
 	expect_identical(agent_section(r, "forecast")$series_key, "s")
-	## Few times repeat, but the series run at the same time: a long one and short ones, and a monthly one
+	## Few times repeat, but the series share theirs: a long one and short ones, and a monthly one
 	for (d in list(
 		data.frame(when = as.Date("2020-01-01") + c(0:399, rep(0:11, 5)), s = rep(letters[1:6], c(400, rep(12, 5)))),
 		data.frame(when = c(utc + 3600 * (0:4999)[-c(100, 900, 901)], seq(utc, by = "month", length.out = 7)), s = rep(c("sensor", "meter"), c(4997, 7)))

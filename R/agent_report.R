@@ -446,11 +446,13 @@
 #'   makes at least 99\% of the rows distinct in time and column, as the key of several series in one
 #'   table: the one making the fewest series, counted on the rows with a key. Discrete columns are tried first, then
 #'   numeric columns holding only whole numbers. The rows without a key are counted. The series must also
-#'   run at the same time, as the parts of one series, such as its shifts, take turns: while one runs beside others, from
+#'   share their times, as the parts of one series, such as its shifts, take turns: while one runs beside others, from
 #'   its first time to its last, it could share a time with them as often as the rarer of the two is due by its usual step,
-#'   and at least 30\% of these times must be shared, over all series with at least 3 rows. Without a key, it says how many
+#'   and at least 30\% of these times must be shared, over all series with at least 3 rows. So series that never write at
+#'   the same time, such as devices that each keep their own clock, are read as one. Without a key, it says how many
 #'   columns were tried, and to check whether the rows are separate series or repeated measurements. When the steps within
-#'   the series have no usual length (see date_gaps), gaps, steps and seasons are those of the distinct times. Call:
+#'   the series have no usual length (see date_gaps), the statement says that they are uneven, and gaps, steps and seasons
+#'   are those of the distinct times. Call:
 #'   \code{plot_bar} on the key (its discrete columns), or
 #'   \code{plot_histogram} for a whole-number key.}
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
@@ -657,6 +659,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
 #'   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
 #'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
+#'   When the steps within the series have no usual length, the steps, the gaps and \code{regular} are those of the
+#'   distinct times.
 #'   Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and

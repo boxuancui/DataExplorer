@@ -49,6 +49,8 @@ numbers are:
   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
+  When the steps within the series have no usual length, the steps, the gaps and \code{regular} are those of the
+  distinct times.
   Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and

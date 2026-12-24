@@ -449,8 +449,8 @@
 #' all the data.
 #'
 #' When few times repeat, almost any column passes that, and one repeated row would make a shift or a weekday the key. So
-#' the series must also run at the same time: of the times when they can meet, they share at least
-#' \code{series_key_together} (see \code{.series_meetings}).
+#' the series must also share their times: of those when they can meet, at least \code{series_key_together} (see
+#' \code{.series_meetings}).
 #' @param ctx the report's context.
 #' @return \code{NULL} when the times do not repeat (or there is no time column), else a list with \code{column},
 #' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{levels} (the most
@@ -514,43 +514,56 @@
 			}
 			some[[k]]
 		}
-		meetings <- function(keys, i, ...) {
-			for (k in keys) i <- i[!is.na(sub[[k]][i])]
-			series <- rep(1L, length(i))
+		## The series of each row, or of the rows i, as whole numbers from 1 on, NA without a key
+		number <- function(x) match(x, unique(x[!is.na(x)]))
+		levels_of <- list()
+		series_of <- function(keys, i = NULL) {
+			if (is.null(i)) for (k in setdiff(keys, names(levels_of))) levels_of[[k]] <<- number(sub[[k]])
+			series <- 1L
 			for (k in keys) {
-				x <- sub[[k]][i]
-				series <- series + max(series, 0L) * (match(x, unique(x)) - 1L)
+				series <- series + max(series, 0L, na.rm = TRUE) * ((if (is.null(i)) levels_of[[k]] else number(sub[[k]][i])) - 1L)
 			}
-			.series_meetings(at[i], times, series, ...)
+			series
 		}
-		together <- function(keys) {
-			## Some of the series are enough when they alone could meet too often for the times that repeat
-			i <- some_rows(keys[1L])
-			if (length(i) && meetings(keys, i, least = 3L, count = FALSE)$due * th$series_key_together > nrow(shared)) return(FALSE)
-			m <- meetings(keys, seq_len(rows))
-			m$due > 0 && m$met >= th$series_key_together * m$due
-		}
+		## When the series could meet more often than this, the times that repeat are too few
+		most <- nrow(shared) / th$series_key_together
+		not_distinct <- function(keys) nrow(shared) - uniqueN(shared, by = c(col, keys))
 		apart <- FALSE
-		try_keys <- function(keys) {
-			if (no_key(keys)) return(NULL)
-			same <- nrow(shared) - uniqueN(shared, by = c(col, keys))
-			if (same > (1 - th$series_key_unique) * rows) return(NULL)
+		may_be_key <- function(keys) {
+			if (no_key(keys) || not_distinct(keys) > (1 - th$series_key_unique) * rows) return(FALSE)
 			apart <<- TRUE
-			if (!together(keys)) return(NULL)
-			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
-			series <- uniqueN(sub[keyed], by = keys)
-			if (sum(keyed) < th$series_key_rows * series) return(NULL)
-			list(key = keys, share = (rows - same) / rows, series = series, rows_without_key = sum(!keyed))
+			## Some of the series are often enough to see that they could meet too often
+			i <- some_rows(keys[1L])
+			if (!length(i)) return(TRUE)
+			series <- series_of(keys, i)
+			i <- i[!is.na(series)]
+			!length(i) || .series_meetings(at[i], times, series[!is.na(series)], least = 3L, most = most)$due <= most
 		}
+		together <- function(series) {
+			keyed <- !is.na(series)
+			m <- if (all(keyed)) .series_meetings(at, times, series, most = most) else .series_meetings(at[keyed], times, series[keyed], most = most)
+			m$due > 0 && m$due <= most && m$met >= th$series_key_together * m$due
+		}
+		## The first key that holds, from the fewest series on
 		pick <- function(tried) {
-			tried <- Filter(Negate(is.null), tried)
-			if (!length(tried)) return(NULL)
-			tried[[which.min(vapply(tried, function(k) k$series, 0L))]]
+			## With few repeated times this is quick, and leaves few keys whose series are to be counted
+			few <- is.null(early)
+			if (few) tried <- Filter(may_be_key, tried)
+			n <- vapply(tried, function(keys) sum(tabulate(series_of(keys)) > 0L), 0L)
+			for (i in order(n)) {
+				keys <- tried[[i]]
+				if (!few && !may_be_key(keys)) next
+				series <- series_of(keys)
+				keyed <- sum(!is.na(series))
+				if (keyed < th$series_key_rows * n[i] || !together(series)) next
+				return(list(key = keys, share = (rows - not_distinct(keys)) / rows, series = n[i], rows_without_key = rows - keyed))
+			}
+			NULL
 		}
-		best <- pick(lapply(candidates, try_keys))
+		best <- pick(as.list(candidates))
 		if (is.null(best) && length(candidates) >= 2L) {
 			pairs <- utils::combn(utils::head(candidates, th$series_key_columns), 2L, simplify = FALSE)
-			best <- pick(lapply(pairs, try_keys))
+			best <- pick(pairs)
 		}
 		if (is.null(best)) {
 			best <- list(key = character(), share = distinct / rows, series = NA_integer_, rows_without_key = NA_integer_)
@@ -575,7 +588,7 @@
 			paste0(", and no text, factor or whole-number column has ", levels, " to tell them apart; ")
 		} else {
 			fails <- if (k$apart) {
-				paste(if (k$tried == 1L) "does not split" else "splits", "them into series that run at the same time; ")
+				paste(if (k$tried == 1L) "does not split" else "splits", "them into series that share their times; ")
 			} else {
 				paste(if (k$tried == 1L) "does not tell" else "tells", "them apart; ")
 			}
@@ -599,6 +612,8 @@
 	} else {
 		""
 	}
+	## Then the numbers about steps and gaps are those of the distinct times
+	uneven <- if (is.null(.series_steps(ctx))) " (their own steps are uneven)" else ""
 	evidence <- list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share)
 	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
 	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
@@ -612,7 +627,7 @@
 	.finding(
 		"forecast", "series_key", .score("series_key"),
 		paste0(repeats, ". ", key, " them apart: this looks like ", .count(k$series),
-		       " series in one table; forecast each separately.", no_key),
+		       " series in one table; forecast each separately", uneven, ".", no_key),
 		evidence, c(k$column, k$key), call = call
 	)
 }
