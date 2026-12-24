@@ -38,7 +38,7 @@ The tools, in this order:
   line naming the sections to get.}
 }
 When only part of the file was read, as when a row has more or fewer fields than the others, the text of both tools starts
-with a line saying so and at which line reading stopped. Another warning of the reader gets such a line too. The line quotes
+with a line saying so and at which line reading stopped, or that the last line was left out. Another warning of the reader gets such a line too. The line quotes
 nothing of the file.
 
 \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in

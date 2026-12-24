@@ -322,7 +322,7 @@ test_that("under a network root, only paths that lie under it as text are looked
 ## A CSV file of `lines` in a folder of its own
 csv_root <- function(lines, env = parent.frame()) {
 	root <- withr::local_tempdir(.local_envir = env)
-	writeLines(lines, file.path(root, "f.csv"))
+	writeLines(lines, file.path(root, "f.csv"), useBytes = TRUE)
 	root
 }
 
@@ -358,7 +358,6 @@ test_that("other warnings of the reader are quoted only when they cannot hold da
 		strsplit(out, "\n", fixed = TRUE)[[1]][1]
 	}
 	expect_match(first(c("a,b", csv_rows(200)[-1])), "^The file was read with a warning: Detected 2 column names but the data has 3 columns")
-	expect_identical(first(c(csv_rows(200), "total secret")), "The file was read with a warning; read it in R to see it.")
 	## Any reader, and a text it does not know
 	said <- .with_read_note({
 		warning("Unknown: secret")
@@ -370,6 +369,43 @@ test_that("other warnings of the reader are quoted only when they cannot hold da
 	## About a call before this one, not about the file
 	before <- "Previous fread() session was not cleaned up properly. Cleaned up ok at the beginning of this fread() call."
 	expect_null(.with_read_note(warning(before))$note)
+})
+
+test_that("a last line that the reader left out counts as a file read in part", {
+	note <- "Only part of the file was read: its last line was left out, as it does not fit the columns."
+	for (last in c("total secret", "201,secret", "201,1,secret,2,3", "Total g\xe9n\xe9ral secret")) {
+		tools <- agent_tools(root = csv_root(c(csv_rows(200), last)))
+		expect_no_warning(profile <- tools[[1]](data = "f.csv"))
+		expect_no_warning(section <- tools[[2]](data = "f.csv", section = "overview"))
+		for (out in c(profile, section)) {
+			expect_identical(strsplit(out, "\n", fixed = TRUE)[[1]][1:2], c(note, ""))
+			expect_false(grepl("secret|<<", out))
+		}
+		expect_match(profile, "200 rows x 3 columns", fixed = TRUE)
+	}
+})
+
+test_that("a row that is not UTF-8 stops neither tool, and is not quoted in a warning", {
+	lines <- csv_rows(1000)
+	lines[301] <- "300,secret caf\xe9,x,extra"
+	tools <- agent_tools(root = csv_root(lines))
+	expect_no_warning(profile <- tools[[1]](data = "f.csv"))
+	expect_no_warning(section <- tools[[2]](data = "f.csv", section = "overview"))
+	for (out in c(profile, section)) {
+		expect_match(out, "^Only part of the file was read: reading stopped at line 301, so the rows after it are missing\\.\n\n")
+		expect_false(grepl("secret", out, fixed = TRUE))
+	}
+	expect_match(profile, "299 rows x 3 columns", fixed = TRUE)
+	## A text that .with_read_note does not know
+	expect_no_warning(said <- .with_read_note({
+		warning("Unknown: caf\xe9 3")
+		1
+	}))
+	expect_identical(said$note, "The file was read with a warning; read it in R to see it.")
+	## In a session whose locale has no such characters
+	withr::local_locale(LC_CTYPE = "C")
+	expect_no_warning(out <- tools[[1]](data = "f.csv"))
+	expect_match(out, "^Only part of the file was read: reading stopped at line 301, ")
 })
 
 test_that("the line about the file stays when the text reaches its limit", {

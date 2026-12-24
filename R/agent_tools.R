@@ -18,7 +18,7 @@
 #'   line naming the sections to get.}
 #' }
 #' When only part of the file was read, as when a row has more or fewer fields than the others, the text of both tools starts
-#' with a line saying so and at which line reading stopped. Another warning of the reader gets such a line too. The line quotes
+#' with a line saying so and at which line reading stopped, or that the last line was left out. Another warning of the reader gets such a line too. The line quotes
 #' nothing of the file.
 #'
 #' \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in
@@ -290,7 +290,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 #' Read a file, and say what the reader warned about
 #'
 #' An agent never sees a warning of the server's R session, and \code{fread} only warns when it stops at a row with too many or
-#' too few fields, however many rows follow (#333). Its warnings quote that row, so only those of a known text are repeated.
+#' too few fields, however many rows follow (#333), or leaves out such a row at the end of the file. Its warnings quote that row, so only those of a known text are repeated.
 #' @param expr the call reading the file.
 #' @return a list with \code{value}, what \code{expr} gives, and \code{note}, a line for the start of a tool's text, or
 #' \code{NULL} without a warning.
@@ -303,11 +303,15 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	})
 	## That one is about a call before this one
 	said <- said[!startsWith(said, "Previous fread() session was not cleaned up properly")]
+	## As bytes: the row quoted may not be UTF-8, which these functions refuse, or warn about with the whole row
 	stopped <- "^Stopped early on line ([0-9]+)[.].*$"
-	early <- grep(stopped, said, value = TRUE)
-	plain <- said[gsub("[0-9]+", "#", said) %in% .plain_read_warnings]
+	early <- grep(stopped, said, value = TRUE, useBytes = TRUE)
+	plain <- said[gsub("[0-9]+", "#", said, useBytes = TRUE) %in% .plain_read_warnings]
 	note <- if (length(early)) {
-		paste0("Only part of the file was read: reading stopped at line ", sub(stopped, "\\1", early[1L]), ", so the rows after it are missing.")
+		paste0("Only part of the file was read: reading stopped at line ", sub(stopped, "\\1", early[1L], useBytes = TRUE),
+		       ", so the rows after it are missing.")
+	} else if (any(grepl("^Discarded single-line footer: ", said, useBytes = TRUE))) {
+		"Only part of the file was read: its last line was left out, as it does not fit the columns."
 	} else if (length(said) > length(plain)) {
 		"The file was read with a warning; read it in R to see it."
 	} else if (length(plain)) {
