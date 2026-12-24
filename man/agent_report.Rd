@@ -323,8 +323,17 @@ the jump does the work of a test: random values, random walks and straight lines
   them out.}
   \item{date_range (distribution, score 0.35)}{Each date column: its span in days, and with \code{values = TRUE}
   its first and last date. Call: \code{plot_histogram}.}
-  \item{date_gaps (distribution, score 0.5)}{Date columns with differences over twice their usual step: the
-  number of gaps and the longest, in days. Call: \code{plot_histogram}.}
+  \item{date_gaps (distribution, score 0.5)}{Date columns with gaps, places where at least one step is missing: their
+  number, and the longest time from one row to the next. A gap is a step of at least 1.5 times the usual one, the median
+  (the lower of the two middle ones). In a series of one row per hour, 6 hours from one row to the next are one gap, with 5
+  rows missing. When the time column (the first date column other than the response) repeats and a column tells its rows
+  apart (see series_key), gaps are counted within each series, against its own usual step: the statement gives the total,
+  the number of series and, with \code{values = TRUE}, the series with the most. Otherwise they are counted between the
+  distinct times. The days before a series starts and after it ends are no gap, nor is an hour that a change of the clocks
+  skips or repeats, in a column with a time zone. In daily data the weekends without rows are gaps too, and the statement
+  counts those from a Friday to the Monday after it. Not for a column where under half of the steps are about as long as the
+  usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Call:
+  \code{plot_histogram}.}
   \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
   least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
   \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as
@@ -450,9 +459,9 @@ the jump does the work of a test: random values, random walks and straight lines
   plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
-  column: its span and usual step in days, and with \code{values = TRUE} its first and last date. Call:
+  column: its span and usual step (within each series, see date_gaps), and with \code{values = TRUE} its first and last date. Call:
   \code{plot_histogram}.}
-  \item{irregular_time (forecast, score 0.7)}{The time column has gaps over twice its usual step, or steps that
+  \item{irregular_time (forecast, score 0.7)}{The time column has gaps, counted as for date_gaps, or steps that
   vary (calendar months, quarters and years count as even, and steps of a day or more may vary by an hour, as
   date-times do across daylight saving time). Call: \code{plot_histogram}.}
   \item{level_shift (forecast, score 0.75)}{A numeric response that jumps once from one level to another, with at least

@@ -239,18 +239,19 @@
 }
 
 .rule_date_gaps <- function(ctx) {
-	t <- .agent_table(ctx, "time", "dates")
-	t <- t[!is.na(t$n_gaps)]
+	t <- .dates_table(ctx)
+	t <- t[!is.na(t$regular)]
 	if (NROW(t) == 0L) return(.not_checked("No date column with steps."))
-	t <- t[t$n_gaps >= 1L]
+	## Not where n_gaps is NA: without a usual step, as in a log of events, nothing is missing
+	t <- t[which(t$n_gaps >= 1L)]
 	t <- t[order(-t$longest_gap_days)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		w <- .gap_words(ctx, t[i])
 		.finding(
 			"distribution", "date_gaps", .score("date_gaps"),
-			paste0(col, " has ", .n_of(t$n_gaps[i], "gap"), " in time, ",
-			       if (t$n_gaps[i] == 1L) "of " else "the longest ", .days(t$longest_gap_days[i]), "."),
-			list(gaps = t$n_gaps[i], longest_gap_days = t$longest_gap_days[i], step_days = t$step_days[i]), col,
+			paste0(col, " has ", .n_of(t$n_gaps[i], "gap"), " in time", w$within, w$weekends, ", ", if (t$n_gaps[i] == 1L) "of ", w$longest, "."),
+			w$evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})
@@ -381,7 +382,7 @@
 
 .numbers_distribution <- function(ctx) {
 	s <- .agent_table(ctx, "shape", "numeric")
-	d <- .agent_table(ctx, "time", "dates")
+	d <- .dates_table(ctx)
 	parts <- list()
 	if (!is.null(s)) {
 		parts$s <- cbind(data.table(kind = rep("continuous", nrow(s))), s)
@@ -399,7 +400,7 @@
 		d <- copy(d)
 		set(d, j = "date_min", value = as.character(d$min))
 		set(d, j = "date_max", value = as.character(d$max))
-		d[, c("min", "max") := NULL]
+		d[, c("min", "max", "min_step_days", "max_step_days") := NULL]
 		parts$d <- cbind(data.table(kind = rep("date", nrow(d))), d)
 	}
 	if (!length(parts)) return(data.frame())

@@ -9,40 +9,114 @@
 	if (is.null(y) || ctx$meta$kind[match(y, ctx$meta$name)] != "continuous") NULL else y
 }
 
+#' The dates table, with the steps within each series
+#'
+#' When the time column repeats and a column tells its rows apart (see \code{.series_key}), a row of one series would hide the
+#' gap of another, so its steps are those within each series. The other date columns keep the steps between their
+#' distinct values. Every finding and table about steps and gaps reads this one.
+#' @param ctx the report's context.
+#' @return the \code{.stats_time} table, or \code{NULL} without a date column.
+#' @noRd
+.dates_table <- function(ctx) {
+	ctx$memo("dates_table", function() {
+		t <- .agent_table(ctx, "time", "dates")
+		s <- .series_steps(ctx)
+		if (is.null(s)) return(t)
+		t <- copy(t)
+		set(t, match(s$column, t$feature), .step_columns, s$steps[.step_columns])
+		t
+	})
+}
+
+#' The steps of the time column within each series
+#' @param ctx the report's context.
+#' @return \code{NULL} without a series key, else a list with \code{column}, the time column, \code{key}, \code{series} (how
+#' many), \code{steps} (see \code{.time_steps}) and \code{labels}, a text for each series. Rows without a key are left out.
+#' @noRd
+#' @import data.table
+.series_steps <- function(ctx) {
+	ctx$memo("series_steps", function() {
+		k <- .series_key(ctx)
+		if (!length(k$key)) return(NULL)
+		x <- ctx$dt[[k$column]]
+		keys <- ctx$dt[, k$key, with = FALSE]
+		ok <- which(is.finite(as.numeric(x)) & stats::complete.cases(keys))
+		keys <- keys[ok]
+		series <- frankv(keys, ties.method = "dense")
+		first <- keys[match(seq_len(max(series)), series)]
+		labels <- lapply(k$key, function(col) {
+			text <- .short_level(as.character(first[[col]]))
+			## A number alone says little
+			if (col %in% k$whole) paste(col, text) else text
+		})
+		list(column = k$column, key = k$key, series = nrow(first), steps = .time_steps(x[ok], series),
+		     labels = do.call(paste, c(labels, sep = ", ")))
+	})
+}
+
+#' The gaps of a date column in words
+#' @param ctx the report's context.
+#' @param t a row of \code{.dates_table} with at least one gap.
+#' @return a list with \code{within} (" within the 3 series of origin (most in EWR: 17)", or "" for one series),
+#' \code{weekends} (" (51 of them weekends)", or ""), \code{longest}, \code{usual} (the usual step) and \code{evidence}.
+#' @noRd
+.gap_words <- function(ctx, t) {
+	n <- t$n_gaps
+	s <- .series_steps(ctx)
+	if (!identical(s$column, t$feature)) s <- NULL
+	evidence <- list(gaps = n)
+	within <- ""
+	usual <- paste("step of", .days(t$step_days))
+	if (!is.null(s)) {
+		gaps <- s$steps$gaps
+		most <- max(gaps)
+		top <- which(gaps == most)
+		evidence <- c(evidence, list(series = s$series, most_gaps = most))
+		where <- if (!isTRUE(ctx$values)) {
+			if (n > 1L) paste0(" (at most ", .count(most), " in one series)")
+		} else {
+			evidence$most_gaps_in <- s$labels[top[1L]]
+			if (most == n) {
+				paste0(" (", if (n > 1L) "all ", "in ", s$labels[top], ")")
+			} else {
+				paste0(" (most in ", s$labels[top[1L]], if (length(top) > 1L) paste0(" and ", .count(length(top) - 1L), " other", if (length(top) > 2L) "s"),
+				       ": ", .count(most), if (length(top) > 1L) " each", ")")
+			}
+		}
+		within <- paste0(" within the ", .count(s$series), " series of ", .join_words(s$key), where)
+		## Series of different steps, not months of 30 and 31 days
+		range <- s$steps$usual
+		if (range[2L] >= .agent_thresholds$gap_steps * range[1L]) {
+			usual <- paste0("step of its series (", .days(range[1L]), " to ", .days(range[2L]), ")")
+		}
+	}
+	weekends <- ""
+	if (t$n_weekend_gaps > 0L) {
+		evidence$weekend_gaps <- t$n_weekend_gaps
+		weekends <- if (t$n_weekend_gaps < n) {
+			paste0(" (", .count(t$n_weekend_gaps), " of them ", if (t$n_weekend_gaps == 1L) "a weekend)" else "weekends)")
+		} else {
+			if (n == 1L) " (a weekend)" else " (all of them weekends)"
+		}
+	}
+	list(
+		within = within, weekends = weekends, usual = usual,
+		longest = paste0(if (n > 1L) "the longest ", .days(t$longest_gap_days), " from one row to the next"),
+		evidence = c(evidence, list(longest_gap_days = t$longest_gap_days, step_days = t$step_days))
+	)
+}
+
 #' Date columns to forecast with
 #' @param ctx the report's context.
-#' @return the \code{.stats_time} table without the response, or \code{NULL} when there is no other date column.
+#' @return the \code{.dates_table} without the response, or \code{NULL} when there is no other date column.
 #' The first row is the time column.
 #' @noRd
-.time_columns <- function(ctx) {
-	t <- .agent_table(ctx, "time", "dates")
+.time_columns <- function(ctx) .without_response(ctx, .dates_table(ctx))
+
+.without_response <- function(ctx, t) {
 	if (is.null(t)) return(NULL)
 	t <- t[!(t$feature %in% ctx$response) & !is.na(t$span_days)]
 	if (nrow(t)) t else NULL
-}
-
-#' Steps of a date column
-#'
-#' Calendar months (28 to 31 days), quarters (89 to 92) and years (365 or 366) count as constant steps. Steps are
-#' measured in absolute time, so a date-time on a wall clock that changes for daylight saving time moves by an hour:
-#' steps of a day or more may differ from the usual step by an hour, and the calendar windows are an hour wider.
-#' @param ctx the report's context.
-#' @param col a date or date-time column.
-#' @return a list with \code{min} and \code{max} step in days, and \code{constant}.
-#' @noRd
-.time_steps <- function(ctx, col) {
-	ctx$memo(paste0("time_steps:", col), function() {
-		x <- ctx$dt[[col]]
-		days <- sort(unique(.time_days(x[is.finite(as.numeric(x))])))
-		steps <- diff(days)
-		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
-		step <- stats::median(steps)
-		hour <- 1 / 24 + 1e-8
-		tolerance <- if (step >= 1) hour else 1e-8 * max(1, step)
-		within <- function(lo, hi) all(steps >= lo - hour & steps <= hi + hour)
-		constant <- all(abs(steps - step) <= tolerance) || within(28, 31) || within(89, 92) || within(365, 366)
-		list(min = min(steps), max = max(steps), constant = constant)
-	})
 }
 
 .rule_time_column <- function(ctx) {
@@ -61,7 +135,9 @@
 		} else {
 			paste0("it spans ", .days(t$span_days[i]))
 		}
-		step <- if (is.na(t$step_days[i])) "" else paste0(", with a usual step of ", .days(t$step_days[i]))
+		step <- if (is.na(t$step_days[i])) "" else paste0(
+			if (is.na(t$n_gaps[i])) ", with a median step of " else ", with a usual step of ", .days(t$step_days[i])
+		)
 		.finding(
 			"forecast", "time_column", .score("time_column"),
 			paste0(col, if (i == 1L) " is the time column: " else " is another date column: ", span, step, "."),
@@ -76,19 +152,21 @@
 	if (is.null(t)) return(.no_findings())
 	t <- t[1L]
 	col <- t$feature
-	steps <- .time_steps(ctx, col)
-	if (t$n_gaps == 0L && steps$constant) return(.no_findings())
-	what <- if (t$n_gaps > 0L) {
-		paste0(.count(t$n_gaps), if (t$n_gaps == 1L) " gap" else " gaps", " longer than twice its usual step of ",
-		       .days(t$step_days), ", the longest ", .days(t$longest_gap_days))
+	if (t$regular) return(.no_findings())
+	evidence <- list(step_days = t$step_days)
+	what <- if (isTRUE(t$n_gaps > 0L)) {
+		w <- .gap_words(ctx, t)
+		evidence <- w$evidence
+		paste0(.n_of(t$n_gaps, "gap"), w$within, " where at least one usual ", w$usual, " is missing", w$weekends, ", ", w$longest)
 	} else {
-		paste0("its steps vary from ", .days(steps$min), " to ", .days(steps$max))
+		s <- .series_steps(ctx)
+		paste0("its steps", if (!is.null(s)) paste0(" within the ", .count(s$series), " series of ", .join_words(s$key)), " vary from ",
+		       .days(t$min_step_days), " to ", .days(t$max_step_days))
 	}
 	.finding(
 		"forecast", "irregular_time", .score("irregular_time"),
 		paste0(col, " is not evenly spaced: ", what, "; models expecting regular steps need it filled or aggregated."),
-		list(gaps = t$n_gaps, longest_gap_days = t$longest_gap_days, step_days = t$step_days, min_step_days = steps$min,
-		     max_step_days = steps$max),
+		c(evidence, list(min_step_days = t$min_step_days, max_step_days = t$max_step_days)),
 		col,
 		call = .finding_call("plot_histogram", ctx, col)
 	)
@@ -365,7 +443,8 @@
 #' @import data.table
 .series_key <- function(ctx) {
 	ctx$memo("series_key", function() {
-		t <- .time_columns(ctx)
+		## Not .time_columns, whose steps are those within the series found here
+		t <- .without_response(ctx, .agent_table(ctx, "time", "dates"))
 		if (is.null(t)) return(NULL)
 		th <- .agent_thresholds
 		col <- t$feature[1L]
@@ -385,14 +464,24 @@
 			length(x) > 0L && all(x == round(x))
 		}, TRUE)]
 		candidates <- c(discrete, whole)
-		sub <- dt[ok]
+		sub <- dt[ok, c(col, candidates), with = FALSE]
+		## Most columns are no key, and few rows are enough to see it: with as many repeated rows among the earliest times
+		## as a key may leave in all, or too few levels to tell the rows apart
+		time <- as.numeric(sub[[col]])
+		early <- sub[time <= sort(time, partial = ceiling(rows / 5))[ceiling(rows / 5)]]
+		no_key <- function(keys) {
+			distinct * prod(meta$n_unique[match(keys, meta$name)] + 1) < th$series_key_unique * rows ||
+				nrow(early) - uniqueN(early, by = c(col, keys)) > (1 - th$series_key_unique) * rows + 1
+		}
 		try_keys <- function(keys) {
+			if (no_key(keys)) return(NULL)
 			share <- uniqueN(sub, by = c(col, keys)) / rows
+			if (share < th$series_key_unique) return(NULL)
 			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
 			list(key = keys, share = share, series = uniqueN(sub[keyed], by = keys), rows_without_key = sum(!keyed))
 		}
 		pick <- function(tried) {
-			tried <- Filter(function(k) k$share >= th$series_key_unique, tried)
+			tried <- Filter(Negate(is.null), tried)
 			if (!length(tried)) return(NULL)
 			tried[[which.min(vapply(tried, function(k) k$series, 0L))]]
 		}
@@ -464,12 +553,10 @@
 .numbers_forecast <- function(ctx) {
 	t <- .time_columns(ctx)
 	if (is.null(t)) return(data.frame())
-	steps <- lapply(t$feature, function(col) .time_steps(ctx, col))
 	out <- data.frame(
 		feature = t$feature, time_column = seq_len(nrow(t)) == 1L, span_days = t$span_days, step_days = t$step_days,
-		min_step_days = vapply(steps, `[[`, 0, "min"), max_step_days = vapply(steps, `[[`, 0, "max"),
-		n_gaps = t$n_gaps, longest_gap_days = t$longest_gap_days,
-		regular = t$n_gaps == 0L & vapply(steps, `[[`, TRUE, "constant"),
+		min_step_days = t$min_step_days, max_step_days = t$max_step_days, n_gaps = t$n_gaps,
+		n_weekend_gaps = t$n_weekend_gaps, longest_gap_days = t$longest_gap_days, regular = t$regular,
 		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
 		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
 		stringsAsFactors = FALSE

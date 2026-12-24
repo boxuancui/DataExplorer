@@ -99,7 +99,8 @@
 	lone_step = 3, # how many times that step it is at least
 	lone_next = 20L, # how many values further on that step ends
 	lone_unique = 10L, # least distinct values among the others
-	gap_steps = 2, # a gap in time is longer than this many times the usual step (irregular_time says "twice")
+	gap_steps = 1.5, # a gap in time is a step of at least this many times the usual one: at least one is missing
+	usual_steps = 0.5, # least share of the steps about as long as the usual one: with fewer, no gaps are counted
 
 	## Categories
 	dominant_level = 0.9, # least share of the most common level

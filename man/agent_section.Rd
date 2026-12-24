@@ -45,8 +45,10 @@ numbers are:
   \code{pct_outlier}, \code{n_infinite}, \code{n_lone}, the rows with a value far from all the others, and
   \code{lone_values}, these values, joined by commas (as lone_values in \link{agent_report} finds them; \code{n_lone} is
   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
-  \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and
-  \code{regular}. Other cells are \code{NA}.}
+  \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days} (the usual step), \code{n_gaps} (as date_gaps in
+  \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
+  \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest time from one row to
+  the next, also when that is no gap) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
@@ -87,7 +89,7 @@ numbers are:
   does it count up by one from row to row (see ids_to_drop in \link{agent_report})?}
   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
-  \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
+  \code{n_weekend_gaps}, \code{longest_gap_days}, \code{regular} (these as in distribution), and for the time column with a numeric response \code{trend_rho},
   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
   months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
   finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
