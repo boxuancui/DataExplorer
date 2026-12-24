@@ -157,10 +157,9 @@
 .rule_target_balance <- function(ctx) {
 	y <- ctx$response
 	meta <- ctx$meta
-	i <- match(y, meta$name)
 	th <- .agent_thresholds
 	if (.assoc_discrete(meta, y)) {
-		a <- .assoc_column(ctx$dt[[y]], meta$kind[i], meta$n_unique[i])
+		a <- .assoc_column(ctx$dt, meta, y)
 		counts <- tabulate(a$value[!a$na], a$levels)
 		share <- counts / sum(counts)
 		j <- which.min(share)
@@ -224,9 +223,8 @@
 }
 
 .rule_leakage <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	t <- t[.leaks(t)]
 	t <- t[order(-pmax(t$value, t$uncorrected, na.rm = TRUE))]
 	.association_findings(ctx, t, "leakage", function(v) .score("leakage"), function(f, measure) {
@@ -236,9 +234,8 @@
 }
 
 .rule_top_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$top_predictors & !.leaks(t) & .beyond_chance(t$p_adjusted)]
@@ -272,7 +269,7 @@
 	t <- t[t$measure == "pearson" & t$value >= th$top_predictors & .beyond_chance(t$p_adjusted)]
 	categories <- setdiff(which(.assoc_discrete(meta, meta$name) & meta$n_unique %in% 2:th$reversal_levels), y)
 	if (!nrow(t) || !length(categories)) return(NULL)
-	column <- function(i) .assoc_column(ctx$sample[[meta$name[i]]], meta$kind[i], meta$n_unique[i])
+	column <- function(i) .assoc_column(ctx$sample, meta, meta$name[i])
 	numbers <- function(i) {
 		x <- column(i)
 		ifelse(x$na, NA_real_, x$value)
@@ -419,9 +416,8 @@
 }
 
 .rule_no_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
 	## Sorted by value, so the first is the strongest
@@ -454,9 +450,8 @@
 }
 
 .rule_uncertain_predictors <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
 	t <- t[t$value >= .agent_thresholds$top_predictors & !.beyond_chance(t$p_adjusted)]

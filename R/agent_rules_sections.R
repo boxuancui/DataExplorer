@@ -829,19 +829,19 @@
 	evidence
 }
 
-#' Why no column was tested against the response
+#' The response's associations, for a rule to check
 #' @param ctx the report's context.
-#' @return a sentence, or \code{NULL} when one was.
+#' @return the table of \code{.response_table}, or \code{.not_checked} when no column was tested against the response.
 #' @noRd
-.no_associations <- function(ctx) {
-	if (any(!is.na(.response_table(ctx)$p_adjusted))) return(NULL)
-	paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them.")
+.associations_to_check <- function(ctx) {
+	t <- .response_table(ctx)
+	if (any(!is.na(t$p_adjusted))) return(t)
+	.not_checked(paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them."))
 }
 
 .rule_response_strongest <- function(ctx) {
-	none <- .no_associations(ctx)
-	if (!is.null(none)) return(.not_checked(none))
-	t <- .response_table(ctx)
+	t <- .associations_to_check(ctx)
+	if (.is_not_checked(t)) return(t)
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]

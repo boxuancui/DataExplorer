@@ -88,31 +88,29 @@
 #' that may be all there is to the structure found). The last two are named by cause.
 #' @noRd
 .cluster_tendency <- function(ctx) {
-	ctx$memo("cluster_tendency", function() {
-		spread <- .cluster_spread(ctx)
-		if (is.null(spread)) return(NULL)
-		cols <- spread$feature
-		if (length(cols) < 2L) return(NULL)
-		finite <- function(v) replace(v, !is.finite(v), NA_real_)
-		## As a list: in the brackets a column named .N or .I would stop data.table
-		x <- setDT(lapply(as.list(ctx$sample)[cols], function(v) finite(as.numeric(v))))
-		logged <- cols[vapply(x, function(v) .learn_numeric(v, TRUE)$log, TRUE)]
-		if (length(logged)) set(x, j = logged, value = lapply(x[, logged, with = FALSE], log1p))
-		cause <- vapply(cols, function(col) .shape_groups(x[[col]][!is.na(x[[col]])], col %in% logged), "")
-		shape <- stats::setNames(cols, cause)[!is.na(cause)]
-		none <- character()
-		r <- if (length(shape) && anyNA(cause)) .cluster_fit(x[, cols[is.na(cause)], with = FALSE])
-		if (isTRUE(r$structured)) {
-			left_out <- shape
-			shape <- none
-		} else {
-			r <- .cluster_fit(x)
-			if (length(r$columns) < 2L) return(NULL)
-			left_out <- none
-			shape <- if (r$structured) shape[shape %in% r$columns] else none
-		}
-		c(r, list(logged = intersect(r$columns, logged), left_out = left_out, shape = shape))
-	})
+	spread <- .cluster_spread(ctx)
+	if (is.null(spread)) return(NULL)
+	cols <- spread$feature
+	if (length(cols) < 2L) return(NULL)
+	finite <- function(v) replace(v, !is.finite(v), NA_real_)
+	## As a list: in the brackets a column named .N or .I would stop data.table
+	x <- setDT(lapply(as.list(ctx$sample)[cols], function(v) finite(as.numeric(v))))
+	logged <- cols[vapply(x, function(v) .learn_numeric(v, TRUE)$log, TRUE)]
+	if (length(logged)) set(x, j = logged, value = lapply(x[, logged, with = FALSE], log1p))
+	cause <- vapply(cols, function(col) .shape_groups(x[[col]][!is.na(x[[col]])], col %in% logged), "")
+	shape <- stats::setNames(cols, cause)[!is.na(cause)]
+	none <- character()
+	r <- if (length(shape) && anyNA(cause)) .cluster_fit(x[, cols[is.na(cause)], with = FALSE])
+	if (isTRUE(r$structured)) {
+		left_out <- shape
+		shape <- none
+	} else {
+		r <- .cluster_fit(x)
+		if (length(r$columns) < 2L) return(NULL)
+		left_out <- none
+		shape <- if (r$structured) shape[shape %in% r$columns] else none
+	}
+	c(r, list(logged = intersect(r$columns, logged), left_out = left_out, shape = shape))
 }
 
 #' What k-means may separate in a column without clusters

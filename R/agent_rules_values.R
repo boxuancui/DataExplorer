@@ -182,15 +182,13 @@
 			if (nrow(rare)) list(rare_code_rows = rare$rows),
 			if (values) lapply(found[c("other_min", "other_max")], .in_full)
 		)
-		## plot_histogram leaves out numbers with at most two values; plot_bar draws them
-		few <- ctx$meta$n_unique[match(col, ctx$meta$name)] <= 2L
 		.finding(
 			"missing", "coded_missing", .score("coded_missing", share / .agent_thresholds$missing_full),
 			paste0(col, " has ", .n_of(rows, "row"), " (", .pct(share), ") equal to ", .codes_words(found, values),
 			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
 			       " to NA before using the column", .rare_words(rare, values), "."),
 			evidence, col,
-			call = .finding_call(if (few) "plot_bar" else "plot_histogram", ctx, col)
+			call = .column_call(ctx, col)
 		)
 	}))
 }
