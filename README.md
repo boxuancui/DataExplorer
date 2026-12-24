@@ -69,7 +69,7 @@ and [hourly
 weather](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.html).
 [Common EDA
 questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.html)
-answers questions such as how to find missing values or likely targets.
+answers questions such as how to find missing values.
 
 ## Background
 

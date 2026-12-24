@@ -33,7 +33,7 @@
 .time_steps <- function(ctx, col) {
 	ctx$memo(paste0("time_steps:", col), function() {
 		x <- ctx$dt[[col]]
-		days <- sort(unique(as.numeric(x[is.finite(as.numeric(x))]))) / (if (inherits(x, "POSIXt")) 86400 else 1)
+		days <- sort(unique(.time_days(x[is.finite(as.numeric(x))])))
 		steps <- diff(days)
 		if (!length(steps)) return(list(min = NA_real_, max = NA_real_, constant = TRUE))
 		step <- stats::median(steps)
@@ -121,6 +121,18 @@
 
 .forecast_seasons <- function(ctx) .time_patterns(ctx)$seasons
 
+#' Spearman correlation over the rows where both values are finite
+#' @param x,y numeric vectors.
+#' @return a list with \code{rho} (\code{NA} with fewer than 3 such rows), \code{n}, these rows, and \code{p}, its p-value.
+#' @noRd
+.rank_correlation <- function(x, y) {
+	ok <- is.finite(x) & is.finite(y)
+	x <- x[ok]
+	y <- y[ok]
+	rho <- if (length(x) >= 3L) suppressWarnings(stats::cor(x, y, method = "spearman")) else NA_real_
+	list(rho = rho, n = length(x), p = .p_spearman(x, y))
+}
+
 #' Trend of the response over the time column
 #' @param ctx the report's context.
 #' @return a list with \code{rho} (Spearman), \code{n} and \code{p}, its p-value, or \code{NULL} without a numeric
@@ -131,11 +143,7 @@
 	t <- .time_columns(ctx)
 	if (is.null(y) || is.null(t)) return(NULL)
 	## A correlation: from the sample
-	yv <- as.numeric(ctx$sample[[y]])
-	tv <- as.numeric(ctx$sample[[t$feature[1L]]])
-	ok <- is.finite(yv) & is.finite(tv)
-	rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(yv[ok], tv[ok], method = "spearman")) else NA_real_
-	list(rho = rho, n = sum(ok), p = .p_spearman(yv[ok], tv[ok]))
+	.rank_correlation(as.numeric(ctx$sample[[y]]), as.numeric(ctx$sample[[t$feature[1L]]]))
 }
 
 #' The response's change of level

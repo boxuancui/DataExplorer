@@ -42,6 +42,7 @@
 	label_chars = 60L, # of a label in the report
 	label_print_chars = 500L, # of a label under the printed structure table
 	data_expr_chars = 60L, # of a data expression written out in every call; a longer one is only in the Setup line
+	setup_chars = 1000L, # of a Setup line, an eighth of max_chars; a data expression that makes it longer is not printed
 	name_chars = 60L, # of a column's name
 	level_chars = 100L, # of a level
 	end_chars = 20L, # how many of a name's or level's are its last ones, for long ones that start alike
@@ -395,7 +396,12 @@ names(.agent_rules) <- vapply(.agent_rules, `[[`, "", "id")
 		intro$duplicate_rows <- .agent_duplicates(ctx)
 		intro
 	},
-	structure = function(ctx) as.data.frame(.agent_structure(ctx)),
+	structure = function(ctx) {
+		## Every table calls the data's columns `feature`
+		s <- as.data.frame(.agent_structure(ctx))
+		names(s)[names(s) == "name"] <- "feature"
+		s
+	},
 	missing = function(ctx) .numbers_missing(ctx),
 	distribution = function(ctx) .numbers_distribution(ctx),
 	categories = function(ctx) .numbers_categories(ctx),

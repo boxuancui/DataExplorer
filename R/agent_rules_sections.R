@@ -40,11 +40,7 @@
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
 		} else {
-			named <- if (length(cols) <= .agent_thresholds$names_shown) {
-				paste0(paste(cols[-length(cols)], collapse = ", "), " and ", cols[length(cols)])
-			} else {
-				.name_list(cols)
-			}
+			named <- if (length(cols) <= .agent_thresholds$names_shown) .join_words(cols) else .name_list(cols)
 			paste0(named, " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
 			       " of the rows missing either).")
 		}
@@ -191,7 +187,7 @@
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
 			fence <- iqr * (t$q3[i] - t$q1[i])
-			x <- x[!is.na(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
+			x <- x[is.finite(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
 			if (length(x)) {
 				extreme <- x[which.max(abs(x))]
 				statement <- paste0(statement, "; the most extreme is ", .num(extreme))
@@ -797,10 +793,7 @@
 		## A correlation: from the sample
 		when <- as.numeric(ctx$sample[[y]])
 		rows <- lapply(features, function(f) {
-			x <- as.numeric(ctx$sample[[f]])
-			ok <- is.finite(x) & is.finite(when)
-			rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
-			list(feature = f, rho = rho, n = sum(ok), p = .p_spearman(x[ok], when[ok]))
+			c(list(feature = f), .rank_correlation(as.numeric(ctx$sample[[f]]), when))
 		})
 		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
 		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)

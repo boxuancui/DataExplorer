@@ -335,7 +335,7 @@ test_that("a labelled vector gets its label", {
 test_that("the structure section has a label column only when the data has labels", {
 	d <- survey()
 	s <- agent_section(d, "structure")
-	expect_identical(names(s)[1:2], c("name", "label"))
+	expect_identical(names(s)[1:2], c("feature", "label"))
 	expect_identical(s$label, c("Household income, last 12 months", "Age of respondent", NA))
 	plain <- d
 	plain[] <- lapply(plain, as.vector)
@@ -358,7 +358,7 @@ test_that("a printed structure table has its labels in a block below it", {
 		c(utils::capture.output(print(table, row.names = FALSE, digits = 3)), block)
 	)
 	## Rows and columns taken from it
-	expect_identical(utils::capture.output(print(s[2:3, c("name", "label")])), c(utils::capture.output(print(table[2:3, "name", drop = FALSE])), block[c(1, 2, 4)]))
+	expect_identical(utils::capture.output(print(s[2:3, c("feature", "label")])), c(utils::capture.output(print(table[2:3, "feature", drop = FALSE])), block[c(1, 2, 4)]))
 	expect_identical(utils::capture.output(print(s[3L, ])), utils::capture.output(print(table[3L, ])))
 	## As a list, printed or shown at the end of a call
 	both <- agent_section(d, c("overview", "structure"))
@@ -371,7 +371,7 @@ test_that("a structure table without its labels, or with others, prints as a dat
 	dropped <- s
 	dropped$label <- NULL
 	same(dropped)
-	same(s[c("name", "kind")])
+	same(s[c("feature", "kind")])
 	same(s["label"])
 	changed <- s
 	changed$label <- 1:3
@@ -391,7 +391,7 @@ test_that("the structure table still works as a data frame", {
 	expect_identical(s$label, plain$label)
 	expect_identical(s[["label"]], plain[["label"]])
 	expect_identical(s[2L, "label"], "Age of respondent")
-	expect_identical(as.data.frame(s[s$name == "age", ]), plain[plain$name == "age", ])
+	expect_identical(as.data.frame(s[s$feature == "age", ]), plain[plain$feature == "age", ])
 	other <- data.frame(name = c("age", "inc"), note = c("x", "y"))
 	expect_identical(as.data.frame(merge(s, other)), merge(plain, other))
 	expect_identical(as.data.frame(rbind(s, s)), rbind(plain, plain))

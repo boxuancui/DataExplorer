@@ -116,7 +116,12 @@ if [ "$fresh" = 0 ]; then
 	export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1
 	# Non-model check that only dataexplorer is loaded.
 	claude --restricted --settings "$settings" --plugin-dir "$repo_root" plugin list </dev/null > "$out/plugin-list.txt" 2>&1
+	listed=$?
 	cat "$out/plugin-list.txt"
+	if [ "$listed" != 0 ]; then
+		echo "Aborting before any model call: claude plugin list failed (exit status $listed)." >&2
+		exit 1
+	fi
 	# Gate: abort before any model call if a plugin other than dataexplorer and the
 	# built-in cc-plugin-* is loaded or enabled (disabled ones are fine).
 	bad="$(awk '/❯/ {name=$2} /Status:/ && (/loaded/ || /enabled/) && !/disabled/ && name !~ /^dataexplorer@/ && name !~ /^cc-plugin-/ {print name}' "$out/plugin-list.txt" | paste -sd, -)"

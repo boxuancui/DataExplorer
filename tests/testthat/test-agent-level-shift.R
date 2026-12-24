@@ -242,6 +242,8 @@ test_that("with a date response, each column that jumps is a change of level", {
 with_trend <- "; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
 without_trend <- paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
                         "so do not extend it")
+no_trend <- ". The baseline forecast found no trend to use"
+no_better <- ". The baseline forecast does no better than repeating the last value"
 
 test_that("a trend that does not help the forecast says not to extend it", {
 	yearly <- function(x) data.frame(when = as.Date(paste0(floor(time(x)), "-07-01")), y = as.numeric(x))
@@ -278,18 +280,20 @@ test_that("the trend's caveat says only what the baseline tested", {
 	expect_null(.trend_caveat(NULL, 0.5))
 	## A little better than the last value is better
 	expect_null(caveat(series(TRUE), skill = 0.05))
-	expect_null(caveat(series(FALSE), skill = 0.05))
-	expect_null(caveat(series(TRUE), seasonal = 0.2))
+	expect_identical(caveat(series(FALSE), skill = 0.05), no_trend)
+	expect_identical(caveat(series(TRUE), seasonal = 0.2), no_better)
 	## The trend was not compared, or was no worse
-	expect_null(caveat(series(FALSE, NA_real_, NA_real_, NA_real_)))
-	expect_null(caveat(series(FALSE, val_level = 2)))
+	expect_identical(caveat(series(FALSE, NA_real_, NA_real_, NA_real_)), no_trend)
+	expect_identical(caveat(series(FALSE, val_level = 2)), no_trend)
 	## The training part goes the other way
-	expect_null(caveat(series(TRUE, -1)))
-	expect_null(caveat(series(FALSE, -1)))
+	expect_identical(caveat(series(TRUE, -1)), no_better)
+	expect_identical(caveat(series(FALSE, -1)), no_trend)
+	expect_null(caveat(series(TRUE), skill = NA_real_))
 	## Several series that disagree
 	expect_identical(caveat(series(TRUE), series(TRUE)), with_trend)
 	expect_identical(caveat(series(FALSE), series(FALSE)), without_trend)
-	expect_null(caveat(series(TRUE), series(FALSE)))
+	expect_identical(caveat(series(TRUE), series(FALSE)), no_better)
+	expect_null(caveat(series(TRUE), series(FALSE), skill = 0.2))
 })
 
 test_that("beside a jump, the weak forecast points to the values since the jump", {

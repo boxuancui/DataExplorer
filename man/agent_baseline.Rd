@@ -53,6 +53,8 @@ an object of class \code{de_agent_baseline}, a list with
   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
   \code{NULL}; and whether the data has a date column.}
 }
+Code can rely on \code{type}, \code{metrics}, \code{importance}, \code{recipe} and \code{rows_dropped}. The other fields,
+such as \code{cleaning}, and the wording of the actions may change between versions. Shares are from 0 to 1.
 A column's name with characters that cannot be seen, or of more than 60 characters, is given as \code{agent_report} prints
 it (see "Text from the data" there).
 }

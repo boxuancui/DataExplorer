@@ -194,7 +194,7 @@ for (id in names(cases)) {
 			key <- function(columns) vapply(columns, paste, "", collapse = " ")
 			expect_setequal(paste(t$feature_1, t$feature_2), key(all$columns))
 		} else {
-			expect_setequal(if (is.null(t$feature)) t$name else t$feature, setdiff(unlist(all$columns), case$args$response))
+			expect_setequal(t$feature, setdiff(unlist(all$columns), case$args$response))
 		}
 		expect_match(r$f$statement[6], paste0("agent_section\\(d, \"", .agent_rules[[id]]$section, "\""))
 	})

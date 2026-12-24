@@ -6,7 +6,7 @@
 #
 #   run.sh [--only N]      # --only N runs just question number N (1-based)
 #
-# Output: ~/dev/DataExplorer-notes/aeo/<date>/aeo.csv and one raw answer
+# Output: ~/dev/DataExplorer-notes/aeo/<date-time>/aeo.csv and one raw answer
 # (stream-json) per question and mode. Override the folder with AEO_OUT.
 set -uo pipefail
 
@@ -14,10 +14,15 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 only=""
 if [ "${1:-}" = "--only" ]; then only="${2:-}"; fi
 
+# The time is in the folder's name, so that a second run on a day keeps the first
 stamp="$(date +%Y-%m-%d)"
-out="${AEO_OUT:-$HOME/dev/DataExplorer-notes/aeo/$stamp}"
-mkdir -p "$out/raw"
+out="${AEO_OUT:-$HOME/dev/DataExplorer-notes/aeo/$(date +%Y-%m-%d-%H%M%S)}"
 csv="$out/aeo.csv"
+if [ -e "$csv" ]; then
+	echo "Aborting: $csv exists. Name another folder in AEO_OUT." >&2
+	exit 1
+fi
+mkdir -p "$out/raw"
 
 base="$(mktemp -d)"
 trap 'rm -rf "$base"' EXIT
@@ -34,7 +39,12 @@ common=(--restricted --strict-mcp-config --mcp-config '{"mcpServers":{}}')
 
 # Gate: abort before any model call if another plugin is loaded or enabled.
 (cd "$base" && claude "${common[@]}" --settings "$base/none.json" plugin list </dev/null) > "$base/plugin-list.txt" 2>&1
+listed=$?
 cat "$base/plugin-list.txt"
+if [ "$listed" != 0 ]; then
+	echo "Aborting before any model call: claude plugin list failed (exit status $listed)." >&2
+	exit 1
+fi
 bad="$(awk '/❯/ {name=$2} /Status:/ && (/loaded/ || /enabled/) && !/disabled/ && name !~ /^cc-plugin-/ {print name}' "$base/plugin-list.txt" | paste -sd, -)"
 if [ -n "$bad" ]; then
 	echo "Aborting before any model call: unexpected plugins are active ($bad)." >&2

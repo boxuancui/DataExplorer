@@ -138,10 +138,9 @@
 	}
 	named <- vapply(codes$code, .count, "")
 	if (k > 1L && k <= .agent_thresholds$coded_named) named <- paste0(named, " (", .n_of(codes$rows, "row"), ")")
-	join <- function(x) paste0(if (length(x) > 1L) paste0(paste(x[-length(x)], collapse = ", "), " or "), x[length(x)])
 	paste(c(
-		if (any(is_far)) paste0(join(named[is_far]), ", far from its other values"),
-		if (!all(is_far)) paste0(join(named[!is_far]), ", the column's ", only(sum(!is_far)))
+		if (any(is_far)) paste0(.join_words(named[is_far], " or "), ", far from its other values"),
+		if (!all(is_far)) paste0(.join_words(named[!is_far], " or "), ", the column's ", only(sum(!is_far)))
 	), collapse = ", or ")
 }
 
@@ -155,7 +154,7 @@
 	if (!k) return("")
 	who <- if (values) {
 		each <- paste0(vapply(rare$code, .count, ""), " (", .n_of(rare$rows, "row"), ")")
-		paste0(if (k > 1L) paste0(paste(each[-k], collapse = ", "), " and "), each[k])
+		.join_words(each)
 	} else {
 		paste0(if (k > 1L) paste(k, "other values") else "another value", " (", .n_of(sum(rare$rows), "row"), ")")
 	}
@@ -344,7 +343,7 @@
 			shown <- .quote_text(shown[seq_len(min(.agent_thresholds$variants_shown, length(shown)))])
 			## Texts that look the same once cut would only confuse
 			if (!anyDuplicated(shown)) {
-				such <- paste0(", such as ", paste(shown[-length(shown)], collapse = ", "), " and ", shown[length(shown)])
+				such <- paste0(", such as ", .join_words(shown))
 			}
 		}
 		.finding(

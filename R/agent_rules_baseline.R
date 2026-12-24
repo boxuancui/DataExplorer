@@ -330,12 +330,26 @@
 #' Only what it tested: its model has the trend and does no better than the last value on the held-out points, or its
 #' validation, on the last part of the training data, compared a model with and one without the trend and the latter won.
 #' With several series that holds in each one. The trend it fitted must go the same way as the one found in all the data.
+#' Where neither can be said, a sentence of its own: the baseline has no trend, or does no better than the last value.
 #' @param b the report's forecast baseline, or \code{NULL}.
 #' @param rho the trend's Spearman correlation.
 #' @return the end of the trend's statement, or \code{NULL}.
 #' @noRd
 .trend_caveat <- function(b, rho) {
-	if (is.null(b) || !.forecast_weak(b$metrics) || b$metrics$skill_model > 0) return(NULL)
+	if (is.null(b)) return(NULL)
+	no_better <- isTRUE(b$metrics$skill_model <= 0)
+	exact <- if (no_better && .forecast_weak(b$metrics)) .tested_trend(b, rho)
+	if (!is.null(exact)) return(exact)
+	if (!any(vapply(b$series, function(s) isTRUE(s$use_trend), TRUE))) return(". The baseline forecast found no trend to use")
+	if (no_better) ". The baseline forecast does no better than repeating the last value"
+}
+
+#' What the forecast baseline's test of the trend says against extending it
+#' @inheritParams .trend_caveat
+#' @return the end of the trend's statement, or \code{NULL} when the trend was not tested, or not with this result in each
+#' series.
+#' @noRd
+.tested_trend <- function(b, rho) {
 	every <- function(test) all(vapply(b$series, function(s) isTRUE(sign(s$trend_slope) == sign(rho)) && isTRUE(test(s)), TRUE))
 	if (every(function(s) s$use_trend)) {
 		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"

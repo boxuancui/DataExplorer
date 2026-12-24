@@ -25,7 +25,13 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 	f <- x$findings
 	n <- nrow(f)
 	header <- c(
-		if (is.null(h$setup)) paste0("Data: ", h$data_expr) else paste0("Setup: ", h$setup, "  # run this before any Call line"),
+		if (!is.null(h$long_expr)) {
+			paste0("Data: ", h$data_expr, "  # stands for an expression of ", .count(h$long_expr),
+			       " characters: assign the data to a name and pass that name as `data_expr`")
+		} else if (is.null(h$setup)) {
+			paste0("Data: ", h$data_expr)
+		},
+		if (!is.null(h$setup)) paste0("Setup: ", h$setup, "  # run this before any Call line"),
 		paste0(.n_of(h$rows, "row"), " x ", .n_of(h$columns, "column"), ": ", .format_kinds(h$kinds)),
 		paste0("Response: ", if (is.null(h$response)) "none" else h$response),
 		paste0("Goal: ", h$goal, if (h$goal_assumed) " (assumed)"),

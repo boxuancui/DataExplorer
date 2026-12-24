@@ -69,13 +69,13 @@
 #' column, a discrete one with 3 to \code{.agent_thresholds$classes} levels or a numeric one with more distinct values,
 #' and \code{against} for an identifier, a date, a constant or a column without values.
 #' @param ctx the report's context.
-#' @return a data.frame with \code{column}, \code{score} and \code{reason} (the terms that applied), one row per
+#' @return a data.frame with \code{feature}, \code{score} and \code{reason} (the terms that applied), one row per
 #' column, by score and then column position.
 #' @noRd
 .target_candidates <- function(ctx) {
 	ctx$memo("target_candidates", function() {
 		meta <- ctx$meta
-		if (!nrow(meta)) return(data.frame(column = character(), score = numeric(), reason = character()))
+		if (!nrow(meta)) return(data.frame(feature = character(), score = numeric(), reason = character()))
 		s <- .agent_structure(ctx)
 		points <- .agent_rules$likely_targets$score
 		most <- .agent_thresholds$classes
@@ -101,10 +101,10 @@
 				"a single value" = meta$constant[j] %in% TRUE, "no values" = kind == "all_missing"
 			)
 			if (any(against)) terms <- c(terms, stats::setNames(points[["against"]], paste(names(against)[against], collapse = ", ")))
-			list(column = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
+			list(feature = name, score = round(min(1, sum(terms)), 10), reason = paste(names(terms), collapse = "; "))
 		})
 		t <- data.frame(
-			column = vapply(rows, `[[`, "", "column"), score = vapply(rows, `[[`, 0, "score"),
+			feature = vapply(rows, `[[`, "", "feature"), score = vapply(rows, `[[`, 0, "score"),
 			reason = vapply(rows, `[[`, "", "reason"), stringsAsFactors = FALSE
 		)
 		t <- t[order(-t$score, seq_len(p)), , drop = FALSE]
@@ -120,12 +120,12 @@
 	t <- t[seq_len(min(nrow(t), th$likely_targets_top)), , drop = FALSE]
 	.per_row(t, function(i) {
 		## The last column is suggested without a hint in its name too: a guess, which comes after the findings about the data
-		named <- .outcome_name(t$column[i])
+		named <- .outcome_name(t$feature[i])
 		looks <- if (named) " looks like an outcome (" else " could be an outcome, judging only by its position and type ("
 		.finding(
 			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
-			paste0(t$column[i], looks, t$reason[i], ")."),
-			list(score = t$score[i]), t$column[i]
+			paste0(t$feature[i], looks, t$reason[i], ")."),
+			list(score = t$score[i]), t$feature[i]
 		)
 	})
 }
@@ -698,7 +698,7 @@
 	} else {
 		.select_expr(ctx, cols)
 	}
-	if (!isFALSE(ctx$select)) data <- .plain_expr(ctx, data, cols)
+	if (!isFALSE(ctx$select)) data <- .double_expr(ctx, .plain_expr(ctx, data, cols), cols)
 	logged <- vapply(.exact_names(ctx$dt, intersect(cols, r$logged)), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts, ")")

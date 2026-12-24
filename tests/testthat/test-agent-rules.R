@@ -106,7 +106,7 @@ test_that("a rule matching more than five columns keeps its top five and sums up
 	expect_identical(f$score[6], 0.6)
 	expect_identical(f$statement[6], '3 more columns: text holding numbers; DataExplorer::agent_section(d, "structure") lists them.')
 	s <- agent_section(agent_report(d), "structure")
-	expect_identical(s$name[s$text_number], paste0("t", 1:8))
+	expect_identical(s$feature[s$text_number], paste0("t", 1:8))
 })
 
 test_that("every call parses and runs", {

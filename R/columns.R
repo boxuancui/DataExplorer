@@ -148,8 +148,8 @@
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
 #' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid,
-#' \code{invalid_text}, the rows of each column whose text was not, and \code{labelled}, the class of each column with
-#' value labels (or another class of vctrs), when there are any.
+#' \code{invalid_text}, the rows of each column whose text was not, \code{labelled}, the class of each column with
+#' value labels (or another class of vctrs), and \code{integer64}, \code{TRUE} for each such column, when there are any.
 #' @noRd
 #' @import data.table
 .plottable <- function(dt) {
@@ -184,6 +184,9 @@
 	names(labelled) <- names(cols)
 	if (any(nzchar(labelled))) setattr(cols, "labelled", labelled[nzchar(labelled)])
 	if (any(invalid > 0L)) setattr(cols, "invalid_text", invalid[invalid > 0L])
+	integer64 <- vapply(dt, inherits, TRUE, "integer64")
+	names(integer64) <- names(cols)
+	if (any(integer64)) setattr(cols, "integer64", integer64[integer64])
 	cols
 }
 

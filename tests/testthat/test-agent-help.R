@@ -191,7 +191,7 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 		help_page("agent_baseline", c("\\value", "\\description", "\\details", "\\section")),
 		c(
 			## Value and description
-			1, 100 * (1 - held), 100 * held, th$name_chars, 3, th$classes,
+			1, 100 * (1 - held), 100 * held, 0, 1, th$name_chars, 3, th$classes,
 			## Cleaning
 			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1, 0,
 			th$baseline_columns, th$baseline_columns,

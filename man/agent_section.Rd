@@ -12,7 +12,7 @@ agent_section(x, section, ..., n = Inf)
 \item{section}{one or more of overview, structure, missing, distribution, categories, correlation, pca,
 response, targets, predict, baseline, cluster and forecast.}
 
-\item{\dots}{arguments to \link{agent_report} when \code{x} is data.}
+\item{\dots}{arguments to \link{agent_report} when \code{x} is data. With a report they are an error: it is finished.}
 
 \item{n}{most rows of the two tables that hold more than a row per column, correlation and pca; the other sections
 ignore it. A table with \code{n} rows or fewer comes whole, in its own order, as both do with the default,
@@ -27,7 +27,7 @@ skipped, or has no table). For several, a named list of such data.frames, in the
 numbers are:
 \itemize{
   \item{overview: one row with the counts \link{introduce} gives, and \code{duplicate_rows}.}
-  \item{structure: one row per column: its name, \code{label} (only when the data has labels, see "Text from the data" in
+  \item{structure: one row per column: \code{feature}, its name, \code{label} (only when the data has labels, see "Text from the data" in
   \link{agent_report}; \code{NA} for a column without one), kind, missing and distinct values, the checks of the
   structure rules (all_missing, constant, text_number, text_date, id_like) and, for text columns, the share
   of values that are numbers and dates.}
@@ -68,7 +68,7 @@ numbers are:
   feature with it, and \code{trend_p_adjusted}, its p-value adjusted over these features, and for the features that
   jump \code{jump_sd}, \code{jump_share_before}, \code{jump_date}, \code{jump_before} and \code{jump_after} (as for
   forecast).}
-  \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
+  \item{targets: every column's candidate score as a likely target: \code{feature}, \code{score} and
   \code{reason}, the terms that applied, by \code{score}.}
   \item{predict: for each feature compared with the response, or with enough missing values to compare its missing rows
   with the others, \code{feature}, \code{measure}, \code{value},

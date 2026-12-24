@@ -165,6 +165,18 @@
 	paste0("rapply(", data, ", unclass, ", deparse1(class), ", how = \"replace\")")
 }
 
+#' Read integer64 columns as doubles in a call
+#'
+#' Functions outside this package take the bits of these columns for small doubles (#336). \code{as.integer64} changes
+#' nothing: naming bit64 loads it, and only then does \code{as.double} know these columns.
+#' @inheritParams .plain_expr
+#' @return \code{data}, with a conversion around it only when one of the columns is integer64.
+#' @noRd
+.double_expr <- function(ctx, data, columns = names(ctx$dt)) {
+	if (!any(names(attr(ctx$dt, "integer64", exact = TRUE)) %in% columns)) return(data)
+	paste0("rapply(", data, ", function(x) as.double(bit64::as.integer64(x)), \"integer64\", how = \"replace\")")
+}
+
 #' Write a column's name as a variable in a call
 #' @param name the name, as it is in the data.
 #' @return the name, in backticks when it needs them, or \code{NA} when R cannot read it back: no \code{\\u} escape may
