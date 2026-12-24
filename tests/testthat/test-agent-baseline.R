@@ -517,8 +517,6 @@ test_that("the importance of a column that adds up with others says that the spl
 		"is arbitrary\\.$"
 	))
 	expect_match(of("other"), "^other carries [0-9.]+% of the baseline's importance\\.$")
-	e <- f$evidence[[which(vapply(f$columns, function(x) x[1L] == "second", TRUE))]]
-	expect_identical(e$adds_up_with, c("first", "low", "total"))
 	n <- agent_section(r, "baseline")
 	n <- n[n$part == "importance", ]
 	expect_match(n$detail[n$name == "second"], "; adds up exactly with first, low and total$")

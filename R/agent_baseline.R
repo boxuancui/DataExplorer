@@ -459,18 +459,17 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	isTRUE(diff(range(total, na.rm = TRUE)) <= 1e-9 * size)
 }
 
-#' The columns a feature of a baseline adds up with
+#' What a feature of a baseline adds up with, in words
 #' @param b a \code{de_agent_baseline}.
 #' @param feature a feature.
-#' @return \code{NULL}, or a list with the other \code{columns} of the smallest relation the feature is in (see
-#' \code{.exact_relations}), and \code{words}, such as "adds up exactly with a, b and c".
+#' @return e.g. "adds up exactly with a, b and c", of the smallest relation the feature is in (see \code{.exact_relations});
+#' \code{NULL} when it is in none.
 #' @noRd
 .adds_up_with <- function(b, feature) {
 	among <- Filter(function(relation) feature %in% relation$columns, b$relations)
 	if (!length(among)) return(NULL)
 	relation <- among[[which.min(vapply(among, function(relation) length(relation$columns), 0L))]]
-	others <- setdiff(relation$columns, feature)
-	list(columns = others, words = paste(if (relation$sum) "adds up exactly with" else "follows exactly from", .some_names(others)))
+	paste(if (relation$sum) "adds up exactly with" else "follows exactly from", .some_names(setdiff(relation$columns, feature)))
 }
 
 ## Metrics
