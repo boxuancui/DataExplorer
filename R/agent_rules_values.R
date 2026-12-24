@@ -222,8 +222,10 @@
 #' ones too). Text that is not valid in its encoding is left as it is.
 #' @noRd
 .text_key <- function(x) {
-	x <- enc2utf8(x)
-	ok <- validUTF8(x)
+	## Checked first: R before 4.3 writes the bytes it cannot read as <e9>
+	ok <- validEnc(x)
+	x[ok] <- enc2utf8(x[ok])
+	ok <- ok & validUTF8(x)
 	x[ok] <- tolower(x[ok])
 	## Most texts need no change to their spaces, and finding those that do is faster than changing all
 	spaced <- which(ok)[grepl("^ | $|  |[\\t\\n\\r\\f\\v\u00a0]", x[ok], perl = TRUE)]
