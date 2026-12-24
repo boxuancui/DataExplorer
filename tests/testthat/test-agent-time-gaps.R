@@ -363,6 +363,19 @@ test_that("the usual step of series of 2 rows counts when no series is longer", 
 	x <- c(0:9, 0, 50, 0, 90)
 	expect_equal(.time_steps(as.Date("2020-01-01") + x, rep(1:3, c(10, 2, 2)))$usual, c(1, 1))
 	expect_equal(.time_steps(as.Date("2020-01-01") + x[11:14], rep(1:2, each = 2))$usual, c(50, 90))
+	## Every sentence names the same usual step: 20 people seen twice, beside two seen daily, one with a hole
+	d <- data.frame(day = as.Date("2021-01-01") + c(0:9, 0:5, 8:9, rep(c(0, 100), 20)), id = rep(paste0("p", 1:22), c(10, 8, rep(2, 20))))
+	r <- gap_report(d)
+	expect_match(gap_rule(r, "irregular_time")$statement,
+	             "1 gap within the 22 series of id (in p2) where at least one usual step of 1 day is missing, 3 days from one row to the next;", fixed = TRUE)
+	expect_match(gap_rule(r, "time_column")$statement, "with a usual step of 1 day.", fixed = TRUE)
+	f <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+	expect_identical(f$statement, "day has 1 gap in time within the 22 series of id (in p2), of 3 days from one row to the next.")
+	expect_identical(f$evidence[[1L]]$step_days, 1)
+	for (s in c("forecast", "distribution")) {
+		t <- agent_section(r, s)
+		expect_identical(t$step_days[t$feature == "day"], 1)
+	}
 })
 
 test_that("a key whose series have uneven steps is told so", {
@@ -370,10 +383,16 @@ test_that("a key whose series have uneven steps is told so", {
 	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = sample(letters[1:6], 600, TRUE), y = stats::rnorm(600))
 	d <- d[!duplicated(d[1:2]), ]
 	r <- gap_report(d, response = "y")
-	expect_match(gap_rule(r, "series_key")$statement, "this looks like 6 series in one table; forecast each separately (their own steps are uneven).", fixed = TRUE)
+	expect_match(gap_rule(r, "series_key")$statement, "this looks like 6 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
 	## The numbers are those of the distinct times
 	expect_true(agent_section(r, "forecast")$regular)
 	expect_identical(agent_section(r, "forecast")$n_gaps, 0L)
+	## Two daily stores beside two logs of events
+	set.seed(4)
+	events <- lapply(1:2, function(i) which(stats::runif(4000) < 0.3))
+	d <- data.frame(day = as.Date("2021-01-01") + c((0:399)[-(100:109)], 0:399, unlist(events)),
+	                s = rep(c("A", "B", "log1", "log2"), c(390, 400, lengths(events))))
+	expect_match(gap_rule(gap_report(d), "series_key")$statement, "this looks like 4 series in one table; forecast each separately (not all of them have even steps).", fixed = TRUE)
 	## Not when a gap or two is all, nor for even steps
 	d <- data.frame(day = as.Date("2021-01-01") + rep(0:299, 2), s = rep(c("a", "b"), each = 300))
 	for (rows in list(1:600, -c(20, 400))) {

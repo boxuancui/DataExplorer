@@ -499,8 +499,8 @@ the jump does the work of a test: random values, random walks and straight lines
   and at least 30\% of these times must be shared, over all series with at least 3 rows. So series that never write at
   the same time, such as devices that each keep their own clock, are read as one. Without a key, it says how many
   columns were tried, and to check whether the rows are separate series or repeated measurements. When the steps within
-  the series have no usual length (see date_gaps), the statement says that they are uneven, and gaps, steps and seasons
-  are those of the distinct times. Call:
+  the series have no usual length (see date_gaps), the statement says that not all of them have even
+  steps, and gaps, steps and seasons are those of the distinct times. Call:
   \code{plot_bar} on the key (its discrete columns), or
   \code{plot_histogram} for a whole-number key.}
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of

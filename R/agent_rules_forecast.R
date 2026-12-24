@@ -613,7 +613,7 @@
 		""
 	}
 	## Then the numbers about steps and gaps are those of the distinct times
-	uneven <- if (is.null(.series_steps(ctx))) " (their own steps are uneven)" else ""
+	uneven <- if (is.null(.series_steps(ctx))) " (not all of them have even steps)" else ""
 	evidence <- list(rows = k$rows, distinct_times = k$distinct, series = k$series, unique_share = k$unique_share)
 	if (k$rows_without_key > 0L) evidence$rows_without_key <- k$rows_without_key
 	## plot_bar draws discrete columns; a whole-number key is drawn by plot_histogram
