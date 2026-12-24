@@ -302,6 +302,8 @@
 	## With no gain over the last value there is nothing to attribute, and shares of a weak gain are noise
 	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0) || .forecast_weak(b$metrics)) return(.no_findings())
 	t <- b$importance
+	## All of the gain is that of a model's only part, whatever the data (#340)
+	if (nrow(t) < 2L) return(.no_findings())
 	## Beside a jump, what the trend adds is the jump's
 	if (!is.null(.forecast_shift(ctx))) t <- t[t$feature != "trend", , drop = FALSE]
 	t <- utils::head(t, .agent_thresholds$forecast_drivers_top)

@@ -535,8 +535,8 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
-  below 0 counting as 0, as shares of the total (a model of one term gives it 1). When level_shift fires the trend is
-  left out, as the jump makes it.}
+  below 0 counting as 0, as shares of the total. Not for a model of one term, which has all of the gain whatever the data.
+  When level_shift fires the trend is left out, as the jump makes it.}
   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
   behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
   jump instead, and says so when the baseline found no season where the jump hides one.}
