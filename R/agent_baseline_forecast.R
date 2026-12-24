@@ -61,7 +61,7 @@
 			new[[p]] <- f
 		}
 		pred <- suppressWarnings(stats::predict(model, newdata = new))
-		list(model = model, mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
+		list(model = .without_frame(model), mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
 	}
 	## The form is chosen on the training part alone: its last part (forecast_holdout) validates a model with and one without the trend,
 	## both fitted on the rest; too short a rest and the trend is left out

@@ -138,15 +138,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 ## Cleaning
 
-#' Order the levels of a categorical column
-#' @param x a character vector.
-#' @return the distinct non-missing values, most frequent first, ties by name.
-#' @noRd
-.levels_by_count <- function(x) {
-	tab <- table(x[!is.na(x)])
-	names(tab)[order(-as.integer(tab), names(tab), method = "radix")]
-}
-
 #' Learn the cleaning of the features
 #'
 #' The statistics every cleaning step needs, from the training rows only.
@@ -316,9 +307,10 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' \code{lumped_name} (\code{NULL} when nothing was lumped) and \code{n_kept}, the number of levels kept.
 #' @noRd
 .learn_categorical <- function(x, max_levels, min_share = 0) {
-	lv <- .levels_by_count(x)
-	share <- vapply(lv, function(l) sum(x == l, na.rm = TRUE), 0) / length(x)
-	keep <- seq_along(lv) <= max_levels & share >= min_share
+	counts <- table(x)
+	counts <- counts[order(-as.integer(counts), names(counts), method = "radix")]
+	lv <- names(counts)
+	keep <- seq_along(lv) <= max_levels & as.integer(counts) / length(x) >= min_share
 	lumped <- !all(keep)
 	name <- if (lumped) .lumped_name(lv)
 	lv <- c(lv[keep], name)
@@ -507,6 +499,18 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @noRd
 .log_loss <- function(p) -log(pmin(pmax(p, 1e-15), 1 - 1e-15))
 
+#' Drop the calling frame a fitted model holds
+#'
+#' A formula keeps the frame it was written in, here all the training and test data, and saving the model saves them too.
+#' @param model an \code{lm} or \code{glm}.
+#' @return \code{model}, with the global environment in the place of that frame.
+#' @noRd
+.without_frame <- function(model) {
+	environment(model$terms) <- environment(attr(model$model, "terms")) <- globalenv()
+	if (!is.null(model$formula)) environment(model$formula) <- globalenv()
+	model
+}
+
 #' Predict with a fitted lm or glm
 #'
 #' By hand, so that a column the fit could not estimate (aliased, with a missing coefficient) counts for nothing
@@ -572,9 +576,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	nums <- names(specs)[vapply(specs, function(sp) sp$type == "numeric", TRUE)]
 	if (length(nums) < 2L) return(none)
 	cm <- suppressWarnings(stats::cor(X[nums]))
-	relevance <- .relevance(X[nums], targets)
 	pairs <- which(upper.tri(cm) & is.finite(cm) & abs(cm) >= .agent_thresholds$baseline_duplicate_r, arr.ind = TRUE)
 	if (!nrow(pairs)) return(none)
+	relevance <- .relevance(X[nums], targets)
 	pairs <- pairs[order(-abs(cm[pairs]), pairs[, 1L], pairs[, 2L]), , drop = FALSE]
 	alive <- stats::setNames(rep(TRUE, length(nums)), nums)
 	actions <- list()
@@ -717,6 +721,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		}
 		models <- model
 	}
+	model <- if (type == "multiclass") lapply(model, .without_frame) else .without_frame(model)
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
 	design <- data.frame(feature = unname(owner), column = original)
 	aliased <- design[safe %in% na_terms, , drop = FALSE]
