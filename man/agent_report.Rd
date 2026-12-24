@@ -185,7 +185,8 @@ cell, or a test on ranks of columns mostly of one value, such as zero, that expe
 The p-value then comes from up to 9,999 random tables or shuffles (seed 1; within the groups for reversal), or from
 the exact probability of the table's fullest cell where that bound is under 0.0001. A table of over 5,000 cells
 uses a gamma distribution with the exact mean and variance instead. Neighbouring times are related, so for trend
-and seasonality the test is a minimum check, not a guarantee: a random walk trends too.
+and seasonality the test is a minimum check, not a guarantee: a random walk trends too. For level_shift the size of
+the jump does the work of a test: random values, random walks and straight lines hardly ever have one like it.
 \describe{
   \item{shape (overview, score 0.3)}{Always: rows, columns and their kinds. Call: \code{plot_intro}.}
   \item{all_missing (overview, score 0.9)}{Columns without any value. Call: \code{plot_missing} on them.}
@@ -273,8 +274,8 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when the plot cannot draw
   the pair (a discrete feature with more than 50 levels, or against a date).}
   \item{response_time_trend (response, score 0.5)}{When the response is a date or a date-time: each numeric column
-  with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance. Call:
-  \code{plot_scatterplot}.}
+  with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance, unless level_shift describes
+  it. Call: \code{plot_scatterplot}.}
   \item{likely_targets (targets, score = candidate score)}{With neither goal nor response: the 3 columns scoring
   highest as likely targets, with a score of at least 0.4 (see "Likely targets").}
   \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
@@ -361,8 +362,29 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   \item{irregular_time (forecast, score 0.7)}{The time column has gaps over twice its usual step, or steps that
   vary (calendar months, quarters and years count as even, and steps of a day or more may vary by an hour, as
   date-times do across daylight saving time). Call: \code{plot_histogram}.}
+  \item{level_shift (forecast, score 0.75)}{A numeric response that jumps once from one level to another, with at least
+  10 times and 10\% of the values on each side: the break that leaves the least variance around the two means. The jump
+  must be at least 3 standard deviations within the levels (\code{jump_sd}, below 0 for a jump down), the variance
+  around the levels at most 0.7 of that around a straight line, and both sides flat: no trend as the trend rule asks
+  (adjusted for the two sides), no second jump of at least 3 standard deviations and a quarter of the first, with at
+  least 3 times on each side of it, beyond chance, and an autocorrelation of neighbouring times under 0.45, corrected
+  for its bias in short series. The trend finding is then left out. Seasons that the seasonality rule would report
+  around the two levels are taken out first, and the statement names them. The levels are means, and the date is the
+  first one after the break; a change spread over up to about a fifth of the time span can count as a jump too, and so
+  can one that went back only for the last one or two times. Two kinds of jump are mostly missed: in a series whose
+  neighbouring times are strongly related (an autocorrelation of about 0.5 or more), whatever its size, and across a
+  long gap in time, where a straight line fits about as well; the trend finding then describes them. With several
+  series (see series_key), each around its own levels, they must jump together: at the same time, by 3 standard
+  deviations on average and each by at least 1.5 the same way, with at least 80\% of the values in series that have 10
+  points on both sides. With \code{values = FALSE} the date and the levels are left out. When the response is a date or
+  a date-time, the numeric columns that response_time_trend would name are checked in the same way, with their findings
+  in the response section. The rows are then pooled: several series in one table are not told apart, so a jump is one of
+  the column's mean, which not every series need share. Call: \code{plot_scatterplot}.}
   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
-  value with the time column, beyond chance. Call: \code{plot_scatterplot}.}
+  value with the time column, beyond chance, unless level_shift describes it. The statement says not to
+  extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
+  that model has the trend or left it out because its validation was better without it (in every series, and with a
+  trend going the same way). Call: \code{plot_scatterplot}.}
   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
   time and column, as the key of several series in one table: the one making the fewest series, counted on the
@@ -373,7 +395,8 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
   under a week); or, for a date-time time column with steps under a day and at least 14 days of data, with at
-  least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. The
+  least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. When
+  level_shift fires, all of these are shares of the variance around its two levels, as the jump would hide a season. The
   shares are corrected for the number of months, weekdays or hours, and must be beyond chance; months are tested on
   the means of the calendar months and weekdays on those of the days, as the values within one move together. Data
   sampled
@@ -390,14 +413,18 @@ and seasonality the test is a minimum check, not a guarantee: a random walk tren
   is beyond chance in the training part and validation prefers it: the last 20\% of the training part validates a
   model with and one without the trend, both fitted on the rest, and the lower error wins (the trend is left out when
   the rest is too short); the recipe records the choice. The statement gives their mean absolute errors, weighted by
-  held-out points across series, and the model's skill, one minus its error over the last value's error. With
+  held-out points across series, and the model's skill, one minus its error over the last value's error. Rows without
+  a usable response, time or series key are left out before the cut, and the statement counts them. When
+  level_shift fires and the model has a trend, the statement says not to extend it. With
   \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
   forecast_weak does not fire: up to 3 terms of the chosen model (the trend, the season terms) each with at least
   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
-  below 0 counting as 0, as shares of the total (a model of one term gives it 1).}
+  below 0 counting as 0, as shares of the total (a model of one term gives it 1). When level_shift fires the trend is
+  left out, as the jump makes it.}
   \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
-  behaves close to a random walk at this horizon.}
+  behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
+  jump instead, and says so when the baseline found no season where the jump hides one.}
 }
 }
 

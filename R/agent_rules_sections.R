@@ -25,9 +25,13 @@
 
 #' Round a number for a statement
 #' @param x a number.
-#' @return the number to 3 significant digits, in full.
+#' @param digits the significant digits, 3 when \code{NULL}.
+#' @return the number to those digits, in full.
 #' @noRd
-.num <- function(x) format(signif(x, 3), scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+.num <- function(x, digits = NULL) {
+	x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
+	format(x, digits = digits, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
+}
 
 #' Findings of one rule, one per row of a table
 #' @param t the table; rows are the findings' columns.
@@ -675,25 +679,53 @@
 	})
 }
 
-.rule_response_time_trend <- function(ctx) {
-	y <- ctx$response
-	if (is.null(y) || !(y %in% ctx$meta$name) || !(ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime"))) {
-		return(.no_findings())
-	}
-	meta <- ctx$meta
-	features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
-	## A correlation: from the sample
-	when <- as.numeric(ctx$sample[[y]])
-	rows <- lapply(features, function(f) {
-		x <- as.numeric(ctx$sample[[f]])
-		ok <- is.finite(x) & is.finite(when)
-		rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
-		list(feature = f, rho = rho, n = sum(ok), p = .p_spearman(x[ok], when[ok]))
+#' Columns that follow a date response
+#'
+#' @param ctx the report's context.
+#' @return a list with \code{trends}, a data.frame of the numeric columns whose Spearman correlation with a date response is
+#' large enough and beyond chance (\code{feature}, \code{rho}, \code{n}, \code{p}), and \code{shifts}, the
+#' \code{.level_shift} of those that jump instead of trending, by name. \code{NULL} when the response is not a date.
+#' @noRd
+.response_over_time <- function(ctx) {
+	ctx$memo("response_over_time", function() {
+		y <- ctx$response
+		if (is.null(y) || !(y %in% ctx$meta$name) || !(ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime"))) {
+			return(NULL)
+		}
+		meta <- ctx$meta
+		features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
+		## A correlation: from the sample
+		when <- as.numeric(ctx$sample[[y]])
+		rows <- lapply(features, function(f) {
+			x <- as.numeric(ctx$sample[[f]])
+			ok <- is.finite(x) & is.finite(when)
+			rho <- if (sum(ok) >= 3L) suppressWarnings(stats::cor(x[ok], when[ok], method = "spearman")) else NA_real_
+			list(feature = f, rho = rho, n = sum(ok), p = .p_spearman(x[ok], when[ok]))
+		})
+		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
+		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
+		beyond <- .beyond_chance(.adjust_p(t$p))
+		t <- t[beyond & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+		## A jump that counts as one trends by ranks too, so the other columns need no look
+		shifts <- lapply(stats::setNames(nm = t$feature), function(f) {
+			x <- as.numeric(ctx$sample[[f]])
+			ok <- is.finite(x) & is.finite(when)
+			.level_shift(ctx$sample[[y]][ok], x[ok])
+		})
+		shifts <- shifts[vapply(shifts, .is_level_shift, TRUE)]
+		list(trends = t[!(t$feature %in% names(shifts)), , drop = FALSE], shifts = shifts)
 	})
-	t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
-	                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
-	beyond <- .beyond_chance(.adjust_p(t$p))
-	t <- t[beyond & abs(t$rho) >= .agent_thresholds$response_time_trend, , drop = FALSE]
+}
+
+.rule_response_level_shift <- function(ctx) {
+	shifts <- .response_over_time(ctx)$shifts
+	if (!length(shifts)) return(.no_findings())
+	rbindlist(Map(function(s, f) .shift_finding(ctx, s, "response", f, ctx$response), shifts, names(shifts)))
+}
+
+.rule_response_time_trend <- function(ctx) {
+	t <- .response_over_time(ctx)$trends
+	y <- ctx$response
 	.per_row(t, function(i) {
 		f <- t$feature[i]
 		.finding(
@@ -726,5 +758,8 @@
 
 .numbers_response <- function(ctx) {
 	t <- .response_table(ctx)
-	if (is.null(t)) data.frame() else as.data.frame(t)[setdiff(names(t), "uncorrected")]
+	if (is.null(t)) return(data.frame())
+	out <- as.data.frame(t)[setdiff(names(t), "uncorrected")]
+	over_time <- .response_over_time(ctx)
+	if (is.null(over_time)) out else cbind(out, .shift_numbers(ctx, lapply(out$feature, function(f) over_time$shifts[[f]])))
 }

@@ -40,11 +40,12 @@
 #' date-time column. If repeated times are told apart by a column or pair of columns (the series key of
 #' \code{agent_report}), each series is scored on its own, the 10 with the most rows at most, and the errors are
 #' averaged weighted by held-out points. Rows with the same time in a series are averaged. Rows with a missing response,
-#' time or key are dropped (\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the
-#' held-out points are forecast from the training points alone. A series needs at least 10 held-out points and 2 full
-#' seasons of training data (20 training points without a season), or it is skipped and listed in the recipe; with no
-#' series left it is an error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the
-#' training rows (large enough, and beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
+#' time or key are dropped (\code{rows_dropped}, with the columns concerned in \code{dropped_for}). Each series
+#' is cut at the last 20\% of its distinct time points: the held-out points are forecast from the training points
+#' alone. A series needs at least 10 held-out points and 2 full seasons of training data (20 training
+#' points without a season), or it is skipped and listed in the recipe; with no series left it is an error. The season
+#' is the strongest one \code{agent_report}'s seasonality finding detects in the training rows (large enough, and
+#' beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
 #' \code{last_value} (the last training value), \code{seasonal_repeat} (the last season's value at the same hour,
 #' weekday or month; none without a season) and the linear model, whose terms are a factor for each detected season with
 #' 2 levels in training and, when the trend is beyond chance in the training part (the Spearman correlation with time
@@ -56,7 +57,8 @@
 #' \code{type = "forecast"}; \code{metrics} holds \code{mae_last}, \code{mae_seasonal}, \code{mae_model},
 #' \code{mae_mean}, \code{skill_seasonal} and \code{skill_model} (one minus the error over \code{mae_last}),
 #' \code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
-#' \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each.
+#' \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each, with the validation
+#' errors with and without the trend (\code{val_trend}, \code{val_level}), the choice (\code{use_trend}) and the slope.
 #' @param data input data, as \link{create_report} takes it.
 #' @param response name (or position) of the response column.
 #' @param seed an integer seed for the sample, the split and the shuffles.

@@ -54,7 +54,8 @@ numbers are:
   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
   the p-value adjusted over all the features: above 0.05, the association could be chance (see "Rules" in
-  \link{agent_report}).}
+  \link{agent_report}). When the response is a date, also \code{jump_sd}, \code{jump_share_before}, \code{jump_date},
+  \code{jump_before} and \code{jump_after} (as for forecast) for the features that jump.}
   \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
   \code{reason}, the terms that applied, by \code{score}.}
   \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
@@ -73,14 +74,17 @@ numbers are:
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},
   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
-  months and weekdays, and within a day between hours, when there is enough data), each with its p-value adjusted
-  over them all (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and
-  \code{hour_p_adjusted}), and \code{series_key}: when the time column repeats, the column(s) telling its rows apart,
-  joined by commas, or "" when none does.}
+  months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
+  finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
+  (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and \code{hour_p_adjusted}), when
+  level_shift finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the values before it),
+  \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time column repeats,
+  the column(s) telling its rows apart, joined by commas, or "" when none does.}
 }
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers leave out columns holding values from the data: \code{min}, \code{q1},
-\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level} and \code{code}.
+\code{median}, \code{q3}, \code{max}, \code{date_min}, \code{date_max}, \code{top_level}, \code{code},
+\code{jump_date}, \code{jump_before} and \code{jump_after}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The

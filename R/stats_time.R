@@ -23,15 +23,13 @@
 				longest_gap_days = NA_real_, regular = NA
 			))
 		}
-		is_datetime <- inherits(x, "POSIXt")
-		fmt <- function(v) if (is_datetime) format(v, "%Y-%m-%d %H:%M:%S") else format(v)
-		days <- sort(unique(as.numeric(x))) / (if (is_datetime) 86400 else 1)
+		days <- .time_days(sort(unique(x)))
 		steps <- diff(days)
 		step <- if (length(steps)) stats::median(steps) else NA_real_
 		n_gaps <- if (length(steps)) sum(steps > 2 * step) else 0L
 		list(
 			feature = f, n = length(x), n_missing = meta$n_missing[match(f, meta$name)],
-			min = fmt(min(x)), max = fmt(max(x)), span_days = max(days) - min(days),
+			min = .format_time(min(x)), max = .format_time(max(x)), span_days = max(days) - min(days),
 			n_unique = length(days), step_days = step, n_gaps = as.integer(n_gaps),
 			longest_gap_days = if (length(steps)) max(steps) else NA_real_, regular = n_gaps == 0L
 		)
@@ -41,3 +39,7 @@
 	set(tbl, j = "n_unique", value = as.integer(tbl$n_unique))
 	new_de_stats("time", tables = list(dates = tbl))
 }
+
+#' Format a date or a date-time
+#' @noRd
+.format_time <- function(v) if (inherits(v, "POSIXt")) format(v, "%Y-%m-%d %H:%M:%S") else format(v)

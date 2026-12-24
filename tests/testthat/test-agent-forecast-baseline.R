@@ -211,6 +211,8 @@ test_that("rows with a missing response or time are dropped and counted", {
 	d$day[7] <- NA
 	b <- agent_baseline(d, "y", goal = "forecast")
 	expect_identical(b$rows_dropped, 3L)
+	expect_identical(b$dropped_for, c("y", "day"))
+	expect_identical(agent_baseline(walk_data(), "y", goal = "forecast")$dropped_for, character())
 })
 
 test_that("a failing forecast fit skips the baseline section and the report still prints", {
