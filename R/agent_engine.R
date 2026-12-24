@@ -54,12 +54,9 @@
 #' Weight of a section for a goal
 #' @param goal one of \code{.agent_goals}.
 #' @param section one of \code{.agent_sections}.
-#' @return the weight, 1 when none is set.
+#' @return the weight.
 #' @noRd
-.goal_weight <- function(goal, section) {
-	w <- .agent_goal_weight[[goal]][[section]]
-	if (is.null(w)) 1 else w
-}
+.goal_weight <- function(goal, section) .agent_goal_weight[[goal]][[section]]
 
 #' Create a finding
 #'

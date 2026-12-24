@@ -319,12 +319,7 @@
 	ctx$memo("spelling_variants", function() {
 		values <- .text_values(ctx)
 		s <- .agent_structure(ctx)
-		id_like <- s$name[s$id_like]
-		stats::setNames(lapply(names(values), function(col) {
-			t <- values[[col]]
-			if (col %in% id_like) return(t[0L])
-			t[t$key %in% t$key[duplicated(t$key)]]
-		}), names(values))
+		lapply(values[setdiff(names(values), s$name[s$id_like])], function(t) t[t$key %in% t$key[duplicated(t$key)]])
 	})
 }
 
@@ -450,7 +445,7 @@
 .lone_values <- function(ctx) {
 	ctx$memo("lone_values", function() {
 		s <- .agent_structure(ctx)
-		cols <- setdiff(.cols(ctx$meta, "continuous"), s$name[s$id_like %in% TRUE])
+		cols <- setdiff(.cols(ctx$meta, "continuous"), s$name[s$id_like])
 		coded <- .coded_values(ctx)
 		out <- list()
 		for (col in cols) {

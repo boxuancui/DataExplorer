@@ -57,11 +57,8 @@ plot_missing <- function(data,
     missing_value[pct_missing > lower & pct_missing <= upper, Band := names(group)[i]]
   }))
   
-  ## Determine ordinal levels from group supplied
-  ordinal_levels <- names(group[sort.list(unlist(group))])
-  
   ## Convert character to ordered factor to support ordinal legend
-  missing_value[, Band := factor(Band, levels = ordinal_levels, ordered = TRUE)]
+  missing_value[, Band := factor(Band, levels = names(group), ordered = TRUE)]
   
   ## Determine bar fill color
   if (length(setdiff(names(group), names(group_color))) > 0) {

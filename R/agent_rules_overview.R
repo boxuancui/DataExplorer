@@ -182,14 +182,13 @@
 	if (all(is.na(s$number_share))) return(.no_structure(ctx))
 	s <- s[s$text_number]
 	s <- s[order(-s$number_share)]
-	if (!nrow(s)) return(.no_findings())
-	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+	.per_row(s, function(i) {
 		.finding(
 			"structure", "text_number", .score("text_number"),
 			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers."),
 			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i], call = .text_number_call(ctx, s$name[i])
 		)
-	}))
+	})
 }
 
 .rule_text_date <- function(ctx) {
@@ -197,26 +196,24 @@
 	if (all(is.na(s$date_share))) return(.no_structure(ctx))
 	s <- s[s$text_date]
 	s <- s[order(-s$date_share)]
-	if (!nrow(s)) return(.no_findings())
-	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+	.per_row(s, function(i) {
 		.finding(
 			"structure", "text_date", .score("text_date"),
 			paste0(s$name[i], " is text but holds dates."),
 			list(share = s$date_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
 		)
-	}))
+	})
 }
 
 .rule_id_like <- function(ctx) {
 	s <- .agent_structure(ctx)
 	if (nrow(ctx$dt) < .agent_thresholds$id_min_rows) return(.no_structure(ctx))
 	s <- s[s$id_like]
-	if (!nrow(s)) return(.no_findings())
-	rbindlist(lapply(seq_len(nrow(s)), function(i) {
+	.per_row(s, function(i) {
 		.finding(
 			"structure", "id_like", .score("id_like"),
 			paste0(s$name[i], " is unique per row, likely an identifier."),
 			list(unique_values = s$n_unique[i], rows = nrow(ctx$dt)), s$name[i]
 		)
-	}))
+	})
 }

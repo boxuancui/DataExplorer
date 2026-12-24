@@ -59,8 +59,6 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
     max_level <- max(nest_level)
   } else if (max_level <= 0 | max_level > max(nest_level)) {
     stop(paste0("max_level should be between 1 and ", max(nest_level)))
-  } else {
-    max_level <- max_level
   }
   ## Split to retrieve level components: the name runs to the first colon (names have theirs hidden), and the
   ## type from there to str's next separator; a value may hold "$" and ":" too (#230)

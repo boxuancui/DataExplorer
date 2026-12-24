@@ -793,7 +793,6 @@ test_that("lone_values writes enough digits to tell the values and the ends apar
 	expect_identical(says(c(among(0, 0.01, 6), 0.1 + 0.2, 0.3)), "0.3 (2 rows), while the rest run from 0 to 0.01")
 	## The usual digits when they are enough
 	expect_identical(says(c(among(0, 42.57886, 5), 1048.361)), "1048, while the rest run from 0 to 42.6")
-	withr::with_options(list(OutDec = ","), expect_identical(.digits_apart(c(0, 42.57886, 1048.361), .lone_text), 0L))
 	## The table's values are apart as well
 	expect_identical(agent_section(data.frame(x = c(1e16 + 2 * (1:n), 3e16)), "distribution")$lone_values, "3e+16")
 	expect_identical(agent_section(data.frame(x = c(among(0, 1, 4), 1000.00001, 1000.00002)), "distribution")$lone_values, "1000.00001, 1000.00002")

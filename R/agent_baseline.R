@@ -252,7 +252,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (length(flagged) < 2L) return(list(specs = specs, recipe = recipe))
 	key <- vapply(flagged, function(f) {
 		x <- train[[f]]
-		miss <- if (is.numeric(x)) is.na(x) | !is.finite(x) else is.na(x)
+		miss <- if (is.numeric(x)) !is.finite(x) else is.na(x)
 		paste(which(miss), collapse = ",")
 	}, "")
 	for (k in unique(key)) {
@@ -589,7 +589,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			column = drop, kept = keep, action = paste0("dropped: near-duplicate of ", keep, " (r = ", signif(cm[a, b], 3), ")")
 		)
 	}
-	if (!length(actions)) return(none)
 	recipe <- do.call(rbind, actions)
 	## The column kept may have gone later, as a duplicate of a third
 	for (i in which(recipe$kept %in% recipe$column)) {

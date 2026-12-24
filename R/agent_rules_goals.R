@@ -1,6 +1,6 @@
 ## Rules of the sections of a goal: likely targets (no goal or response given), predict and cluster. Those of the forecast
 ## and baseline sections are in agent_rules_forecast.R and agent_rules_baseline.R. Each runs only for its goal: the registry's
-## `when` names one of the .when_* functions below, or .when_baseline.
+## `when` names one of the .when_* functions below.
 
 ## When goal rules run
 
@@ -162,7 +162,6 @@
 	if (.assoc_discrete(meta, y)) {
 		a <- .assoc_column(ctx$dt[[y]], meta$kind[i], meta$n_unique[i])
 		counts <- tabulate(a$value[!a$na], a$levels)
-		if (length(counts) < 2L) return(.not_checked(paste0(y, " has a single class.")))
 		share <- counts / sum(counts)
 		j <- which.min(share)
 		if (share[j] >= th$target_balance) return(.no_findings())
@@ -478,7 +477,6 @@
 #' or \code{NULL}.
 #' @noRd
 .missing_by_response <- function(ctx) {
-	if (is.null(ctx$response)) return(NULL)
 	ctx$memo("missing_by_response", function() {
 		t <- .agent_table(ctx, "missing_pattern", "by_target")
 		if (is.null(t)) return(NULL)
@@ -499,7 +497,7 @@
 #' @noRd
 .missing_call <- function(ctx, f) {
 	y <- ctx$response
-	if (isFALSE(ctx$select) || ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")) return(NA_character_)
+	if (isFALSE(ctx$select) || .when_date_response(ctx)) return(NA_character_)
 	cols <- c(f, y)
 	renamed <- .renamed(ctx, cols)
 	exact <- if (renamed) cols else .exact_names(ctx$dt, cols)
@@ -622,7 +620,7 @@
 #' @noRd
 .cluster_left_out <- function(ctx) {
 	s <- .agent_structure(ctx)
-	union(setdiff(s$name[s$id_like %in% TRUE], ctx$response), .counters(ctx))
+	union(setdiff(s$name[s$id_like], ctx$response), .counters(ctx))
 }
 
 #' Numeric columns with spread, for clustering

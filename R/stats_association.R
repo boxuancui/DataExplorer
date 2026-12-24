@@ -185,13 +185,12 @@
 	value <- NULL
 	.check_target(dt, target)
 	row <- match(target, meta$name)
-	if (meta$kind[row] %in% c("all_missing")) {
+	if (meta$kind[row] == "all_missing") {
 		.stats_skip(paste0("No features to compare with ", target, "."), section = "association")
 	}
 	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
 	ok <- meta$name != target & !meta$kind %in% c("date", "datetime", "all_missing") & !(meta$constant %in% TRUE)
 	ok <- ok & !(meta$kind == "discrete" & meta$n_unique > maxcat)
-	ok <- ok & !(meta$kind == "continuous" & meta$n_unique <= 2L & meta$n_unique > maxcat)
 	features <- meta$name[ok]
 	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."), section = "association")
 	column <- function(f) {

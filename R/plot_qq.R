@@ -62,11 +62,8 @@ plot_qq <- function(data, by = NULL, sampled_rows = nrow(data),
     dt2 <- suppressWarnings(melt.data.table(data.table(continuous), measure.vars = names(continuous)))
   }
   feature_names <- unique(dt2[["variable"]])
-  ## Count features to plot (when by is continuous it is removed from plot, so nplots is one less)
-  nplots <- ncol(continuous)
-  if (!is.null(by) && by %in% names(continuous)) nplots <- nplots - 1L
   ## Create list of ggplot objects
-  pages <- .paginate(feature_names[seq_len(nplots)], nrow, ncol, function(features) {
+  pages <- .paginate(feature_names, nrow, ncol, function(features) {
     page <- .page_rows(dt2, features)
     ## ggplot2 cannot compute quantiles for panels none of which has a finite value: leave them empty (#294)
     if (!any(is.finite(page$value))) return(ggplot(page) + geom_blank())

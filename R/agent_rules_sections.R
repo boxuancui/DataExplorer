@@ -487,14 +487,13 @@
 	if (is.null(t)) return(data.frame())
 	t <- as.data.frame(t)
 	if (isTRUE(ctx$values)) t$top_level <- .short_level(t$top_level) else t$top_level <- NULL
-	## NA for columns that are not text, such as TRUE and FALSE
+	## NA for columns that were not looked at
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
 	t$variant_rows <- unname(vapply(variants, function(v) sum(v$n), 0L)[t$feature])
-	## Nor were identifier-like columns looked at, whose levels high_cardinality and rare_levels leave out too
+	## high_cardinality and rare_levels leave these columns out
 	s <- .agent_structure(ctx)
 	t$id_like <- t$feature %in% s$name[s$id_like]
-	t[t$id_like, c("variant_groups", "variant_rows")] <- NA
 	t
 }
 
@@ -796,8 +795,7 @@
 		if (.bar_keeps(ctx, f)) .finding_call("plot_bar", ctx, cols, by(y)) else NA_character_
 	} else {
 		## A boxplot cannot draw a date against a discrete feature
-		date_y <- ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime")
-		if (n_levels(f) > maxcat || date_y) NA_character_ else .finding_call("plot_boxplot", ctx, cols, by(f))
+		if (n_levels(f) > maxcat || .when_date_response(ctx)) NA_character_ else .finding_call("plot_boxplot", ctx, cols, by(f))
 	}
 }
 
@@ -880,10 +878,8 @@
 #' @noRd
 .response_over_time <- function(ctx) {
 	ctx$memo("response_over_time", function() {
+		if (!.when_date_response(ctx)) return(NULL)
 		y <- ctx$response
-		if (is.null(y) || !(y %in% ctx$meta$name) || !(ctx$meta$kind[match(y, ctx$meta$name)] %in% c("date", "datetime"))) {
-			return(NULL)
-		}
 		meta <- ctx$meta
 		features <- meta$name[meta$kind == "continuous" & meta$n_unique > 2L & meta$name != y]
 		## A correlation: from the sample

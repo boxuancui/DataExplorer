@@ -6,7 +6,6 @@
 .forecast_season_info <- data.frame(
 	period = c("hour", "weekday", "month"),
 	label = c("hour of day", "weekday", "month"),
-	column = c("hour", "weekday", "month"),
 	## The length of the season in days: a year is 12 months, a little under 365 days so that month n - 12 falls out
 	days = c(1, 7, 360),
 	word = c("day", "week", "year"),
@@ -126,12 +125,10 @@
 #'
 #' See \code{agent_baseline}, \code{goal = "forecast"}.
 #' @param ctx the report's context (see \code{.agent_context}) with a numeric response.
-#' @param time the time column, or \code{NULL} for the first one \code{.time_columns} finds.
 #' @param seed kept in the result; nothing is drawn at random.
-#' @return a \code{de_agent_baseline} of type "forecast". Stops, with a condition of class \code{baseline_none},
-#' when no series qualifies.
+#' @return a \code{de_agent_baseline} of type "forecast". Stops when no series qualifies.
 #' @noRd
-.forecast_baseline_run <- function(ctx, time = NULL, seed = 1L) {
+.forecast_baseline_run <- function(ctx, seed = 1L) {
 	th <- .agent_thresholds
 	y <- ctx$response
 	if (is.null(.forecast_response(ctx))) {
@@ -139,7 +136,7 @@
 	}
 	tc <- .time_columns(ctx)
 	if (is.null(tc)) stop("agent_baseline(goal = \"forecast\") needs a date or date-time column.", call. = FALSE)
-	if (is.null(time)) time <- tc$feature[1L]
+	time <- tc$feature[1L]
 	dt <- ctx$dt
 	x <- dt[[time]]
 	yv <- as.numeric(dt[[y]])
@@ -177,9 +174,7 @@
 	series <- series[enough]
 	ids <- ids[enough]
 	none <- function(why) {
-		stop(structure(class = c("baseline_none", "error", "condition"), list(
-			message = paste0("agent_baseline(goal = \"forecast\") has no series with enough data: ", why, "."), call = NULL
-		)))
+		stop("agent_baseline(goal = \"forecast\") has no series with enough data: ", why, ".", call. = FALSE)
 	}
 	if (!length(series)) {
 		none(if (!any(is.finite(yv))) {
@@ -237,9 +232,6 @@
 		season = if (is.na(season)) NA_character_ else .forecast_season_info$label[match(season, .forecast_season_info$period)],
 		horizon = wmean("horizon"), stringsAsFactors = FALSE
 	)
-	metrics$n_train <- as.integer(metrics$n_train)
-	metrics$n_test <- as.integer(metrics$n_test)
-	metrics$n_series <- as.integer(metrics$n_series)
 
 	## Importance: the rise in holdout error when a term is dropped, summed over the series (weighted), as shares
 	label_of <- function(term) if (term == "trend") "trend" else .forecast_season_info$label[match(term, .forecast_season_info$period)]
@@ -332,7 +324,7 @@
 		if (length(others)) dt <- dt[, setdiff(names(dt), others), with = FALSE]
 	}
 	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data")
-	.forecast_baseline_run(ctx, time, seed)
+	.forecast_baseline_run(ctx, seed)
 }
 
 #' Print a forecast baseline
