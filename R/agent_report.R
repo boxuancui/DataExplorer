@@ -71,7 +71,8 @@
 #'   \item{explore}{The findings of the report's sections only. With neither \code{goal} nor \code{response}
 #'   given, the likely targets too, so an agent can guess the goal.}
 #'   \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features predicting
-#'   it best (or that none does) and missing values that differ by it. \code{response_strongest} does not run, as
+#'   it best (or that none does), numeric features whose relationship with it reverses within the groups of a category,
+#'   and missing values that differ by it. \code{response_strongest} does not run, as
 #'   \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value cannot
 #'   be predicted: the predict, baseline and response sections are skipped, saying so. The baseline section fits a
 #'   baseline model on automatically cleaned features (see \link{agent_baseline}, which reproduces it): how much the
@@ -115,27 +116,30 @@
 #' @section Rules:
 #' A rule that claims a relationship needs two things: an effect of at least the size given below, and a test saying
 #' that it is beyond chance, with an adjusted p-value of at most 0.05. These rules are response_strongest,
-#' response_time_trend, leakage, top_predictors, missing_by_target, strong_correlation, near_duplicate,
+#' response_time_trend, leakage, top_predictors, reversal, missing_by_target, strong_correlation, near_duplicate,
 #' correlated_groups, trend and seasonality. P-values are adjusted (Benjamini and Hochberg) for everything the rule
 #' compared, not only what it reports: all the features with the response, all the pairs of numeric columns, all the
-#' columns with missing values, or the trend and the seasons together. So about 1 report in 20 on data without any
-#' relationship still has a false finding from each of these comparisons, and a real but modest relationship in few
-#' rows may be missed: uncertain_predictors names such columns. The tests are:
+#' columns with missing values, all the pairs of a predictor and a category, or the trend and the seasons together. So
+#' about 1 report in 20 on data without any relationship still has a false finding from each of these comparisons, and
+#' a real but modest relationship in few rows may be missed: uncertain_predictors names such columns. The tests are:
 #' \itemize{
 #'   \item{the t test of a Pearson correlation (on each pair's own complete rows) or of a Spearman one;}
 #'   \item{the one-way F test of a correlation ratio, and the chi-squared test of Cramer's V. Both measures are
 #'   corrected for the number of levels (epsilon squared, and Bergsma's correction), as many levels look related to
 #'   anything. Where a few extreme values alone make a t or F test significant, and the same test on ranks, adjusted
 #'   too, is not, the p-value is that of the ranks. Pairs of numeric columns are confirmed in the same way;}
+#'   \item{for reversal, the t test of the pooled correlation within groups: the correlation left after taking out each
+#'   group's means, with a degree of freedom less for each group (the test of the predictor's slope in a linear model with
+#'   the groups). A reversal is confirmed on ranks taken within each group;}
 #'   \item{for missing_by_target, the t test on the response's ranks, or the chi-squared test of its classes. Only
 #'   differences of at least 0.2 are tested, but all the columns with missing values count in the adjustment.}
 #' }
 #' These tests go wrong when a comparison rests on a handful of rows: a chi-squared test that expects under 5 rows in a
 #' cell, or a test on ranks of columns mostly of one value, such as zero, that expects under 5 of the others together.
-#' The p-value then comes from up to 9,999 random tables or shuffles (seed 1), or from the exact probability of the
-#' table's fullest cell where that bound is under 0.0001. A table of over 5,000 cells uses a gamma distribution with the
-#' exact mean and variance instead. Neighbouring times are related, so for trend and seasonality the test is a minimum
-#' check, not a guarantee: a random walk trends too.
+#' The p-value then comes from up to 9,999 random tables or shuffles (seed 1; within the groups for reversal), or from
+#' the exact probability of the table's fullest cell where that bound is under 0.0001. A table of over 5,000 cells
+#' uses a gamma distribution with the exact mean and variance instead. Neighbouring times are related, so for trend
+#' and seasonality the test is a minimum check, not a guarantee: a random walk trends too.
 #' \describe{
 #'   \item{shape (overview, score 0.3)}{Always: rows, columns and their kinds. Call: \code{plot_intro}.}
 #'   \item{all_missing (overview, score 0.9)}{Columns without any value. Call: \code{plot_missing} on them.}
@@ -207,6 +211,20 @@
 #'   \item{top_predictors (predict, score 0.8 x association)}{The 5 features most associated with the response, with
 #'   an association of at least 0.2, beyond chance, leakage suspects aside. The evidence says how many columns were
 #'   compared. Call as for response_strongest.}
+#'   \item{reversal (predict, score 0.85)}{For a numeric response with more than 2 distinct values: a numeric feature
+#'   related to it one way overall and the other way within every group of a category (Simpson's paradox), so
+#'   comparing across groups misleads. The features are those with an absolute correlation of at least 0.2, beyond
+#'   chance; the categories are the discrete columns with 2 to 20 levels. The groups that count are the levels with
+#'   at least 30 rows where both numbers are present (the statement says so when others were left out): at least 2 of
+#'   them, holding at least 80\% of such rows. Every one must have a correlation of the opposite sign and of at least
+#'   0.1 in absolute value, and the pooled correlation within them (\code{within}) must be at least 0.2 in absolute
+#'   value and beyond chance. The rows of these groups together must have the overall sign, so that rows without a
+#'   group or in a small one do not make a reversal, and the correlations of ranks, overall and in every group, must
+#'   go the same ways (at least 0.1 in each group), so that a few extreme values do not either. One finding per
+#'   feature, with the category where the pooled correlation is strongest, for at most 3 features, those most
+#'   associated with the response first. The groups' names are not given. A category computed from both numbers, such
+#'   as bands of their sum, can reverse their relationship too, and then the overall one is right: the data cannot
+#'   tell, so the statement asks. Call: \code{plot_scatterplot} of the pair, coloured by group.}
 #'   \item{no_predictors (predict, score 0.7)}{No feature is a top predictor or a leakage suspect: none is related to
 #'   the response beyond chance, or those that are have an association under 0.2, and the strongest is named. Each
 #'   feature is tested on its own, so features that matter only together are not ruled out.}

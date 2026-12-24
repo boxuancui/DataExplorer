@@ -152,6 +152,62 @@
 	}, abs(sum(few$value * other[few$rows])), k, .p_cells(tab), p)
 }
 
+#' Are two columns related within groups, by their ranks?
+#'
+#' The groups' Spearman correlations averaged, each weighted by its rows less one. Ranks are taken within each group and
+#' scaled to one standard deviation, so a group that varies more does not count for more, and the t test holds. When
+#' under 5 of the few rows away from both columns' most common value are expected together, over all the groups, the
+#' p-value is drawn by shuffling within groups instead (see \code{.p_spearman}).
+#' @param x,y two numeric vectors without missing values.
+#' @param g integer group codes.
+#' @return a list with the correlation (\code{value}), its two-sided p-value (\code{p}) and each group's correlation
+#' (\code{groups}, by code; 0 for a group where a column has one value).
+#' @noRd
+.spearman_within <- function(x, y, g) {
+	## One ranking by group and value gives each group's ranks, further on by the rows of the groups before
+	x <- frank(list(g, x))
+	y <- frank(list(g, y))
+	groups <- lapply(split(seq_along(g), g), function(rows) {
+		a <- .unit_ranks(x[rows])
+		b <- .unit_ranks(y[rows])
+		n <- length(rows)
+		few <- if (length(b$rows) < length(a$rows)) b else a
+		other <- if (length(b$rows) < length(a$rows)) a$rank else b$rank
+		list(n = n, few = few, other = other, sum = sum(few$value * other[few$rows]), a = a$rows, b = b$rows,
+		     both = as.numeric(length(a$rows)) * length(b$rows) / n)
+	})
+	total <- function(part) sum(vapply(groups, function(s) as.numeric(s[[part]]), 0))
+	n <- total("n")
+	k <- length(groups)
+	r <- total("sum") / (n - k)
+	each <- vapply(groups, function(s) s$sum / (s$n - 1), 0, USE.NAMES = FALSE)
+	## A degree of freedom goes to each group's mean, beside the one a correlation always has
+	p <- .p_correlation(r, n - k + 1)
+	if (is.na(p) || p > 0.2 || total("both") >= 5) return(list(value = r, p = p, groups = each))
+	bound <- min(1, k * min(vapply(groups, function(s) {
+		.p_cells(table(factor(seq_len(s$n) %in% s$a, c(FALSE, TRUE)), factor(seq_len(s$n) %in% s$b, c(FALSE, TRUE))))
+	}, 0)))
+	p <- .p_drawn(function(draws) {
+		abs(Reduce(`+`, lapply(groups, function(s) {
+			few <- length(s$few$rows)
+			colSums(matrix(s$few$value * s$other[.draw_rows(s$n, few, draws)], few, draws))
+		})))
+	}, abs(total("sum")), sum(vapply(groups, function(s) length(s$few$rows), 0L)), bound, p)
+	list(value = r, p = p, groups = each)
+}
+
+#' Ranks with mean 0 and standard deviation 1
+#' @param x ranks, or ranks plus a whole number.
+#' @return a list with the \code{rank}s (all 0 when \code{x} has one value) and those away from its most common value:
+#' their \code{rows} and \code{value}, how far each is from it (see \code{.few_values}).
+#' @noRd
+.unit_ranks <- function(x) {
+	x <- x - min(x) + 1
+	few <- .few_values(x)
+	s <- if (length(few$rows)) stats::sd(x) else 1
+	list(rank = (x - mean(x)) / s, rows = few$rows, value = few$value / s)
+}
+
 #' Do groups differ in a number, by its ranks?
 #'
 #' The one-way F test on ranks. When most rows have one value, such as zero, and under 5 of the others are expected in

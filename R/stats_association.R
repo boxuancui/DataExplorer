@@ -89,6 +89,58 @@
 	list(value = sqrt(min(1, phi2 / size)), p = .p_table(tab), uncorrected = uncorrected)
 }
 
+#' Correlations within groups
+#'
+#' Of several columns with one, from the sums of each group: all the columns are added up in one pass per grouping.
+#' @param x a numeric matrix, \code{NA} where missing.
+#' @param y a numeric vector, \code{NA} where missing. Both should have about mean 0 and standard deviation 1, or the
+#' squares lose digits.
+#' @param groups a list of integer group codes, from 1 and \code{NA} where missing: one or more groupings.
+#' @param least fewest pairs of values of a group that counts; smaller ones are left out.
+#' @return for each grouping a list with, for each column of \code{x}, \code{groups} (how many count), \code{pairs} (the
+#' pairs of values in them), \code{min} and \code{max} of their correlations (\code{NA} when one of them cannot be
+#' computed), \code{within}, the pooled one: the correlation of what is left of both columns after taking out the
+#' groups' means, and \code{across}, the correlation of all the rows of those groups together.
+#' @noRd
+.within_correlations <- function(x, y, groups, least) {
+	there <- !is.na(x) & !is.na(y)
+	x[!there] <- 0
+	y[is.na(y)] <- 0
+	## Complete columns share their counts and the sums of y
+	if (all(there)) there <- there[, 1L, drop = FALSE]
+	parts <- list(n = there + 0, x = x, y = there * y, xx = x^2, yy = there * y^2, xy = x * y)
+	lapply(groups, function(g) {
+		here <- !is.na(g)
+		if (all(here)) here <- TRUE
+		s <- lapply(parts, function(part) {
+			s <- rowsum(if (isTRUE(here)) part else part[here, , drop = FALSE], g[here], reorder = FALSE)
+			if (ncol(s) < ncol(x)) matrix(s, nrow(s), ncol(x)) else s
+		})
+		counts <- s$n >= least
+		## What is left of a constant column is rounding error
+		spread <- function(squares, sum) {
+			v <- squares - sum^2 / pmax(s$n, 1)
+			ifelse(v <= 1e-12 * squares, 0, v)
+		}
+		xx <- spread(s$xx, s$x)
+		yy <- spread(s$yy, s$y)
+		xy <- s$xy - s$x * s$y / pmax(s$n, 1)
+		r <- ifelse(xx > 0 & yy > 0, pmax(-1, pmin(1, xy / sqrt(xx * yy))), NA_real_)
+		extreme <- function(sign) {
+			sign * apply(ifelse(counts, sign * r, -Inf), 2L, max)
+		}
+		counted <- lapply(s, function(part) colSums(part * counts))
+		n <- pmax(counted$n, 1)
+		across <- (counted$xy - counted$x * counted$y / n) /
+			sqrt(pmax(0, counted$xx - counted$x^2 / n) * pmax(0, counted$yy - counted$y^2 / n))
+		list(
+			groups = colSums(counts), pairs = colSums(s$n * counts), min = extreme(-1), max = extreme(1),
+			within = colSums(xy * counts) / sqrt(colSums(xx * counts) * colSums(yy * counts)),
+			across = across
+		)
+	})
+}
+
 #' P-value of an association on ranks
 #' @param a,b two columns from \code{.assoc_column}, not both discrete.
 #' @return the p-value of the test \code{.stats_association} runs, on the ranks of the numeric columns.
