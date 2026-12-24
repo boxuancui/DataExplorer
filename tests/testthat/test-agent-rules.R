@@ -340,6 +340,12 @@ test_that("a column whose quartiles are equal is said to be mostly one value, no
 	## Years are written in full, and numbers that would look the same get more digits
 	expect_identical(said(c(rep(2005, 90), 1895:1904)), "x is 2005 in 90% of its rows; the other 10% run from 1895 to 1904.")
 	expect_identical(said(c(rep(1.0001, 90), rep(c(1.0002, 1.0003), 5))), "x is 1.0001 in 90% of its rows; the other 10% run from 1.0002 to 1.0003.")
+	## Values that differ only in late digits do not read as if they were the same
+	x <- c(rep(-73.98765432, 950), -73.98765432 + (1:50) * 1e-8)
+	expect_identical(said(x), "x is -73.98765432 in 95% of its rows; the other 5% run from -73.98765431 to -73.98765382.")
+	e <- rule_findings(data.frame(x = x), "outliers")$evidence[[1L]]
+	expect_identical(anyDuplicated(unlist(e[c("value", "other_min", "other_max")])), 0L)
+	expect_identical(said(c(rep(0.1, 90), rep(0.1 + 1e-10, 5), rep(Inf, 5))), "x is 0.1 in 90% of its rows; another 5% are 0.1000000001.")
 	## A share under 1% is none, as before
 	expect_identical(nrow(rule_findings(data.frame(x = c(rep(10, 995), 1:5)), "outliers")), 0L)
 })

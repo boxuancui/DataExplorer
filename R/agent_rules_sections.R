@@ -216,13 +216,23 @@
 #' @param ctx the report's context.
 #' @param col the column.
 #' @param value its most common value.
-#' @return a list with \code{other_min} and \code{other_max}, the least and greatest of the other finite values in all the data;
-#' empty when there are none.
+#' @return a list with \code{value}, \code{other_min} and \code{other_max}, the least and greatest of the other finite values in all
+#' the data; empty when there are none.
 #' @noRd
 .other_range <- function(ctx, col, value) {
 	x <- as.numeric(ctx$dt[[col]])
 	x <- x[is.finite(x) & x != value]
-	if (length(x)) lapply(list(other_min = min(x), other_max = max(x)), .in_full) else list()
+	if (length(x)) list(value = value, other_min = min(x), other_max = max(x)) else list()
+}
+
+#' Numbers for the evidence, with the digits that tell them apart
+#' @param v a list of numbers.
+#' @return the list, each number as \code{.in_full} gives it.
+#' @noRd
+.apart_in_full <- function(v) {
+	digits <- function(more) min(17L, 7L + more)
+	more <- .digits_apart(unique(unlist(v)), function(x, more) as.character(.in_full(x, digits(more))))
+	lapply(v, .in_full, digits(more))
 }
 
 #' The finding of outliers on a column whose quartiles are equal
@@ -241,8 +251,9 @@
 	evidence <- list(pct_outlier = t$pct_outlier, other_rows = as.integer(round(t$pct_outlier * t$n)))
 	others <- if (isTRUE(ctx$values)) .other_range(ctx, col, t$q1)
 	statement <- if (length(others)) {
-		evidence <- c(evidence, list(value = .in_full(t$q1)), others)
-		ends <- as.numeric(unlist(others))
+		evidence <- c(evidence, .apart_in_full(others))
+		ends <- c(others$other_min, others$other_max)
+		## As many digits as tell them from the value, or the sentence would contradict itself
 		more <- .digits_apart(unique(c(t$q1, ends)), .lone_text)
 		text <- function(v) .lone_text(v, more)
 		## Infinite values are neither of the two
@@ -267,7 +278,7 @@
 		col <- t$feature[i]
 		evidence <- list(pct_zero = t$pct_zero[i])
 		## The numbers that outliers leaves to this finding
-		if (isTRUE(ctx$values) && .only_zeros(t[i])) evidence <- c(evidence, .other_range(ctx, col, 0))
+		if (isTRUE(ctx$values) && .only_zeros(t[i])) evidence <- c(evidence, .apart_in_full(.other_range(ctx, col, 0))[c("other_min", "other_max")])
 		.finding(
 			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
 			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),

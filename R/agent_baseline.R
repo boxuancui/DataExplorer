@@ -94,8 +94,9 @@
 #'   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
 #'   \item{relations: a list of the numeric columns that follow exactly from each other, such as a total and its parts, in all
 #'   rows with values: for each relation its \code{columns}, and in \code{sum} whether they add up as they are, or only
-#'   with weights. The split of the importance between them is arbitrary, as any of them could be left out. Not there for a
-#'   forecast.}
+#'   with weights. The split of the importance between them is arbitrary, as any of them could be left out. A total can be
+#'   missed when many values are missing, or when one of its parts is nearly always 0. More than 500 numeric columns are not
+#'   searched, as that would take as long as the model. Not there for a forecast.}
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
 #'   \item{seed, split: the seed, and "random 80/20".}
@@ -390,8 +391,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #'
 #' Such as a total and its parts. The model can give the importance of one of them to the others, whichever it leaves out or
 #' transforms, so their shares say little (#340). The fit itself finds such columns only when none was transformed by
-#' \code{log1p}, so they are looked for in the data: in a decomposition of up to 1,000 rows (more for over 100 columns), each
-#' relation of which is then checked on every row.
+#' \code{log1p}, so they are looked for in the data: in a decomposition of up to 1,000 rows (more for over 250 columns), each
+#' relation of which is then checked on every row. Its time grows with the cube of the columns, so more than the model takes
+#' (\code{.agent_thresholds$baseline_columns}) are not searched.
 #' @param dt the rows the baseline uses, a data.table.
 #' @param columns names of numeric columns.
 #' @return a list with, for each relation, a list of its \code{columns}, three or more, in the order given, and \code{sum}: is one of
@@ -399,6 +401,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' are left out, and so are the last ones where there are too few rows to tell.
 #' @noRd
 .exact_relations <- function(dt, columns) {
+	if (length(columns) > .agent_thresholds$baseline_columns) return(list())
 	number <- function(col, rows = NULL) {
 		x <- as.numeric(if (is.null(rows)) dt[[col]] else dt[[col]][rows])
 		x[!is.finite(x)] <- NA_real_
@@ -418,7 +421,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (length(use) < 3L) return(list())
 	columns <- columns[sort(use)]
 	rows <- which(complete)
-	most <- max(1000L, 10L * length(columns))
+	most <- max(1000L, 4L * length(columns))
 	if (length(rows) > most) rows <- sort(rows[.with_seed(1L, sample.int(length(rows), most))])
 	x <- vapply(columns, number, numeric(length(rows)), rows)
 	mean <- colMeans(x)
@@ -439,7 +442,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		others <- q$pivot[from]
 		b <- b[from] * sd[own] / sd[others]
 		sum <- all(abs(abs(b) - 1) < 1e-6)
-		if (sum) b <- sign(b)
+		## Weights are found but for rounding
+		whole <- round(b)
+		b <- ifelse(whole != 0 & abs(b - whole) < 1e-6, whole, b)
 		if (!.adds_up(lapply(columns[c(own, others)], number), c(-1, b))) return(NULL)
 		list(columns = columns[sort(c(own, others))], sum = sum)
 	})
@@ -450,15 +455,23 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' Do weighted columns add up to the same number in every row?
 #' @param x a list of numeric vectors; rows with a missing value in one of them are left out.
 #' @param weights a number for each.
-#' @return \code{TRUE} when they do but for rounding in the last digits.
+#' @return \code{TRUE} when they do but for rounding: in the last digits of the largest numbers and, when a weight is not whole, in
+#' those of the weight. Whole numbers that are off by one are never taken for rounding.
 #' @noRd
 .adds_up <- function(x, weights) {
 	terms <- Map(`*`, x, weights)
 	total <- Reduce(`+`, terms)
 	largest <- function(size) max(vapply(terms, size, 0))
-	## Large numbers that vary little, such as times in seconds, are only as exact as their digits allow
-	rounding <- 100 * .Machine$double.eps * largest(function(x) max(abs(x), na.rm = TRUE))
-	isTRUE(diff(range(total, na.rm = TRUE)) <= 1e-9 * largest(function(x) diff(range(x, na.rm = TRUE))) + rounding)
+	most <- largest(function(x) max(abs(x), na.rm = TRUE))
+	whole <- function(x) all(x == round(x), na.rm = TRUE)
+	numbers <- all(vapply(x, whole, TRUE))
+	## Sums of whole numbers up to 2^53 have no rounding
+	rounding <- if (numbers && whole(weights) && most * length(x) < 2^53) 0 else 100 * .Machine$double.eps * most
+	if (!whole(weights)) {
+		spread <- 1e-9 * largest(function(x) diff(range(x, na.rm = TRUE)))
+		rounding <- rounding + if (numbers) min(spread, 0.01 * min(abs(weights))) else spread
+	}
+	isTRUE(diff(range(total, na.rm = TRUE)) <= rounding)
 }
 
 #' What a feature of a baseline adds up with, in words

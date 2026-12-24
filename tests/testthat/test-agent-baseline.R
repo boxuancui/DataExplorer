@@ -498,6 +498,24 @@ test_that("columns that follow exactly from others are found, in the columns' or
 	secs <- sample(1000, n, TRUE)
 	expect_identical(found(data.frame(start, end = start + secs, secs)), list(c("sum", "start", "end", "secs")))
 	expect_identical(found(data.frame(start, end = start + secs + stats::runif(n, -0.5, 0.5), secs)), list())
+	## Whole numbers, or cents, that are off by one somewhere do not add up exactly, however large they are
+	m <- round(stats::rlnorm(217, 15.5, 2))
+	m[1] <- 7.2e8
+	w <- round(m * stats::runif(217, 0.9, 1.1))
+	off <- sample(-1:1, 217, TRUE)
+	expect_identical(found(data.frame(m, w, total = m + w + off)), list())
+	expect_identical(found(data.frame(m, w, total = m + w)), list(c("sum", "m", "w", "total")))
+	expect_identical(found(data.frame(m, w, total = m + w) / 100), list(c("sum", "m", "w", "total")))
+	expect_identical(found(data.frame(m, w, total = m + w + off) / 100), list())
+	expect_identical(found(data.frame(m, w, mean = (m + w) / 2)), list(c("other", "m", "w", "mean")))
+	expect_identical(found(data.frame(m, w, mean = round((m + w) / 2))), list())
+	expect_identical(found(data.frame(m, w, coded = 100 * m + w + off)), list())
+	expect_identical(found(data.frame(m, w, coded = 100 * m + w)), list(c("other", "m", "w", "coded")))
+	## More columns than the model takes are not searched: that would take as long as the model
+	wide <- as.data.frame(matrix(stats::rnorm(1200 * 501), 1200))
+	wide$V500 <- wide$V1 + wide$V2
+	expect_identical(found(wide[1:500]), list(c("sum", "V1", "V2", "V500")))
+	expect_identical(found(wide), list())
 	## With few rows any columns follow from others
 	expect_identical(found(as.data.frame(matrix(stats::rnorm(10 * 9), 10))), list())
 	expect_identical(found(data.frame(a, b)), list())

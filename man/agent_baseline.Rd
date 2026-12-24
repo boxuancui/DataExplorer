@@ -47,8 +47,9 @@ an object of class \code{de_agent_baseline}, a list with
   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
   \item{relations: a list of the numeric columns that follow exactly from each other, such as a total and its parts, in all
   rows with values: for each relation its \code{columns}, and in \code{sum} whether they add up as they are, or only
-  with weights. The split of the importance between them is arbitrary, as any of them could be left out. Not there for a
-  forecast.}
+  with weights. The split of the importance between them is arbitrary, as any of them could be left out. A total can be
+  missed when many values are missing, or when one of its parts is nearly always 0. More than 500 numeric columns are not
+  searched, as that would take as long as the model. Not there for a forecast.}
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
   \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
   \item{seed, split: the seed, and "random 80/20".}

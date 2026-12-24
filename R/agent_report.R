@@ -398,7 +398,9 @@
 #'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
 #'   columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
 #'   unless they are real measures, as a year or a day of the year may be. The statement says so of an identifier that counts
-#'   up too, and how many times the numbers of a column fall back and start again. They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
+#'   up too, and how many times the count starts again: it goes back to the column's smallest number and goes on from there. A
+#'   row that comes late is no new start, and a column with such rows, or with numbers left out, counts up "in nearly all rows".
+#'   They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
 #'   least 32 rows on average (days of the month have runs of at most 31). It goes by the order of the rows, all of them also
 #'   when the data is sampled. The clustering, the comparison of scales, the near duplicates, the groups of correlated columns
 #'   and the principal components of this goal leave all these columns out.}
