@@ -115,7 +115,7 @@
 		})
 		t <- data.frame(
 			feature = vapply(rows, `[[`, "", "feature"), score = vapply(rows, `[[`, 0, "score"),
-			reason = vapply(rows, `[[`, "", "reason"), stringsAsFactors = FALSE
+			reason = vapply(rows, `[[`, "", "reason")
 		)
 		t <- t[order(-t$score, seq_len(p)), , drop = FALSE]
 		rownames(t) <- NULL
@@ -337,7 +337,7 @@
 	data.frame(
 		feature = t$feature[w$row], category = meta$name[w$category],
 		w[c("overall", "within", "within_min", "within_max", "groups")],
-		all_groups = w$groups == meta$n_unique[w$category], w[c("reversed", "p_adjusted")], stringsAsFactors = FALSE
+		all_groups = w$groups == meta$n_unique[w$category], w[c("reversed", "p_adjusted")]
 	)
 }
 
@@ -818,8 +818,7 @@
 	data.frame(
 		feature = features, measure = of(t$measure, i, NA_character_), value = of(t$value, i, NA_real_),
 		p_adjusted = of(t$p_adjusted, i, NA_real_), leakage = if (is.null(t)) FALSE else .leaks(t)[i] %in% TRUE,
-		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_),
-		stringsAsFactors = FALSE
+		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_)
 	)
 }
 
@@ -838,7 +837,6 @@
 		feature = meta$name, kind = meta$kind, sd = sd,
 		sd_ratio = ifelse(is.finite(sd) & sd > 0 & !(meta$name %in% .cluster_left_out(ctx)), sd / smallest, NA_real_),
 		correlated_group = group, id_like = s$id_like[match(meta$name, s$name)],
-		counts_rows = meta$name %in% .counters(ctx),
-		stringsAsFactors = FALSE
+		counts_rows = meta$name %in% .counters(ctx)
 	)
 }

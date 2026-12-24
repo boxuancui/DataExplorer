@@ -457,7 +457,7 @@
 #' Rows of the baseline's table
 #' @noRd
 .baseline_part <- function(part, name, value, detail) {
-	data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
+	data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail)
 }
 
 #' The baseline's table

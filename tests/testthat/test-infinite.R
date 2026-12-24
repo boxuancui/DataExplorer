@@ -5,7 +5,7 @@ infinite_data <- function(kind) {
 	n <- 60L
 	d <- data.frame(
 		a = rnorm(n), b = rnorm(n), g = sample(c("x", "y", "z"), n, TRUE), y = sample(c("no", "yes"), n, TRUE),
-		t = as.Date("2020-01-01") + seq_len(n), stringsAsFactors = FALSE
+		t = as.Date("2020-01-01") + seq_len(n)
 	)
 	d$m <- d$b + rnorm(n)
 	switch(kind,

@@ -13,10 +13,10 @@ noise_lognormal <- function(n, p) as.data.frame(matrix(stats::rlnorm(n * p, 0, 2
 ## Levels from common to rare
 noise_uneven <- function(n, p, levels) {
 	draw <- function() paste0("L", sample.int(levels, n, TRUE, seq_len(levels)^-1.5))
-	as.data.frame(replicate(p, draw()), stringsAsFactors = FALSE)
+	as.data.frame(replicate(p, draw()))
 }
 noise_levels <- function(n, p, levels) {
-	as.data.frame(replicate(p, sample(paste0("L", seq_len(levels)), n, TRUE)), stringsAsFactors = FALSE)
+	as.data.frame(replicate(p, sample(paste0("L", seq_len(levels)), n, TRUE)))
 }
 ## Columns of every shape that differ between groups, or do not (shift = 0), and never go together within them
 noise_shapes <- function(n, group, shift) {
@@ -279,7 +279,7 @@ test_that("planted signal is found among noise", {
 		signal <- sample(letters[1:5], 300, TRUE)
 		level <- as.numeric(scale(1:5)) * sqrt(5 / 4)
 		cbind(noise_numbers(300, 20), signal = signal,
-		      y = sqrt(0.25) * level[match(signal, letters)] + sqrt(0.75) * rnorm(300), stringsAsFactors = FALSE)
+		      y = sqrt(0.25) * level[match(signal, letters)] + sqrt(0.75) * rnorm(300))
 	}), 18L)
 })
 
@@ -1030,8 +1030,7 @@ test_that("infinite values are left out of the tests, and every p-value is a num
 	set.seed(21)
 	n <- 200
 	d <- data.frame(
-		a = rnorm(n), b = rnorm(n), g = sample(c("x", "y", "z"), n, TRUE), when = as.Date("2020-01-01") + seq_len(n),
-		stringsAsFactors = FALSE
+		a = rnorm(n), b = rnorm(n), g = sample(c("x", "y", "z"), n, TRUE), when = as.Date("2020-01-01") + seq_len(n)
 	)
 	d$m <- d$b + rnorm(n, sd = 0.2)
 	d$y <- d$b + rnorm(n, sd = 0.5)

@@ -603,7 +603,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	if (length(labels)) {
 		s <- sections$structure
 		sections$structure <- data.frame(
-			s["feature"], label = unname(labels[s$feature]), s[names(s) != "feature"], stringsAsFactors = FALSE
+			s["feature"], label = unname(labels[s$feature]), s[names(s) != "feature"]
 		)
 		## Prints its labels apart from the table (see print.de_agent_structure)
 		class(sections$structure) <- c("de_agent_structure", "data.frame")

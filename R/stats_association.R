@@ -223,7 +223,6 @@
 	tbl <- rbindlist(rows)
 	tbl <- tbl[!is.na(value)]
 	tbl <- tbl[order(-value)]
-	set(tbl, j = "n", value = as.integer(tbl$n))
 	set(tbl, j = "p_adjusted", value = .adjust_p(tbl$p_adjusted))
 	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
 	p <- vapply(tbl$feature[i], function(f) .p_ranks(column(f), tg), 0)

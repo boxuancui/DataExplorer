@@ -47,7 +47,6 @@
 		)
 	})
 	tbl <- rbindlist(rows)
-	set(tbl, j = "n", value = as.integer(tbl$n))
 	new_de_stats("shape", tables = list(numeric = tbl))
 }
 

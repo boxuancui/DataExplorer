@@ -286,7 +286,7 @@
 	if (!isTRUE(ctx$values)) return(out)
 	cbind(out, data.frame(
 		jump_date = column("time", NA_character_), jump_before = column("before", NA_real_),
-		jump_after = column("after", NA_real_), stringsAsFactors = FALSE
+		jump_after = column("after", NA_real_)
 	))
 }
 
@@ -640,8 +640,7 @@
 		min_step_days = t$min_step_days, max_step_days = t$max_step_days, n_gaps = t$n_gaps,
 		n_weekend_gaps = t$n_weekend_gaps, longest_gap_days = t$longest_gap_days, regular = t$regular,
 		trend_rho = NA_real_, trend_p_adjusted = NA_real_, month_share = NA_real_, month_p_adjusted = NA_real_,
-		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_,
-		stringsAsFactors = FALSE
+		weekday_share = NA_real_, weekday_p_adjusted = NA_real_, hour_share = NA_real_, hour_p_adjusted = NA_real_
 	)
 	shifts <- c(list(.forecast_shift(ctx)), vector("list", nrow(t) - 1L))
 	out <- cbind(out, .shift_numbers(ctx, shifts), series_key = NA_character_)

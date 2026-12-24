@@ -29,6 +29,5 @@
 		)
 	})
 	tbl <- rbindlist(rows)
-	for (j in c("n", "n_levels", "n_rare")) set(tbl, j = j, value = as.integer(tbl[[j]]))
 	new_de_stats("levels", tables = list(discrete = tbl))
 }

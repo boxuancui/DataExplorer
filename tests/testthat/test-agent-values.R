@@ -371,7 +371,7 @@ test_that("ordinary columns hold no codes", {
 
 test_that("text_missing fires for each text, whatever its case and outer spaces, in text and factors", {
 	for (text in c("", "na", "N/A", "#N/A", "NaN", "NULL", "nil", " Missing ", "UNKNOWN", "?", "-", "--", ".", "  ", "\tn/a")) {
-		d <- data.frame(g = c(rep(c("a", "b"), 10), text, text), stringsAsFactors = FALSE)
+		d <- data.frame(g = c(rep(c("a", "b"), 10), text, text))
 		expect_identical(value_findings(d, "text_missing")$evidence[[1L]]$rows, 2L, info = text)
 		expect_identical(flagged(data.frame(g = factor(d$g)), "text_missing"), "g", info = text)
 	}
@@ -382,7 +382,7 @@ test_that("text_missing fires for each text, whatever its case and outer spaces,
 
 test_that("text_missing counts the rows and quotes the most common texts", {
 	## The most common text comes last
-	d <- data.frame(g = c(rep(c("a", "b"), 40), "n/a", "", "", rep("?", 8), rep("N/A", 9)), x = 1:100, stringsAsFactors = FALSE)
+	d <- data.frame(g = c(rep(c("a", "b"), 40), "n/a", "", "", rep("?", 8), rep("N/A", 9)), x = 1:100)
 	f <- value_findings(d, "text_missing")
 	expect_identical(f$section, "missing")
 	expect_identical(f$score, 0.7)
@@ -425,7 +425,7 @@ test_that("state codes and other short codes are not text for missing", {
 test_that("spelling_variants groups levels that differ only in case or spacing", {
 	d <- data.frame(
 		state = c(rep("NY", 10), rep("ny", 5), rep("NY ", 3), rep("CA", 20), "TX", "tx"),
-		town = rep(c("New York", "Boston"), 20), stringsAsFactors = FALSE
+		town = rep(c("New York", "Boston"), 20)
 	)
 	f <- value_findings(d, "spelling_variants")
 	expect_identical(f$columns, list("state"))
@@ -457,7 +457,7 @@ test_that("spelling_variants leaves identifiers alone", {
 
 test_that("quoted text stays on one line, short and valid", {
 	long <- paste(rep("word", 100), collapse = " ")
-	d <- data.frame(g = c(rep(c(long, toupper(long), "a\nb", "A b", "\n?"), 5), "x"), h = rep(c("p", "q"), 13), stringsAsFactors = FALSE)
+	d <- data.frame(g = c(rep(c(long, toupper(long), "a\nb", "A b", "\n?"), 5), "x"), h = rep(c("p", "q"), 13))
 	f <- agent_report(d)$findings
 	s <- f$statement[f$rule %in% c("spelling_variants", "text_missing")]
 	expect_length(s, 2L)
@@ -825,7 +825,7 @@ mixed_data <- function(n = 200L) {
 		x = c(rep(-9999, 12), round(rnorm(n - 12L, 50, 10))),
 		g = c(rep("N/A", 8), rep("SECRET", 60), rep("secret", 40), rep("open", n - 108L)),
 		w = c(rep(Inf, 3), rnorm(n - 3L)),
-		y = rnorm(n), stringsAsFactors = FALSE
+		y = rnorm(n)
 	)
 }
 

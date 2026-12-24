@@ -38,8 +38,7 @@ perf_data <- function(n = 1e6L) {
 		b2 = sample(c(TRUE, FALSE), n, TRUE),
 		b3 = sample(c(0, 1), n, TRUE, prob = c(0.9, 0.1)),
 		b4 = sample(c("yes", "no"), n, TRUE),
-		b5 = sample(c(NA, 1L), n, TRUE, prob = c(0.5, 0.5)),
-		stringsAsFactors = FALSE
+		b5 = sample(c(NA, 1L), n, TRUE, prob = c(0.5, 0.5))
 	)
 	d$day3 <- as.Date(d$day3, origin = "1970-01-01")
 	d

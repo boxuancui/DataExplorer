@@ -104,7 +104,7 @@ test_that("messy columns are cleaned and recorded in the recipe", {
 	n <- 300
 	d <- data.frame(
 		id = seq_len(n), const = "a", empty = NA_real_, x = rexp(n), g = sample(letters, n, TRUE),
-		when = as.POSIXct("2020-01-01 00:00:00", tz = "UTC") + 3600 * seq_len(n), stringsAsFactors = FALSE
+		when = as.POSIXct("2020-01-01 00:00:00", tz = "UTC") + 3600 * seq_len(n)
 	)
 	d$y <- 2 * d$x + rnorm(n)
 	d$x[seq(5, 150, by = 10)] <- NA
@@ -129,7 +129,7 @@ test_that("near-constant columns are dropped or lumped, and the recipe says so",
 	n <- 1000
 	d <- data.frame(
 		x = rnorm(n), z = c(rep(0, 995), rnorm(5)), g = sample(c("a", "b"), n, TRUE),
-		h = c(rep(NA, 996), "r1", "r2", "r3", "r4"), stringsAsFactors = FALSE
+		h = c(rep(NA, 996), "r1", "r2", "r3", "r4")
 	)
 	d$k <- sample(c(letters[1:3], "tiny"), n, TRUE, prob = c(0.5, 0.3, 0.195, 0.005))
 	d$y <- d$x + rnorm(n)
@@ -166,7 +166,7 @@ test_that("of two near-duplicate columns only the one more related to the respon
 test_that("a column the fit cannot estimate is dropped as aliased", {
 	set.seed(5)
 	n <- 200
-	d <- data.frame(a = rnorm(n), g = sample(c("p", "q", "r"), n, TRUE), stringsAsFactors = FALSE)
+	d <- data.frame(a = rnorm(n), g = sample(c("p", "q", "r"), n, TRUE))
 	d$b <- ifelse(d$g == "p", 1, 0) + rnorm(n, sd = 0)
 	d$y <- d$a + rnorm(n)
 	## b is the indicator of level p: aliased with g's dummy, and not a near-duplicate of a numeric column
@@ -178,7 +178,7 @@ test_that("a column the fit cannot estimate is dropped as aliased", {
 test_that("columns missing in the same rows share one missing flag", {
 	set.seed(6)
 	n <- 400
-	d <- data.frame(a = rnorm(n), b = rnorm(n), c = rnorm(n), g = sample(c("u", "v"), n, TRUE), stringsAsFactors = FALSE)
+	d <- data.frame(a = rnorm(n), b = rnorm(n), c = rnorm(n), g = sample(c("u", "v"), n, TRUE))
 	d$y <- d$c + rnorm(n)
 	d$a[1:60] <- NA
 	d$b[1:60] <- NA
@@ -222,7 +222,7 @@ test_that("one aliased dummy is left out and the rest of its feature stays", {
 	n <- 300
 	g <- sample(c("p", "q", "r"), n, TRUE)
 	## b comes first and is the indicator of p, so the fit cannot estimate one of g's dummies
-	d <- data.frame(b = as.numeric(g == "p"), g = g, a = rnorm(n), stringsAsFactors = FALSE)
+	d <- data.frame(b = as.numeric(g == "p"), g = g, a = rnorm(n))
 	d$y <- d$a + rnorm(n)
 	b <- agent_baseline(d, "y")
 	act <- b$recipe$action[b$recipe$column == "g"]
@@ -249,7 +249,7 @@ test_that("a date's parts are permuted together", {
 test_that("cleaning statistics come from the training rows only", {
 	set.seed(1)
 	n <- 200
-	d <- data.frame(x = rnorm(n), g = sample(c("a", "b"), n, TRUE), stringsAsFactors = FALSE)
+	d <- data.frame(x = rnorm(n), g = sample(c("a", "b"), n, TRUE))
 	d$y <- d$x + rnorm(n)
 	## The rows the seeded split puts in test (as .baseline_run draws them)
 	perm <- .with_seed(1L, sample.int(n))
@@ -273,7 +273,7 @@ test_that("unusable responses and small data", {
 	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], "Response y has no variation.")
 	expect_false("baseline" %in% r$checked)
 	set.seed(1)
-	d <- data.frame(a = rnorm(500), y = sample(letters[1:12], 500, TRUE), stringsAsFactors = FALSE)
+	d <- data.frame(a = rnorm(500), y = sample(letters[1:12], 500, TRUE))
 	expect_error(agent_baseline(d, "y"), "agent_baseline() needs a numeric response or one with 2-10 classes: y", fixed = TRUE)
 	r <- agent_report(d, response = "y", max_findings = 100L)
 	expect_match(r$skipped$reason[r$skipped$section == "baseline"], "needs a numeric response or one with 2-10 classes: y", fixed = TRUE)

@@ -421,8 +421,7 @@
 .numbers_missing <- function(ctx) {
 	p <- .agent_table(ctx, "missing", "profile")
 	if (is.null(p)) return(data.frame())
-	p <- data.frame(feature = as.character(p$feature), n_missing = p$num_missing, pct_missing = p$pct_missing,
-	                stringsAsFactors = FALSE)
+	p <- data.frame(feature = as.character(p$feature), n_missing = p$num_missing, pct_missing = p$pct_missing)
 	groups <- .missing_groups(ctx)
 	with <- vapply(p$feature, function(f) {
 		for (g in groups) if (f %in% g$columns) return(paste(setdiff(g$columns, f), collapse = ", "))
@@ -513,7 +512,7 @@
 		m <- as.matrix(m)
 		i <- which(upper.tri(m), arr.ind = TRUE)
 		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i],
-		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]), stringsAsFactors = FALSE)
+		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]))
 		p <- p[is.finite(p$r), , drop = FALSE]
 		p$p_adjusted <- .adjust_p(p$p_adjusted)
 		i <- which(abs(p$r) >= min(.agent_thresholds$strong_correlation, .agent_thresholds$correlated_groups) &
@@ -663,7 +662,7 @@
 		}
 		same <- coded & label %in% label[duplicated(label)]
 		label[same] <- paste0(label[same], " (a category of ", source[same], ")")
-		data.frame(source = source, label = label, stringsAsFactors = FALSE)
+		data.frame(source = source, label = label)
 	})
 }
 
@@ -888,7 +887,7 @@
 			c(list(feature = f), .rank_correlation(as.numeric(ctx$sample[[f]]), when))
 		})
 		t <- data.frame(feature = vapply(rows, `[[`, "", "feature"), rho = vapply(rows, `[[`, 0, "rho"),
-		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"), stringsAsFactors = FALSE)
+		                n = vapply(rows, `[[`, 0L, "n"), p = vapply(rows, `[[`, 0, "p"))
 		tested <- any(!is.na(t$p))
 		t$p_adjusted <- .adjust_p(t$p)
 		all <- t
@@ -951,7 +950,7 @@
 	feat <- .pca_features(ctx)
 	rows <- lapply(seq_len(.pca_kept(v)), function(j) {
 		data.frame(component = v$pc[j], feature = feat$label, loading = rot[[j + 1L]], variance_share = v$pct[j],
-		           cumulative_share = v$cum_pct[j], stringsAsFactors = FALSE)
+		           cumulative_share = v$cum_pct[j])
 	})
 	do.call(rbind, rows)
 }

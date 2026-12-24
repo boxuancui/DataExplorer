@@ -360,7 +360,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		cols <- c(cols, fc)
 		owner <- c(owner, rep(f, length(fc)))
 	}
-	out <- as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+	out <- as.data.frame(cols, optional = TRUE)
 	## Making the data frame translates the names, which a C locale cannot do for accents
 	names(out) <- names(cols)
 	attr(out, "owner") <- owner
@@ -635,7 +635,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		action = c(
 			paste0("the ", .count(most), " of ", .count(ncol(x)), " model columns most correlated with the response are kept"),
 			rep(paste0("dropped: not among the ", .count(most), " model columns kept"), length(gone))
-		), stringsAsFactors = FALSE
+		)
 	)
 	list(specs = specs[setdiff(names(specs), gone)], recipe = recipe, dropped = gone)
 }
@@ -718,7 +718,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		models <- model
 	}
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
-	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
+	design <- data.frame(feature = unname(owner), column = original)
 	aliased <- design[safe %in% na_terms, , drop = FALSE]
 	list(model = model, metrics = metrics, p_value = p_value, note = note, loss = loss, X_test = X_test,
 	     aliased = aliased, design = design)
@@ -886,7 +886,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	share <- if (sum(rise) > 0) rise / sum(rise) else rise
 	importance <- data.frame(
 		feature = c(used, zero), importance = c(share, rep(0, length(zero))),
-		p_adjusted = c(.adjust_p(rises[2L, ]), rep(NA_real_, length(zero))), stringsAsFactors = FALSE
+		p_adjusted = c(.adjust_p(rises[2L, ]), rep(NA_real_, length(zero)))
 	)
 	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
 	rownames(importance) <- NULL
@@ -894,7 +894,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 	structure(list(
 		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
-		recipe = recipe, rows_dropped = as.integer(rows_dropped), seed = seed,
+		recipe = recipe, rows_dropped = rows_dropped, seed = seed,
 		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
 		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
 	), class = "de_agent_baseline")

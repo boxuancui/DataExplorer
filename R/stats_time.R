@@ -27,7 +27,6 @@
 		c(row, steps[.step_columns])
 	})
 	tbl <- rbindlist(rows)
-	set(tbl, j = "n", value = as.integer(tbl$n))
 	new_de_stats("time", tables = list(dates = tbl))
 }
 

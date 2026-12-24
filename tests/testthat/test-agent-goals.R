@@ -521,7 +521,7 @@ test_that("scale_spread fires when standard deviations differ 100-fold", {
 })
 
 test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering", {
-	d <- cbind(id = as.character(seq_len(nrow(iris))), iris, stringsAsFactors = FALSE)
+	d <- cbind(id = as.character(seq_len(nrow(iris))), iris)
 	r <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")
 	g <- r$findings[r$findings$rule == "correlated_groups"]
 	expect_identical(g$columns, list(c("Sepal.Length", "Petal.Length", "Petal.Width")))
