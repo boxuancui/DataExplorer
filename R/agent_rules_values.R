@@ -166,6 +166,7 @@
 	coded <- .coded_values(ctx)
 	if (!length(coded)) return(.no_findings())
 	values <- isTRUE(ctx$values)
+	coded <- coded[order(-vapply(coded, function(found) sum(found$codes$rows), 0L))]
 	rbindlist(lapply(names(coded), function(col) {
 		found <- coded[[col]]
 		codes <- found$codes
@@ -207,8 +208,9 @@
 	renamed <- Filter(function(col) .renamed(ctx, col), names(ctx$dt))
 	cols <- intersect(names(ctx$dt), c(names(rows), renamed))
 	if (!length(cols)) return(.no_findings())
-	rbindlist(lapply(cols, function(col) {
-		n <- if (col %in% names(rows)) rows[[col]] else 0L
+	counts <- vapply(cols, function(col) if (col %in% names(rows)) rows[[col]] else 0L, 0L)
+	rbindlist(lapply(cols[order(-counts)], function(col) {
+		n <- counts[[col]]
 		what <- c(
 			if (col %in% renamed) "has a name that is not valid UTF-8",
 			if (n) paste0("holds text that is not valid UTF-8 in ", .n_of(n, "row"))
@@ -282,8 +284,14 @@
 	})
 }
 
+#' Columns by the rows a rule found in them
+#' @param found a list of tables with the rows of each text in \code{n}, one table for each column.
+#' @return \code{found}, the column with the most rows first.
+#' @noRd
+.by_rows <- function(found) found[order(-vapply(found, function(t) sum(t$n), 0))]
+
 .rule_text_missing <- function(ctx) {
-	found <- Filter(nrow, .missing_texts(ctx))
+	found <- .by_rows(Filter(nrow, .missing_texts(ctx)))
 	if (!length(found)) return(.no_findings())
 	rbindlist(lapply(names(found), function(col) {
 		t <- found[[col]]
@@ -323,7 +331,7 @@
 
 .rule_spelling_variants <- function(ctx) {
 	if (!any(vapply(.text_values(ctx), nrow, 0L) >= 2L)) return(.not_checked("No text column has two or more categories."))
-	found <- Filter(nrow, .spelling_variants(ctx))
+	found <- .by_rows(Filter(nrow, .spelling_variants(ctx)))
 	if (!length(found)) return(.no_findings())
 	rbindlist(lapply(names(found), function(col) {
 		t <- found[[col]]
@@ -365,6 +373,7 @@
 	n <- .infinite_counts(ctx)
 	n <- n[n > 0L]
 	if (!length(n)) return(.no_findings())
+	n <- sort(n, decreasing = TRUE)
 	rbindlist(lapply(names(n), function(col) {
 		## No call: the plots leave infinite values out
 		.finding(
@@ -546,6 +555,7 @@
 	}
 	lone <- lone[lengths(lone) > 0L]
 	if (!length(lone)) return(.no_findings())
+	lone <- lone[order(-vapply(lone, `[[`, 0, "gap"))]
 	rbindlist(lapply(names(lone), function(col) {
 		found <- lone[[col]]
 		rows <- length(found$values)

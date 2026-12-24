@@ -34,9 +34,11 @@ numbers are:
   \item{missing: one row per column: \code{feature}, \code{n_missing}, \code{pct_missing},
   \code{missing_with}, the other columns of its group (as \code{missing_together} finds them), joined by
   commas, \code{n_coded}, the rows with likely codes for missing, the \code{code} and its rows, \code{code_rows} (as
-  \code{coded_missing} finds them, several joined by commas), and \code{n_missing_text}, the rows with text that may
-  mean missing (as \code{text_missing} counts them).
-  \code{n_coded} is \code{NA} for columns that are not numeric, \code{n_missing_text} for those that are not text.}
+  \code{coded_missing} finds them, several joined by commas), \code{n_missing_text}, the rows with text that may
+  mean missing (as \code{text_missing} counts them), and \code{n_invalid_text}, the rows with text that is not valid
+  UTF-8 (as \code{text_encoding} counts them). \code{n_coded} is \code{NA} for columns that are not numeric,
+  \code{n_missing_text} and \code{n_invalid_text} for those that are not text. When a column's name is not valid
+  UTF-8, also \code{invalid_name}: is this one's?}
   \item{distribution: one row per numeric column (\code{kind} "continuous") and per date column ("date"):
   \code{n}, \code{n_missing}, \code{n_unique}, then for numeric columns \code{mean}, \code{sd}, \code{min},
   \code{q1}, \code{median}, \code{q3}, \code{max}, \code{skewness}, \code{kurtosis}, \code{pct_zero},
@@ -46,9 +48,10 @@ numbers are:
   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days}, \code{n_gaps}, \code{longest_gap_days} and
   \code{regular}. Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
-  \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, and \code{variant_groups} and
+  \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
-  that are not text or look like identifiers, where they are not looked for).}
+  that are not text or look like identifiers, where they are not looked for), and \code{id_like}: does the column look
+  like an identifier? The findings about many or rare levels leave such columns out.}
   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
@@ -61,11 +64,14 @@ numbers are:
   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
   number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
   the p-value adjusted over all the features: above 0.05, the association could be chance (see "Rules" in
-  \link{agent_report}). When the response is a date, also \code{jump_sd}, \code{jump_share_before}, \code{jump_date},
-  \code{jump_before} and \code{jump_after} (as for forecast) for the features that jump.}
+  \link{agent_report}). When the response is a date, also \code{trend_rho}, the Spearman correlation of a numeric
+  feature with it, and \code{trend_p_adjusted}, its p-value adjusted over these features, and for the features that
+  jump \code{jump_sd}, \code{jump_share_before}, \code{jump_date}, \code{jump_before} and \code{jump_after} (as for
+  forecast).}
   \item{targets: every column's candidate score as a likely target: \code{column}, \code{score} and
   \code{reason}, the terms that applied, by \code{score}.}
-  \item{predict: for each feature associated with the response, \code{feature}, \code{measure}, \code{value},
+  \item{predict: for each feature compared with the response, or with enough missing values to compare its missing rows
+  with the others, \code{feature}, \code{measure}, \code{value},
   \code{p_adjusted} (as for response), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
   measures it, or \code{NA}) and \code{missing_p_adjusted}, its p-value adjusted over the columns with missing
   values (\code{NA} for a difference under 0.2, which is not tested).}

@@ -154,3 +154,15 @@ test_that("the rules about bad values are quick on wide and long data", {
 		expect_lte(time, 3)
 	}
 })
+
+test_that("500 columns that all go together are reported within their time budget", {
+	skip_if_not(identical(Sys.getenv("DATAEXPLORER_PERF"), "true"), "Set DATAEXPLORER_PERF=true to run.")
+	set.seed(1)
+	f <- stats::rnorm(500)
+	## 124,750 strongly correlated pairs
+	d <- as.data.frame(matrix(f + stats::rnorm(500 * 500, sd = 0.3), 500))
+	time <- elapsed(r <- agent_report(d, data_expr = "d", max_findings = 100L)) # 0.7
+	expect_true(any(startsWith(r$findings$statement, "124745 more pairs")))
+	message("500 correlated columns (s): ", format(time, digits = 3))
+	expect_lte(time, 5)
+})

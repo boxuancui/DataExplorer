@@ -545,6 +545,7 @@
 	from <- integer()
 	ran <- checked <- character()
 	unchecked <- character()
+	more <- list()
 	for (k in seq_along(.agent_rules)) {
 		rule <- .agent_rules[[k]]
 		section <- rule$section
@@ -559,6 +560,7 @@
 			unchecked[section] <- reason
 		}
 		found[[length(found) + 1L]] <- f
+		more[[rule$id]] <- attr(f, "more", exact = TRUE)
 		from <- c(from, rep(k, nrow(f)))
 	}
 	findings <- rbindlist(found)
@@ -572,7 +574,9 @@
 	kept <- .drop_repeats(findings, ctx)
 	findings <- kept$findings
 	from <- from[kept$rows]
-	findings <- lapply(unique(from), function(k) .cap_rule(findings[from == k], .agent_rules[[k]], ctx))
+	findings <- lapply(unique(from), function(k) {
+		.cap_rule(findings[from == k], .agent_rules[[k]], ctx, more[[.agent_rules[[k]]$id]])
+	})
 	findings <- if (length(findings)) rbindlist(findings) else .cap_rule(.no_findings(), NULL, ctx)
 	## Ties: section order, then place (see .cap_rule), summaries last
 	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), findings$place)]
@@ -691,27 +695,29 @@
 #' @param f the rule's findings.
 #' @param rule the rule (see \code{.agent_rules}): its \code{summary} phrase describes the rest.
 #' @param ctx the report's context.
+#' @param more a list of the columns of what else the rule found, for which it made no findings, as none is among the first
+#' (see \code{.correlation_rule}).
 #' @return the findings, with a logical column \code{summary} and an integer column \code{place}, which orders findings
 #' with the same score: the position of their first column, 0 without one, and after all columns for one that is not in the
 #' data. A rule with \code{in_order} has its findings in their order, so they share out their places in that order.
 #' @noRd
 #' @import data.table
-.cap_rule <- function(f, rule, ctx) {
+.cap_rule <- function(f, rule, ctx, more = list()) {
 	f$summary <- rep(FALSE, nrow(f))
 	f$place <- vapply(f$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)
 	f$place[is.na(f$place)] <- ncol(ctx$dt) + 1L
 	if (isTRUE(rule$in_order)) f$place <- sort(f$place)
 	keep <- .agent_thresholds$per_rule
-	if (nrow(f) <= keep) return(f)
+	if (nrow(f) + length(more) <= keep) return(f)
 	f <- f[order(-f$score, f$place)]
 	rest <- f[-seq_len(keep)]
 	f <- f[seq_len(keep)]
-	columns <- unique(unlist(rest$columns))
+	columns <- unique(unlist(c(rest$columns, more)))
 	## The findings about the response name it beside their own column
 	if (rule$section %in% c("response", "predict")) columns <- setdiff(columns, ctx$response)
 	## Pairs share columns with each other and with the findings kept, so they are counted themselves
 	counted <- if (isTRUE(rule$pairs)) "pair" else "column"
-	k <- if (isTRUE(rule$pairs)) nrow(rest) else length(columns)
+	k <- if (isTRUE(rule$pairs)) nrow(rest) + length(more) else length(columns)
 	one <- k == 1L
 	summary <- .finding(
 		rule$section, f$rule[1L], 0,

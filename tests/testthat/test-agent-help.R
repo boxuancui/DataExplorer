@@ -205,7 +205,7 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 	)
 	expect_numbers(
 		help_page("agent_section", c("\\arguments", "\\value", "\\section")),
-		c(th$component_rows, th$level_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),
+		c(th$component_rows, 8, 8, th$level_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),
 		"agent_section"
 	)
 })

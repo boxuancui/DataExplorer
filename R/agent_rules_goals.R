@@ -207,6 +207,7 @@
 	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
 	t <- t[.leaks(t)]
+	t <- t[order(-pmax(t$value, t$uncorrected, na.rm = TRUE))]
 	.association_findings(ctx, t, "leakage", function(v) .score("leakage"), function(f, measure) {
 		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
 		       "check it before using it as a predictor.")
@@ -470,6 +471,7 @@
 	t <- .missing_by_response(ctx)
 	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
 	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target & .beyond_chance(t$p_adjusted)]
+	t <- t[order(-t$difference)]
 	y <- ctx$response
 	discrete <- .assoc_discrete(ctx$meta, y)
 	.per_row(t, function(i) {
@@ -601,7 +603,7 @@
 	if (!any(!is.na(.correlation_pairs(ctx)$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
 	groups <- .correlated_groups(ctx)
 	if (!length(groups)) return(.no_findings())
-	rbindlist(lapply(groups, function(g) {
+	rbindlist(lapply(groups[order(-vapply(groups, function(g) length(g$columns), 0L))], function(g) {
 		.finding(
 			"cluster", "correlated_groups", .score("correlated_groups"),
 			paste0(.name_list(g$columns), " form a group of correlated columns (each linked to another by |r| of ",
@@ -722,13 +724,18 @@
 
 .numbers_predict <- function(ctx) {
 	t <- .response_table(ctx)
-	if (is.null(t)) return(data.frame())
 	m <- .missing_by_response(ctx)
-	missing <- function(column) if (is.null(m)) rep(NA_real_, nrow(t)) else m[[column]][match(t$feature, m$feature)]
+	if (is.null(t) && is.null(m)) return(data.frame())
+	## Dates, columns of one value and those of many levels are not compared with the response, but may be missing by it
+	features <- union(t$feature, m$feature)
+	if (!length(features)) return(data.frame())
+	i <- match(features, t$feature)
+	k <- match(features, m$feature)
+	of <- function(column, rows, none) if (is.null(column)) rep(none, length(rows)) else column[rows]
 	data.frame(
-		feature = t$feature, measure = t$measure, value = t$value, p_adjusted = t$p_adjusted,
-		leakage = .leaks(t),
-		missing_difference = missing("difference"), missing_p_adjusted = missing("p_adjusted"),
+		feature = features, measure = of(t$measure, i, NA_character_), value = of(t$value, i, NA_real_),
+		p_adjusted = of(t$p_adjusted, i, NA_real_), leakage = if (is.null(t)) FALSE else .leaks(t)[i] %in% TRUE,
+		missing_difference = of(m$difference, k, NA_real_), missing_p_adjusted = of(m$p_adjusted, k, NA_real_),
 		stringsAsFactors = FALSE
 	)
 }

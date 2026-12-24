@@ -198,9 +198,10 @@ is its score times its section's weight:
   \item{forecast: forecast 1.5, baseline 1.4, distribution 1.1;}
   \item{every other weight is 1.}
 }
-Findings are sorted by rank score, then by section in the order above, then by the position of their first
-column; skewed columns come by skewness and components in their order. A rule finding more than 5 columns gives the 5
-most important and one finding summing up the rest. The finding of lone_values on the response takes the goal's largest
+Findings are sorted by rank score, then by section in the order above, then by rule and column: when a rule gives
+several columns the same score, the worst comes first (the most skewed, the one with the most rows of a code, the
+strongest correlation), and otherwise the order is that of the columns; components keep their order. A rule finding
+more than 5 columns gives the 5 worst and one finding summing up the rest, whose call lists them all. The finding of lone_values on the response takes the goal's largest
 weight, so it comes first: most other findings on the response are computed with these values.
 
 A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation

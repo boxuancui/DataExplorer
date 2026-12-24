@@ -9,8 +9,10 @@
 ## 2. Add it to .agent_rules, with a score beside those of rules that matter as much, and score its findings with .score.
 ##    `when` says for which goal or response it runs. `summary` is needed for a rule with a finding per column or pair: beyond
 ##    .agent_thresholds$per_rule they become one, "3 more columns: <summary>; <call> lists them", which prints NA without it.
+##    Those named must be the worst: when scores can tie, give the findings in that order and set in_order.
 ## 3. As that call says, the section's full details list what was found: add it to the section's function in .agent_numbers,
-##    for every column, and describe the new column under ?agent_section (agent_report.R).
+##    for every column, and describe the new column under ?agent_section (agent_report.R). A reader has to tell from the table
+##    which columns were meant: add data and how to tell them to test-agent-order.R, which checks this and the order.
 ## 4. Put every number that decides what is found, shown or cut in .agent_thresholds, and say there what it means.
 ## 5. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
 ##    A rule claiming a relationship needs a p-value too, adjusted for all that it compared (.adjust_p, .beyond_chance).
@@ -234,7 +236,7 @@
 #'   finding per column, and \code{summary_one}, the phrase for a single column, where it differs.}
 #'   \item{pairs: \code{TRUE} for a rule giving one finding per pair of columns.}
 #'   \item{in_order: \code{TRUE} for a rule whose findings keep their order when their scores are equal, instead of their
-#'   columns' order.}
+#'   columns' order. A rule with a \code{summary} gives its worst first, as only the first are named.}
 #'   \item{aside: \code{TRUE} for a rule that says too little about its section for it to count as checked.}
 #'   \item{many_levels: \code{TRUE} for a rule that also runs when its section is skipped for too many levels (see
 #'   \code{.skip_many_levels}).}
@@ -252,50 +254,50 @@
 	list(id = "duplicate_rows",       section = "overview",     score = c(from = 0.4, to = 0.9),
 	     fun = ".rule_duplicate_rows", summary = NA_character_),
 	list(id = "text_number",          section = "structure",    score = 0.6,
-	     fun = ".rule_text_number", summary = "text holding numbers"),
+	     fun = ".rule_text_number", summary = "text holding numbers", in_order = TRUE),
 	list(id = "text_date",            section = "structure",    score = 0.6,
-	     fun = ".rule_text_date", summary = "text holding dates"),
+	     fun = ".rule_text_date", summary = "text holding dates", in_order = TRUE),
 	list(id = "id_like",              section = "structure",    score = 0.5,
 	     fun = ".rule_id_like", summary = "unique per row, likely identifiers", summary_one = "unique per row, likely an identifier"),
 	list(id = "missing_heavy",        section = "missing",      score = 1,
 	     fun = ".rule_missing_heavy", summary = paste0(100 * .agent_thresholds$missing_heavy, "% or more missing")),
 	list(id = "missing_together",     section = "missing",      score = 0.5,
-	     fun = ".rule_missing_together", summary = "in groups missing together"),
+	     fun = ".rule_missing_together", summary = "in groups missing together", in_order = TRUE),
 	list(id = "coded_missing",        section = "missing",      score = c(from = 0.5, to = 0.75),
-	     fun = ".rule_coded_missing", summary = "with likely codes for missing"),
+	     fun = ".rule_coded_missing", summary = "with likely codes for missing", in_order = TRUE),
 	list(id = "text_encoding",        section = "missing",      score = 0.75,
-	     fun = ".rule_text_encoding", summary = "with text that is not valid UTF-8"),
+	     fun = ".rule_text_encoding", summary = "with text that is not valid UTF-8", in_order = TRUE),
 	list(id = "text_missing",         section = "missing",      score = c(from = 0.35, to = 0.7),
-	     fun = ".rule_text_missing", summary = "with text that may mean missing"),
+	     fun = ".rule_text_missing", summary = "with text that may mean missing", in_order = TRUE),
 	list(id = "skewed",               section = "distribution", score = 0.6,
 	     fun = ".rule_skewed", summary = "skewed", in_order = TRUE),
 	list(id = "heavy_tails",          section = "distribution", score = 0.4,
-	     fun = ".rule_heavy_tails", summary = "with heavy tails"),
+	     fun = ".rule_heavy_tails", summary = "with heavy tails", in_order = TRUE),
 	list(id = "outliers",             section = "distribution", score = 0.3,
 	     fun = ".rule_outliers", summary = "with outliers"),
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
 	## On the response it comes first: .run_rules gives it the goal's largest weight
 	list(id = "lone_values",          section = "distribution", score = c(response = 1, other = 0.65),
-	     fun = ".rule_lone_values", summary = "with values far from all the others"),
+	     fun = ".rule_lone_values", summary = "with values far from all the others", in_order = TRUE),
 	list(id = "infinite_values",      section = "distribution", score = 0.8,
-	     fun = ".rule_infinite_values", summary = "with infinite values", aside = TRUE),
+	     fun = ".rule_infinite_values", summary = "with infinite values", aside = TRUE, in_order = TRUE),
 	list(id = "date_range",           section = "distribution", score = 0.35,
 	     fun = ".rule_date_range", summary = "date ranges", summary_one = "a date range"),
 	list(id = "date_gaps",            section = "distribution", score = 0.5,
-	     fun = ".rule_date_gaps", summary = "with gaps in time"),
+	     fun = ".rule_date_gaps", summary = "with gaps in time", in_order = TRUE),
 	list(id = "dominant_level",       section = "categories",   score = 0.6,
 	     fun = ".rule_dominant_level", summary = "dominated by one level"),
 	list(id = "high_cardinality",     section = "categories",   score = 0.45,
-	     fun = ".rule_high_cardinality", summary = "with very many levels", many_levels = TRUE),
+	     fun = ".rule_high_cardinality", summary = "with very many levels", many_levels = TRUE, in_order = TRUE),
 	list(id = "rare_levels",          section = "categories",   score = 0.35,
-	     fun = ".rule_rare_levels", summary = "with many rare levels"),
+	     fun = ".rule_rare_levels", summary = "with many rare levels", in_order = TRUE),
 	list(id = "spelling_variants",    section = "categories",   score = 0.7,
-	     fun = ".rule_spelling_variants", summary = "with levels spelled several ways", many_levels = TRUE),
+	     fun = ".rule_spelling_variants", summary = "with levels spelled several ways", many_levels = TRUE, in_order = TRUE),
 	list(id = "strong_correlation",   section = "correlation",  score = 0.7,
 	     fun = ".rule_strong_correlation", summary = "strongly correlated", pairs = TRUE),
 	list(id = "near_duplicate",       section = "correlation",  score = 0.85,
-	     fun = ".rule_near_duplicate", summary = "near duplicates", pairs = TRUE),
+	     fun = ".rule_near_duplicate", summary = "near duplicates", pairs = TRUE, in_order = TRUE),
 	list(id = "pca_compact",          section = "pca",          score = 0.3,
 	     fun = ".rule_pca_compact", summary = NA_character_),
 	list(id = "pca_drivers",          section = "pca",          score = 0.3,
@@ -305,16 +307,16 @@
 	     fun = ".rule_response_strongest", summary = "associated with the response"),
 	## Gives level_shift findings, for a date response
 	list(id = "response_level_shift", section = "response",     score = 0.75, when = ".when_date_response",
-	     fun = ".rule_response_level_shift", summary = "that jump at one date", summary_one = "that jumps at one date"),
+	     fun = ".rule_response_level_shift", summary = "that jump at one date", summary_one = "that jumps at one date", in_order = TRUE),
 	list(id = "response_time_trend",  section = "response",     score = 0.5, when = ".when_date_response",
-	     fun = ".rule_response_time_trend", summary = "trending with the response"),
+	     fun = ".rule_response_time_trend", summary = "trending with the response", in_order = TRUE),
 	## Goal rules, each for its goal
 	list(id = "likely_targets",       section = "targets",      score = c(name = 0.5, last = 0.2, kind = 0.2, against = -1, guess = 0.01),
 	     when = ".when_targets", fun = ".rule_likely_targets", summary = NA_character_),
 	list(id = "target_balance",       section = "predict",      score = 0.8, when = ".when_predict",
 	     fun = ".rule_target_balance", summary = NA_character_, aside = TRUE),
 	list(id = "leakage",              section = "predict",      score = 0.95, when = ".when_predict",
-	     fun = ".rule_leakage", summary = "that may leak the response"),
+	     fun = ".rule_leakage", summary = "that may leak the response", in_order = TRUE),
 	list(id = "reversal",             section = "predict",      score = 0.85, when = ".when_predict",
 	     fun = ".rule_reversal", summary = NA_character_),
 	list(id = "top_predictors",       section = "predict",      score = 0.8, when = ".when_predict",
@@ -324,7 +326,7 @@
 	list(id = "uncertain_predictors", section = "predict",      score = 0.3, when = ".when_predict",
 	     fun = ".rule_uncertain_predictors", summary = NA_character_),
 	list(id = "missing_by_target",    section = "predict",      score = 0.6, when = ".when_predict",
-	     fun = ".rule_missing_by_target", summary = "missing where the response differs"),
+	     fun = ".rule_missing_by_target", summary = "missing where the response differs", in_order = TRUE),
 	## The baseline fits a model once; a failure skips the section (.report_baseline)
 	list(id = "baseline_fit",         section = "baseline",     score = 0.9, when = ".when_baseline",
 	     fun = ".rule_baseline_fit", summary = NA_character_),
@@ -344,7 +346,7 @@
 	list(id = "scale_spread",         section = "cluster",      score = 0.7, when = ".when_cluster",
 	     fun = ".rule_scale_spread", summary = NA_character_),
 	list(id = "correlated_groups",    section = "cluster",      score = 0.6, when = ".when_cluster",
-	     fun = ".rule_correlated_groups", summary = "in groups of correlated columns"),
+	     fun = ".rule_correlated_groups", summary = "in groups of correlated columns", in_order = TRUE),
 	list(id = "ids_to_drop",          section = "cluster",      score = 0.7, when = ".when_cluster",
 	     fun = ".rule_ids_to_drop", summary = NA_character_, aside = TRUE),
 	list(id = "pca_structure",        section = "cluster",      score = 0.5, when = ".when_cluster",
