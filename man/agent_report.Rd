@@ -493,10 +493,12 @@ the jump does the work of a test: random values, random walks and straight lines
   else a pair of the first 10 such columns), not the response, that has at least 2 rows for each level on average and
   makes at least 99\% of the rows distinct in time and column, as the key of several series in one
   table: the one making the fewest series, counted on the rows with a key. Discrete columns are tried first, then
-  numeric columns holding only whole numbers. The rows without a key are counted. When under 50\% of the rows share
-  their time with another, almost any column does that, so the key must also tell 99\% of those rows apart, and in each
-  of its series at least 75\% of the steps must be about as long as the usual one. Without a key, it says so or how many
-  columns were tried, and to check whether the rows are separate series or repeated measurements. Call:
+  numeric columns holding only whole numbers. The rows without a key are counted. The series must also
+  run at the same time, as the parts of one series, such as its shifts, take turns: while one runs beside others, from
+  its first time to its last, it could share a time with them as often as the rarer of the two is due by its usual step,
+  and at least 30\% of these times must be shared, over all series with at least 3 rows. Without a key, it says how many
+  columns were tried, and to check whether the rows are separate series or repeated measurements. When the steps within
+  the series have no usual length (see date_gaps), gaps, steps and seasons are those of the distinct times. Call:
   \code{plot_bar} on the key (its discrete columns), or
   \code{plot_histogram} for a whole-number key.}
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of

@@ -228,10 +228,120 @@ test_that("series that start and end at different times, or have other steps, ar
 	set.seed(3)
 	d <- data.frame(when = as.Date("2021-01-01") + rep(0:299, 2), s = sample(letters[1:6], 600, TRUE), y = stats::rnorm(600))
 	d <- d[!duplicated(d[c("when", "s")]), ]
-	r <- gap_report(d, response = "y")
-	expect_match(gap_rule(r, "irregular_time")$statement, "not evenly spaced: its steps within the 6 series of s vary from 1 day to", fixed = TRUE)
-	expect_identical(agent_section(r, "forecast")$n_gaps, NA_integer_)
-	expect_false(agent_section(r, "forecast")$regular)
+	r <- gap_report(d[d$when != as.Date("2021-05-01"), ], response = "y")
+	expect_identical(agent_section(r, "forecast")$series_key, "s")
+	expect_match(gap_rule(r, "irregular_time")$statement, "when is not evenly spaced: 1 gap where at least one usual step of 1 day is missing, 2 days from", fixed = TRUE)
+	## Random orders, two or three a day, whose region and product are no series either
+	hole <- as.Date("2020-01-01") + c(0:299, 340:699)
+	for (orders in 2:3) for (seed in 1:3) {
+		set.seed(seed)
+		d <- data.frame(day = rep(hole, orders), region = paste0("r", sample(10, 660 * orders, TRUE)), product = paste0("p", sample(10, 660 * orders, TRUE)))
+		x <- agent_report(d, max_findings = 100L)
+		expect_identical(gap_rule(x, "date_gaps")$statement, "day has 1 gap in time, of 41 days from one row to the next.")
+	}
+})
+
+test_that("the parts of one series that take turns are no series", {
+	one_series <- function(d, step, gaps, longest) {
+		for (goal in c("explore", "forecast")) {
+			r <- agent_report(d, goal = goal, max_findings = 100L)
+			t <- agent_section(r, "distribution")
+			t <- t[t$feature == "when", ]
+			expect_equal(c(t$step_days, t$n_gaps, t$longest_gap_days), c(step, gaps, longest))
+			expect_identical(t$regular, gaps == 0L)
+		}
+		expect_identical(agent_section(r, "forecast")$series_key, "")
+		gap_rule(r, "series_key")$statement
+	}
+	## The clock of New York read as UTC, with its zone: an hour comes twice in autumn, and one is skipped in spring
+	local <- seq(as.POSIXct("2022-01-01", tz = "America/New_York"), as.POSIXct("2022-12-31 23:00", tz = "America/New_York"), by = "hour")
+	d <- data.frame(when = as.POSIXct(format(local, "%Y-%m-%d %H:%M"), tz = "UTC"), zone = format(local, "%Z"))
+	statement <- one_series(d, 1 / 24, 1L, 2 / 24)
+	expect_match(statement, "the only column tried (a text, factor or whole-number column with 2 to 50 levels) does not split them into series that run at the same time; check", fixed = TRUE)
+	d$zone <- as.integer(d$zone == "EDT")
+	one_series(d, 1 / 24, 1L, 2 / 24)
+	one_series(d[d$when >= as.POSIXct("2022-06-01", tz = "UTC"), ], 1 / 24, 0L, 1 / 24)
+	## Shifts of 8 hours, one or every hour of a handover written by both
+	when <- utc + 3600 * (0:4999)
+	hour <- as.POSIXlt(when)$hour
+	shift <- c("night", "early", "late")
+	d <- data.frame(when = when, shift = shift[hour %/% 8 + 1])
+	before <- data.frame(when = when, shift = shift[(hour %/% 8 + 2) %% 3 + 1])
+	handover <- which(hour %% 8 == 0 & seq_along(hour) > 1)
+	one_series(rbind(d, before[handover[1], ]), 1 / 24, 0L, 1 / 24)
+	one_series(rbind(d, before[handover, ]), 1 / 24, 0L, 1 / 24)
+	## Suppliers in blocks
+	d <- data.frame(when = as.Date("2021-01-01") + c(0:729, 200), supplier = c(rep(c("A", "B", "A", "B"), c(200, 150, 250, 130)), "A"))
+	one_series(d, 1, 0L, 1)
+})
+
+test_that("series are measured by the times when they can meet", {
+	meet <- function(time, series, ...) {
+		times <- sort(unique(time))
+		m <- .series_meetings(match(time, times), times, match(series, unique(series)), ...)
+		c(met = m$met, due = m$due)
+	}
+	## Hourly for 10 days, and daily: 10 days are due in each, and shared
+	expect_equal(meet(c(0:239, 24 * 0:9), rep(1:2, c(240, 10))), c(met = 20, due = 20))
+	## In any order of the rows, with a row entered twice, and beside a series of one row, first or last
+	o <- c(250:1, 7)
+	expect_equal(meet(c(0:239, 24 * 0:9)[o], rep(1:2, c(240, 10))[o]), c(met = 20, due = 20))
+	expect_equal(meet(c(5, 0:239, 24 * 0:9, 7), rep(1:4, c(1, 240, 10, 1))), c(met = 20, due = 20))
+	## Halves that take turns share no time; one that starts when the other ends does not run beside it
+	expect_equal(meet(0:99, rep(1:2, 50)), c(met = 0, due = 2 * (97 / 2 + 1)))
+	expect_equal(meet(c(0:50, 50:99), rep(1:2, c(51, 50))), c(met = 0, due = 0))
+	## Two times for each person will do when nobody has more
+	expect_equal(meet(rep(c(0, 30), each = 5), rep(1:5, 2)), c(met = 10, due = 10))
+	expect_equal(meet(1, 1), c(met = 0, due = 0))
+})
+
+test_that("a short series neither makes nor breaks a key", {
+	a <- as.Date("2019-01-01") + 0:1399
+	b <- as.Date("2022-06-01") + c(0:49, 70:599)
+	for (short in list(0, c(0, 1), c(0, 2, 3), c(0, 1, 3, 4), c(0, 1, 2, 4, 5), c(0, 1, 3, 4, 5, 6), 0:9, c(0, 1200), c(3, 400, 420, 900, 1100))) {
+		set.seed(9)
+		d <- data.frame(day = c(a, b, as.Date("2019-02-01") + short), store = rep(c("A", "B", "C"), c(1400, 580, length(short))))
+		d$y <- stats::rnorm(nrow(d)) + 100 * (d$store == "B") + 0.05 * as.numeric(d$day - a[1])
+		r <- gap_report(d, response = "y")
+		info <- paste("rows of C:", length(short))
+		expect_identical(agent_section(r, "forecast")$series_key, "store", info = info)
+		expect_match(gap_rule(r, "irregular_time")$statement, "within the 3 series of store", fixed = TRUE, info = info)
+		x <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+		if (max(short) < 20) expect_match(x$statement, "21 days from one row to the next", fixed = TRUE, info = info)
+		## The stores are not pooled
+		expect_identical(agent_baseline(d, response = "y", goal = "forecast")$metrics$n_series, 2L, info = info)
+	}
+})
+
+test_that("series on working days keep their key when days are missing", {
+	working <- function(from, n) {
+		x <- as.Date(from) + 0:(n - 1)
+		x[!(as.POSIXlt(x)$wday %in% c(0, 6))]
+	}
+	days <- c(working("2019-01-01", 1500), working("2022-06-01", 500))
+	store <- rep(c("A", "B"), c(length(working("2019-01-01", 1500)), length(working("2022-06-01", 500))))
+	for (missing in c(0.05, 0.1, 0.15)) for (seed in 1:5) {
+		set.seed(seed)
+		d <- data.frame(day = days, store = store)[stats::runif(length(days)) >= missing, ]
+		expect_identical(agent_section(gap_report(d), "forecast")$series_key, "store", info = paste(missing, seed))
+	}
+})
+
+test_that("without a key, the finding says what was tried", {
+	## More stations than levels are tried
+	d <- data.frame(when = utc + 3600 * (rep(1:80, each = 50) * 40 + 0:49), station = rep(1:80, each = 50))
+	expect_match(gap_rule(gap_report(d), "series_key")$statement,
+	             ", and no text, factor or whole-number column has 2 to 50 levels to tell them apart; check", fixed = TRUE)
+	## Few rows
+	key_text <- function(days, a) {
+		gap_rule(gap_report(data.frame(day = as.Date("2020-01-01") + days, a = a)), "series_key")$statement
+	}
+	expect_match(key_text(c(0, 0), c("x", "y")), "^day repeats: 2 rows over 1 distinct time, too few to look for several series; check")
+	expect_match(key_text(c(0, 0, 1), c("x", "y", "x")), "^day repeats: 3 rows over 2 distinct times, too few to look for several series; check")
+	## Two columns that are never in the same row are no pair
+	d <- data.frame(day = as.Date("2020-01-01") + c(0:59, 0:59), a = rep(c("x", "y", NA, NA), 30), b = rep(c(NA, NA, "u", "v"), 30))
+	expect_identical(agent_section(gap_report(d), "forecast")$series_key, "")
+	expect_match(key_text(c(0, 0, 1, 2), c("x", "x", "y", "x")), "column with 2 levels) does not tell them apart", fixed = TRUE)
 })
 
 test_that("a few repeated rows make no column the key of series", {
@@ -248,8 +358,6 @@ test_that("a few repeated rows make no column the key of series", {
 		}
 		expect_identical(nrow(gap_rule(x, "date_gaps")), as.integer(gaps > 0L))
 		expect_identical(agent_section(r, "forecast")$series_key[1L], "")
-		f <- gap_rule(r, "series_key")
-		expect_match(f$statement, "Under 50% of the rows share their time with another, and no column splits them into series with steady steps", fixed = TRUE)
 		r
 	}
 	## One row twice, beside a column of two levels
@@ -326,19 +434,13 @@ test_that("tables of several series keep their key", {
 	d$y <- stats::rnorm(1000)
 	r <- gap_report(d[-sample(1000, 200), ], response = "y")
 	expect_identical(agent_section(r, "forecast")$series_key, "s")
-	## Few times repeat, but each series is steady: a long one and short ones, and a monthly one
+	## Few times repeat, but the series run at the same time: a long one and short ones, and a monthly one
 	for (d in list(
 		data.frame(when = as.Date("2020-01-01") + c(0:399, rep(0:11, 5)), s = rep(letters[1:6], c(400, rep(12, 5)))),
 		data.frame(when = c(utc + 3600 * (0:4999)[-c(100, 900, 901)], seq(utc, by = "month", length.out = 7)), s = rep(c("sensor", "meter"), c(4997, 7)))
 	)) {
 		expect_identical(agent_section(gap_report(d), "forecast")$series_key, "s")
 	}
-	## A few rows that a column marks as corrected are no series of their own
-	set.seed(8)
-	d <- data.frame(day = as.Date("2020-01-01") + c(0:699, sample(0:699, 30)), version = rep(c("first", "corrected"), c(700, 30)))
-	r <- gap_report(d)
-	expect_identical(agent_section(r, "forecast")$series_key, "")
-	expect_true(agent_section(r, "forecast")$regular)
 	skip_if_not_installed("ggplot2")
 	h <- as.data.frame(ggplot2::txhousing)
 	h$when <- as.Date(paste(h$year, h$month, 1, sep = "-"))
@@ -361,6 +463,9 @@ test_that("the longest gap is a gap, not the usual step of another series", {
 	}
 	x <- agent_report(d, max_findings = 100L)
 	expect_match(gap_rule(x, "date_gaps")$statement, "1 gap in time within the 2 series of s (in hourly), of 2 hours from one row to the next", fixed = TRUE)
+	## One row entered twice changes nothing
+	r <- gap_report(d[c(seq_len(nrow(d)), 1), ], response = "y")
+	expect_match(gap_rule(r, "irregular_time")$statement, "1 gap within the 2 series of s (in hourly)", fixed = TRUE)
 	## Without gaps
 	r <- gap_report(rbind(d, data.frame(when = utc + 3600 * 499, s = "hourly", y = 1)), response = "y")
 	expect_true(agent_section(r, "forecast")$regular)
