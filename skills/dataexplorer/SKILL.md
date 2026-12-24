@@ -92,7 +92,7 @@ If the call fails, the file is empty: read the error, fix the call and run it ag
 
 Then read all of `de_full_details.txt`, in parts if it is longer than your tools show at once. It holds a table per section with the numbers the findings summarise: each column's numbers where the findings name only the top few, for `predict` the baseline's scores, every column's importance and its cleaning recipe, and for `forecast` the baseline's errors against each yardstick, what each part of the model adds and how it was set up. Long correlation and pca tables show only their strongest rows; run the call again with `n = Inf` if you need the rest.
 
-MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full details of the sections you name). After `profile_data`, call `profile_section` with the sections its Full details line names, and the same response, goal and values. To add it (other MCP clients take the same command):
+MCP alternative: if your client has the DataExplorer MCP server, use its tools `profile_data` (a file, with optional `response` and `goal`) and `profile_section` (the full details of the sections you name). After `profile_data`, call `profile_section` with the sections its Full details line names, and the same response, goal and values. If a tool's text starts with the line "Only part of the file was read", tell the user so before any finding. To add it (other MCP clients take the same command):
 
 ```
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"

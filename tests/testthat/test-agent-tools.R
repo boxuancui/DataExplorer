@@ -318,3 +318,104 @@ test_that("under a network root, only paths that lie under it as text are looked
 		}
 	}
 })
+
+## A CSV file of `lines` in a folder of its own
+csv_root <- function(lines, env = parent.frame()) {
+	root <- withr::local_tempdir(.local_envir = env)
+	writeLines(lines, file.path(root, "f.csv"))
+	root
+}
+
+## Rows of a table with columns a, b and c, after its header
+csv_rows <- function(n) c("a,b,c", paste(seq_len(n), seq_len(n) %% 7, rep_len(c("u", "v", "w"), n), sep = ","))
+
+test_that("both tools say first that only part of a file was read, without quoting it", {
+	lines <- csv_rows(1000)
+	lines[301] <- "300,secretval,x,extra,more"
+	root <- csv_root(lines)
+	tools <- agent_tools(root = root)
+	note <- "Only part of the file was read: reading stopped at line 301, so the rows after it are missing."
+	for (values in c(TRUE, FALSE)) {
+		expect_no_warning(profile <- tools[[1]](data = "f.csv", values = values))
+		expect_no_warning(one <- tools[[2]](data = "f.csv", section = "overview", values = values))
+		expect_no_warning(two <- tools[[2]](data = "f.csv", section = "overview,missing", values = values))
+		for (out in c(profile, one, two)) {
+			expect_identical(strsplit(out, "\n", fixed = TRUE)[[1]][1:2], c(note, ""))
+			expect_false(grepl("secretval|extra|<<", out))
+		}
+	}
+	expect_match(profile, "299 rows x 3 columns", fixed = TRUE)
+	## A file read whole has no such line
+	root <- csv_root(csv_rows(1000))
+	expect_match(agent_tools(root = root)[[1]](data = "f.csv"), "^DataExplorer findings")
+})
+
+test_that("other warnings of the reader are quoted only when they cannot hold data", {
+	first <- function(lines) {
+		root <- csv_root(lines)
+		expect_no_warning(out <- agent_tools(root = root)[[1]](data = "f.csv"))
+		expect_false(grepl("secret", out, fixed = TRUE))
+		strsplit(out, "\n", fixed = TRUE)[[1]][1]
+	}
+	expect_match(first(c("a,b", csv_rows(200)[-1])), "^The file was read with a warning: Detected 2 column names but the data has 3 columns")
+	expect_identical(first(c(csv_rows(200), "total secret")), "The file was read with a warning; read it in R to see it.")
+	## Any reader, and a text it does not know
+	said <- .with_read_note({
+		warning("Unknown: secret")
+		warning("Unknown: secret 2")
+		1
+	})
+	expect_identical(said, list(value = 1, note = "The file was read with a warning; read it in R to see it."))
+	expect_identical(.with_read_note(2), list(value = 2, note = NULL))
+	## About a call before this one, not about the file
+	before <- "Previous fread() session was not cleaned up properly. Cleaned up ok at the beginning of this fread() call."
+	expect_null(.with_read_note(warning(before))$note)
+})
+
+test_that("the line about the file stays when the text reaches its limit", {
+	n <- 400
+	d <- as.data.frame(lapply(stats::setNames(nm = paste0("a_long_name_of_column_number_", 1:80)), function(i) {
+		x <- rep(1:20, length.out = n) + (seq_len(n) == 7) * 1e6
+		x[seq_len(n) %% 3 == 0] <- NA
+		x
+	}))
+	root <- withr::local_tempdir()
+	data.table::fwrite(d, file.path(root, "f.csv"))
+	lines <- readLines(file.path(root, "f.csv"))
+	lines[391] <- paste0(lines[391], ",1,2")
+	writeLines(lines, file.path(root, "f.csv"))
+	out <- agent_tools(root = root)[[1]](data = "f.csv")
+	expect_match(out, "^Only part of the file was read: reading stopped at line 391, ")
+	expect_match(out, "did not fit above", fixed = TRUE)
+	expect_lte(nchar(out) + 1L, .agent_thresholds$max_chars)
+})
+
+test_that("a warning while reading Parquet is said in the same way", {
+	skip_if_not_installed("nanoparquet")
+	root <- withr::local_tempdir()
+	nanoparquet::write_parquet(data.frame(a = 1:30, b = 30:1), file.path(root, "f.parquet"))
+	local_mocked_bindings(read_parquet = function(file) {
+		warning("secret")
+		data.frame(a = 1:30, b = 30:1)
+	}, .package = "nanoparquet")
+	expect_no_warning(out <- agent_tools(root = root)[[1]](data = "f.parquet"))
+	expect_match(out, "^The file was read with a warning; read it in R to see it\\.\n\nDataExplorer findings")
+})
+
+test_that("the tools' descriptions say that such a line exists", {
+	for (tool in agent_tools()) expect_match(S7::prop(tool, "description"), "only part of the file was read", fixed = TRUE)
+})
+
+test_that("the line about the file does not depend on the session's language", {
+	lines <- csv_rows(100)
+	lines[51] <- "50,secret,x,extra"
+	root <- csv_root(lines)
+	tools <- agent_tools(root = root)
+	withr::local_envvar(LANGUAGE = "fr")
+	if (getRversion() >= "4.2.0") bindtextdomain(NULL)
+	expect_match(tools[[1]](data = "f.csv"), "^Only part of the file was read: reading stopped at line 51, ")
+	expect_identical(Sys.getenv("LANGUAGE"), "fr")
+	withr::local_envvar(LANGUAGE = NA)
+	tools[[1]](data = "f.csv")
+	expect_identical(Sys.getenv("LANGUAGE", NA), NA_character_)
+})

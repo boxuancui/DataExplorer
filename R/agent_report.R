@@ -483,9 +483,11 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' @param data,response,goal,values,max_findings,max_rows,data_expr as in \code{agent_report}.
 #' @param tool is the report the output of a tool (see \code{agent_tools})? It then points to \code{profile_section} for more
 #' numbers, not to \code{agent_section}.
+#' @param read_note a line about reading the data, printed first (see \code{.with_read_note}), or \code{NULL}.
 #' @return a \code{de_agent_report}.
 #' @noRd
-.build_report <- function(data, response, goal, values, data_expr, max_findings = 30L, max_rows = 5e5, tool = FALSE) {
+.build_report <- function(data, response, goal, values, data_expr, max_findings = 30L, max_rows = 5e5, tool = FALSE,
+                          read_note = NULL) {
 	.check_not_null(data)
 	goal_assumed <- is.null(goal)
 	goal <- if (!goal_assumed) match.arg(goal, .agent_goals) else if (!is.null(response)) "predict" else "explore"
@@ -566,6 +568,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	header$setup <- given$setup
 	if (length(labels)) header$labels <- labels
 	if (tool) header$tool <- TRUE
+	header$read_note <- read_note
 	summaries <- findings$id[result$summary[kept]]
 	new_de_agent_report(
 		header, findings, sections, skipped, nrow(result$findings) - length(kept), .agent_note(),
