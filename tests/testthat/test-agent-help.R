@@ -108,7 +108,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		),
 		forecast_baseline = c(
 			score$forecast_baseline, th$forecast_max_series, 1 - th$forecast_holdout, th$forecast_holdout, th$forecast_min_holdout,
-			th$forecast_train_seasons, th$forecast_min_train, th$forecast_holdout
+			th$forecast_train_seasons, th$forecast_min_train, th$forecast_holdout, th$forecast_same_error
 		),
 		forecast_drivers = c(range$forecast_drivers[c("from", "rise")], th$forecast_drivers_top, th$forecast_driver_share, 0, 0, 1),
 		forecast_weak = c(score$forecast_weak, th$forecast_weak_skill)

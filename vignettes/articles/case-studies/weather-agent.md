@@ -1,22 +1,32 @@
-I installed DataExplorer 1.0.0, profiled `nycflights13::weather` with `goal = "forecast"` and `response = "temp"`, and built an HTML report from the findings.
+I've explored the weather data with DataExplorer and built an HTML report with charts. **Hour of day alone won't give you a useful temperature forecast.** On the last 73 days, that simple model was off by about 15°F on average, about the same as always guessing the training average.
 
-**Main points for forecasting temperature**
+| Forecast | Mean absolute error (°F) |
+|---|---|
+| Hour-of-day model | 15.06 |
+| Training average | 15.19 |
+| Repeat the last day | 20.53 |
+| Repeat the last value | 23.46 |
 
-1. **The table holds 3 series in one.** It has 26115 rows but only 8714 distinct times, because each `origin` airport has its own readings. Forecast each airport separately.
-2. **The time index is close to regular.** It covers 2013-01-01 to 2013-12-30 (364 days) in hourly steps, with 5 gaps longer than twice the usual step. The longest is 0.25 days. Fill or aggregate these before using a model that expects regular steps.
-3. **Hour of day matters a lot.** It explains 46.7% of the variation in `temp` within a day.
-4. **The simple baseline model only looks good at first glance.** DataExplorer held out the last 73.1 days. A model using only hour of day had a mean absolute error of 15.1. Repeating the last value gave 23.5 (the model is 35.8% better) and repeating the last day gave 20.5.
-   - But predicting the series mean gives 15.2, almost the same as the model.
-   - Over a 73-day horizon most of the error comes from the seasons, and one year of data isn't enough to learn that yearly cycle.
-   - Treat 15.1 as a floor to beat, not a usable forecaster.
-5. **Other columns:**
-   - `dewp` moves closely with `temp` (r = 0.894). It would only help a forecast if you can predict it ahead too.
-   - `wind_gust` is 79.6% missing.
-   - `wind_speed` has extreme skew (68.9) and very heavy tails (kurtosis 8350), which points to at least one bad reading to check before using it.
+This tests one long 73-day forecast, so it says nothing about accuracy an hour or a day ahead.
 
-**Suggested next steps:**
-- Split the data by airport and fill the gaps.
-- Forecast over hours to a few days, using lagged temperature plus hour-of-day terms.
-- To capture the seasons, add day of year or use more than one year of data.
+**What matters for your forecast**
+- **Three series:** the 26,115 rows cover three airports (EWR, JFK and LGA) through 2013. Forecast each one separately.
+- **Daily cycle:** hour of day explains 46.7% of the temperature variation within a day, so keep it as an input. Weekday explains none, and adding a trend made the model worse.
+- **Dew point:** it tracks temperature closely (correlation 0.894), but you won't know the same-hour value in advance. Use only past readings.
+- **Data problems:**
+  - There are 5 time gaps, the longest 6 hours.
+  - One wind speed of 1,048 mph is almost certainly an error.
+  - `wind_gust` is 79.6% missing.
 
-The report is at `report.html` in the working folder. It has 8 charts (`F*.png`, saved next to it), and all of them rendered without errors. The baseline findings have no chart because they are model summaries. The summary at the top of the report and this reply were written by an AI from the DataExplorer findings.
+**Next steps**
+1. Fill the gaps so each airport has a complete hourly series.
+2. Add recent temperatures as inputs, such as 1 and 24 hours earlier, using only readings available when the forecast is made.
+3. Test with repeated forecasts through the year, and recompute the simple baselines at the same horizon.
+
+One year of data can't teach a model a repeating yearly cycle, so forecasting months ahead would need more years.
+
+**How far ahead do you need to forecast?** That decides which inputs you can use and which baseline to beat. For the next few hours, recent temperatures will probably matter most; for a day ahead, I'd start with the same hour yesterday plus hour of day.
+
+The report's summary is AI-written from the DataExplorer findings. Everything is in a temporary folder, so copy the report and its `F*.png` charts together if you want to keep them. `F13.png` is an unused extra you can delete.
+
+The report is at `[…]/report.html`.

@@ -1,29 +1,24 @@
-I profiled `nycflights13::flights` (336,776 rows × 19 columns, all 2013 departures from NYC) with DataExplorer, using `arr_delay` as the target. The report is at `report.html` in the working folder, with six charts (`F*.png`) beside it. An AI wrote its summary from the DataExplorer findings.
+How well you can predict arrival delay in this data depends almost entirely on whether the plane has already left. You didn't say which case you need, so I ran both. The table covers 336,776 flights in 2013, and each score comes from a simple linear model tested on 20,000 held-out flights:
 
-**What matters for predicting `arr_delay`:**
+| When you predict | R² | Typical error (RMSE) | Error if you guess the average |
+|---|---|---|---|
+| Before departure | 0.078 | 43.3 min | 45.1 min |
+| Just after departure | 0.850 | 17.5 min | 45.1 min |
 
-1. **`dep_delay` gives the answer away.** It correlates with `arr_delay` at 0.915 and carries 96.8% of the baseline model's importance. The baseline is a linear regression on held-out rows: it scores R² = 0.85, with an error (RMSE) of 17.5 against 45.1 for just guessing the average. That score only holds if you predict after the plane has left the gate.
-   - If you want to predict before departure, leave out `dep_delay`, `dep_time`, `arr_time` and `air_time`, since all four are recorded after departure. DataExplorer only flagged `dep_delay`; I added the other three based on what the columns mean.
-2. **Without those columns, the signal is weak.** The strongest remaining columns are the scheduled departure time (`sched_dep_time` 0.174, `hour` 0.173), the scheduled arrival time (`sched_arr_time` 0.133) and the airline (`carrier`, 0.123). Departure airport (`origin`, 0.037) and month (0.017) barely matter. Flights later in the day tend to arrive later.
-3. **The target is very lopsided.** Skewness is 3.72, excess kurtosis 29.2, and 3.77% of values are outliers (the largest is 1270). The median is -5 but the mean is 6.9, so most flights arrive a little early and a few arrive very late. A robust loss, a transformed target, or a yes/no "more than 15 minutes late" target would cope better.
-4. **About 2.8% of rows have no `arr_delay`** (9,430 rows, the same count as `air_time`). These are probably cancelled or diverted flights, so drop them or treat cancellation as a separate question.
-5. **Some columns need cleaning up:**
-   - `year` has only one value.
-   - `hour` duplicates `sched_dep_time` (r = 0.999), and `air_time` duplicates `distance` (r = 0.991).
-   - `tailnum` has 4,043 values, all rare.
-   - `dest` has 73 rare values covering 20.4% of rows; group them together.
+- **After departure:** departure delay (`dep_delay`) does nearly all the work, with a 0.915 correlation and about 97% of the model's importance. Only use it if you'll know it when you predict.
+- **Before departure:** the schedule alone barely beats guessing the average. What helps most is the date, the scheduled departure time and the carrier.
+- **Extreme delays:** the median flight lands 5 minutes early, but the worst is 1,272 minutes late. Those few flights weigh heavily on the error.
+- **Missing outcomes:** 9,430 flights have no arrival delay, so the models say nothing about them. Many were probably cancelled, but I didn't confirm that.
 
-**Suggested next steps:**
-- Split the data by date rather than at random, because it covers one year in order.
-- Join the `weather` table (by `origin` and `time_hour`) and the `planes` table (by `tailnum`) to add information known before departure.
-- Try a model that handles non-linear effects, such as time of day.
+**These scores may be optimistic:** the test flights were picked at random, not from later dates. Real use means predicting future flights, so re-test that way before relying on them.
 
-**Notes:**
-- I installed DataExplorer 1.0.0 and nycflights13 into the session's R library.
-- All charts rendered.
-- The baseline model splits rows at random, and DataExplorer itself notes that a split by date would be a fairer test.
+**Next steps:**
+1. Re-score by training on earlier months and testing on later ones.
+2. Try a model that can capture non-linear patterns, such as boosted trees.
+3. For before-departure predictions, add the package's `weather` and `planes` tables. I haven't tested whether they help.
 
-Files are in `/private/var/folders/bc/5q46hvl12c34zscj59mwpmbr0000gn/T/tmp.1VlxccNHxV/work/`:
-- report.html
-- F1.png, F5.png, F6.png, F7.png, F21.png, F27.png
-- de_charts.R
+The HTML report has the charts, column importances and data-cleaning steps. I (an AI) wrote its summary from the DataExplorer findings. Keep the `F*.png` files in the same folder, or its charts won't show.
+
+Do you need the prediction before or after departure? Before departure, the work is mostly finding better data; after, it's improving on the 17.5-minute error.
+
+The report is at `[…]/report.html`. That's a temporary folder, so copy the whole folder somewhere permanent if you want to keep it.

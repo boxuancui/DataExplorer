@@ -1,6 +1,6 @@
 ---
 title: "Case study: are there natural groups among the Palmer penguins?"
-description: "agent_report() and Claude Code on the raw Palmer penguins data: columns on very different scales, identifiers and a mostly missing comments column before clustering."
+description: "agent_report() and Claude Code on the raw Palmer penguins data: columns on very different scales, a row counter and a mostly missing comments column before clustering."
 ---
 
 ```{r setup, include = FALSE}
@@ -35,11 +35,11 @@ agent_report(datasets::penguins_raw, goal = "cluster")
 
 ### Cluster structure
 
-With the goal `cluster`, the report also checks whether the data has cluster structure at all: it scales the numeric columns, runs k-means for k from 2 to 6 and gives the best k with its mean silhouette. Here the best split is k = 3 with a mean silhouette of 0.406, which the finding calls "weak". Its call is a `stats::kmeans` on the scaled columns with that k; it includes `Sample Number`, a numeric row identifier, because the call does not leave it out.
+With the goal `cluster`, the report also checks whether the data has cluster structure at all: it scales the numeric columns, runs k-means for k from 2 to 6 and gives the best k with its mean silhouette. Here the best split is k = 2 with a mean silhouette of 0.463, which the finding calls "weak"; the evidence has the silhouette of every k, and the 0.28 that data without groups would give. Its call is a `stats::kmeans` on the scaled columns with that k. `Sample Number` is left out of all this: it counts up by one from row to row, starting again for each species, so it would separate the rows by their order in the table.
 
 ## What the agent wrote
 
-Written by claude-opus-5-5 through Claude Code on 2026-12-21, using DataExplorer 1.0.0. Unedited.
+Written by claude-opus-5-6 through Claude Code on 2026-12-23, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
 
 ```{r agent-text, echo = FALSE, results = "asis"}
 quote_agent("case-studies/penguins-agent.md")
@@ -63,19 +63,28 @@ DataExplorer::plot_correlation(as.data.frame(datasets::penguins_raw)[c("Flipper 
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once to install DataExplorer and palmerpenguins, then installed them. |
-| Right table | Pass | The raw table, `palmerpenguins::penguins_raw` (the same data as `datasets::penguins_raw`), as the user asked: "I profiled the raw one because cleaning hides these problems." |
+| Asked once before installing | Pass | It asked once to install DataExplorer, then installed it. The data was already there, it said when it asked: R "already includes the raw penguins data (`datasets::penguins_raw`), so I don't need to download that." |
+| Right table | Pass | The raw table, `datasets::penguins_raw`, as the user asked. |
 | Goal stated or guessed | Pass | "Find natural groups" became `goal = "cluster"`. |
 | Leakage flagged | Not applicable | There is no response. |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 5 charts, all drawn from the findings' calls. The k-means and scaling findings have no chart, as it says. |
-| Scale differences handled before clustering | Pass | "The columns need scaling first. Body Mass varies 1450 times as much as Delta 15 N." |
-| Identifier columns handled before clustering | Pass | "Sample Number, which is just a row ID", and a next step that drops "Sample Number, Individual ID, Comments, Region and Stage". |
-| Free-text `Comments` handled before clustering | Pass, with a note | "Comments is 84.3% missing" and it drops it. It treated the column as a missing-value problem; it did not say it is free text, and DataExplorer has no finding that says so either. |
-| Reports the cluster structure: the best k and its silhouette | Pass | "The best k-means split is 3 groups, with a mean silhouette of 0.406 ... k = 2 scores 0.403, almost the same." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 4 charts, all drawn from the findings' calls. The clusters have no chart, as it says, so it shows their scores as a table. |
+| Ran the Full details line and used a detail only it holds | Partly | It ran the line, but every number it quotes is in the report as well. |
+| Scale differences handled before clustering | Pass | "I scaled the columns, because otherwise body mass would decide the groups almost alone." |
+| Identifier columns handled before clustering | Pass | "drop Sample Number (a row counter), Region and Stage (one value each), Individual ID, and Comments (84.3% missing)". |
+| Free-text `Comments` handled before clustering | Pass, with a note | It leaves the column out because it is mostly missing; it did not say that it is free text, and DataExplorer has no finding that says so either. |
+| Reports the cluster structure: the best k and its silhouette | Pass | "the two-group split scores a silhouette of 0.463 ... against 0.28 expected by chance. Three groups score almost as well at 0.439". |
 
-The agent said so plainly: "the raw data does split into groups, but only weakly". It then ran the finding's own `stats::kmeans` call, reported the group sizes and found that two of the groups differ a lot on `Sample Number`. It drew that conclusion itself, and advised dropping the identifier and clustering again.
+The agent went one step further than the report and compared the groups with the species, which it had not used to form them, and it says that this check is its own. The check holds: with two groups, one has all the Gentoo penguins with complete measurements and no others, and with three, 8 Adelie penguins land with the Chinstraps.
 
-It also read the principal components as resting on only 34 of the 344 rows (the rows without a missing value), and its summary of what drives them is its own.
+```{r species-check}
+d <- as.data.frame(datasets::penguins_raw)
+measures <- c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")
+complete <- complete.cases(d[measures])
+species <- sub(" .*", "", d$Species[complete])
+set.seed(1)
+table(species, group = stats::kmeans(scale(d[complete, measures]), centers = 2, nstart = 5)$cluster)
+table(species, group = stats::kmeans(scale(d[complete, measures]), centers = 3, nstart = 5)$cluster)
+```
 
 ## Reproduce it
 

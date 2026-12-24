@@ -1,13 +1,17 @@
-The raw penguin data does split into groups, but only weakly. The best k-means split is 3 groups, with a mean silhouette of 0.406, and that split is partly skewed by an ID column (point 1 below).
+The raw penguins data splits best into **two groups, and those groups follow species**: Gentoo in one, Adelie and Chinstrap together in the other. The grouping is real but weak. I've put the findings and charts in an HTML report.
 
-I ran DataExplorer on `palmerpenguins::penguins_raw` (344 rows × 17 columns) with the goal set to cluster.
+- **Two or three groups:** the two-group split scores a silhouette of 0.463 (a measure of how well separated the groups are), against 0.28 expected by chance. Three groups score almost as well at 0.439, and four or more score 0.361 or lower.
+- **What the groups are:** the Gentoo group is heavier, with longer flippers and shallower bills. With three groups, the split nearly matches the three species, except that a few Adelies land with the Chinstraps.
+- **Scaling matters:** body mass varies 1450 times as much as the nitrogen isotope measure (Delta 15 N). I scaled the columns, because otherwise body mass would decide the groups almost alone.
+- **Overlapping columns:** flipper length and body mass are strongly correlated (r = 0.871), so body size counts roughly twice. Try dropping one to see if the groups hold.
+- **Columns to leave out:** drop Sample Number (a row counter), Region and Stage (one value each), Individual ID, and Comments (84.3% missing).
 
-**Main findings**
-1. **Three groups, weakly separated.** k = 3 scores 0.406, but k = 2 scores 0.403, almost the same. The three groups have 102, 122 and 106 birds. The k-means run included `Sample Number`, which is just a row ID, and two of the groups differ a lot on it. So part of the 3-group result may come from the ID, not from the birds.
-2. **The columns need scaling first.** Body Mass varies 1450 times as much as Delta 15 N (standard deviation 802 vs 0.552). Without scaling, body mass alone would decide the groups.
-3. **Species, island and the blood isotope readings drive the top components.** Component 1 (13.6% of the variance) is driven by Delta 13 C, Delta 15 N and being a Gentoo. Component 2 (11.2%) is driven by being an Adelie, Culmen Length and Torgersen Island. It takes 21 of 34 components to explain 79.1% of the variance. Flipper Length and Body Mass are strongly correlated (r = 0.871), so they largely measure the same thing.
-4. **The raw data has gaps and useless columns.** Comments is 84.3% missing. Region and Stage each hold a single value. Individual ID has 190 levels and works as an ID. Only 34 of the 344 rows have no missing values. The component analysis drops incomplete rows, so findings 3 rest on just those 34 birds.
+Use two groups for the cleanest split, or three if you want something close to species.
 
-**Suggested next step:** drop Sample Number, Individual ID, Comments, Region and Stage, scale the rest, and run the clustering again. Then compare the groups with Species. The cleaned `palmerpenguins::penguins` table is also available, but I profiled the raw one because cleaning hides these problems.
+**About the analysis:**
+- The data has 344 rows and 17 columns. The groups use only the six body and isotope measurements, on rows where all six are present.
+- The species comparison and group descriptions come from my own follow-up check of the same k-means method, not from DataExplorer's findings. Species wasn't used to form the groups.
+- DataExplorer skipped principal component analysis because too few rows are complete (34). It also has no chart for the clusters themselves, so the report shows those scores as a table.
+- An AI wrote the report's summary from the DataExplorer findings and that follow-up check.
 
-**Report:** `report.html` in the working folder, with five charts (`F3.png`, `F4.png`, `F5.png`, `F7.png`, `F14.png`) saved next to it. The summary in it was written by AI from the DataExplorer findings. The k-means and scaling findings come without charts, because DataExplorer doesn't draw one for them.
+The report is `[…]/report.html`. It's in a temporary folder, so copy the whole folder if you want to keep it, because the charts are separate image files.

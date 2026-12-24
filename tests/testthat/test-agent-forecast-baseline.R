@@ -54,7 +54,9 @@ test_that("a seasonal series gets an hour-of-day season and a model that beats t
 	expect_false("forecast_weak" %in% f$rule)
 	s <- f$statement[f$rule == "forecast_baseline"]
 	expect_match(s, "^Over the last 20% of the time points \\(12 days\\), a trend \\+ hour-of-day model forecasts y with mean absolute error ")
-	expect_match(s, "repeating the last day: .*% better than the last value\\.$")
+	## The average is a yardstick too: beating the last value alone can be easy
+	expect_match(s, "repeating the last day, and [0-9.]+ predicting the training average: [0-9.]+% better than the last value and [0-9.]+% (better|worse) than the average\\.$")
+	expect_match(s, paste0(" and ", .num(m$mae_mean), " predicting the training average"), fixed = TRUE)
 	expect_equal(f$score[f$rule == "forecast_baseline"], 0.9 * 1.4)
 	## Counts in the evidence are exact (the baseline run alone gives the same), the errors are rounded
 	ev <- f$evidence[[which(f$rule == "forecast_baseline")]]
@@ -107,7 +109,7 @@ test_that("forecast_drivers does not fire when the model does not beat the last 
 	expect_lte(b$metrics$skill_model, 0)
 	f <- fc_findings(d)
 	expect_false("forecast_drivers" %in% f$rule)
-	expect_match(f$statement[f$rule == "forecast_baseline"], "% worse than the last value\\.$")
+	expect_match(f$statement[f$rule == "forecast_baseline"], "% worse than the last value and [0-9.]+% worse than the average\\.$")
 })
 
 test_that("a random walk is weak: no season, the model does not beat the last value", {
@@ -286,4 +288,29 @@ test_that("the Full details line of a forecast report describes the baseline's e
 		"Run it before you suggest next steps. It prints every row of these sections, including the baseline's ",
 		"errors against each yardstick, what each part of the model adds and how it was set up."
 	))
+})
+
+test_that("the forecast baseline says when it does about the same as the average", {
+	skip_if_not_installed("nycflights13")
+	r <- agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+	s <- r$findings$statement[r$findings$rule == "forecast_baseline"]
+	expect_match(s, "15.2 predicting the training average: 35.8% better than the last value, and about the same as the average. ", fixed = TRUE)
+	## A model that is the average itself: no percentage of rounding noise
+	r <- agent_report(as.data.frame(ggplot2::economics), goal = "forecast", response = "unemploy")
+	expect_match(r$findings$statement[r$findings$rule == "forecast_baseline"], "worse than the last value, and about the same as the average\\.")
+})
+
+test_that("the forecast baseline compares with each yardstick that has an error", {
+	## Beating the last value alone is easy when it is far from the average, so the statement has both (#326)
+	compared <- function(model, last, mean) {
+		.forecast_compared(list(mae_model = model, mae_mean = mean, skill_model = if (last > 0) 1 - model / last else NA_real_))
+	}
+	expect_identical(compared(8, 10, 16), ": 20% better than the last value and 50% better than the average")
+	expect_identical(compared(12, 10, 8), ": 20% worse than the last value and 50% worse than the average")
+	expect_identical(compared(8, 10, 8.01), ": 20% better than the last value, and about the same as the average")
+	expect_identical(compared(8, 0, 16), ": 50% better than the average")
+	expect_identical(compared(8, 0, 8), ": about the same as the average")
+	expect_identical(compared(8, 10, 0), ": 20% better than the last value")
+	expect_identical(compared(0, 0, 0), "")
+	expect_identical(compared(NA_real_, 0, 16), "")
 })
