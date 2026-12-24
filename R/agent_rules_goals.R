@@ -572,7 +572,7 @@
 			})
 		}
 		paste0(
-			if (many) .name_list(names(starts)) else .join_words(names(starts)), if (one) " counts" else " count", " up by one", how,
+			.some_names(names(starts)), if (one) " counts" else " count", " up by one", how,
 			"; leave ", if (one) "it" else "them", " out of the clustering unless ",
 			if (one) "it is a real measure." else "they are real measures."
 		)

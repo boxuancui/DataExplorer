@@ -107,12 +107,23 @@
 	t <- t[t$importance >= .agent_thresholds$baseline_share & .beyond_chance(t$p_adjusted), , drop = FALSE]
 	t <- utils::head(t, .agent_thresholds$predictors_top)
 	.per_row(t, function(i) {
+		with <- .adds_up_with(b, t$feature[i])
+		evidence <- list(importance = t$importance[i])
+		evidence$adds_up_with <- with$columns
 		.finding(
 			"baseline", "baseline_importance", .score("baseline_importance", t$importance[i]),
-			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of the baseline's importance."),
-			list(importance = t$importance[i]), c(t$feature[i], ctx$response), call = .baseline_call(ctx)
+			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of the baseline's importance", .arbitrary_split(with), "."),
+			evidence, c(t$feature[i], ctx$response), call = .baseline_call(ctx)
 		)
 	})
+}
+
+#' What a share of the importance is worth for a column that adds up with others
+#' @param with output of \code{.adds_up_with}.
+#' @return the end of a sentence, "" for \code{NULL}.
+#' @noRd
+.arbitrary_split <- function(with) {
+	if (is.null(with)) "" else paste0(", but ", with$words, ": the split between them is arbitrary")
 }
 
 .rule_baseline_dominant <- function(ctx) {
@@ -123,10 +134,14 @@
 	}
 	f <- b$importance$feature[1L]
 	share <- b$importance$importance[1L]
+	with <- .adds_up_with(b, f)
+	evidence <- list(importance = share)
+	evidence$adds_up_with <- with$columns
 	.finding(
 		"baseline", "baseline_dominant", .score("baseline_dominant"),
-		paste0(f, " alone carries ", .pct(share), " of the baseline's importance: check that it is known at prediction time."),
-		list(importance = share), c(f, ctx$response), call = .baseline_call(ctx)
+		paste0(f, " alone carries ", .pct(share), " of the baseline's importance", .arbitrary_split(with),
+		       if (is.null(with)) ": check" else ". Check", " that it is known at prediction time."),
+		evidence, c(f, ctx$response), call = .baseline_call(ctx)
 	)
 }
 
@@ -437,11 +452,12 @@
 		b$recipe$action <- sub("^(rare levels lumped .* kept\\)) as .*", "\\1", b$recipe$action)
 		b$recipe$action <- sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", b$recipe$action)
 	}
+	tested <- ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))
+	with <- vapply(b$importance$feature, function(f) paste0(c("", .adds_up_with(b, f)$words), collapse = "; "), "")
 	.baseline_table(
 		.baseline_part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
 		.baseline_part("metric", "p_value", b$p_value, NA_character_),
-		.baseline_part("importance", b$importance$feature, b$importance$importance,
-		               ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))),
+		.baseline_part("importance", b$importance$feature, b$importance$importance, paste0(tested, with)),
 		.baseline_part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
 	)
 }

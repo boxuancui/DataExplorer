@@ -122,6 +122,12 @@
 	paste0(paste(x[seq_len(max)], collapse = ", "), " and ", .count(length(x) - max), " more")
 }
 
+#' Column names in a sentence
+#' @param x column names.
+#' @return e.g. "a, b and c", and as \code{.name_list} when there are too many to name.
+#' @noRd
+.some_names <- function(x) if (length(x) > .agent_thresholds$names_shown) .name_list(x) else .join_words(x)
+
 #' Format evidence
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across

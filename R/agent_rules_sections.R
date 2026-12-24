@@ -41,8 +41,7 @@
 		statement <- if (length(cols) == 2L) {
 			paste0(cols[1L], " and ", cols[2L], " are missing in the same rows (", .pct(g$jaccard), " of the rows missing either).")
 		} else {
-			named <- if (length(cols) <= .agent_thresholds$names_shown) .join_words(cols) else .name_list(cols)
-			paste0(named, " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
+			paste0(.some_names(cols), " are missing in the same rows (for each pair, at least ", .pct(g$jaccard),
 			       " of the rows missing either).")
 		}
 		evidence <- if (length(cols) == 2L) list(jaccard = g$jaccard) else list(columns = length(cols), jaccard = g$jaccard)

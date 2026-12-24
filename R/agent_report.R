@@ -376,10 +376,12 @@
 #'   Call: \code{agent_baseline}.}
 #'   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
 #'   importance on the held-out rows, each with a share of at least 5\% of the total and a rise in the held-out rows'
-#'   loss that is beyond chance (a one-sided paired t test, adjusted over the features). Not when baseline_weak fires:
-#'   shares of nothing say nothing.}
+#'   loss that is beyond chance (a one-sided paired t test, adjusted over the features). The statement names the columns
+#'   that a feature adds up with exactly, such as a total and its parts, or follows from: the split between them is arbitrary, as
+#'   the model could do without any one of them. Not when baseline_weak fires: shares of nothing say nothing.}
 #'   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance,
-#'   beyond chance as for baseline_importance: check that it is known at prediction time. Not when baseline_weak fires.}
+#'   beyond chance as for baseline_importance: check that it is known at prediction time. It names columns that add up as
+#'   baseline_importance does. Not when baseline_weak fires.}
 #'   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
 #'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
 #'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
