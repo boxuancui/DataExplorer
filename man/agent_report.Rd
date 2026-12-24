@@ -302,9 +302,12 @@ the jump does the work of a test: random values, random walks and straight lines
   \code{plot_qq}.}
   \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
   the quartiles, infinite ones aside (see infinite_values). With \code{values = TRUE} the statement quotes the most
-  extreme value. Call: \code{plot_histogram}.}
+  extreme value, the one farthest beyond. When the quartiles are equal their IQR is zero, and every other value would be an
+  outlier: the statement then says instead how common that one value is and, with \code{values = TRUE}, from where to where
+  the others run. When both quartiles are zero only many_zeros has a finding. Call: \code{plot_histogram}.}
   \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
-  Call: \code{plot_histogram}.}
+  With \code{values = TRUE} the evidence has the ends of the other values where both quartiles are zero. Call:
+  \code{plot_histogram}.}
   \item{lone_values (distribution, score 1 for the response, 0.65 for others)}{Numeric columns with a few values far
   from all the others, such as an impossible wind speed or a mistyped year: at the high or the low end, at most 5
   rows and at most 0.1\% of the values, so a column needs 1,000. The gap to the others is at least as wide as their

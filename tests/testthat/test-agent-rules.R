@@ -282,6 +282,61 @@ test_that("outliers fires beyond 3 IQR and quotes the most extreme value only wi
 	expect_calls_run(d)
 })
 
+test_that("the most extreme outlier is the one farthest from the quartiles, not the largest number (#340)", {
+	extreme <- function(x) rule_findings(data.frame(x = x), "outliers")$evidence[[1L]]$extreme
+	x <- c(rep(c(98, 99, 100, 101, 102), 20))
+	expect_identical(extreme(c(x, 1, 2, 112)), 1)
+	expect_identical(extreme(c(x, 200, 2, 112)), 200)
+	expect_identical(extreme(-c(x, 1, 2, 112)), -1)
+	## The first of two as far away
+	expect_identical(extreme(c(x, 0, 200)), 0)
+	expect_identical(extreme(c(x, 200, 0)), 200)
+	f <- rule_findings(data.frame(x = c(x, 1, 2, 112)), "outliers")
+	expect_match(f$statement, "; the most extreme is 1.", fixed = TRUE)
+})
+
+test_that("a column whose quartiles are equal is said to be mostly one value, not to have outliers (#340)", {
+	d <- data.frame(v = c(rep(10, 90), rep(0:8, 1), 9.5), n = 1:100)
+	f <- rule_findings(d, "outliers")
+	expect_identical(f$statement, "v is 10 in 90% of its rows; the other 10% run from 0 to 9.5.")
+	expect_identical(f$evidence[[1L]], list(pct_outlier = 0.1, other_rows = 10L, value = 10L, other_min = 0L, other_max = .in_full(9.5)))
+	expect_identical(f$call, 'DataExplorer::plot_histogram(as.data.frame(d)["v"])')
+	f <- rule_findings(d, "outliers", values = FALSE)
+	expect_identical(f$statement, "v has the same value in 90% of its rows.")
+	expect_identical(f$evidence[[1L]], list(pct_outlier = 0.1, other_rows = 10L))
+	expect_calls_run(d)
+	said <- function(x) rule_findings(data.frame(x = x), "outliers")$statement
+	## Missing and infinite values
+	expect_identical(said(c(d$v, NA, NA)), "x is 10 in 90% of its rows with a value; the other 10% run from 0 to 9.5.")
+	expect_identical(said(c(rep(5, 80), 1:4, rep(6, 6), rep(Inf, 10))), "x is 5 in 80% of its rows; another 10% run from 1 to 6.")
+	expect_identical(said(c(rep(5, 90), rep(7, 5), rep(Inf, 5))), "x is 5 in 90% of its rows; another 5% are 7.")
+	expect_match(paste(format(agent_report(data.frame(x = c(rep(2005, 90), 1895:1904)))), collapse = " "), "value=2005; other_min=1895; other_max=1904", fixed = TRUE)
+	## Years are written in full, and numbers that would look the same get more digits
+	expect_identical(said(c(rep(2005, 90), 1895:1904)), "x is 2005 in 90% of its rows; the other 10% run from 1895 to 1904.")
+	expect_identical(said(c(rep(1.0001, 90), rep(c(1.0002, 1.0003), 5))), "x is 1.0001 in 90% of its rows; the other 10% run from 1.0002 to 1.0003.")
+	## A share under 1% is none, as before
+	expect_identical(nrow(rule_findings(data.frame(x = c(rep(10, 995), 1:5)), "outliers")), 0L)
+})
+
+test_that("many_zeros speaks for a column whose quartiles are both 0 (#340)", {
+	set.seed(1)
+	d <- data.frame(rain = c(rep(0, 930), stats::rexp(70)), some = c(rep(0, 600), stats::rexp(390), 100 + 1:10))
+	f <- agent_report(d, max_findings = 100L, data_expr = "d")$findings
+	expect_identical(f$columns[f$rule == "many_zeros"], list("rain", "some"))
+	## With half zeros and a spread, outliers are still something else
+	expect_identical(f$columns[f$rule == "outliers"], list("some"))
+	## Its numbers go to the evidence of the other finding
+	zeros <- f$evidence[f$rule == "many_zeros"]
+	expect_identical(zeros[[1L]], list(pct_zero = 0.93, other_min = .in_full(min(d$rain[931:1000])), other_max = .in_full(max(d$rain))))
+	expect_named(zeros[[2L]], "pct_zero")
+	expect_identical(rule_findings(d, "many_zeros", values = FALSE)$evidence[[1L]], list(pct_zero = 0.93))
+	## One value far from all the others is still found where the others are mostly one value
+	d <- data.frame(rain = c(rep(0, 930), stats::rexp(69), 5000), visib = c(rep(10, 850), stats::runif(149, 0, 9), 500))
+	f <- agent_report(d, max_findings = 100L, data_expr = "d")$findings
+	expect_setequal(unlist(f$columns[f$rule == "lone_values"]), c("rain", "visib"))
+	expect_true(all(vapply(f$evidence[f$rule == "lone_values"], function(e) e$value >= 500, TRUE)))
+})
+
 test_that("many_zeros fires when half the values or more are zero", {
 	d <- data.frame(z = c(rep(0, 6), 1:4), n = 1:10)
 	f <- rule_findings(d, "many_zeros")

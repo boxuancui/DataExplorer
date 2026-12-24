@@ -179,18 +179,22 @@
 .rule_outliers <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_outlier")
 	if (.is_not_checked(t)) return(t)
-	t <- t[.shape_flags$outliers(t)]
+	## many_zeros speaks for a column of zeros and a few other values
+	t <- t[.shape_flags$outliers(t) & !.only_zeros(t)]
 	iqr <- .agent_thresholds$outlier_iqr
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		if (t$q1[i] == t$q3[i]) return(.mostly_one_value(ctx, t[i]))
 		statement <- paste0(col, " has ", .pct(t$pct_outlier[i]), " outliers, beyond ", iqr, " IQR from the quartiles")
 		evidence <- list(pct_outlier = t$pct_outlier[i], outliers = as.integer(round(t$pct_outlier[i] * t$n[i])))
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
 			fence <- iqr * (t$q3[i] - t$q1[i])
-			x <- x[is.finite(x) & (x < t$q1[i] - fence | x > t$q3[i] + fence)]
-			if (length(x)) {
-				extreme <- x[which.max(abs(x))]
+			## How far each value is beyond the nearer fence
+			beyond <- pmax(t$q1[i] - fence - x, x - t$q3[i] - fence)
+			far <- which(is.finite(x) & beyond > 0)
+			if (length(far)) {
+				extreme <- x[far[which.max(beyond[far])]]
 				statement <- paste0(statement, "; the most extreme is ", .num(extreme))
 				evidence$extreme <- extreme
 			}
@@ -202,16 +206,71 @@
 	})
 }
 
+#' Are both quartiles of a column 0?
+#' @param t rows of the shape table.
+#' @noRd
+.only_zeros <- function(t) t$q1 %in% 0 & t$q3 %in% 0
+
+#' The ends of the values that differ from a column's most common one
+#' @param ctx the report's context.
+#' @param col the column.
+#' @param value its most common value.
+#' @return a list with \code{other_min} and \code{other_max}, the least and greatest of the other finite values in all the data;
+#' empty when there are none.
+#' @noRd
+.other_range <- function(ctx, col, value) {
+	x <- as.numeric(ctx$dt[[col]])
+	x <- x[is.finite(x) & x != value]
+	if (length(x)) lapply(list(other_min = min(x), other_max = max(x)), .in_full) else list()
+}
+
+#' The finding of outliers on a column whose quartiles are equal
+#'
+#' At least half of its values are then the same, and every other one is beyond any number of IQRs, which are 0. So it says
+#' how common the value is, and where the others lie (#340).
+#' @param ctx the report's context.
+#' @param t the column's row of the shape table.
+#' @return a finding.
+#' @noRd
+.mostly_one_value <- function(ctx, t) {
+	col <- t$feature
+	x <- ctx$sample[[col]]
+	infinite <- if (is.double(x)) sum(is.infinite(x)) / sum(!is.na(x)) else 0
+	of <- paste0(" in ", .pct(1 - t$pct_outlier - infinite), " of its rows", if (t$n_missing > 0L) " with a value")
+	evidence <- list(pct_outlier = t$pct_outlier, other_rows = as.integer(round(t$pct_outlier * t$n)))
+	others <- if (isTRUE(ctx$values)) .other_range(ctx, col, t$q1)
+	statement <- if (length(others)) {
+		evidence <- c(evidence, list(value = .in_full(t$q1)), others)
+		ends <- as.numeric(unlist(others))
+		more <- .digits_apart(unique(c(t$q1, ends)), .lone_text)
+		text <- function(v) .lone_text(v, more)
+		## Infinite values are neither of the two
+		paste0(
+			col, " is ", text(t$q1), of, "; ", if (infinite > 0) "another " else "the other ", .pct(t$pct_outlier),
+			if (ends[1L] == ends[2L]) paste0(" are ", text(ends[1L])) else paste0(" run from ", text(ends[1L]), " to ", text(ends[2L]))
+		)
+	} else {
+		paste0(col, " has the same value", of)
+	}
+	.finding(
+		"distribution", "outliers", .score("outliers", plus = t$pct_outlier), paste0(statement, "."), evidence, col,
+		call = .finding_call("plot_histogram", ctx, col)
+	)
+}
+
 .rule_many_zeros <- function(ctx) {
 	t <- .shape_to_check(ctx, "pct_zero")
 	if (.is_not_checked(t)) return(t)
 	t <- t[!is.na(t$pct_zero) & t$pct_zero >= .agent_thresholds$many_zeros]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		evidence <- list(pct_zero = t$pct_zero[i])
+		## The numbers that outliers leaves to this finding
+		if (isTRUE(ctx$values) && .only_zeros(t[i])) evidence <- c(evidence, .other_range(ctx, col, 0))
 		.finding(
 			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
 			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),
-			list(pct_zero = t$pct_zero[i]), col,
+			evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})

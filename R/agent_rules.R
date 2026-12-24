@@ -278,7 +278,7 @@
 	list(id = "heavy_tails",          section = "distribution", score = 0.4,
 	     fun = ".rule_heavy_tails", summary = "with heavy tails", in_order = TRUE),
 	list(id = "outliers",             section = "distribution", score = 0.3,
-	     fun = ".rule_outliers", summary = "with outliers"),
+	     fun = ".rule_outliers", summary = "with outliers or mostly one value"),
 	list(id = "many_zeros",           section = "distribution", score = 0.5,
 	     fun = ".rule_many_zeros", summary = "mostly zeros"),
 	## On the response it comes first: .run_rules gives it the goal's largest weight
