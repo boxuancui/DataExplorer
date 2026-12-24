@@ -119,9 +119,12 @@
 	t <- t[t$score >= th$likely_target, , drop = FALSE]
 	t <- t[seq_len(min(nrow(t), th$likely_targets_top)), , drop = FALSE]
 	.per_row(t, function(i) {
+		## The last column is suggested without a hint in its name too: a guess, which comes after the findings about the data
+		named <- .outcome_name(t$column[i])
+		looks <- if (named) " looks like an outcome (" else " could be an outcome, judging only by its position and type ("
 		.finding(
-			"targets", "likely_targets", t$score[i],
-			paste0(t$column[i], " looks like an outcome (", t$reason[i], ")."),
+			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
+			paste0(t$column[i], looks, t$reason[i], ")."),
 			list(score = t$score[i]), t$column[i]
 		)
 	})

@@ -225,7 +225,7 @@
 #'   \item{score: how important its findings are, in [0, 1], before the goal weighs their section (\code{.agent_goal_weight}).
 #'   \code{.score} reads it, and scales or shifts it by what the rule found. Two numbers \code{from} and \code{to} are the
 #'   scores of the slightest and of the worst case. Other names are those of the rule's cases. Those of likely_targets are the
-#'   terms that a column's score adds up.}
+#'   terms that a column's score adds up, and \code{guess}, the finding's own score when the name gives no hint.}
 #'   \item{when: optionally, the name of a function of the context: the rule runs only when it gives \code{TRUE}, such as
 #'   the goal rules for their goal.}
 #'   \item{fun: the name of a function of the report's context giving a data.table of findings (see \code{.finding}), with no
@@ -309,7 +309,7 @@
 	list(id = "response_time_trend",  section = "response",     score = 0.5, when = ".when_date_response",
 	     fun = ".rule_response_time_trend", summary = "trending with the response"),
 	## Goal rules, each for its goal
-	list(id = "likely_targets",       section = "targets",      score = c(name = 0.5, last = 0.2, kind = 0.2, against = -1),
+	list(id = "likely_targets",       section = "targets",      score = c(name = 0.5, last = 0.2, kind = 0.2, against = -1, guess = 0.01),
 	     when = ".when_targets", fun = ".rule_likely_targets", summary = NA_character_),
 	list(id = "target_balance",       section = "predict",      score = 0.8, when = ".when_predict",
 	     fun = ".rule_target_balance", summary = NA_character_, aside = TRUE),
