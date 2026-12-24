@@ -52,8 +52,8 @@
 #' Data with more than \code{max_rows} rows is sampled: \code{max_rows} rows drawn without replacement with seed 1,
 #' leaving the session's random numbers as they were, so the same data always gives the same text. The header says
 #' "Sampled: <rows used> of <rows> rows (seed 1)". Counts and facts about single columns, which a sample could change,
-#' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, text
-#' holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
+#' read every row: rows, missing and distinct values, kinds of columns, constant and identifier-like columns, columns that count
+#' up row by row, text holding numbers or dates, text that is not valid UTF-8, duplicated rows, codes and text that may mean missing,
 #' infinite values, the levels of discrete columns and the steps, gaps and months of date columns. Moments and
 #' quantiles, correlations, principal components, associations, missing-value patterns, trend and seasonality, and which
 #' sections run, read the sample. Associations with the response leave infinite values out, and correlation pairs with
@@ -87,8 +87,8 @@
 #' still given, and of its rules only high_cardinality and spelling_variants run. A section is also skipped, saying why,
 #' when none of its rules could compute anything, as the baseline with too few rows, and pca when the categories, as one
 #' column each, are more than 1,000 columns or more than the complete rows. So is pca when only one column varies besides the
-#' response (or, to cluster by, the identifiers). The categories section is not mentioned without a discrete column. The
-#' last five are about the goal:
+#' response (or, to cluster by, the identifiers and the columns that count up row by row). The categories section is
+#' not mentioned without a discrete column. The last five are about the goal:
 #' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 #' whose rules do not run for the goal is left out of the text altogether.
 #' @section Full details:
@@ -120,8 +120,8 @@
 #'   features explain of the response on held-out rows, which ones matter, and whether one carries nearly all of it,
 #'   which suggests it leaks the answer. A response that is neither numeric nor has 2 to 10 classes cannot be fitted:
 #'   the baseline section is then skipped, with the error's message as its reason.}
-#'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers to leave out, the principal
-#'   components and whether k-means finds cluster structure at all, all without the response.}
+#'   \item{cluster}{Differences of scale, groups of correlated columns, identifiers and columns that count up row
+#'   by row to leave out, the principal components and whether k-means finds cluster structure at all, all without the response.}
 #'   \item{forecast}{The time column (the first date or date-time column other than the response), its gaps and
 #'   uneven steps, repeated times and the column telling them apart (several series in one table), and with a numeric
 #'   response its trend and seasonality, by month, weekday or hour of the day. Without a date column the forecast section
@@ -268,12 +268,13 @@
 #'   look the same once cut to 40 characters. Call:
 #'   \code{plot_bar}, left out for more than 50 levels.}
 #'   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
-#'   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). Call: \code{plot_correlation} on the
-#'   pair.}
-#'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance. Call as above.}
+#'   beyond chance, one finding per pair; r is the plot's (pairwise complete rows). To cluster by, pairs with a column of
+#'   ids_to_drop are here also with a higher |r|. Call: \code{plot_correlation} on the pair.}
+#'   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance, but to
+#'   cluster by not those with a column of ids_to_drop. Call as above.}
 #'   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
 #'   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
-#'   complete rows, discrete columns dummified. The response is left out, and to cluster by the identifier-like columns.
+#'   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
 #'   Over 200 columns with at least twice as many rows, the components come from the correlation matrix, which is faster:
 #'   they are the same, except that a component can have the opposite sign when some columns follow exactly from others, as
 #'   the levels of a category do, or a numeric column that is the sum of others. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
@@ -345,17 +346,23 @@
 #'   under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
 #'   better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
 #'   the statement then says.}
-#'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns is at least 100
-#'   times the smallest above 0.}
-#'   \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, each linked to another by an
-#'   absolute correlation of at least 0.8, beyond chance (connected components). Call: \code{plot_correlation} on the
-#'   group.}
-#'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section.}
+#'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those of
+#'   ids_to_drop aside, is at least 100 times the smallest above 0.}
+#'   \item{correlated_groups (cluster, score 0.6)}{Groups of at least 3 numeric columns, those of ids_to_drop
+#'   aside, each linked to another by an absolute correlation of at least 0.8, beyond chance (connected components).
+#'   Call: \code{plot_correlation} on the group.}
+#'   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
+#'   columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
+#'   unless they are real measures, as a year or a day of the year may be. The statement says so of an identifier that counts
+#'   up too. They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
+#'   least 32 rows on average (days of the month have runs of at most 31). It goes by the order of the rows, all of them also
+#'   when the data is sampled. The clustering, the comparison of scales, the near duplicates, the groups of correlated columns
+#'   and the principal components of this goal leave all these columns out.}
 #'   \item{pca_structure (cluster, score 0.5)}{The numbers of pca_compact, for clustering on the components, and the share
 #'   of the variance that leaves out. Call:
 #'   \code{plot_prcomp}.}
 #'   \item{cluster_tendency (cluster, score 0.7 or 0.4)}{With at least 2 numeric columns (the response and
-#'   identifier-like columns aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled
+#'   the columns of ids_to_drop aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled
 #'   to 2,000 rows with seed 1 and scaled, and k-means (\code{nstart} = 5) for k from 2 to 6. Columns without negative
 #'   values and with an absolute skewness of at least 1 are first transformed by \code{log1p}, as for the baseline; the
 #'   statement and the call name them. The best k has the highest mean silhouette, which says whether the cluster
@@ -616,8 +623,9 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}). It
 #'   is a data.frame of class \code{de_agent_numbers}, which prints each number by itself, without powers of ten.}
 #'   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
-#'   \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
-#'   \code{NA}) and \code{id_like}.}
+#'   \code{sd_ratio} (over the smallest standard deviation above 0; \code{NA} for a column of ids_to_drop),
+#'   \code{correlated_group} (the group's number, or \code{NA}, as for a column of ids_to_drop), \code{id_like} and \code{counts_rows}:
+#'   does it count up by one from row to row (see ids_to_drop in \link{agent_report})?}
 #'   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
 #'   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
 #'   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},

@@ -27,7 +27,7 @@
 .detect_seasons <- function(x, yv, months, span_days, step_days, absorbed = 0) {
 	th <- .agent_thresholds
 	lt <- as.POSIXlt(x)
-	day <- lt$year * 1000L + lt$yday
+	day <- lt$year * 1000 + lt$yday
 	if (is.na(months)) months <- length(unique(.month_of(lt)))
 	weeks <- span_days / 7
 	season <- function(period, share, units, p) {

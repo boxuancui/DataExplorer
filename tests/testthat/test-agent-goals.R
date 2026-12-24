@@ -448,10 +448,228 @@ test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering"
 	))
 	expect_equal(p$score, 0.5 * 1.5)
 	n <- agent_section(r, "cluster")
-	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like"))
+	expect_identical(names(n), c("feature", "kind", "sd", "sd_ratio", "correlated_group", "id_like", "counts_rows"))
 	expect_identical(n$id_like[n$feature == "id"], TRUE)
 	expect_identical(sum(!is.na(n$correlated_group)), 3L)
 	expect_goal_calls_run(d, goal = "cluster")
+})
+
+## Why no scales are compared
+scale_reason <- function(d) {
+	ctx <- .agent_context(data.table(d), .col_meta(data.table(d)), NULL, "cluster", TRUE, "d")
+	attr(.rule_scale_spread(ctx), "not_checked", exact = TRUE)
+}
+
+test_that("identifiers of every kind stay out of the comparison of scales (#323)", {
+	report <- function(d) agent_report(d, goal = "cluster", max_findings = 100L)
+	d <- withr::with_seed(1, data.frame(id = sample.int(400L) * 7L, a = stats::rnorm(400), b = stats::rnorm(400, sd = 3)))
+	r <- report(d)
+	expect_true("ids_to_drop" %in% r$findings$rule)
+	expect_false("scale_spread" %in% r$findings$rule)
+	n <- agent_section(r, "cluster")
+	expect_identical(is.na(n$sd_ratio), c(TRUE, FALSE, FALSE))
+	expect_equal(n$sd_ratio[2:3], stats::sd(d$b)^(0:1) / stats::sd(d$a)^(0:1))
+	## The other columns are still compared
+	d$b <- d$b * 1000
+	f <- report(d)$findings
+	expect_identical(f$columns[f$rule == "scale_spread"], list(c("b", "a")))
+	expect_equal(f$evidence[f$rule == "scale_spread"][[1]]$ratio, stats::sd(d$b) / stats::sd(d$a))
+	## An identifier with the least spread
+	d$b <- d$b * 1000
+	d$a <- d$a * 1e5
+	expect_false("scale_spread" %in% report(d)$findings$rule)
+	## Nothing but an identifier to compare a column with
+	r <- report(d[c("id", "a")])
+	expect_false("scale_spread" %in% r$findings$rule)
+	expect_match(scale_reason(d[c("id", "a")]), "besides those to leave out", fixed = TRUE)
+	expect_identical(scale_reason(d["a"]), "Fewer than two numeric columns with values that vary.")
+})
+
+## Three groups of birds, numbered within each
+counted_rows <- function() {
+	n <- c(120, 100, 120)
+	withr::with_seed(1, data.frame(
+		no = unlist(lapply(n, seq_len)), a = stats::rnorm(340, rep(c(0, 0.04, 0.08), n), 0.01),
+		b = stats::rnorm(340, rep(c(0, 0.08, 0), n), 0.01)
+	))
+}
+
+test_that("a column that counts up row by row is left out of the clustering, and named (#323)", {
+	d <- counted_rows()
+	report <- function(d, ...) agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d", ...)
+	r <- report(d)
+	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
+	ids <- of(r, "ids_to_drop")
+	expect_identical(ids$statement, "no counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+	expect_identical(ids$columns, list("no"))
+	expect_identical(ids$evidence[[1]], list(columns = 1L))
+	t <- of(r, "cluster_tendency")
+	expect_identical(t$columns[[1]], c("a", "b"))
+	expect_no_match(t$call, "\"no\"", fixed = TRUE)
+	## Its standard deviation is thousands of times the others'
+	expect_identical(nrow(of(r, "scale_spread")), 0L)
+	expect_match(of(r, "pca_structure")$statement, "of 2 components")
+	expect_no_match(of(r, "pca_structure")$call, "\"no\"", fixed = TRUE)
+	expect_identical(unique(agent_section(r, "pca")$feature), c("a", "b"))
+	n <- agent_section(r, "cluster")
+	expect_identical(n$counts_rows, c(TRUE, FALSE, FALSE))
+	expect_identical(is.na(n$sd_ratio), c(TRUE, FALSE, FALSE))
+	expect_equal(min(n$sd_ratio, na.rm = TRUE), 1)
+	expect_goal_calls_run(d, goal = "cluster")
+
+	## Judged on all the rows: a sample breaks the runs
+	expect_identical(of(report(d, max_rows = 200), "ids_to_drop")$statement, ids$statement)
+	expect_identical(of(report(d, max_rows = 200), "cluster_tendency")$columns[[1]], c("a", "b"))
+	expect_identical(of(report(d, values = FALSE), "ids_to_drop")$statement, ids$statement)
+
+	## With identifiers, and with more columns than are named
+	d$id <- paste0("bird", 1:340)
+	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+		"id looks like an identifier (unique per row); leave it out of the clustering.",
+		"no counts up by one from row to row; leave it out of the clustering unless it is a real measure."
+	))
+	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
+	d$n1 <- d$no
+	expect_match(of(report(d), "ids_to_drop")$statement, paste(
+		"no and n1 count up by one from row to row; leave them out of the clustering unless they are real measures."
+	), fixed = TRUE)
+	d[paste0("n", 2:6)] <- d$no
+	d$key <- rev(d$id)
+	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
+		"id, key look like identifiers (unique per row); leave them out of the clustering.",
+		"no, n1, n2, n3, n4 and 2 more count up by one from row to row;",
+		"leave them out of the clustering unless they are real measures."
+	))
+	## An identifier that counts up is named once
+	d <- cbind(row = 1:340, counted_rows()[c("a", "b")])
+	expect_identical(of(report(d), "ids_to_drop")$statement,
+	                 "row counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+	expect_identical(nrow(of(report(d), "scale_spread")), 0L)
+	expect_true(agent_section(d, "cluster", goal = "cluster")$counts_rows[1L])
+
+	## Only to cluster by, and not the response
+	d <- counted_rows()
+	for (goal in c("explore", "predict")) {
+		r <- agent_report(d, "a", goal = goal, max_findings = 100L)
+		expect_false("ids_to_drop" %in% r$findings$rule)
+		expect_true("no" %in% agent_section(r, "pca")$feature)
+	}
+	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
+})
+
+test_that("a column that counts up is described the same way as integers and as doubles (#323)", {
+	statement <- function(...) {
+		d <- cbind(data.frame(...), withr::with_seed(1, data.frame(a = stats::rnorm(61), b = stats::rnorm(61))))
+		f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+		## The finding on identifiers of the structure section is not repeated
+		expect_false("id_like" %in% f$rule)
+		expect_identical(sum(f$rule == "ids_to_drop"), 1L)
+		f$statement[f$rule == "ids_to_drop"]
+	}
+	for (x in list(1:61, 1960:2020)) {
+		expect_identical(statement(year = x), "year counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+		expect_identical(statement(year = as.numeric(x)), statement(year = x))
+	}
+	## One that does not count up, or is text, can only be an identifier
+	expect_identical(statement(key = 61:1), "key looks like an identifier (unique per row); leave it out of the clustering.")
+	expect_identical(statement(year = 1960:2020, no = as.numeric(1:61), key = 61:1, id = paste0("bird", 1:61)), paste(
+		"key, id look like identifiers (unique per row); leave them out of the clustering.",
+		"year and no count up by one from row to row; leave them out of the clustering unless they are real measures."
+	))
+	## The other goals and the table say what they said
+	d <- data.frame(year = 1960:2020, a = withr::with_seed(1, stats::rnorm(61)))
+	expect_true("id_like" %in% agent_report(d, goal = "explore", max_findings = 100L)$findings$rule)
+	n <- agent_section(d, "cluster", goal = "cluster")
+	expect_identical(n$id_like, c(TRUE, FALSE))
+	expect_identical(n$counts_rows, c(TRUE, FALSE))
+})
+
+test_that("a column that the clustering leaves out is in no group and no near duplicate (#323)", {
+	d <- counted_rows()
+	n <- nrow(d)
+	noise <- withr::with_seed(2, matrix(stats::rnorm(4 * n), n))
+	d$x <- d$no + noise[, 1]
+	d$y <- d$no + 20 * noise[, 2]
+	advice <- c("near_duplicate", "correlated_groups")
+	report <- function(d, goal = "cluster", ...) agent_report(d, goal = goal, max_findings = 100L, data_expr = "d", ...)$findings
+	f <- report(d)
+	expect_false(any(f$rule %in% advice))
+	## A plain fact, once per pair, however strong
+	strong <- f[f$rule == "strong_correlation"]
+	expect_identical(strong$columns, list(c("no", "x"), c("no", "y"), c("x", "y")))
+	expect_gt(abs(strong$evidence[[1]]$r), .agent_thresholds$near_duplicate)
+	expect_match(strong$statement[1L], "^no and x are strongly correlated \\(r = [0-9.]+\\)[.]$")
+	expect_equal(strong$score[1L], 1.3 * 0.7 * abs(strong$evidence[[1]]$r))
+	expect_false(any(grepl("near duplicate|keep one", f$statement)))
+	## Two columns and the counter were a group of three
+	expect_true(all(is.na(agent_section(d, "cluster", goal = "cluster")$correlated_group)))
+	d$z <- d$x + noise[, 3]
+	f <- report(d)
+	expect_identical(f$columns[f$rule == "correlated_groups"], list(c("x", "y", "z")))
+	expect_identical(agent_section(d, "cluster", goal = "cluster")$correlated_group, c(NA, NA, NA, 1L, 1L, 1L))
+	expect_identical(f$columns[f$rule == "near_duplicate"], list(c("x", "z")))
+	expect_true(all(lengths(lapply(f$columns[f$rule == "strong_correlation"], intersect, c("no", "y"))) > 0L))
+	## Nor an identifier, but for the other goals nothing is left out
+	d$no <- seq_len(n)
+	d$x <- d$no + noise[, 1]
+	f <- report(d)
+	expect_identical(f$columns[f$rule == "ids_to_drop"], list("no"))
+	expect_false("no" %in% unlist(f$columns[f$rule %in% advice]))
+	expect_true(list(c("no", "x")) %in% f$columns[f$rule == "strong_correlation"])
+	f <- report(d, "explore")
+	expect_true(list(c("no", "x")) %in% f$columns[f$rule == "near_duplicate"])
+	expect_false(list(c("no", "x")) %in% f$columns[f$rule == "strong_correlation"])
+	## With a response its own finding has the pair, and says no more about it
+	f <- report(d[c("no", "x", "a")], response = "x")
+	pair <- f[vapply(f$columns, setequal, TRUE, c("no", "x"))]
+	expect_identical(pair$rule, "response_strongest")
+	expect_no_match(pair$statement, "near duplicate")
+	expect_match(report(d[c("no", "x", "a")], "explore", response = "x")[rule == "response_strongest"]$statement[1L], "near duplicates")
+	## The report doesn't say that the correlations hold nothing notable
+	r <- agent_report(infert, goal = "cluster", max_findings = 100L)
+	expect_true(list(c("stratum", "pooled.stratum")) %in% r$findings$columns[r$findings$rule == "strong_correlation"])
+	expect_false("correlation" %in% r$checked)
+	## A call that cannot name columns would cluster by it, but not by text
+	call <- function(no) {
+		d <- as.data.table(replace(counted_rows(), "no", no))
+		.rule_cluster_tendency(.agent_context(d, .col_meta(d), NULL, "cluster", TRUE, "d", select = FALSE))$call
+	}
+	expect_identical(call(counted_rows()$no), NA_character_)
+	expect_identical(call(seq_len(n)), NA_character_)
+	expect_match(call(paste0("bird", seq_len(n))), "Filter(is.numeric", fixed = TRUE)
+})
+
+test_that("only long runs of steps of one count up row by row (#323)", {
+	withr::local_options(warn = 2)
+	th <- .agent_thresholds
+	expect_true(.counts_rows(1:th$counter_run))
+	expect_true(.counts_rows(rep(as.numeric(1:th$counter_run), 40)))
+	expect_false(.counts_rows(rep(seq_len(th$counter_run - 1L), 40)))
+	## Parts of a date or a time, in data of any length and wherever it starts: a run has at most 31 rows
+	day <- as.POSIXlt(as.Date("2023-01-01") + 0:1500)
+	for (from in c(1L, 15L, 182L, 335L)) for (n in c(1:70, 153L, 365L, 1000L)) {
+		rows <- seq(from, length.out = n)
+		expect_false(any(.counts_rows(day$mday[rows]), .counts_rows(day$wday[rows]), .counts_rows((rows - 1L) %% 24L),
+		                 .counts_rows((rows - 1L) %% 12L + 1L)), info = paste(n, "rows from", from))
+	}
+	expect_false(.counts_rows(airquality$Day))
+	expect_false("ids_to_drop" %in% agent_report(airquality, goal = "cluster", max_findings = 100L)$findings$rule)
+	## The same number for several rows
+	expect_false(.counts_rows(rep(1:200, each = 2)))
+	expect_false(.counts_rows(400:1))
+	expect_false(.counts_rows(seq(1, 800, by = 2)))
+	expect_false(.counts_rows(1:400 + 0.5))
+	expect_false(.counts_rows(rep(5, 400)))
+	expect_false(.counts_rows(rep(c(-.Machine$integer.max, .Machine$integer.max), th$counter_run)))
+	## Missing values break a run, and 95% of the steps must be of one
+	x <- 1:1001
+	expect_true(.counts_rows(replace(x, seq(20, 1000, by = 40), NA)))
+	expect_false(.counts_rows(replace(x, seq(10, 1000, by = 20), NA)))
+	expect_true(.counts_rows(c(1:952, rep(0, 49))))
+	expect_false(.counts_rows(c(1:949, rep(0, 52))))
+	expect_false(.counts_rows(c(1:400, Inf, 1:20 / 2)))
+	expect_false(.counts_rows(rep(NA_real_, 50)))
+	expect_false(.counts_rows(numeric()))
 })
 
 ## Forecast

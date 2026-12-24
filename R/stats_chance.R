@@ -229,7 +229,7 @@
 	few <- .few_values(x)
 	k <- length(few$rows)
 	size <- tabulate(g)
-	if (k > n / 2 || k * min(size[size > 0]) / n >= .agent_thresholds$chance_expected) return(p)
+	if (k > n / 2 || as.numeric(k) * min(size[size > 0]) / n >= .agent_thresholds$chance_expected) return(p)
 	groups <- length(size)
 	between <- function(rows, draws) {
 		cell <- g[rows] + groups * rep(seq_len(draws) - 1, each = k)

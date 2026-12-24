@@ -357,9 +357,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' @return a number, \code{NA} when a class is missing.
 #' @noRd
 .auc <- function(p, y) {
-	n1 <- sum(y)
-	n0 <- sum(!y)
-	if (n1 == 0L || n0 == 0L) return(NA_real_)
+	## As doubles: their product exceeds the largest integer from about 92,000 rows
+	n1 <- as.numeric(sum(y))
+	n0 <- as.numeric(sum(!y))
+	if (n1 == 0 || n0 == 0) return(NA_real_)
 	(sum(rank(p)[y]) - n1 * (n1 + 1) / 2) / (n1 * n0)
 }
 

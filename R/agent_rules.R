@@ -190,6 +190,8 @@
 	scale_spread = 100, # least ratio of the largest to the smallest standard deviation of numeric columns
 	correlated_groups = 0.8, # least absolute correlation linking two columns of a group
 	correlated_group_size = 3L, # least columns in a group
+	counter_steps = 0.95, # least share of a column's steps from one row to the next that are 1 for it to count up row by row
+	counter_run = 32L, # least rows of its runs of such steps, on average: more than the 31 days of a month
 	cluster_min_rows = 30L, # least complete rows for cluster_tendency
 	cluster_rows = 2000L, # most rows clustered; the rest are sampled
 	cluster_k = 2:6, # numbers of clusters tried

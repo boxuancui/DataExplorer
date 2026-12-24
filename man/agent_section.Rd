@@ -73,8 +73,9 @@ numbers are:
   tested" for a feature dropped after cleaning), and those of "recipe" what was done to each column (\code{detail}). It
   is a data.frame of class \code{de_agent_numbers}, which prints each number by itself, without powers of ten.}
   \item{cluster: one row per column other than the response: \code{feature}, \code{kind}, \code{sd},
-  \code{sd_ratio} (over the smallest standard deviation above 0), \code{correlated_group} (the group's number, or
-  \code{NA}) and \code{id_like}.}
+  \code{sd_ratio} (over the smallest standard deviation above 0; \code{NA} for a column of ids_to_drop),
+  \code{correlated_group} (the group's number, or \code{NA}, as for a column of ids_to_drop), \code{id_like} and \code{counts_rows}:
+  does it count up by one from row to row (see ids_to_drop in \link{agent_report})?}
   \item{forecast: one row per date column other than the response, the time column first: \code{feature},
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
   \code{longest_gap_days}, \code{regular}, and for the time column with a numeric response \code{trend_rho},

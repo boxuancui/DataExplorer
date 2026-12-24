@@ -77,10 +77,9 @@
 
 #' Cluster tendency
 #'
-#' The numeric columns with a standard deviation above 0 (the response and the columns the structure section finds
-#' identifier-like left out, as the cluster section flags them), scaled on their complete rows, are sampled to
-#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k of \code{cluster_k}. Skewed columns are
-#' transformed by \code{log1p} first, by the baseline's rule. Columns whose shape alone forms groups (see
+#' The numeric columns with a standard deviation above 0 (the response and the columns of \code{.cluster_left_out}
+#' aside), scaled on their complete rows, are sampled to \code{.agent_thresholds$cluster_rows} rows and clustered by
+#' k-means for each k of \code{cluster_k}. Skewed columns are transformed by \code{log1p} first, by the baseline's rule. Columns whose shape alone forms groups (see
 #' \code{.shape_groups}) can hide the groups of the others or pass for groups, so the others are clustered first; only
 #' when those have no structure are all the columns clustered.
 #' @param ctx the report's context.
@@ -92,8 +91,7 @@
 	ctx$memo("cluster_tendency", function() {
 		spread <- .cluster_spread(ctx)
 		if (is.null(spread)) return(NULL)
-		s <- .agent_structure(ctx)
-		cols <- setdiff(spread$feature, s$name[s$id_like %in% TRUE])
+		cols <- spread$feature
 		if (length(cols) < 2L) return(NULL)
 		finite <- function(v) replace(v, !is.finite(v), NA_real_)
 		## As a list: in the brackets a column named .N or .I would stop data.table
