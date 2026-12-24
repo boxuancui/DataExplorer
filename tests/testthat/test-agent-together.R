@@ -98,7 +98,7 @@ test_that("a summary of further findings is printed only with the findings that 
 	d$y <- stats::rnorm(60)
 	hit <- 0L
 	for (limit in c(2500L, 3500L, 4500L, 5500L, 6500L)) {
-		local_mocked_bindings(.agent_max_chars = limit)
+		local_mocked_bindings(.agent_thresholds = utils::modifyList(.agent_thresholds, list(max_chars = limit)))
 		r <- agent_report(d, data_expr = "d", max_findings = 100L)
 		out <- format(r)
 		expect_lte(sum(nchar(out)) + length(out), limit)
@@ -362,7 +362,7 @@ test_that("too many encoded columns skip the components with a reason, and numer
 	expect_match(r$skipped$reason[r$skipped$section == "pca"], "^As one column per category the data has [0-9]+ columns, more than its 60 complete rows\\.")
 	expect_false("pca" %in% c(r$checked, r$findings$section))
 	d <- as.data.frame(replicate(26, sample(sprintf("l%02d", 1:40), 1200, TRUE), simplify = FALSE), col.names = paste0("g", 1:26))
-	ctx <- .agent_context(data.table::as.data.table(d), .col_meta(d), NULL, "explore", TRUE, "d", list())
+	ctx <- .agent_context(data.table::as.data.table(d), .col_meta(d), NULL, "explore", TRUE, "d")
 	expect_error(.agent_prcomp(ctx), "the data has 1040 columns, more than the 1000 that components are computed for", class = "dataexplorer_skip")
 	## Numbers alone: as before
 	d <- as.data.frame(matrix(stats::rnorm(20 * 30), 20))
@@ -735,7 +735,7 @@ test_that("encoded names that clash keep their columns", {
 	d <- data.table::data.table(1 * (stats::runif(n) < 0.5), sample(c("a", "b"), n, TRUE), sample(c("a", "b"), n, TRUE), sample(c("x", "b_a"), n, TRUE), sample(c("a", "x"), n, TRUE))
 	data.table::setnames(d, c("a.b_a", "a-b", "a.b", "a", "level1"))
 	d[["level1_a"]] <- stats::rnorm(n)
-	ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d", list())
+	ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d")
 	f <- .pca_features(ctx)
 	expect_identical(f$source, c("a.b_a", "level1_a", rep(c("a-b", "a.b", "a", "level1"), each = 2L)))
 	expect_identical(anyDuplicated(f$label), 0L)
@@ -745,12 +745,12 @@ test_that("encoded names that clash keep their columns", {
 	hand <- data.frame(d[[1L]], d[[6L]], d[[2L]] == "a", d[[2L]] == "b", d[[3L]] == "a", d[[3L]] == "b", d[[4L]] == "b_a", d[[4L]] == "x", d[[5L]] == "a", d[[5L]] == "x")
 	hand <- stats::prcomp(1 * as.matrix(hand), scale. = TRUE)
 	expect_equal(abs(ctx$stats("prcomp")$tables$rotation$PC1), abs(unname(hand$rotation[, 1L])))
-	expect_identical(.pca_features(.agent_context(d, .col_meta(d), NULL, "explore", FALSE, "d", list()))$label[3:6],
+	expect_identical(.pca_features(.agent_context(d, .col_meta(d), NULL, "explore", FALSE, "d"))$label[3:6],
 	                 c("a-b [level 1]", "a-b [level 2]", "a.b [level 1]", "a.b [level 2]"))
 })
 
 test_that("a finding whose first column is not in the data does not stop the report", {
-	ctx <- .agent_context(data.table::as.data.table(iris), .col_meta(iris), NULL, "explore", TRUE, "iris", list())
+	ctx <- .agent_context(data.table::as.data.table(iris), .col_meta(iris), NULL, "explore", TRUE, "iris")
 	f <- rbind(.finding("pca", "pca_drivers", 0.3, "one", list(), "gone"), .finding("pca", "pca_drivers", 0.3, "two", list(), "Species"),
 	           .finding("pca", "pca_drivers", 0.3, "three", list(), "gone too"))
 	for (in_order in c(TRUE, FALSE)) {

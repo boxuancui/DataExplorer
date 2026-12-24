@@ -79,8 +79,8 @@ test_that("agent_report profiles 1e6 rows x 30 columns within its time budgets",
 	dt <- .plottable(input)
 	times[["col_meta"]] <- elapsed(meta <- .col_meta(dt))
 	sample <- .sample_rows(dt, 5e5)
-	times[["plan"]] <- elapsed(plan <- .plan_sections(.sample_rows(input, 5e5)$dt, "y", configure_report()))
-	ctx <- .agent_context(dt, meta, "y", "predict", TRUE, "big", plan, TRUE, FALSE, sample$dt)
+	times[["plan"]] <- elapsed(.plan_sections(sample$dt, "y", configure_report()))
+	ctx <- .agent_context(dt, meta, "y", "predict", TRUE, "big", TRUE, FALSE, sample$dt)
 	times[["structure"]] <- elapsed(.agent_structure(ctx))
 	times[["duplicates"]] <- elapsed(.agent_duplicates(ctx))
 	for (name in c("intro", "missing", "time", "levels", "shape", "association", "missing_pattern", "correlation", "prcomp")) {
@@ -102,7 +102,7 @@ test_that("reversal checks 100 columns x 1e5 rows with 10 categories within its 
 		stats::setNames(lapply(1:10, function(j) sample(paste0("L", seq_len(2 * j)), n, TRUE)), paste0("g", 1:10)),
 		list(y = y)
 	))
-	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d", list())
+	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d")
 	ctx$stats("association")
 	time <- elapsed(w <- .within_groups(ctx)) # 0.55
 	expect_identical(dim(w)[1L], 890L)
@@ -124,7 +124,7 @@ test_that("reversal checks 89 x 10 pairs that all reverse within its time budget
 		}), paste0("g", 1:10)),
 		list(y = -3 * k + 0.7 * u + 0.7 * stats::rnorm(n))
 	))
-	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d", list())
+	ctx <- .agent_context(d, .col_meta(d), "y", "predict", TRUE, "d")
 	ctx$stats("association")
 	time <- elapsed(f <- .rule_reversal(ctx))
 	expect_identical(nrow(f), 3L)
@@ -145,7 +145,7 @@ test_that("the rules about bad values are quick on wide and long data", {
 	long <- data.table::data.table(t = paste("Road", c("Main  St", "main st"), seq_len(n)), g = rep(c("a", "b"), n / 2))
 	long$t[1:2] <- "N/A"
 	for (d in list(wide, long)) {
-		ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d", list())
+		ctx <- .agent_context(d, .col_meta(d), NULL, "explore", TRUE, "d")
 		.agent_structure(ctx)
 		rules <- c(".rule_coded_missing", ".rule_text_missing", ".rule_spelling_variants", ".rule_infinite_values")
 		time <- elapsed(f <- lapply(rules, function(rule) get(rule)(ctx))) # 0.11 and 0.15

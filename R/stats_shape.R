@@ -8,7 +8,8 @@
 #' \code{n} (non-missing values), \code{n_missing}, \code{mean}, \code{sd}, \code{min}, \code{q1}, \code{median},
 #' \code{q3}, \code{max}, \code{skewness} (g1) and \code{kurtosis} (excess, g2) from population moments (\code{NA}
 #' when \code{sd} is 0 or \code{n < 3}), \code{pct_zero}, \code{pct_outlier} (share of values outside
-#' \code{[q1 - 3 * IQR, q3 + 3 * IQR]}) and \code{n_unique}. Missing values are excluded. With infinite values,
+#' \code{[q1 - k * IQR, q3 + k * IQR]}, k being \code{.agent_thresholds$outlier_iqr}) and \code{n_unique}.
+#' Missing values are excluded. With infinite values,
 #' \code{mean}, \code{sd}, \code{skewness} and \code{kurtosis} are \code{NA}, as is any quantile they leave undefined.
 #' Skips when there are no continuous columns.
 #' @noRd
@@ -36,7 +37,7 @@
 			mu <- sd <- NA_real_
 			q[is.nan(q)] <- NA_real_
 		}
-		fence <- 3 * (q[3] - q[1])
+		fence <- .agent_thresholds$outlier_iqr * (q[3] - q[1])
 		list(
 			feature = f, n = n, n_missing = meta$n_missing[match(f, meta$name)],
 			mean = mu, sd = sd, min = min(x), q1 = q[1], median = q[2], q3 = q[3], max = max(x),
@@ -49,4 +50,26 @@
 	tbl <- rbindlist(rows)
 	set(tbl, j = "n", value = as.integer(tbl$n))
 	new_de_stats("shape", tables = list(numeric = tbl))
+}
+
+#' Differences from the mean, for moments
+#'
+#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite, and that
+#' of one of about 1e-81 is 0 (#307).
+#' @param x a numeric vector without missing values.
+#' @return \code{x} less its mean, divided by the largest difference when that is huge or tiny.
+#' @noRd
+.centered <- function(x) {
+	x <- x - mean(x)
+	most <- if (length(x)) max(abs(x)) else 0
+	if (is.finite(most) && (most > 1e50 || (most > 0 && most < 1e-75))) x / most else x
+}
+
+#' Skewness (g1) of the values
+#' @noRd
+.skew <- function(x) {
+	z <- .centered(x)
+	m2 <- mean(z^2)
+	if (!is.finite(m2) || m2 <= 0) return(0)
+	mean(z^3) / m2^1.5
 }

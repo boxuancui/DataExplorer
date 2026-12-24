@@ -1,4 +1,5 @@
-## The baseline of the forecast goal: three yardsticks over a time-based holdout (see agent_baseline)
+## The baseline of the forecast goal: three yardsticks over a time-based holdout (see agent_baseline). Its rules are in
+## agent_rules_baseline.R.
 
 #' The seasons the forecast baseline knows
 #' @noRd
@@ -11,20 +12,6 @@
 	word = c("day", "week", "year"),
 	stringsAsFactors = FALSE
 )
-
-#' Season index of each time
-#' @param x times.
-#' @param period "hour", "weekday" or "month".
-#' @return an integer vector.
-#' @noRd
-.season_index <- function(x, period) {
-	lt <- as.POSIXlt(x)
-	switch(period, hour = lt$hour, weekday = lt$wday, month = lt$mon)
-}
-
-#' Time in days
-#' @noRd
-.time_days <- function(x) as.numeric(x) / (if (inherits(x, "POSIXt")) 86400 else 1)
 
 #' A series cut into training and holdout
 #' @param x times, with the series' rows (any order).
@@ -78,7 +65,7 @@
 		pred <- suppressWarnings(stats::predict(model, newdata = new))
 		list(model = model, mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
 	}
-	## The form is chosen on the training part alone: its last 20% validates a model with and one without the trend,
+	## The form is chosen on the training part alone: its last part (forecast_holdout) validates a model with and one without the trend,
 	## both fitted on the rest; too short a rest and the trend is left out
 	th <- .agent_thresholds
 	n_val <- as.integer(round(th$forecast_holdout * length(train)))
@@ -309,7 +296,7 @@
 	structure(list(
 		type = "forecast", model = lapply(scored, `[[`, "model"), metrics = metrics, importance = importance, recipe = recipe,
 		rows_dropped = as.integer(rows_dropped), dropped_for = dropped_for,
-		seed = seed, split = "time-based: the last 20% of each series",
+		seed = seed, split = paste("time-based: the last", .pct(th$forecast_holdout), "of each series"),
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
 		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",
@@ -329,12 +316,12 @@
 .forecast_baseline_standalone <- function(dt, response, time, seed) {
 	if (!is.null(time)) {
 		time <- .check_shown_column(dt, time, "time")
-		if (!.is_date(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
+		if (!.isDate(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
 		## Other date columns are not candidates for the time column
-		others <- setdiff(names(dt)[vapply(dt, .is_date, TRUE)], c(time, response))
+		others <- setdiff(names(dt)[vapply(dt, .isDate, TRUE)], c(time, response))
 		if (length(others)) dt <- dt[, setdiff(names(dt), others), with = FALSE]
 	}
-	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data", list())
+	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data")
 	.forecast_baseline_run(ctx, time, seed)
 }
 
@@ -355,219 +342,4 @@
 	cat("\nRecipe\n")
 	print(x$recipe, row.names = FALSE)
 	invisible(x)
-}
-
-## Rules
-
-#' The report's forecast baseline
-#'
-#' Fitted once; without a numeric response, a time column or a series with enough data, or when the fit fails, the baseline
-#' section is marked skipped, with the reason.
-#' @param ctx the report's context.
-#' @return a \code{de_agent_baseline}, or \code{NULL}.
-#' @noRd
-.report_forecast_baseline <- function(ctx) {
-	y <- ctx$response
-	reason <- if (is.null(y)) {
-		"A forecast baseline needs a response."
-	} else if (!is.null(.response_unusable(ctx$meta, y))) {
-		.response_unusable(ctx$meta, y)
-	} else if (is.null(.forecast_response(ctx))) {
-		paste0("A forecast baseline needs a numeric response: ", y, " is not one.")
-	} else if (is.null(.time_columns(ctx))) {
-		"No date or date-time column to forecast with."
-	}
-	if (!is.null(reason)) {
-		ctx$skip("baseline", reason)
-		return(NULL)
-	}
-	b <- ctx$memo("forecast_baseline", function() {
-		tryCatch(
-			.forecast_baseline_run(ctx, .time_columns(ctx)$feature[1L]),
-			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
-		)
-	})
-	if (inherits(b, "baseline_error")) {
-		ctx$skip("baseline", b$message)
-		return(NULL)
-	}
-	b
-}
-
-#' Do the forecast baseline rules run?
-#' @noRd
-.when_forecast_baseline <- function(ctx) .when_forecast(ctx)
-
-#' The forecast model's form, for a statement
-#' @param features the model's terms ("trend", "hour of day", "weekday", "month").
-#' @return e.g. "an hour-of-day", "a trend + weekday" or "a level-only", with its article.
-#' @noRd
-.model_form <- function(features) {
-	words <- c(trend = "trend", `hour of day` = "hour-of-day", weekday = "weekday", month = "month-of-year")
-	name <- if (length(features)) paste(words[features], collapse = " + ") else "level-only"
-	paste(if (grepl("^[aeiou]|^hour", name)) "an" else "a", name)
-}
-
-#' The rows a forecast baseline leaves out, for a statement
-#'
-#' They move the scored window when they are the last ones, as future rows without a response yet are.
-#' @param b a forecast baseline.
-#' @return a sentence naming the columns without a usable value, or \code{NULL} when no row was left out.
-#' @noRd
-.dropped_note <- function(b) {
-	k <- b$rows_dropped
-	if (k == 0L) return(NULL)
-	paste0(" ", .count(k), if (k == 1L) " row" else " rows", " without a usable ", .join_words(b$dropped_for, " or "),
-	       if (k == 1L) " was" else " were", " left out, so the span ends with the last usable row.")
-}
-
-#' What a jump makes of the forecast baseline's trend
-#'
-#' The series is flat on both sides of a jump, so a trend fitted on data that holds the jump is made by it,
-#' unless the data ends within \code{.agent_thresholds$level_shift_trained} times of the jump: too few to make a trend.
-#' @param b a forecast baseline.
-#' @param shift the response's change of level, or \code{NULL}.
-#' @param y the response's name.
-#' @return a sentence, or \code{NULL} without a jump or a trend in the model.
-#' @noRd
-.jump_note <- function(b, shift, y) {
-	if (is.null(shift) || !("trend" %in% b$features)) return(NULL)
-	at <- .time_days(shift$time)
-	after <- max(vapply(Filter(function(s) s$use_trend, b$series), function(s) sum(s$train_time >= at), 0L))
-	if (after >= .agent_thresholds$level_shift_trained) return("The model's trend comes from the jump, so do not extend it.")
-	paste0(y, " jumps ", if (after > 0L) "near the end of" else "after", " the training data, so do not extend the model's trend.")
-}
-
-.rule_forecast_baseline <- function(ctx) {
-	b <- .report_forecast_baseline(ctx)
-	if (is.null(b)) return(.no_findings())
-	m <- b$metrics
-	y <- ctx$response
-	form <- .model_form(b$features)
-	## Each series chooses for itself whether to have a trend
-	trends <- vapply(b$series, function(s) isTRUE(s$use_trend), TRUE)
-	partly <- if (any(trends) && !all(trends)) paste(sum(trends), "of", length(trends))
-	jump <- .jump_note(b, .forecast_shift(ctx), y)
-	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
-	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
-	statement <- paste0(
-		"Over the last 20% of the time points (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
-		"), ", form, " model", if (length(partly)) paste0(" (the trend in ", partly, " series)"), " forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
-		" repeating the last value",
-		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
-		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value."),
-		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump)
-	)
-	evidence <- as.list(m)
-	## Counts stay whole; the rest is rounded
-	evidence <- lapply(evidence, function(v) if (is.numeric(v) && !is.integer(v)) signif(v, 3) else v)
-	if (b$rows_dropped > 0L) evidence$rows_dropped <- b$rows_dropped
-	## The rows left out may be those without a series key
-	.finding("baseline", "forecast_baseline", 0.9, statement, evidence, c(y, b$time, b$key), call = .forecast_baseline_call(ctx))
-}
-
-.rule_forecast_drivers <- function(ctx) {
-	b <- .report_forecast_baseline(ctx)
-	## With no gain over the last value there is nothing to attribute, and shares of a weak gain are noise
-	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0) || .forecast_weak(b$metrics)) return(.no_findings())
-	t <- b$importance
-	## Beside a jump, what the trend adds is the jump's
-	if (!is.null(.forecast_shift(ctx))) t <- t[t$feature != "trend", , drop = FALSE]
-	t <- utils::head(t, 3L)
-	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
-	.per_row(t, function(i) {
-		.finding(
-			"baseline", "forecast_drivers", 0.5 + 0.4 * t$importance[i],
-			paste0(t$feature[i], " carries ", .pct(t$importance[i]), " of what the forecast model gains over its parts."),
-			list(importance = signif(t$importance[i], 3)), c(ctx$response, b$time), call = .forecast_baseline_call(ctx)
-		)
-	})
-}
-
-#' Does the forecast baseline barely beat the last value?
-#' @param m the metrics of a forecast baseline.
-#' @return \code{TRUE} when the skills of the model and of the season are both under
-#' \code{.agent_thresholds$forecast_weak_skill}.
-#' @noRd
-.forecast_weak <- function(m) {
-	weak <- .agent_thresholds$forecast_weak_skill
-	isTRUE(m$skill_model < weak) && (is.na(m$skill_seasonal) || m$skill_seasonal < weak)
-}
-
-#' What the forecast baseline says against extending a trend
-#'
-#' Only what it tested: its model has the trend and does no better than the last value on the held-out points, or its
-#' validation, on the last part of the training data, compared a model with and one without the trend and the latter won.
-#' With several series that holds in each one. The trend it fitted must go the same way as the one found in all the data.
-#' @param b the report's forecast baseline, or \code{NULL}.
-#' @param rho the trend's Spearman correlation.
-#' @return the end of the trend's statement, or \code{NULL}.
-#' @noRd
-.trend_caveat <- function(b, rho) {
-	if (is.null(b) || !.forecast_weak(b$metrics) || b$metrics$skill_model > 0) return(NULL)
-	every <- function(test) all(vapply(b$series, function(s) isTRUE(sign(s$trend_slope) == sign(rho)) && isTRUE(test(s)), TRUE))
-	if (every(function(s) s$use_trend)) {
-		"; but a model with this trend forecasts no better than repeating the last value, so do not extend it"
-	} else if (every(function(s) !s$use_trend && s$val_level < s$val_trend)) {
-		paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
-		       "so do not extend it")
-	}
-}
-
-.rule_forecast_weak <- function(ctx) {
-	b <- .report_forecast_baseline(ctx)
-	if (is.null(b)) return(.no_findings())
-	m <- b$metrics
-	if (!.forecast_weak(m)) return(.no_findings())
-	y <- ctx$response
-	shift <- .forecast_shift(ctx)
-	## Only what the model has can fail to beat the last value
-	trend <- "trend" %in% b$features
-	season <- !is.na(m$season)
-	neither <- if (season && trend) {
-		"Neither the season nor the trend beats"
-	} else if (season) {
-		"The season does not beat"
-	} else if (trend) {
-		"The trend does not beat"
-	} else {
-		"The model found neither a season nor a trend to use, and its mean does not beat"
-	}
-	neither <- paste(neither, "repeating the last value by 10% or more: ")
-	## The jump can hide a season from the baseline, which then has not tried it
-	if (length(shift$periods) && is.na(m$season)) {
-		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value by",
-		                 "10% or more: ")
-	}
-	.finding(
-		"baseline", "forecast_weak", 0.7,
-		if (is.null(shift)) {
-			paste0(neither, y, " behaves close to a random walk at this horizon; forecast it from its recent values or from ",
-			       "other columns.")
-		} else {
-			paste0(neither, "forecast ", y, " from its values since the jump, or from other columns.")
-		},
-		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
-		c(y, b$time), call = .forecast_baseline_call(ctx)
-	)
-}
-
-#' The forecast baseline findings' call
-#' @noRd
-.forecast_baseline_call <- function(ctx) {
-	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)), ", goal = \"forecast\")")
-}
-
-#' The forecast baseline's numbers
-#' @noRd
-.numbers_forecast_baseline <- function(b) {
-	m <- b$metrics
-	part <- .baseline_part
-	numeric <- setdiff(names(m), "season")
-	.baseline_table(
-		part("metric", names(m), c(unlist(m[numeric], use.names = FALSE), NA_real_)[match(names(m), c(numeric, "season"))],
-		     ifelse(names(m) == "season", m$season, NA_character_)),
-		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
-		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
-	)
 }

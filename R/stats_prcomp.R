@@ -7,7 +7,7 @@
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
 #' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
-#' @param wide use \code{.prcomp_wide} for more than 200 features and at least twice as many rows? Only the agent report
+#' @param wide use \code{.prcomp_wide} for more than \code{.agent_thresholds$pca_wide} features and at least twice as many rows? Only the agent report
 #' does, with \code{scale. = TRUE}: \code{plot_prcomp} keeps its results to the last digit.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
@@ -51,7 +51,7 @@
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
-		if (wide && ncol(pc_data) > 200L && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
+		if (wide && ncol(pc_data) > .agent_thresholds$pca_wide && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
 			.prcomp_wide(pc_data)
 		} else {
 			do.call("prcomp", c(prcomp_args_list, prcomp_args))
@@ -183,20 +183,20 @@
 #' From about 1e154 on, the squares of the values are infinite, so \code{prcomp} divides the feature by an infinite
 #' standard deviation: it becomes all zeros, or \code{NaN} (#307).
 #' @param data a data.frame or list of features.
-#' @return \code{NULL} when no numeric feature has infinite values or values that large, otherwise the reason, naming up
-#' to 5 of them.
+#' @return \code{NULL} when no numeric feature has infinite values or values that large, otherwise the reason, naming some
+#' of them (see \code{.name_list}).
 #' @noRd
 .no_pca_reason <- function(data) {
 	data <- Filter(is.numeric, as.list(data))
 	infinite <- names(data)[vapply(data, function(x) any(is.infinite(x)), TRUE)]
 	if (length(infinite)) {
-		return(paste0("Infinite values in ", .name_list(infinite, 5L), ". Replace them with NA to include them."))
+		return(paste0("Infinite values in ", .name_list(infinite), ". Replace them with NA to include them."))
 	}
 	large <- vapply(data, .too_large, TRUE)
 	small <- vapply(data, .too_small, TRUE)
 	if (!any(large, small)) return(NULL)
 	paste0(
-		"Values in ", .name_list(names(data)[if (any(large)) large else small], 5L), " are too ",
+		"Values in ", .name_list(names(data)[if (any(large)) large else small]), " are too ",
 		if (any(large)) "large" else "small", " to compute their variance. Rescale them to include them."
 	)
 }
@@ -217,17 +217,4 @@
 .too_small <- function(x) {
 	x <- as.numeric(x[!is.na(x)])
 	length(x) > 1L && any(x != x[1L]) && isTRUE(stats::sd(x) == 0)
-}
-
-#' Differences from the mean, for moments
-#'
-#' Skewness and kurtosis do not depend on the scale, but the fourth power of a value of about 1e77 is infinite, and that
-#' of one of about 1e-81 is 0 (#307).
-#' @param x a numeric vector without missing values.
-#' @return \code{x} less its mean, divided by the largest difference when that is huge or tiny.
-#' @noRd
-.centered <- function(x) {
-	x <- x - mean(x)
-	most <- if (length(x)) max(abs(x)) else 0
-	if (is.finite(most) && (most > 1e50 || (most > 0 && most < 1e-75))) x / most else x
 }

@@ -6,7 +6,8 @@
 #' @return a \code{de_stats} object with table \code{dates}: one row per date or date-time column with
 #' \code{feature}, \code{n} (finite values: an infinite date counts for nothing, as a missing one), \code{n_missing}, \code{min} and \code{max} (ISO formatted
 #' character), \code{span_days}, \code{n_unique}, \code{step_days} (median difference between sorted unique values,
-#' \code{NA} with fewer than two), \code{n_gaps} (differences greater than twice the step), \code{longest_gap_days}
+#' \code{NA} with fewer than two), \code{n_gaps} (differences greater than \code{.agent_thresholds$gap_steps}
+#' times the step), \code{longest_gap_days}
 #' and \code{regular} (no gaps). Date-times are measured in days too. Skips when there are no date columns.
 #' @noRd
 #' @import data.table
@@ -26,7 +27,7 @@
 		days <- .time_days(sort(unique(x)))
 		steps <- diff(days)
 		step <- if (length(steps)) stats::median(steps) else NA_real_
-		n_gaps <- if (length(steps)) sum(steps > 2 * step) else 0L
+		n_gaps <- if (length(steps)) sum(steps > .agent_thresholds$gap_steps * step) else 0L
 		list(
 			feature = f, n = length(x), n_missing = meta$n_missing[match(f, meta$name)],
 			min = .format_time(min(x)), max = .format_time(max(x)), span_days = max(days) - min(days),
@@ -43,3 +44,7 @@
 #' Format a date or a date-time
 #' @noRd
 .format_time <- function(v) if (inherits(v, "POSIXt")) format(v, "%Y-%m-%d %H:%M:%S") else format(v)
+
+#' Time in days
+#' @noRd
+.time_days <- function(x) as.numeric(x) / (if (inherits(x, "POSIXt")) 86400 else 1)
