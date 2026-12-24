@@ -500,9 +500,9 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	r <- report(d)
 	of <- function(r, wanted) r$findings[r$findings$rule == wanted]
 	ids <- of(r, "ids_to_drop")
-	expect_identical(ids$statement, "no counts up by one from row to row; leave it out of the clustering unless it is a real measure.")
+	expect_identical(ids$statement, "no counts up by one and starts again 2 times; leave it out of the clustering unless it is a real measure.")
 	expect_identical(ids$columns, list("no"))
-	expect_identical(ids$evidence[[1]], list(columns = 1L))
+	expect_identical(ids$evidence[[1]], list(columns = 1L, starts_again = 2L))
 	t <- of(r, "cluster_tendency")
 	expect_identical(t$columns[[1]], c("a", "b"))
 	expect_no_match(t$call, "\"no\"", fixed = TRUE)
@@ -526,18 +526,18 @@ test_that("a column that counts up row by row is left out of the clustering, and
 	d$id <- paste0("bird", 1:340)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id looks like an identifier (unique per row); leave it out of the clustering.",
-		"no counts up by one from row to row; leave it out of the clustering unless it is a real measure."
+		"no counts up by one and starts again 2 times; leave it out of the clustering unless it is a real measure."
 	))
 	expect_identical(of(report(d), "ids_to_drop")$columns, list(c("id", "no")))
 	d$n1 <- d$no
 	expect_match(of(report(d), "ids_to_drop")$statement, paste(
-		"no and n1 count up by one from row to row; leave them out of the clustering unless they are real measures."
+		"no and n1 count up by one and start again (2 times each); leave them out of the clustering unless they are real measures."
 	), fixed = TRUE)
 	d[paste0("n", 2:6)] <- d$no
 	d$key <- rev(d$id)
 	expect_identical(of(report(d), "ids_to_drop")$statement, paste(
 		"id, key look like identifiers (unique per row); leave them out of the clustering.",
-		"no, n1, n2, n3, n4 and 2 more count up by one from row to row;",
+		"no, n1, n2, n3, n4 and 2 more count up by one and start again (2 times each);",
 		"leave them out of the clustering unless they are real measures."
 	))
 	## An identifier that counts up is named once
@@ -555,6 +555,36 @@ test_that("a column that counts up row by row is left out of the clustering, and
 		expect_true("no" %in% agent_section(r, "pca")$feature)
 	}
 	expect_false("ids_to_drop" %in% report(d, response = "no")$findings$rule)
+})
+
+test_that("a column that starts to count again is not said to count from row to row (#340)", {
+	statement <- function(...) {
+		d <- data.frame(...)
+		d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(nrow(d)), b = stats::rnorm(nrow(d)))))
+		f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+		f$statement[f$rule == "ids_to_drop"]
+	}
+	advice <- "leave it out of the clustering unless it is a real measure."
+	expect_identical(statement(no = c(1:60, 1:40)), paste("no counts up by one and starts again 1 time;", advice))
+	## Also after a missing value, and from another number
+	expect_identical(statement(no = c(1:60, NA, 5:44, NA, 45:83)), paste("no counts up by one and starts again 1 time;", advice))
+	## A number left out is no new start
+	expect_identical(statement(no = c(1:60, 62:100) + 0.0), paste("no counts up by one from row to row;", advice))
+	## Columns that differ in this
+	expect_identical(statement(row = 1:100, no = c(1:60, 1:40), x = c(1:40, 1:60), y = c(1:33, 1:34, 1:33)), paste(
+		"row counts up by one from row to row; leave it out of the clustering unless it is a real measure.",
+		"no, x and y count up by one and start again (1, 1 and 2 times); leave them out of the clustering unless they are real measures."
+	))
+	expect_identical(statement(no = c(1:60, 1:40), x = c(1:40, 1:60)),
+	                 "no and x count up by one and start again (1 time each); leave them out of the clustering unless they are real measures.")
+	## The numbers of more than are named are in the evidence
+	d <- as.data.frame(lapply(stats::setNames(33:39, paste0("n", 1:7)), function(k) c(seq_len(k), seq_len(100 - k))))
+	d <- cbind(d, withr::with_seed(1, data.frame(a = stats::rnorm(100), b = stats::rnorm(100))))
+	d$n7 <- c(1:33, 1:33, 1:34)
+	f <- agent_report(d, goal = "cluster", max_findings = 100L)$findings
+	f <- f[f$rule == "ids_to_drop"]
+	expect_match(f$statement, "^n1, n2, n3, n4, n5 and 2 more count up by one and start again; leave them out")
+	expect_identical(f$evidence[[1L]], list(columns = 7L, starts_again = c(rep(1L, 6), 2L)))
 })
 
 test_that("a column that counts up is described the same way as integers and as doubles (#323)", {

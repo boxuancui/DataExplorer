@@ -526,6 +526,50 @@
 	})
 }
 
+#' How often the columns that count up start again
+#' @param ctx the report's context.
+#' @return a named integer vector, for each of \code{.counters}: the times its number falls from one row with a value to the
+#' next, as a sample number does at the next species. A number left out is no new start.
+#' @noRd
+.counter_starts <- function(ctx) {
+	vapply(stats::setNames(nm = .counters(ctx)), function(col) {
+		x <- as.numeric(ctx$dt[[col]])
+		sum(diff(x[is.finite(x)]) < 0)
+	}, 0L)
+}
+
+#' Columns that count up, in words
+#'
+#' Those that start again are told apart from those that do not, as they are no row numbers (#340).
+#' @param starts output of \code{.counter_starts}.
+#' @return a sentence for each of the two, or for the one there is.
+#' @noRd
+.counters_words <- function(starts) {
+	describe <- function(starts) {
+		if (!length(starts)) return(NULL)
+		one <- length(starts) == 1L
+		many <- length(starts) > .agent_thresholds$names_shown
+		same <- length(unique(starts)) == 1L
+		how <- if (all(starts == 0L)) {
+			" from row to row"
+		} else if (one) {
+			paste0(" and starts again ", .n_of(starts, "time"))
+		} else {
+			paste0(" and start again", if (same) {
+				paste0(" (", .n_of(starts[[1L]], "time"), " each)")
+			} else if (!many) {
+				paste0(" (", .join_words(vapply(starts, .count, "")), " times)")
+			})
+		}
+		paste0(
+			if (many) .name_list(names(starts)) else .join_words(names(starts)), if (one) " counts" else " count", " up by one", how,
+			"; leave ", if (one) "it" else "them", " out of the clustering unless ",
+			if (one) "it is a real measure." else "they are real measures."
+		)
+	}
+	c(describe(starts[starts == 0L]), describe(starts[starts > 0L]))
+}
+
 #' Columns to leave out of the clustering
 #' @param ctx the report's context.
 #' @return the names \code{ids_to_drop} gives: the identifiers, then the columns that count up row by row.
@@ -623,17 +667,15 @@
 	## must not depend on that
 	counters <- cols[cols %in% .counters(ctx)]
 	ids <- setdiff(cols, counters)
-	one <- length(counters) == 1L
+	starts <- .counter_starts(ctx)[counters]
 	statement <- c(
 		if (length(ids) == 1L) paste(ids, "looks like an identifier (unique per row); leave it out of the clustering."),
 		if (length(ids) > 1L) paste(.name_list(ids), "look like identifiers (unique per row); leave them out of the clustering."),
-		if (length(counters)) paste0(
-			if (length(counters) > .agent_thresholds$names_shown) .name_list(counters) else .join_words(counters),
-			if (one) " counts" else " count", " up by one from row to row; leave ", if (one) "it" else "them",
-			" out of the clustering unless ", if (one) "it is a real measure." else "they are real measures."
-		)
+		.counters_words(starts)
 	)
-	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), paste(statement, collapse = " "), list(columns = length(cols)), cols)
+	evidence <- list(columns = length(cols))
+	if (any(starts > 0L)) evidence$starts_again <- unname(starts[starts > 0L])
+	.finding("cluster", "ids_to_drop", .score("ids_to_drop"), paste(statement, collapse = " "), evidence, cols)
 }
 
 .rule_pca_structure <- function(ctx) {
