@@ -221,7 +221,7 @@ test_that("with a date response, each column that jumps is a change of level", {
 	many <- data.frame(when = shift_day(n), replicate(8, 4 * (1:n > 50) + rnorm(n)))
 	f <- shift_findings(many, c("level_shift", "response_time_trend"), response = "when", goal = "explore")
 	expect_identical(f$rule, rep("level_shift", 6L))
-	expect_identical(f$statement[6], '3 more columns: that jump at one date; agent_section(report, "response") lists them.')
+	expect_identical(f$statement[6], '3 more columns: that jump at one date; DataExplorer::agent_section(d, "response", goal = "explore", response = "when") lists them.')
 	expect_identical(f$columns[[6]], c("X6", "X7", "X8"))
 	## The table it points to has the jumps, with their values only when asked for
 	jumps <- c("jump_sd", "jump_share_before", "jump_date", "jump_before", "jump_after")
@@ -235,7 +235,7 @@ test_that("with a date response, each column that jumps is a change of level", {
 	expect_identical(intersect(jumps, names(t)), jumps[1:2])
 	## One column more
 	f <- shift_findings(many[1:7], "level_shift", response = "when", goal = "explore")
-	expect_identical(f$statement[6], '1 more column: that jumps at one date; agent_section(report, "response") lists it.')
+	expect_identical(f$statement[6], '1 more column: that jumps at one date; DataExplorer::agent_section(d, "response", goal = "explore", response = "when") lists it.')
 	expect_false(any(grepl("jump", names(agent_section(many, "response", response = "X1", goal = "explore")))))
 })
 
@@ -295,7 +295,7 @@ test_that("the trend's caveat says only what the baseline tested", {
 test_that("beside a jump, the weak forecast points to the values since the jump", {
 	set.seed(1)
 	d <- shift_data()
-	since <- paste0("Neither the season nor the trend beats repeating the last value by 10% or more: ",
+	since <- paste0("The trend does not beat repeating the last value by 10% or more: ",
 	                "forecast y from its values since the jump, or from other columns.")
 	expect_identical(shift_findings(d, "forecast_weak")$statement, since)
 	expect_identical(shift_findings(d, "forecast_weak", values = FALSE)$statement, since)
@@ -313,7 +313,7 @@ test_that("rows left out of the forecast baseline are counted beside the span th
 	d$y[351:390] <- NA
 	d$y[391:400] <- Inf
 	f <- shift_findings(d, "forecast_baseline")
-	expect_match(f$statement, "^Over the last 20% of the time span \\(69 days\\), .* 50 rows without a usable y were left out, so the span ends with the last usable row\\.$")
+	expect_match(f$statement, "^Over the last 20% of the time points \\(69 days\\), .* 50 rows without a usable y were left out, so the span ends with the last usable row\\.$")
 	expect_identical(f$evidence[[1]]$rows_dropped, 50L)
 	expect_match(statement(d, values = FALSE), " 50 rows without a usable y were left out", fixed = TRUE)
 	## One row, and rows without a time or a series

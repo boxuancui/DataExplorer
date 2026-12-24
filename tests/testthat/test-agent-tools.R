@@ -25,13 +25,13 @@ test_that("agent_tools() gives profile_data and profile_section, in that order",
 	expect_match(S7::prop(args2$section, "description"), paste(.agent_sections, collapse = ", "), fixed = TRUE)
 	expect_identical(S7::prop(args2$goal, "description"), S7::prop(args$goal, "description"))
 	expect_identical(S7::prop(args2$values, "description"), S7::prop(args$values, "description"))
-	expect_match(S7::prop(tools[[2]], "description"), "Full numbers line", fixed = TRUE)
+	expect_match(S7::prop(tools[[2]], "description"), "Full details line", fixed = TRUE)
 })
 
 test_that("both tools are annotated as read-only, so a client can tell that they only read", {
 	annotations <- lapply(agent_tools(), function(t) S7::prop(t, "annotations"))
 	hints <- list(read_only_hint = TRUE, destructive_hint = FALSE, idempotent_hint = TRUE, open_world_hint = FALSE)
-	titles <- c("Profile a dataset", "Get the full numbers of a profile")
+	titles <- c("Profile a dataset", "Get the full details of a profile")
 	for (i in 1:2) {
 		expect_identical(annotations[[i]][["title"]], titles[i])
 		expect_identical(annotations[[i]][names(hints)], hints)
@@ -45,7 +45,7 @@ test_that("tools can be called directly, with paths resolved against root", {
 	out <- tools[[1]](data = "sales.csv")
 	expect_type(out, "character")
 	expect_length(out, 1L)
-	expect_match(out, "Data: data.table::fread(file = \"", fixed = TRUE)
+	expect_match(out, "\n(Data: |Setup: d <- )data\\.table::fread\\(file = \"")
 	sec <- tools[[2]](data = "sales.csv", section = "missing")
 	expect_type(sec, "character")
 	expect_length(sec, 1L)
@@ -55,7 +55,7 @@ test_that("a relative path is resolved against root, not the working directory",
 	root <- normalizePath(fixture_dir, winslash = "/", mustWork = TRUE)
 	tools <- agent_tools(root = root)
 	withr::local_dir(tempdir())
-	expect_match(tools[[1]](data = "sales.csv"), "Data: data.table::fread(file = \"", fixed = TRUE)
+	expect_match(tools[[1]](data = "sales.csv"), "\n(Data: |Setup: d <- )data\\.table::fread\\(file = \"")
 })
 
 test_that("profile_section says so when a section has no numbers", {
@@ -124,7 +124,7 @@ test_that("Parquet is read when nanoparquet is installed", {
 	dir.create(root, showWarnings = FALSE)
 	nanoparquet::write_parquet(data.table::fread(file.path(fixture_dir, "sales.csv")), file.path(root, "sales.parquet"))
 	out <- agent_tools(root = root)[[1]](data = "sales.parquet")
-	expect_match(out, "Data: nanoparquet::read_parquet(\"", fixed = TRUE)
+	expect_match(out, "\n(Data: |Setup: d <- )nanoparquet::read_parquet\\(\"")
 })
 
 test_that("the root comes from the option and is fixed when agent_tools() is called", {
@@ -203,7 +203,7 @@ test_that("paths are resolved as the operating system does", {
 	expect_error(linked[[1]](data = "dlink/nodir/x.csv"), outside, fixed = TRUE)
 	# the path printed is the path read, and a name with a space is only ever a file
 	out <- linked[[1]](data = "my sales.csv")
-	expect_match(out, paste0("Data: data.table::fread(file = \"", normalizePath(root, winslash = "/"), "/my sales.csv\")"), fixed = TRUE)
+	expect_match(out, paste0("data.table::fread(file = \"", normalizePath(root, winslash = "/"), "/my sales.csv\")"), fixed = TRUE)
 	out <- tools[[1]](data = "sub/../my sales.csv")
 	expect_match(out, "/root/my sales.csv\")", fixed = TRUE)
 })

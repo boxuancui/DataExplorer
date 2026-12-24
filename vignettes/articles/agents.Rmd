@@ -17,8 +17,9 @@ This page is for the people who set that up. The text written for the agents is 
 ## What an agent gets
 
 - **`agent_report(data, response, goal)`** prints the profile: the shape of the data, problems such as empty, constant or identifier-like columns, missing values, skewed or outlying numbers, strong correlations, principal components, and what predicts the `response`. Sections the report would skip are listed with the reason. The text is at most 8,000 characters however wide the data.
-- **`agent_section(data, section)`** gives the full numbers behind one section: `overview`, `structure`, `missing`, `distribution`, `categories`, `correlation`, `pca`, `response`, `targets`, `predict`, `cluster`, `forecast`.
-- **`agent_tools()`** gives the same two functions as tools, `profile_data` and `profile_section`, for an ellmer chat or an MCP server.
+- **`agent_section(data, section)`** gives the full details behind one section: `overview`, `structure`, `missing`, `distribution`, `categories`, `correlation`, `pca`, `response`, `targets`, `predict`, `baseline`, `cluster`, `forecast`.
+- **`agent_baseline(data, response)`** fits the plain model behind the report's `baseline` findings, on columns it cleans itself, and says how well it predicts the response on held-out rows: the score that a real model has to beat. With `goal = "forecast"` it holds out the last 20% of the time points instead.
+- **`agent_tools()`** gives `agent_report()` and `agent_section()` as tools, `profile_data` and `profile_section`, for an ellmer chat or an MCP server.
 - **`agent_skill()`** prints the instructions that tell an agent how to use all of this, from checking that R is installed to the finished HTML report.
 
 ## An example

@@ -371,7 +371,7 @@ test_that("a baseline's column needs a share and a p-value to be named", {
 		lapply(c(importance = "baseline_importance", dominant = "baseline_dominant"),
 		       function(rule) vapply(f$columns[f$rule == rule], `[`, "", 1L))
 	}
-	expect_identical(named(c(0.85, 0.11, 0.04), c(0, 0.2, 0)), list(importance = "Petal.Width", dominant = "Petal.Width"))
+	expect_identical(named(c(0.85, 0.11, 0.04), c(0, 0.2, 0)), list(importance = character(), dominant = "Petal.Width"))
 	expect_identical(named(c(0.85, 0.11, 0.04), c(0.06, 0.01, NA)), list(importance = "Species", dominant = character()))
 })
 

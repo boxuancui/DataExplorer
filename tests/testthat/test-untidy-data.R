@@ -500,8 +500,8 @@ test_that("column names that are not valid UTF-8 work in plots, reports and call
 		for (goal in c("predict", "cluster", "forecast")) {
 			report <- same_report(response, goal)
 			expect_calls_run(d, response = response, goal = goal)
-			full <- grep("^Full numbers: ", format(report), value = TRUE)
-			if (length(full)) expect_no_error(eval(parse(text = sub("^Full numbers: ", "", full)), list(d = d)))
+			full <- grep("^Full details: ", format(report), value = TRUE)
+			if (length(full)) expect_no_error(eval(parse(text = sub("^Full details: ", "", full)), list(d = d)))
 		}
 	}
 	expect_identical(names(d), given)
@@ -640,7 +640,8 @@ test_that("values from 1e100 to 1e300 stop no report, and pca says why it is ski
 			skipped <- report$skipped$reason[report$skipped$section == "pca"]
 			info <- paste(size, goal)
 			if (size < 1e155) {
-				expect_length(skipped, 0L)
+				one <- "Only one column besides b has values that vary in the complete rows, and components need two or more. Skipping principal component analysis."
+				expect_identical(skipped, if (goal %in% c("predict", "forecast")) one else character(), info = info)
 			} else {
 				expected <- if (is.null(report$header$response)) reason else sub("b, c are", "c are", reason)
 				expect_identical(skipped, paste(expected, "Skipping principal component analysis."), info = info)
@@ -784,7 +785,7 @@ test_that("a line break in a column's name or the data expression makes no line 
 			expect_true(paste0("   Call: ", call) %in% lines || !any(grepl(call, lines, fixed = TRUE)))
 			expect_no_error(suppressWarnings(suppressMessages(eval(parse(text = call), list(d = d)))))
 		}
-		full <- sub("^Full numbers: ", "", grep("^Full numbers: ", lines, value = TRUE))
+		full <- sub("^Full details: ", "", grep("^Full details: ", lines, value = TRUE))
 		if (length(full)) expect_no_error(eval(parse(text = full), list(d = d)))
 		for (section in .agent_sections) {
 			printed <- utils::capture.output(print(agent_section(report, section), row.names = FALSE))

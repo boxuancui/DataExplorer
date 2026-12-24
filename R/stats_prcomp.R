@@ -7,6 +7,8 @@
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
 #' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
+#' @param wide use \code{.prcomp_wide} for more than 200 features and at least twice as many rows? Only the agent report
+#' does, with \code{scale. = TRUE}: \code{plot_prcomp} keeps its results to the last digit.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
 #'   \item{variance: \code{pc}, \code{var}, \code{pct} and \code{cum_pct} of every principal component, and
@@ -21,7 +23,7 @@
 #' @noRd
 #' @import data.table
 #' @importFrom stats prcomp
-.stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL) {
+.stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL, wide = FALSE) {
 	## Errors carry the plot function's call, as they always have; without one, look up the caller's
 	if (is.null(call)) call <- sys.call(sys.parent())
 	notes <- character()
@@ -49,7 +51,11 @@
 	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
-		do.call("prcomp", c(prcomp_args_list, prcomp_args)),
+		if (wide && ncol(pc_data) > 200L && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
+			.prcomp_wide(pc_data)
+		} else {
+			do.call("prcomp", c(prcomp_args_list, prcomp_args))
+		},
 		error = function(e) {
 			if (!grepl("missing", e$message)) stop(e)
 			notes <<- c(notes, .stats_note(e$message))
@@ -80,6 +86,96 @@
 		tables = list(variance = pc_var, rotation = rotation_dt, dropped = data.table(name = dropped)),
 		notes = notes
 	)
+}
+
+#' Principal components of many columns from their correlation matrix
+#'
+#' What \code{prcomp(x, retx = FALSE, scale. = TRUE)} gives, for at least twice as many rows as columns, without a singular
+#' value decomposition of all the rows, which takes minutes for 100,000 rows of 800 columns (#317).
+#' @param x a data.frame of numeric columns that vary, without missing values.
+#' @return a list with \code{sdev} and \code{rotation}. A component's sign says nothing, but the same data should always print
+#' the same: when no column follows from others the signs are those of \code{prcomp}. When some do (the 0/1 columns of a
+#' category add up to 1) rounding decides \code{prcomp}'s signs, so the first of a component's largest loadings is positive.
+#' @noRd
+.prcomp_wide <- function(x) {
+	n <- nrow(x)
+	p <- ncol(x)
+	features <- names(x)
+	x <- as.matrix(x)
+	flag <- colSums(x * (x - 1) != 0) == 0
+	## Flags keep their 0s and 1s, for .cross_products
+	mean <- colMeans(x)
+	unit <- sqrt(vapply(seq_len(p), function(j) sum((x[, j] - mean[j])^2), 0) / (n - 1))
+	for (j in which(!flag)) x[, j] <- (x[, j] - mean[j]) / unit[j]
+	mean[!flag] <- 0
+	unit[!flag] <- 1
+	m <- (.cross_products(x, flag) - n * tcrossprod(mean)) / tcrossprod(unit)
+	e <- eigen(m, symmetric = TRUE)
+	if (min(e$values) > 1e-9 * max(e$values)) {
+		r <- chol(m)
+		## The first rows of the standardised columns, as prcomp's own decomposition starts from them
+		top <- sweep(sweep(x[seq_len(p), , drop = FALSE], 2L, mean), 2L, unit, "/")
+		s <- La.svd(.householder_signs(t(backsolve(r, t(top), transpose = TRUE))) * r, 0L, p)
+		sdev <- s$d / sqrt(n - 1)
+		rotation <- t(s$vt)
+	} else {
+		sdev <- sqrt(pmax(e$values, 0) / (n - 1))
+		rotation <- e$vectors
+		first <- apply(abs(rotation), 2L, function(v) which(v >= max(v) * (1 - 1e-6))[1L])
+		rotation <- sweep(rotation, 2L, sign(rotation[cbind(first, seq_len(p))]), "*")
+	}
+	dimnames(rotation) <- list(features, paste0("PC", seq_len(p)))
+	list(sdev = sdev, rotation = rotation)
+}
+
+#' Cross products of columns, many of which are 0/1
+#'
+#' Flags of which no row has two, as those of a category, are one grouping of the rows, and the sums of its groups are
+#' their cross products with every column: 30 times faster than \code{crossprod}.
+#' @param x a numeric matrix.
+#' @param flag which columns hold only 0 and 1?
+#' @return \code{crossprod(x)}.
+#' @noRd
+.cross_products <- function(x, flag) {
+	out <- matrix(0, ncol(x), ncol(x))
+	add <- function(code, columns) {
+		## Rows of no flag are group 0
+		sums <- rowsum(x, code)
+		sums <- sums[match(columns, as.integer(rownames(sums))), , drop = FALSE]
+		out[columns, ] <<- sums
+		out[, columns] <<- t(sums)
+	}
+	code <- integer(nrow(x))
+	columns <- integer()
+	for (j in which(flag)) {
+		rows <- which(x[, j] == 1)
+		if (any(code[rows] > 0L)) {
+			add(code, columns)
+			code <- integer(nrow(x))
+			columns <- integer()
+		}
+		code[rows] <- j
+		columns <- c(columns, j)
+	}
+	if (length(columns)) add(code, columns)
+	if (!all(flag)) out[!flag, !flag] <- crossprod(x[, !flag, drop = FALSE])
+	out
+}
+
+#' The signs a Householder decomposition gives the rows of R
+#' @param q the first rows, as many as columns, of the Q of a decomposition whose R has a positive diagonal.
+#' @return 1 or -1 for each row of R, found as each reflection is chosen: away from the sign of the element it starts from.
+#' @noRd
+.householder_signs <- function(q) {
+	p <- ncol(q)
+	s <- numeric(p)
+	for (j in seq_len(p)) {
+		s[j] <- if (q[j, j] >= 0) -1 else 1
+		if (j == p) break
+		below <- (j + 1L):p
+		q[below, below] <- q[below, below] - tcrossprod(q[below, j] / (q[j, j] - s[j]), q[j, below])
+	}
+	s
 }
 
 #' Why the values of some features stop principal components

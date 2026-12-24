@@ -20,7 +20,8 @@ test_that("a regression baseline explains arr_delay and flags dep_delay as domin
 	dom <- f[f$rule == "baseline_dominant"]
 	expect_identical(dom$columns[[1]][1], "dep_delay")
 	expect_match(dom$statement, "^dep_delay alone carries .*% of the baseline's importance: check that it is known at prediction time")
-	expect_true("dep_delay" %in% unlist(f$columns[f$rule == "baseline_importance"]))
+	## Said once
+	expect_false("dep_delay" %in% unlist(f$columns[f$rule == "baseline_importance"]))
 	expect_equal(f$score[f$rule == "baseline_fit"], 0.9 * 1.4)
 	expect_true("baseline" %in% names(r$sections))
 	n <- agent_section(r, "baseline")
@@ -115,7 +116,7 @@ test_that("messy columns are cleaned and recorded in the recipe", {
 	expect_identical(act("empty"), "dropped: all missing")
 	expect_true(all(c("imputed median + missing flag", "log1p") %in% act("x")))
 	expect_true(all(c("imputed mode + missing flag", "rare levels lumped (top 10 and >= 1% kept)") %in% act("g")))
-	expect_identical(act("when"), "date split into year, month, weekday, hour")
+	expect_identical(act("when"), "date split into weekday, hour (year and month constant, left out)")
 	expect_setequal(b$importance$feature, c("x", "g", "when"))
 	expect_true("x_missing" %in% names(b$model$coefficients))
 	## A response with missing values loses those rows
@@ -280,7 +281,7 @@ test_that("unusable responses and small data", {
 	expect_output(print(r), "baseline: ")
 	r <- agent_report(iris[c(1:20, 51:70, 101:109), ], response = "Species", max_findings = 100L)
 	expect_false(any(r$findings$section == "baseline"))
-	expect_false("baseline" %in% c(r$checked, r$skipped$section))
+	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], "Too few rows with Species for a baseline model (49; it needs 50).")
 	expect_error(agent_baseline(iris, "nope"), "not a column")
 })
 

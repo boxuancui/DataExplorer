@@ -53,7 +53,7 @@ test_that("a seasonal series gets an hour-of-day season and a model that beats t
 	expect_true(any(grepl("^hour of day carries", f$statement[f$rule == "forecast_drivers"])))
 	expect_false("forecast_weak" %in% f$rule)
 	s <- f$statement[f$rule == "forecast_baseline"]
-	expect_match(s, "^Over the last 20% of the time span \\(12 days\\), a trend \\+ hour-of-day model forecasts y with mean absolute error ")
+	expect_match(s, "^Over the last 20% of the time points \\(12 days\\), a trend \\+ hour-of-day model forecasts y with mean absolute error ")
 	expect_match(s, "repeating the last day: .*% better than the last value\\.$")
 	expect_equal(f$score[f$rule == "forecast_baseline"], 0.9 * 1.4)
 	## Counts in the evidence are exact (the baseline run alone gives the same), the errors are rounded
@@ -117,7 +117,7 @@ test_that("a random walk is weak: no season, the model does not beat the last va
 	expect_true(is.na(b$metrics$mae_seasonal))
 	f <- fc_findings(d)
 	expect_true("forecast_weak" %in% f$rule)
-	expect_match(f$statement[f$rule == "forecast_weak"], "^Neither the season nor the trend beats repeating the last value by 10% or more: y behaves close to a random walk")
+	expect_match(f$statement[f$rule == "forecast_weak"], "^The trend does not beat repeating the last value by 10% or more: y behaves close to a random walk")
 	expect_equal(f$score[f$rule == "forecast_weak"], 0.7 * 1.4)
 	expect_false(any(grepl("repeating the last (day|week|year)", f$statement)))
 })
@@ -176,8 +176,8 @@ test_that("values = FALSE prints no dates", {
 	text <- c(f$statement, unlist(lapply(f$evidence, function(e) unlist(e))), f$call, n$detail, n$name, as.character(n$value))
 	expect_false(any(grepl("20[0-9]{2}-[0-9]{2}", text)))
 	expect_false(any(grepl("[0-9]{2}:[0-9]{2}", text)))
-	expect_match(f$statement[f$rule == "forecast_baseline"], "last 20% of the time span", fixed = TRUE)
-	expect_true(any(grepl("last 20% of the time span", n$detail)))
+	expect_match(f$statement[f$rule == "forecast_baseline"], "last 20% of the time points", fixed = TRUE)
+	expect_true(any(grepl("last 20% of the time points", n$detail)))
 })
 
 test_that("the forecast baseline is deterministic", {
@@ -196,12 +196,12 @@ test_that("errors are clear", {
 	expect_error(agent_baseline(d, "y", goal = "forecast", time = "g"), "date")
 })
 
-test_that("a series too short to hold out 10 points is not fitted and the rules do not run", {
+test_that("a series too short to hold out 10 points is not fitted, and the section says why", {
 	d <- walk_data()[1:30, ]
 	expect_error(agent_baseline(d, "y", goal = "forecast"), "no series")
 	r <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)
 	expect_false("baseline" %in% r$findings$section)
-	expect_false("baseline" %in% r$skipped$section)
+	expect_match(r$skipped$reason[r$skipped$section == "baseline"], "has no series with enough data: fewer than 10 holdout points.", fixed = TRUE)
 	expect_false("baseline" %in% names(r$sections))
 })
 
@@ -277,13 +277,13 @@ test_that("the statement names each model form with the right article", {
 	expect_true("month" %in% b$importance$feature)
 })
 
-test_that("the Full numbers line of a forecast report describes the baseline's errors and model", {
+test_that("the Full details line of a forecast report describes the baseline's errors and model", {
 	d <- monthly_data()
 	out <- format(agent_report(d, response = "y", goal = "forecast"))
-	i <- which(startsWith(out, "Full numbers: "))
-	expect_identical(out[i], 'Full numbers: DataExplorer::agent_section(d, c("forecast", "baseline"), goal = "forecast", response = "y")')
+	i <- which(startsWith(out, "Full details: "))
+	expect_identical(out[i], 'Full details: DataExplorer::agent_section(d, c("forecast", "baseline"), goal = "forecast", response = "y")')
 	expect_identical(out[i + 1L], paste0(
-		"Run it before you suggest next steps. It prints every row behind the findings above, including the baseline's ",
+		"Run it before you suggest next steps. It prints every row of these sections, including the baseline's ",
 		"errors against each yardstick, what each part of the model adds and how it was set up."
 	))
 })

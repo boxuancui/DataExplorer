@@ -24,7 +24,7 @@ test_that("all_missing fires for columns without values, with a call to plot_mis
 	expect_identical(f$columns[[1]], c("a", "c"))
 	expect_identical(f$call, 'DataExplorer::plot_missing(as.data.frame(d)[c("a", "c")])')
 	expect_calls_run(d)
-	expect_identical(rule_findings(data.frame(a = c(NA, NA), b = 1:2), "all_missing")$statement, "1 columns have no values: a.")
+	expect_identical(rule_findings(data.frame(a = c(NA, NA), b = 1:2), "all_missing")$statement, "1 column has no values: a.")
 	expect_identical(nrow(rule_findings(data.frame(a = c(NA, 1)), "all_missing")), 0L)
 })
 
@@ -50,7 +50,7 @@ test_that("duplicate_rows fires when a row repeats another, scored by share", {
 	f <- rule_findings(d, "duplicate_rows")
 	expect_identical(f$section, "overview")
 	expect_identical(f$score, 0.9)
-	expect_identical(f$statement, "1 rows (25%) duplicate another row.")
+	expect_identical(f$statement, "1 row (25%) duplicates another row.")
 	expect_true(is.na(f$call))
 	expect_identical(f$evidence[[1]], list(duplicate_rows = 1L, share = 0.25))
 	d <- data.frame(a = c(1:99, 1))
@@ -104,12 +104,13 @@ test_that("a rule matching more than five columns keeps its top five and sums up
 	expect_identical(unlist(f$columns[1:5]), paste0("t", 1:5))
 	expect_identical(f$columns[[6]], paste0("t", 6:8))
 	expect_identical(f$score[6], 0.6)
-	expect_identical(f$statement[6], '3 more columns: text holding numbers; agent_section(report, "structure") lists them.')
+	expect_identical(f$statement[6], '3 more columns: text holding numbers; DataExplorer::agent_section(d, "structure") lists them.')
 	s <- agent_section(agent_report(d), "structure")
 	expect_identical(s$name[s$text_number], paste0("t", 1:8))
 })
 
 test_that("every call parses and runs", {
+	skip_on_cran()
 	expect_calls_run(airquality)
 	expect_calls_run(data.frame(a = c(NA, NA), `b c` = 1:2, check.names = FALSE))
 	expect_calls_run(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))
@@ -192,6 +193,7 @@ test_that("missing_heavy fires for columns 20% or more missing, not for all-miss
 })
 
 test_that("missing_together fires for pairs missing in the same rows", {
+	skip_on_cran()
 	d <- data.frame(a = c(rep(NA, 4), 1:16), b = c(rep(NA, 4), 16:1), c = c(1:16, NA, NA, 1, 2), e = 1:20)
 	f <- rule_findings(d, "missing_together")
 	expect_identical(f$columns, list(c("a", "b")))
@@ -204,6 +206,7 @@ test_that("missing_together fires for pairs missing in the same rows", {
 })
 
 test_that("missing_together gives one finding per group of columns missing in the same rows", {
+	skip_on_cran()
 	## g1 to g3 are missing in rows 1 to 10, g4 in rows 1 to 9: one group, its least Jaccard index 0.9
 	n <- 40
 	miss <- function(rows) replace(seq_len(n), rows, NA)
@@ -231,6 +234,7 @@ test_that("missing_together gives one finding per group of columns missing in th
 })
 
 test_that("skewed fires for skewed columns with enough distinct values", {
+	skip_on_cran()
 	set.seed(2)
 	d <- data.frame(s = rexp(200)^2, n = rnorm(200), few = c(rep(0, 190), rep(1:4, length.out = 10)))
 	f <- rule_findings(d, "skewed")
@@ -291,7 +295,7 @@ test_that("date_gaps fires for dates with gaps, counting them", {
 	d <- data.frame(when = as.Date("2020-01-01") + c(0:20, 60:80))
 	f <- rule_findings(d, "date_gaps")
 	expect_identical(f$score, 0.5)
-	expect_identical(f$statement, "when has 1 gaps in time, the longest 40 days.")
+	expect_identical(f$statement, "when has 1 gap in time, of 40 days.")
 	expect_identical(nrow(rule_findings(data.frame(when = as.Date("2020-01-01") + 0:30), "date_gaps")), 0L)
 	expect_calls_run(d)
 })
@@ -319,6 +323,7 @@ test_that("high_cardinality fires for columns with many levels, not for identifi
 })
 
 test_that("rare_levels fires for rare levels holding 5% of rows, or 10 or more", {
+	skip_on_cran()
 	d <- data.frame(r = c(rep("a", 195), paste0("z", 1:10)), g = rep(c("p", "q"), length.out = 205))
 	f <- rule_findings(d, "rare_levels")
 	expect_identical(f$columns, list("r"))
@@ -331,9 +336,12 @@ test_that("rare_levels fires for rare levels holding 5% of rows, or 10 or more",
 
 test_that("calls are left out where plot_bar would drop the column", {
 	d <- data.frame(r = c(rep("a", 3000), paste0("z", 1:60)), g = rep(c("p", "q"), length.out = 3060))
-	f <- rule_findings(d, "rare_levels")
-	expect_identical(nrow(f), 1L)
+	expect_identical(.rule_rare_levels(.agent_context(data.table::as.data.table(d), .col_meta(d), NULL, "explore", TRUE, "d", list()))$call, NA_character_)
+	## Its number of levels is one finding, which takes the rare ones' numbers
+	expect_identical(nrow(rule_findings(d, "rare_levels")), 0L)
+	f <- rule_findings(d, "high_cardinality")
 	expect_true(is.na(f$call))
+	expect_identical(f$evidence[[1L]][c("levels", "rare_levels")], list(levels = 61L, rare_levels = 60L))
 })
 
 test_that("section numbers are one data.frame per section, with data values only when values = TRUE", {
@@ -439,6 +447,7 @@ test_that("pca_compact states the components kept, computed from prcomp on the d
 })
 
 test_that("pca_drivers names the top 3 loadings of PC1 and PC2, with na.omit and the response left out of the call", {
+	skip_on_cran()
 	f <- rule_findings(iris, "pca_drivers")
 	expect_identical(nrow(f), 2L)
 	p <- stats::prcomp(DataExplorer::dummify(iris), scale. = TRUE)
@@ -535,6 +544,7 @@ test_that("each kind of response_strongest call runs", {
 })
 
 test_that("response_time_trend fires for a numeric feature trending with a date response", {
+	skip_on_cran()
 	set.seed(31)
 	n <- 100
 	when <- as.Date("2020-01-01") + 0:(n - 1)
@@ -570,7 +580,7 @@ test_that("the rest of a capped rule counts each column once, without the respon
 	expect_identical(f$evidence[[1]]$columns, 3L)
 	expect_false("y" %in% f$columns[[1]])
 	expect_identical(more(leaks[1:7], "leakage")$statement,
-	                 '1 more column: that may leak the response; agent_section(report, "predict") lists it.')
+	                 '1 more column: that may leak the response; DataExplorer::agent_section(d, "predict", goal = "predict", response = "y") lists it.')
 	gaps <- data.frame(y = y, vapply(1:8, function(i) ifelse(y > 0.8 & runif(n) < 0.7, NA, rnorm(n)), y))
 	expect_match(more(gaps, "missing_by_target")$statement, "^3 more columns: missing where the response differs; ")
 	## Pairs share columns: 5 columns make 10 pairs, and 4 of them 6

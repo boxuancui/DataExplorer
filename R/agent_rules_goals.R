@@ -8,6 +8,9 @@
 .when_not_predict <- function(ctx) !identical(ctx$goal, "predict")
 .when_cluster <- function(ctx) identical(ctx$goal, "cluster")
 .when_forecast <- function(ctx) identical(ctx$goal, "forecast")
+.when_date_response <- function(ctx) {
+	!is.null(ctx$response) && ctx$meta$kind[match(ctx$response, ctx$meta$name)] %in% c("date", "datetime")
+}
 .when_forecast_numeric <- function(ctx) .when_forecast(ctx) && !is.null(.forecast_response(ctx))
 
 #' Why a response cannot be predicted
@@ -27,11 +30,20 @@
 #' @noRd
 .agent_measure_words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
 
-#' A number of days
+#' A time span
 #' @param x a number of days.
-#' @return e.g. "1 day" or "2.5 days".
+#' @return e.g. "1 day" or "2.5 days", and for less than a day the largest unit it holds one of: "1 hour", "15 minutes".
 #' @noRd
-.days <- function(x) paste0(.num(x), if (isTRUE(signif(x, 3) == 1)) " day" else " days")
+.days <- function(x) {
+	unit <- "day"
+	if (isTRUE(x > 0 && signif(x, 3) < 1)) {
+		size <- c(hour = 24, minute = 1440, second = 86400)
+		fits <- signif(x * size, 3) >= 1
+		unit <- if (any(fits)) names(size)[fits][1L] else "second"
+		x <- x * size[[unit]]
+	}
+	paste0(.num(x), " ", unit, if (!isTRUE(signif(x, 3) == 1)) "s")
+}
 
 ## Likely targets
 
@@ -141,7 +153,7 @@
 	if (.assoc_discrete(meta, y)) {
 		a <- .assoc_column(ctx$dt[[y]], meta$kind[i], meta$n_unique[i])
 		counts <- tabulate(a$value[!a$na], a$levels)
-		if (length(counts) < 2L) return(.no_findings())
+		if (length(counts) < 2L) return(.not_checked(paste0(y, " has a single class.")))
 		share <- counts / sum(counts)
 		j <- which.min(share)
 		if (share[j] >= th$target_balance) return(.no_findings())
@@ -203,8 +215,9 @@
 }
 
 .rule_leakage <- function(ctx) {
+	none <- .no_associations(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
-	if (is.null(t)) return(.no_findings())
 	t <- t[.leaks(t)]
 	.association_findings(ctx, t, "leakage", function(v) 0.95, function(f, measure) {
 		paste0(f, " almost determines ", ctx$response, " (", measure, "): it may only be known after the outcome, so ",
@@ -213,8 +226,9 @@
 }
 
 .rule_top_predictors <- function(ctx) {
+	none <- .no_associations(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
-	if (is.null(t)) return(.no_findings())
 	th <- .agent_thresholds
 	compared <- nrow(t)
 	t <- t[t$value >= th$top_predictors & !.leaks(t) & .beyond_chance(t$p_adjusted)]
@@ -356,7 +370,7 @@
 .grouped_call <- function(ctx, f, g) {
 	call <- .response_call(ctx, f)
 	if (isFALSE(ctx$select) || .renamed(ctx, g)) return(call)
-	name <- .name_expr(g)
+	name <- .name_expr(.exact_names(ctx$dt, g))
 	if (is.na(name)) return(call)
 	## Columns of the plot's own data come before the caller's
 	if (g %in% c("variable", "value", "PANEL")) name <- paste0(".env$", name)
@@ -368,7 +382,7 @@
 
 .rule_reversal <- function(ctx) {
 	w <- .within_groups(ctx)
-	if (is.null(w)) return(.no_findings())
+	if (is.null(w)) return(.not_checked("No numeric predictor and category to compare it within."))
 	th <- .agent_thresholds
 	y <- ctx$response
 	w <- w[w$reversed, , drop = FALSE]
@@ -395,8 +409,9 @@
 }
 
 .rule_no_predictors <- function(ctx) {
+	none <- .no_associations(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
-	if (is.null(t) || !nrow(t)) return(.no_findings())
 	y <- ctx$response
 	compared <- nrow(t)
 	## Sorted by value, so the first is the strongest
@@ -429,8 +444,9 @@
 }
 
 .rule_uncertain_predictors <- function(ctx) {
+	none <- .no_associations(ctx)
+	if (!is.null(none)) return(.not_checked(none))
 	t <- .response_table(ctx)
-	if (is.null(t)) return(.no_findings())
 	y <- ctx$response
 	compared <- nrow(t)
 	t <- t[t$value >= .agent_thresholds$top_predictors & !.beyond_chance(t$p_adjusted)]
@@ -463,7 +479,7 @@
 
 .rule_missing_by_target <- function(ctx) {
 	t <- .missing_by_response(ctx)
-	if (is.null(t)) return(.no_findings())
+	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
 	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target & .beyond_chance(t$p_adjusted)]
 	y <- ctx$response
 	discrete <- .assoc_discrete(ctx$meta, y)
@@ -500,7 +516,7 @@
 
 .rule_scale_spread <- function(ctx) {
 	t <- .cluster_spread(ctx)
-	if (is.null(t) || nrow(t) < 2L) return(.no_findings())
+	if (NROW(t) < 2L) return(.not_checked("Fewer than two numeric columns with values that vary."))
 	hi <- which.max(t$sd)
 	lo <- which.min(t$sd)
 	ratio <- t$sd[hi] / t$sd[lo]
@@ -548,6 +564,7 @@
 }
 
 .rule_correlated_groups <- function(ctx) {
+	if (!any(!is.na(.correlation_pairs(ctx)$p_adjusted))) return(.not_checked(.no_pairs(ctx)))
 	groups <- .correlated_groups(ctx)
 	if (!length(groups)) return(.no_findings())
 	rbindlist(lapply(groups, function(g) {
@@ -578,17 +595,19 @@
 .rule_pca_structure <- function(ctx) {
 	## The principal components of the pca section, read without marking it skipped (the plan decides that)
 	s <- ctx$stats("prcomp")
-	if (is.character(s)) return(.no_findings())
+	if (is.character(s)) return(.not_checked("The data has no principal components."))
 	v <- s$tables$variance
 	k <- .pca_kept(v)
 	tail <- if (k < nrow(v)) {
-		paste0("; clustering on them works in ", k, if (k == 1L) " dimension" else " dimensions", " instead of ", nrow(v), ".")
+		paste0("; clustering on ", if (k == 1L) "it" else "them", " uses ", .n_of(k, "dimension"), " instead of ", nrow(v),
+		       " and leaves out the other ", .pct(1 - v$cum_pct[k]), " of the variance.")
 	} else {
 		"; the components do not reduce the dimensions to cluster in."
 	}
 	.finding(
 		"cluster", "pca_structure", 0.5,
-		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]), " of the variance", tail),
+		paste0(k, " of ", nrow(v), " components explain ", .pct(v$cum_pct[k]),
+		       " of the variance", tail),
 		list(components = k, total = nrow(v), variance_share = v$cum_pct[k]),
 		call = .prcomp_call(ctx)
 	)
@@ -993,8 +1012,8 @@
 	renamed <- .renamed(ctx, c(y, col))
 	paste0(
 		"DataExplorer::plot_boxplot(local({x <- ", .select_expr(ctx, c(y, col)), "; ",
-		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", if (renamed) "2" else deparse1(col), "]])$hour); ",
-		"x[", if (renamed) "c(1, 3)" else deparse1(c(y, hour)), "]}), ",
+		"x[[", deparse1(hour), "]] <- factor(as.POSIXlt(x[[", if (renamed) "2" else .code_text(.exact_names(ctx$dt, col)), "]])$hour); ",
+		"x[", if (renamed) "c(1, 3)" else .code_text(c(.exact_names(ctx$dt, y), hour)), "]}), ",
 		"by = ", deparse1(hour), ")"
 	)
 }
@@ -1064,14 +1083,16 @@
 	k <- .series_key(ctx)
 	if (is.null(k)) return(.no_findings())
 	th <- .agent_thresholds
-	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .count(k$distinct), " distinct times")
+	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .n_of(k$distinct, "distinct time"))
 	check <- "check whether these are separate series or repeated measurements before forecasting."
 	if (!length(k$key)) {
 		none <- if (k$tried == 0L) {
 			paste0(", and no text, factor or whole-number column has 2 to ", th$series_key_levels, " levels to tell them apart; ")
 		} else {
-			paste0(", and none of the ", .count(k$tried), " columns tried (text, factor or whole-number columns with 2 to ",
-			       th$series_key_levels, " levels, and pairs of the first 10) tells them apart; ")
+			paste0(", and ", if (k$tried == 1L) "the only column tried (a" else paste0("none of the ", .count(k$tried), " columns tried ("),
+			       if (k$tried == 1L) " text, factor or whole-number column" else "text, factor or whole-number columns", " with 2 to ",
+			       th$series_key_levels, " levels", if (k$tried > 1L) ", and pairs of the first 10", ") ",
+			       if (k$tried == 1L) "does not tell" else "tells", " them apart; ")
 		}
 		return(.finding(
 			"forecast", "series_key", 0.75, paste0(repeats, none, check),
@@ -1084,7 +1105,8 @@
 		paste0(paste(k$key, collapse = " and "), " (", .count(k$series), " combinations) tell")
 	}
 	no_key <- if (k$rows_without_key > 0L) {
-		paste0(" ", .count(k$rows_without_key), " rows have no ", paste(k$key, collapse = " or "), ".")
+		paste0(" ", .n_of(k$rows_without_key, "row"), if (k$rows_without_key == 1L) " has" else " have", " no ",
+		       paste(k$key, collapse = " or "), ".")
 	} else {
 		""
 	}

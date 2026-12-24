@@ -5,9 +5,9 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
-      Before you suggest next steps, run the Full numbers line at the end.
-      Never state a number that is not in this report or its full numbers.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
+      Before you suggest next steps, run the Full details line at the end, if there is one.
+      Never state a number that is not in this report or its full details.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
@@ -39,8 +39,8 @@
       
       Checked, nothing notable: structure, correlation
       
-      Full numbers: DataExplorer::agent_section(airquality, "targets")
-      Run it before you suggest next steps. It prints every row behind the findings above.
+      Full details: DataExplorer::agent_section(airquality, "targets")
+      Run it before you suggest next steps. It prints every row of this section.
 
 ---
 
@@ -50,20 +50,20 @@
     Output
       DataExplorer findings, ranked, with the numbers and the call that draws each chart.
       When you present them: lead with a summary labelled "AI-written summary".
-      Show each finding's chart by running its Call line.
-      Before you suggest next steps, run the Full numbers line at the end.
-      Never state a number that is not in this report or its full numbers.
+      Show each finding's chart by running its Call line (after the Setup line, if there is one).
+      Before you suggest next steps, run the Full details line at the end, if there is one.
+      Never state a number that is not in this report or its full details.
       Run DataExplorer::agent_skill() for the full instructions.
       
-      Data: data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)
+      Setup: d <- data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA)  # run this before any Call line
       25 rows x 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing
       Response: none
       Goal: explore (assumed)
       
       Findings (7 of 7, most important first):
-      1. [overview] 1 columns have no values: e.
+      1. [overview] 1 column has no values: e.
          Evidence: columns=1; share=0.2
-         Call: DataExplorer::plot_missing(as.data.frame(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))["e"])
+         Call: DataExplorer::plot_missing(as.data.frame(d)["e"])
       2. [overview] 2 columns have a single value: d, k.
          Evidence: columns=2
       3. [structure] n is text but 100% of its values are numbers.
@@ -76,7 +76,7 @@
          Evidence: unique_values=25; rows=25
       7. [overview] 25 rows and 5 columns: 2 continuous, 2 discrete, 0 date, 1 all-missing.
          Evidence: rows=25; columns=5; complete_rows=0; missing_values=25
-         Call: DataExplorer::plot_intro(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA))
+         Call: DataExplorer::plot_intro(d)
       
       Skipped sections:
       - correlation: Insufficient complete rows! Skipping correlation analysis.
@@ -84,6 +84,6 @@
       
       Checked, nothing notable: missing, distribution, categories, targets
       
-      Full numbers: DataExplorer::agent_section(data.frame(id = 1:25, n = as.character(1:25), d = "2020-01-01", k = 1, e = NA), "targets")
-      Run it before you suggest next steps. It prints every row behind the findings above.
+      Full details: DataExplorer::agent_section(d, "targets")
+      Run it before you suggest next steps. It prints every row of this section.
 

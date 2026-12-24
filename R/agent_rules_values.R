@@ -181,6 +181,12 @@
 	format(x, digits = if (whole) 15L else 7L, scientific = if (whole) FALSE else 5L)
 }
 
+#' A score that grows with the share of rows concerned
+#' @param share the share.
+#' @param from,to the scores of a share near 0, and of one of \code{.agent_thresholds$missing_full} or more.
+#' @noRd
+.share_score <- function(share, from, to) from + (to - from) * min(1, share / .agent_thresholds$missing_full)
+
 .rule_coded_missing <- function(ctx) {
 	coded <- .coded_values(ctx)
 	if (!length(coded)) return(.no_findings())
@@ -204,7 +210,7 @@
 		## plot_histogram leaves out numbers with at most two values; plot_bar draws them
 		few <- ctx$meta$n_unique[match(col, ctx$meta$name)] <= 2L
 		.finding(
-			"missing", "coded_missing", 0.75,
+			"missing", "coded_missing", .share_score(share, 0.5, 0.75),
 			paste0(col, " has ", .n_of(rows, "row"), " (", .pct(share), ") equal to ", .codes_words(found, values),
 			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
 			       " to NA before using the column", .rare_words(rare, values), "."),
@@ -285,23 +291,28 @@
 	})
 }
 
-#' Cut a level's text
+#' A level's text
 #'
-#' For a statement: a note of thousands of characters would leave no room for other findings.
+#' For a statement or a table: a note of thousands of characters would leave no room for other findings.
 #' @param x strings, or \code{NULL}.
-#' @return \code{x}, with the first 100 characters and "..." of longer ones.
+#' @return \code{x} as \code{.shown_text} shows it, with the first 100 characters and "..." of longer ones.
 #' @noRd
-.short_level <- function(x) {
-	long <- which(nchar(x) > 100L)
-	if (length(long)) x[long] <- paste0(substr(x[long], 1L, 100L), "...")
-	x
-}
+.short_level <- function(x) .shown_text(x, .agent_thresholds$level_chars)
 
 #' Quote texts from the data
 #' @param x a character vector.
-#' @return each text in double quotes, on one line, cut to 40 characters.
+#' @return each text in double quotes, on one line, cut to 40 characters, without the characters that cannot be seen. All its
+#' spaces stay, outer and repeated ones too, as they may be what tells it from another; white space outside ASCII, such as
+#' a no-break space, becomes a plain space, except the full-width one, which stays. Tabs and line breaks are escaped.
 #' @noRd
 .quote_text <- function(x) {
+	x <- vapply(x, function(text) {
+		points <- utf8ToInt(enc2utf8(text))
+		hidden <- .is_hidden(points)
+		points[points %in% .space_points & points > 127] <- 32L
+		## encodeString escapes the control characters of ASCII
+		intToUtf8(points[!hidden | points <= 127])
+	}, "", USE.NAMES = FALSE)
 	long <- nchar(x) > 40L
 	x[long] <- paste0(substr(x[long], 1L, 40L), "...")
 	encodeString(x, quote = "\"")
@@ -337,7 +348,7 @@
 			such <- paste0(" such as ", paste(evidence$texts[seq_len(min(2L, nrow(t)))], collapse = " or "))
 		}
 		.finding(
-			"missing", "text_missing", 0.7,
+			"missing", "text_missing", .share_score(share, 0.35, 0.7),
 			paste0(col, " has ", .n_of(n, "row"), " (", .pct(share), ") holding text", such, " that may mean missing."),
 			evidence, col, call = .bar_call(ctx, col)
 		)
@@ -363,6 +374,7 @@
 }
 
 .rule_spelling_variants <- function(ctx) {
+	if (!any(vapply(.text_values(ctx), nrow, 0L) >= 2L)) return(.not_checked("No text column has two or more categories."))
 	found <- Filter(nrow, .spelling_variants(ctx))
 	if (!length(found)) return(.no_findings())
 	rbindlist(lapply(names(found), function(col) {

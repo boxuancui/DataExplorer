@@ -17,7 +17,7 @@ test_that("coded_missing fires for a repeated code far from the other values", {
 	f <- value_findings(d, "coded_missing")
 	expect_identical(f$columns, list("age"))
 	expect_identical(f$section, "missing")
-	expect_identical(f$score, 0.75)
+	expect_equal(f$score, 0.5 + 0.25 * 0.04 / 0.05)
 	expect_identical(f$statement, paste0(
 		"age has 4 rows (4%) equal to -999, far from its other values: likely a code for missing, so check and set it to NA ",
 		"before using the column."
@@ -583,5 +583,5 @@ test_that("more than five columns with codes are summed up", {
 	d <- as.data.frame(stats::setNames(lapply(1:7, function(i) c(rep(i:(i + 5), 5), rep(-99, 3))), paste0("v", 1:7)))
 	f <- value_findings(d, "coded_missing")
 	expect_identical(nrow(f), 6L)
-	expect_identical(f$statement[6L], '2 more columns: with likely codes for missing; agent_section(report, "missing") lists them.')
+	expect_identical(f$statement[6L], '2 more columns: with likely codes for missing; DataExplorer::agent_section(d, "missing") lists them.')
 })

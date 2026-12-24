@@ -8,7 +8,8 @@ agent_tools(envir = NULL, root = getOption("DataExplorer.agent_root", getwd()))
 }
 \arguments{
 \item{envir}{an environment to look data frames up in by name (for an R session the agent shares, e.g.,
-\code{globalenv()}), or \code{NULL} (the default) to accept paths only. An object of that name that is not a
+\code{globalenv()}), or \code{NULL} (the default) to accept paths only. It is looked in before the folder, so a data
+frame hides a file with the same name: \code{./name} is the file. An object of that name that is not a
 data frame is an error; it is never read as a path.}
 
 \item{root}{the folder that paths may lie in. Defaults to \code{getOption("DataExplorer.agent_root")}, and to the
@@ -29,11 +30,11 @@ The tools, in this order:
   \item{profile_data}{\code{profile_data(data, response = NULL, goal = NULL, values = TRUE)} returns the text of
   \code{agent_report()}: ranked findings with their evidence and the call that draws each chart.}
   \item{profile_section}{\code{profile_section(data, section, response = NULL, goal = NULL, values = TRUE, n = 50)}
-  returns the full numbers of one section, or of several separated by commas (such as \code{"predict, baseline"}),
+  returns the full details of one section, or of several separated by commas (such as \code{"predict, baseline"}),
   as \code{agent_section()} gives them, printed as tables: for several, each under a line
   \code{== <section> ==}. Column labels come under the structure table, each cut at 500
   characters. At most \code{n} rows of the correlation and pca tables come back, strongest first
-  (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full numbers
+  (see \code{agent_section}), with a line under a cut table saying so. \code{profile_data} ends with a Full details
   line naming the sections to get.}
 }
 \code{data} is a path to a CSV, TSV (or TXT) or Parquet file, or, with \code{envir}, the name of a data frame in

@@ -96,16 +96,29 @@
 #' @noRd
 .no_findings <- function() .finding("overview", "", 0, "")[0L]
 
+#' Nothing a rule could check
+#'
+#' What a rule gives, instead of \code{.no_findings}, when the data has nothing for it to compute: its section is then not
+#' listed as checked on its account (#317).
+#' @param reason why, as the reason the section is skipped when none of its rules found or checked anything.
+#' @return a data.table as \code{.no_findings}, with the attribute \code{not_checked}.
+#' @noRd
+.not_checked <- function(reason) {
+	f <- .no_findings()
+	setattr(f, "not_checked", reason)
+	f
+}
+
 #' Were columns given with names that are not valid UTF-8?
 #'
-#' The report's names (see \code{.valid_names}) are then not those of the data, so its calls select by position (#307).
+#' No code can give such a name, so the report's calls select by position (#307).
 #' @param ctx the report's context.
 #' @param columns names of columns in the report.
 #' @return \code{TRUE} when one of them has another name in the data.
 #' @noRd
 .renamed <- function(ctx, columns) {
 	given <- attr(ctx$dt, "given_names", exact = TRUE)
-	!is.null(given) && isTRUE(any(given[match(columns, names(ctx$dt))] != columns))
+	!is.null(given) && isTRUE(any(given[match(columns, names(ctx$dt))] != .exact_names(ctx$dt, columns)))
 }
 
 #' Write a selection of columns
@@ -114,8 +127,8 @@
 #' @return e.g. \code{as.data.frame(x)["a"]}.
 #' @noRd
 .select_expr <- function(ctx, columns) {
-	index <- if (.renamed(ctx, columns)) as.numeric(match(columns, names(ctx$dt))) else columns
-	paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(index), "]")
+	index <- if (.renamed(ctx, columns)) deparse1(as.numeric(match(columns, names(ctx$dt)))) else .code_text(.exact_names(ctx$dt, columns))
+	paste0("as.data.frame(", ctx$data_expr, ")[", index, "]")
 }
 
 #' Read columns with value labels by their plain values in a call
@@ -139,11 +152,12 @@
 }
 
 #' Write a column's name as a variable in a call
-#' @param name the name.
+#' @param name the name, as it is in the data.
 #' @return the name, in backticks when it needs them, or \code{NA} when R cannot read it back: no \code{\\u} escape may
 #' stand between backticks.
 #' @noRd
 .name_expr <- function(name) {
+	if (!identical(.code_text(name), deparse1(name))) return(NA_character_)
 	code <- deparse1(as.name(name), backtick = TRUE)
 	read <- tryCatch(parse(text = code, keep.source = FALSE)[[1L]], error = function(e) NULL)
 	if (is.name(read)) code else NA_character_
@@ -174,9 +188,9 @@
 		data <- expr
 	} else if (!is.null(drop)) {
 		data <- if (.renamed(ctx, drop)) {
-			paste0("as.data.frame(", expr, ")[-", match(drop, names(ctx$dt)), "]")
+			paste0("as.data.frame(", expr, ")[-", deparse1(as.numeric(match(drop, names(ctx$dt)))), "]")
 		} else {
-			paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", deparse1(drop), ")]")
+			paste0("as.data.frame(", expr, ")[setdiff(names(as.data.frame(", expr, ")), ", .code_text(.exact_names(ctx$dt, drop)), ")]")
 		}
 	} else if (is.null(columns)) {
 		data <- expr
@@ -187,9 +201,11 @@
 		}
 		data <- .select_expr(ctx, columns)
 		## The position in the selection, as a name made unique among all the columns may differ there
-		if (!is.null(args$by) && .renamed(ctx, columns)) args$by <- as.numeric(match(args$by, columns))
+		if (!is.null(args$by)) {
+			args$by <- if (.renamed(ctx, columns)) as.numeric(match(args$by, columns)) else .exact_names(ctx$dt, args$by)
+		}
 	}
-	args <- vapply(names(args), function(nm) paste0(nm, " = ", deparse1(args[[nm]])), "", USE.NAMES = FALSE)
+	args <- vapply(names(args), function(nm) paste0(nm, " = ", .code_text(args[[nm]])), "", USE.NAMES = FALSE)
 	call <- paste0("DataExplorer::", fun, "(", paste(c(data, args), collapse = ", "), ")")
 	if (!is.null(drawn)) attr(call, "columns_drawn") <- as.integer(drawn)
 	call
@@ -211,6 +227,8 @@
 #' is no response.
 #' @param sample the rows of \code{dt} that pairwise and model statistics read (see \code{.sample_rows}), or
 #' \code{NULL} for all of them.
+#' @param call_args the other arguments of an \code{agent_section} call that builds the same report, as code.
+#' @param tool see \code{.build_report}.
 #' @return an environment with those fields (\code{dt} is all the data, \code{sample} the sampled rows and
 #' \code{sample_meta} their column facts) and these
 #' functions:
@@ -226,7 +244,7 @@
 #' }
 #' @noRd
 .agent_context <- function(dt, meta, response, goal, values, data_expr, plan, select = TRUE, goal_assumed = FALSE,
-                           sample = NULL) {
+                           sample = NULL, call_args = character(), tool = FALSE) {
 	ctx <- new.env(parent = emptyenv())
 	ctx$dt <- dt
 	ctx$sample <- if (is.null(sample)) dt else sample
@@ -240,6 +258,8 @@
 	ctx$plan <- plan
 	ctx$select <- select
 	ctx$goal_assumed <- goal_assumed
+	ctx$call_args <- call_args
+	ctx$tool <- tool
 	cache <- new.env(parent = emptyenv())
 	skipped <- new.env(parent = emptyenv())
 	ctx$skip <- function(section, reason) assign(section, reason, envir = skipped)
@@ -264,12 +284,7 @@
 				## As the report's plots compute them: correlation of the numbers, pairwise complete (plot_correlation's
 				## defaults for maxcat), principal components of the complete rows without the response (plot_prcomp's)
 				correlation = suppressWarnings(.stats_correlation(sample, smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
-				## dummify's message about columns with too many levels is for people; the agent report prints only itself
-				prcomp = suppressMessages(.stats_prcomp(
-					stats::na.omit(if (is.null(response)) sample else sample[, setdiff(names(sample), response), with = FALSE]),
-					## variance_cap 2 keeps every component's rotation: rules choose the components they describe
-					50L, list(scale. = TRUE), 2
-				)),
+				prcomp = .agent_prcomp(ctx),
 				stop("Unknown statistics: ", name)
 			), name)
 			if (!is.null(s$skipped)) return(s$skipped)
@@ -285,6 +300,76 @@
 		})
 	}
 	ctx
+}
+
+#' Columns the principal components leave out
+#' @param ctx the report's context.
+#' @return the response and, to cluster by, the identifiers, which the cluster section says to leave out.
+#' @noRd
+.pca_left_out <- function(ctx) {
+	ids <- if (.when_cluster(ctx)) {
+		s <- .agent_structure(ctx)
+		s$name[s$id_like %in% TRUE]
+	}
+	intersect(names(ctx$dt), c(ctx$response, ids))
+}
+
+#' The report's principal components
+#'
+#' Those of the complete rows of the sample, as \code{plot_prcomp} computes them. A category is one 0/1 column per level, so
+#' a few of them can make more columns than can be told apart, or computed in seconds (#317): the section is then skipped.
+#'
+#' \code{dummify} names the column of a level "<column>_<level>" and makes that a plain R name, so two of them can be the same
+#' (columns "a-b" and "a.b") and none says which column it is of. So the categories get names of their own first.
+#' @param ctx the report's context.
+#' @return the statistics of \code{.stats_prcomp}, with \code{features}: a data.table with a row per row of the rotation, the
+#' \code{source} column and \code{level}, the level as \code{dummify} writes it (\code{NA} for a numeric column). The
+#' rotation's \code{Feature} is "<column>_<level>", or the numeric column.
+#' @noRd
+#' @import data.table
+.agent_prcomp <- function(ctx) {
+	th <- .agent_thresholds
+	out <- .pca_left_out(ctx)
+	data <- ctx$sample
+	data <- stats::na.omit(if (length(out)) data[, setdiff(names(data), out), with = FALSE] else data)
+	columns <- .drop_dates(data)
+	levels <- .n_categories(columns)
+	numeric <- vapply(columns, is.numeric, TRUE)
+	numbers <- sum(numeric & levels > 1)
+	categories <- levels[!numeric & levels > 1 & levels <= th$bar_maxcat]
+	if (numbers + length(categories) == 1L) {
+		.stats_skip(paste0(
+			"Only one column ", if (length(out)) paste0("besides ", .name_list(out), " "),
+			"has values that vary in the complete rows, and components need two or more."
+		), section = "prcomp")
+	}
+	wide <- numbers + sum(categories)
+	if (length(categories) && ((wide > th$pca_columns && numbers <= th$pca_columns) || (wide > nrow(data) && numbers <= nrow(data)))) {
+		.stats_skip(paste0(
+			"As one column per category the data has ", .count(wide), " columns, ",
+			if (wide > nrow(data)) paste0("more than its ", .n_of(nrow(data), "complete row"))
+			else paste0("more than the ", .count(th$pca_columns), " that components are computed for"), "."
+		), section = "prcomp")
+	}
+	## dummify's message about columns with too many levels is for people; the agent report prints only itself.
+	## variance_cap 2 keeps every component's rotation: rules choose the components they describe
+	coded <- which(!numeric)
+	stem <- "level"
+	while (any(startsWith(names(columns), stem))) stem <- paste0(stem, "s")
+	real <- copy(names(columns))
+	if (length(coded)) setnames(columns, coded, paste0(stem, coded))
+	s <- suppressMessages(.stats_prcomp(columns, th$bar_maxcat, list(scale. = TRUE), 2, wide = TRUE))
+	rotation <- s$tables$rotation
+	feature <- rotation$Feature
+	source <- feature
+	level <- rep(NA_character_, length(feature))
+	of_level <- startsWith(feature, stem)
+	end <- regexpr("_", feature[of_level], fixed = TRUE)
+	source[of_level] <- real[as.integer(substr(feature[of_level], nchar(stem) + 1L, end - 1L))]
+	level[of_level] <- substring(feature[of_level], end + 1L)
+	set(rotation, j = "Feature", value = ifelse(of_level, paste0(source, "_", level), source))
+	s$features <- data.table(source = source, level = level)
+	s
 }
 
 #' Column facts of a sample
@@ -414,39 +499,130 @@
 
 #' Run the rules
 #'
-#' Run the rules of the sections that run, cap each rule's findings (see \code{.cap_rule}), weigh them by goal and
-#' sort them. A rule with a \code{when} runs only when that function of the context gives \code{TRUE}: a section
-#' none of whose rules ran is neither checked nor skipped (the goal sections of other goals).
+#' Run the rules of the sections that run, drop the findings another one repeats (see \code{.drop_repeats}), cap each
+#' rule's findings (see \code{.cap_rule}), weigh them by goal and sort them. A rule with a \code{when} runs only when that
+#' function of the context gives \code{TRUE}: a section none of whose rules ran is neither checked nor skipped (the goal
+#' sections of other goals).
 #' @param ctx the report's context.
 #' @param run sections that run.
 #' @param partial sections of which only the rules with \code{many_levels} run (see \code{.skip_many_levels}).
-#' @return a list with \code{findings} (sorted, without ids), \code{quiet}, the sections that ran rules and
-#' found nothing (without the \code{partial} ones), \code{skipped}, the reasons (named by section) of sections whose
-#' statistics skipped, and
-#' \code{ran}, the sections that ran rules.
+#' @return a list with \code{findings} (sorted, without ids), \code{summary} (which of them sum up others, see
+#' \code{.cap_rule}), \code{quiet}, the sections whose rules checked something and found nothing (without the
+#' \code{partial} ones), \code{covered}, those of them whose findings others repeat, \code{skipped}, the reasons (named by
+#' section) of sections whose statistics skipped or in which no rule had anything to check, and \code{with_numbers}, the
+#' sections that ran rules and were not skipped by their statistics.
 #' @noRd
 #' @import data.table
 .run_rules <- function(ctx, run, partial = character()) {
-	found <- list()
-	ran <- character()
-	for (rule in .agent_rules) {
-		if (!(rule$section %in% run || (rule$section %in% partial && isTRUE(rule$many_levels)))) next
+	found <- list(.no_findings())
+	from <- integer()
+	ran <- checked <- character()
+	unchecked <- character()
+	for (k in seq_along(.agent_rules)) {
+		rule <- .agent_rules[[k]]
+		section <- rule$section
+		if (!(section %in% run || (section %in% partial && isTRUE(rule$many_levels)))) next
 		if (!is.null(rule$when) && !isTRUE(get(rule$when, mode = "function")(ctx))) next
-		ran <- union(ran, rule$section)
-		f <- .cap_rule(get(rule$fun, mode = "function")(ctx), rule, ctx)
-		if (nrow(f)) found[[length(found) + 1L]] <- f
+		ran <- union(ran, section)
+		f <- if (nrow(ctx$dt) || section == "overview") get(rule$fun, mode = "function")(ctx) else .not_checked("The data has no rows.")
+		reason <- attr(f, "not_checked", exact = TRUE)
+		if (is.null(reason)) {
+			if (!isTRUE(rule$aside)) checked <- union(checked, section)
+		} else if (!(section %in% names(unchecked))) {
+			unchecked[section] <- reason
+		}
+		found[[length(found) + 1L]] <- f
+		from <- c(from, rep(k, nrow(f)))
 	}
-	findings <- if (length(found)) rbindlist(found) else .cap_rule(.no_findings(), NULL, ctx)
+	findings <- rbindlist(found)
+	before <- unique(findings$section)
+	kept <- .drop_repeats(findings)
+	findings <- kept$findings
+	from <- from[kept$rows]
+	findings <- lapply(unique(from), function(k) .cap_rule(findings[from == k], .agent_rules[[k]], ctx))
+	findings <- if (length(findings)) rbindlist(findings) else .cap_rule(.no_findings(), NULL, ctx)
 	weight <- vapply(findings$section, function(s) .goal_weight(ctx$goal, s), 0, USE.NAMES = FALSE)
 	findings$score <- findings$score * weight
-	## Ties: section order, then the first column's position (findings without columns first, summaries last)
-	position <- vapply(findings$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)
-	position[findings$summary] <- .Machine$integer.max
-	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), position)]
-	findings$summary <- NULL
-	skipped <- ctx$skipped()
-	quiet <- intersect(.agent_sections, setdiff(ran, c(findings$section, names(skipped), partial)))
-	list(findings = findings, quiet = quiet, skipped = skipped, ran = intersect(.agent_sections, ran))
+	## Ties: section order, then place (see .cap_rule), summaries last
+	findings <- findings[order(-findings$score, match(findings$section, .agent_sections), findings$place)]
+	summary <- findings$summary
+	findings[, c("summary", "place") := NULL]
+	stopped <- ctx$skipped()
+	silent <- setdiff(ran, c(before, names(stopped), partial))
+	nothing <- setdiff(silent, checked)
+	## Such a rule alone (see .agent_rules) says nothing about its section
+	unchecked[setdiff(nothing, names(unchecked))] <- "The data has nothing for its other checks."
+	covered <- setdiff(before, findings$section)
+	in_order <- function(x) intersect(.agent_sections, x)
+	list(
+		findings = findings, summary = summary, quiet = in_order(c(setdiff(silent, nothing), covered)), covered = in_order(covered),
+		skipped = c(stopped, unchecked[nothing]), with_numbers = in_order(setdiff(ran, names(stopped)))
+	)
+}
+
+#' Findings that say what another one says
+#'
+#' The one place for them (#317): when a finding of the rule \code{covering} stands for the same thing as one of
+#' \code{covered}, only the first is reported. \code{same} says what must match: "columns" (the same column, or pair of
+#' columns), "among" (the covered finding's column is one the covering finding names) or "nothing" (both are about the whole
+#' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
+#' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
+#' statement of the other lacks. A covering rule is never covered itself.
+#' @noRd
+.agent_repeats <- list(
+	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
+	list(covering = "top_predictors", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
+	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
+	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
+	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
+	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
+	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
+	list(covering = "ids_to_drop", covered = "id_like", same = "among", adds = c("unique_values", "rows")),
+	list(covering = "time_column", covered = "date_range", same = "columns"),
+	list(covering = "irregular_time", covered = "date_gaps", same = "columns"),
+	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"),
+	     says = list(rare_levels = function(evidence) {
+	     	if (isTRUE(evidence$rare_levels == evidence$levels)) {
+	     		return("all of them are rare (under 1% of rows each): group_category() can pool the smallest")
+	     	}
+	     	one <- evidence$rare_levels == 1L
+	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under 1% of rows", if (!one) " each", ") and ",
+	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), " of rows: group_category() can pool ", if (one) "it" else "them")
+	     }))
+)
+
+#' Drop the findings that another one repeats
+#' @param findings the findings of all rules.
+#' @return a list with \code{findings}, those left, and \code{rows}, their rows in the argument. A covering finding without
+#' a call takes that of the one it covers.
+#' @noRd
+.drop_repeats <- function(findings) {
+	columns <- findings$columns
+	evidence <- findings$evidence
+	call <- findings$call
+	statement <- findings$statement
+	gone <- logical(nrow(findings))
+	for (repeats in .agent_repeats) {
+		for (i in which(findings$rule == repeats$covering)) {
+			named <- if (repeats$same == "among") utils::head(columns[[i]], .agent_thresholds$per_rule) else columns[[i]]
+			for (j in which(findings$rule %in% repeats$covered & !gone)) {
+				same <- switch(repeats$same, columns = setequal(columns[[j]], named), among = all(columns[[j]] %in% named), nothing = TRUE)
+				if (!same) next
+				gone[j] <- TRUE
+				adds <- setdiff(intersect(repeats$adds, names(evidence[[j]])), names(evidence[[i]]))
+				## Numbers of one of several columns would not say whose they are
+				if (length(columns[[i]]) == length(columns[[j]])) evidence[[i]][adds] <- evidence[[j]][adds]
+				if (is.na(call[i])) call[i] <- call[j]
+				says <- repeats$says[[findings$rule[j]]]
+				if (!is.null(says)) statement[i] <- paste0(sub("[.]$", "", statement[i]), "; ", says(evidence[[j]]), ".")
+			}
+		}
+	}
+	findings <- copy(findings)
+	set(findings, j = "evidence", value = list(evidence))
+	set(findings, j = "call", value = call)
+	set(findings, j = "statement", value = statement)
+	list(findings = findings[!gone], rows = which(!gone))
 }
 
 #' Skip sections
@@ -468,20 +644,24 @@
 
 #' Cap a rule's findings
 #'
-#' A rule with more findings than \code{.agent_thresholds$per_rule} keeps that many, by score and then column
-#' position, and sums up the rest in one finding with the lowest kept score.
+#' A rule with more findings than \code{.agent_thresholds$per_rule} keeps that many, by score and then place, and sums up the
+#' rest in one finding with the lowest kept score.
 #' @param f the rule's findings.
 #' @param rule the rule (see \code{.agent_rules}): its \code{summary} phrase describes the rest.
 #' @param ctx the report's context.
-#' @return the findings, with a logical column \code{summary}.
+#' @return the findings, with a logical column \code{summary} and an integer column \code{place}, which orders findings
+#' with the same score: the position of their first column, 0 without one, and after all columns for one that is not in the
+#' data. A rule with \code{in_order} has its findings in their order, so they share out their places in that order.
 #' @noRd
 #' @import data.table
 .cap_rule <- function(f, rule, ctx) {
 	f$summary <- rep(FALSE, nrow(f))
+	f$place <- vapply(f$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)
+	f$place[is.na(f$place)] <- ncol(ctx$dt) + 1L
+	if (isTRUE(rule$in_order)) f$place <- sort(f$place)
 	keep <- .agent_thresholds$per_rule
 	if (nrow(f) <= keep) return(f)
-	position <- vapply(f$columns, function(cols) if (length(cols)) match(cols[1L], names(ctx$dt)) else 0L, 0L)
-	f <- f[order(-f$score, position)]
+	f <- f[order(-f$score, f$place)]
 	rest <- f[-seq_len(keep)]
 	f <- f[seq_len(keep)]
 	columns <- unique(unlist(rest$columns))
@@ -493,13 +673,23 @@
 	one <- k == 1L
 	summary <- .finding(
 		rule$section, f$rule[1L], min(f$score),
-		paste0(.count(k), " more ", counted, if (one) ": " else "s: ",
-		       if (one && !is.null(rule$summary_one)) rule$summary_one else rule$summary, "; agent_section(report, \"",
-		       rule$section, "\") lists ", if (one) "it." else "them."),
+		paste0(.n_of(k, paste("more", counted)), ": ", if (one && !is.null(rule$summary_one)) rule$summary_one else rule$summary,
+		       "; ", .section_pointer(ctx, rule$section), " lists ", if (one) "it." else "them."),
 		stats::setNames(list(k), paste0(counted, "s")), columns
 	)
 	summary$summary <- TRUE
+	summary$place <- .Machine$integer.max
 	rbind(f, summary)
+}
+
+#' Where the numbers of a section are
+#' @param ctx the report's context.
+#' @param section the section.
+#' @return a call that gives them, or for a tool's output the tool to use.
+#' @noRd
+.section_pointer <- function(ctx, section) {
+	if (isTRUE(ctx$tool)) return(paste0("profile_section with section ", deparse1(section), " and the same arguments"))
+	paste0("DataExplorer::agent_section(", paste(c(ctx$data_expr, deparse1(section), ctx$call_args), collapse = ", "), ")")
 }
 
 #' Format a count

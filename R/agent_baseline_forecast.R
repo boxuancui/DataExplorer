@@ -140,10 +140,11 @@
 #' See \code{agent_baseline}, \code{goal = "forecast"}.
 #' @param ctx the report's context (see \code{.agent_context}) with a numeric response.
 #' @param time the time column, or \code{NULL} for the first one \code{.time_columns} finds.
+#' @param seed kept in the result; nothing is drawn at random.
 #' @return a \code{de_agent_baseline} of type "forecast". Stops, with a condition of class \code{baseline_none},
 #' when no series qualifies.
 #' @noRd
-.forecast_baseline_run <- function(ctx, time = NULL) {
+.forecast_baseline_run <- function(ctx, time = NULL, seed = 1L) {
 	th <- .agent_thresholds
 	y <- ctx$response
 	if (is.null(.forecast_response(ctx))) {
@@ -266,7 +267,7 @@
 	}
 	recipe <- rbind(recipe, data.frame(
 		column = y, stringsAsFactors = FALSE,
-		action = paste0("holdout: the last ", .pct(th$forecast_holdout), " of the time span of each series; the rest trains")
+		action = paste0("holdout: the last ", .pct(th$forecast_holdout), " of the time points of each series; the rest trains")
 	))
 	## The chosen form, from the validation on the training part
 	used_trend <- vapply(scored, function(r) r$use_trend, TRUE)
@@ -308,7 +309,7 @@
 	structure(list(
 		type = "forecast", model = lapply(scored, `[[`, "model"), metrics = metrics, importance = importance, recipe = recipe,
 		rows_dropped = as.integer(rows_dropped), dropped_for = dropped_for,
-		seed = 1L, split = "time-based: the last 20% of each series",
+		seed = seed, split = "time-based: the last 20% of each series",
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
 		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
 		                                         "train_time", "test_time", "use_trend", "val_trend", "val_level",
@@ -323,17 +324,18 @@
 #' @param dt a plottable data.table.
 #' @param response the response's name.
 #' @param time the time column, or \code{NULL}.
+#' @param seed see \code{.forecast_baseline_run}.
 #' @noRd
-.forecast_baseline_standalone <- function(dt, response, time) {
+.forecast_baseline_standalone <- function(dt, response, time, seed) {
 	if (!is.null(time)) {
-		time <- .check_column(dt, time, "time")
+		time <- .check_shown_column(dt, time, "time")
 		if (!.is_date(dt[[time]])) stop("agent_baseline(goal = \"forecast\") needs `time` to be a date or date-time column.", call. = FALSE)
 		## Other date columns are not candidates for the time column
 		others <- setdiff(names(dt)[vapply(dt, .is_date, TRUE)], c(time, response))
 		if (length(others)) dt <- dt[, setdiff(names(dt), others), with = FALSE]
 	}
 	ctx <- .agent_context(dt, .col_meta(dt), response, "forecast", TRUE, "data", list())
-	.forecast_baseline_run(ctx, time)
+	.forecast_baseline_run(ctx, time, seed)
 }
 
 #' Print a forecast baseline
@@ -341,8 +343,7 @@
 .print_forecast_baseline <- function(x) {
 	m <- x$metrics
 	cat("Baseline forecast of ", .one_line(x$response), " by ", .one_line(x$time), " (", x$split, ")\n\n", sep = "")
-	cat("Metrics on ", m$n_test, " held-out points (", m$n_train, " to train), ", m$n_series,
-	    " series", "\n", sep = "")
+	cat("Metrics on ", .n_of(m$n_test, "held-out point"), " (", m$n_train, " to train), ", m$n_series, " series\n", sep = "")
 	season <- m$season
 	m <- m[setdiff(names(m), c("n_train", "n_test", "season"))]
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
@@ -360,15 +361,29 @@
 
 #' The report's forecast baseline
 #'
-#' Fitted once; a failure marks the baseline section skipped, with the error's message.
+#' Fitted once; without a numeric response, a time column or a series with enough data, or when the fit fails, the baseline
+#' section is marked skipped, with the reason.
 #' @param ctx the report's context.
-#' @return a \code{de_agent_baseline}, or \code{NULL} when the fit failed or no series qualifies.
+#' @return a \code{de_agent_baseline}, or \code{NULL}.
 #' @noRd
 .report_forecast_baseline <- function(ctx) {
+	y <- ctx$response
+	reason <- if (is.null(y)) {
+		"A forecast baseline needs a response."
+	} else if (!is.null(.response_unusable(ctx$meta, y))) {
+		.response_unusable(ctx$meta, y)
+	} else if (is.null(.forecast_response(ctx))) {
+		paste0("A forecast baseline needs a numeric response: ", y, " is not one.")
+	} else if (is.null(.time_columns(ctx))) {
+		"No date or date-time column to forecast with."
+	}
+	if (!is.null(reason)) {
+		ctx$skip("baseline", reason)
+		return(NULL)
+	}
 	b <- ctx$memo("forecast_baseline", function() {
 		tryCatch(
 			.forecast_baseline_run(ctx, .time_columns(ctx)$feature[1L]),
-			baseline_none = function(e) structure(list(message = conditionMessage(e)), class = "baseline_none"),
 			error = function(e) structure(list(message = conditionMessage(e)), class = "baseline_error")
 		)
 	})
@@ -376,15 +391,12 @@
 		ctx$skip("baseline", b$message)
 		return(NULL)
 	}
-	if (inherits(b, "baseline_none")) NULL else b
+	b
 }
 
 #' Do the forecast baseline rules run?
 #' @noRd
-.when_forecast_baseline <- function(ctx) {
-	.when_forecast_numeric(ctx) && !is.null(.time_columns(ctx)) &&
-		(!is.null(.report_forecast_baseline(ctx)) || !is.null(ctx$skipped()[["baseline"]]))
-}
+.when_forecast_baseline <- function(ctx) .when_forecast(ctx)
 
 #' The forecast model's form, for a statement
 #' @param features the model's terms ("trend", "hour of day", "weekday", "month").
@@ -432,12 +444,15 @@
 	m <- b$metrics
 	y <- ctx$response
 	form <- .model_form(b$features)
+	## Each series chooses for itself whether to have a trend
+	trends <- vapply(b$series, function(s) isTRUE(s$use_trend), TRUE)
+	partly <- if (any(trends) && !all(trends)) paste(sum(trends), "of", length(trends))
 	jump <- .jump_note(b, .forecast_shift(ctx), y)
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better")
 	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
 	statement <- paste0(
-		"Over the last 20% of the time span (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
-		"), ", form, " model forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
+		"Over the last 20% of the time points (", .days(m$horizon), if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
+		"), ", form, " model", if (length(partly)) paste0(" (the trend in ", partly, " series)"), " forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
 		if (!is.na(period)) paste0(", and ", .num(m$mae_seasonal), " repeating the last ", period),
 		if (is.na(m$skill_model)) "." else paste0(": ", pct(m$skill_model), " than the last value."),
@@ -506,7 +521,19 @@
 	if (!.forecast_weak(m)) return(.no_findings())
 	y <- ctx$response
 	shift <- .forecast_shift(ctx)
-	neither <- "Neither the season nor the trend beats repeating the last value by 10% or more: "
+	## Only what the model has can fail to beat the last value
+	trend <- "trend" %in% b$features
+	season <- !is.na(m$season)
+	neither <- if (season && trend) {
+		"Neither the season nor the trend beats"
+	} else if (season) {
+		"The season does not beat"
+	} else if (trend) {
+		"The trend does not beat"
+	} else {
+		"The model found neither a season nor a trend to use, and its mean does not beat"
+	}
+	neither <- paste(neither, "repeating the last value by 10% or more: ")
 	## The jump can hide a season from the baseline, which then has not tried it
 	if (length(shift$periods) && is.na(m$season)) {
 		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value by",
@@ -528,18 +555,16 @@
 #' The forecast baseline findings' call
 #' @noRd
 .forecast_baseline_call <- function(ctx) {
-	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", deparse1(ctx$response), ", goal = \"forecast\")")
+	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)), ", goal = \"forecast\")")
 }
 
 #' The forecast baseline's numbers
 #' @noRd
 .numbers_forecast_baseline <- function(b) {
 	m <- b$metrics
-	part <- function(part, name, value, detail) {
-		data.frame(part = rep(part, length(name)), name = name, value = value, detail = detail, stringsAsFactors = FALSE)
-	}
+	part <- .baseline_part
 	numeric <- setdiff(names(m), "season")
-	rbind(
+	.baseline_table(
 		part("metric", names(m), c(unlist(m[numeric], use.names = FALSE), NA_real_)[match(names(m), c(numeric, "season"))],
 		     ifelse(names(m) == "season", m$season, NA_character_)),
 		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
