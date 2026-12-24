@@ -1090,7 +1090,7 @@ test_that("the counts of large data do not overflow (#321)", {
 	expect_identical(.count_values(5000000L, 430L), 2.15e9)
 	expect_identical(.count_values(5000000L, 429L), 2145000000L)
 	## The days of years past two million are numbered by year
-	x <- as.POSIXct(as.Date(1.1e9 + 0:400))
+	x <- as.POSIXct(as.Date("1970-01-01") + 1.1e9 + 0:400)
 	s <- .detect_seasons(x, rep_len(c(1, 1, 1, 1, 1, 5, 5), 401) + sin(1:401) / 10, NA, 400, 1)
 	expect_equal(s$share[s$period == "weekday"], 1, tolerance = 0.01)
 })
