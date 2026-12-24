@@ -203,7 +203,8 @@ test_that("leakage scores 0.95 and top_predictors value x 0.8, weighted for pred
 	expect_match(top$call, "^DataExplorer::plot_scatterplot\\(.*by = \"y\"\\)$")
 	expect_identical(r$findings$rule[1], "leakage")
 	p <- agent_section(r, "predict")
-	expect_identical(names(p), c("feature", "measure", "value", "leakage", "missing_difference"))
+	expect_identical(names(p), c("feature", "measure", "value", "p_adjusted", "leakage", "missing_difference",
+	                              "missing_p_adjusted"))
 	expect_identical(p$leakage[p$feature == "leak"], TRUE)
 	expect_goal_calls_run(d, response = "y")
 })

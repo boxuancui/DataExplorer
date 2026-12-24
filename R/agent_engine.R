@@ -152,7 +152,8 @@
 #' is no response.
 #' @param sample the rows of \code{dt} that pairwise and model statistics read (see \code{.sample_rows}), or
 #' \code{NULL} for all of them.
-#' @return an environment with those fields (\code{dt} is all the data, \code{sample} the sampled rows) and these
+#' @return an environment with those fields (\code{dt} is all the data, \code{sample} the sampled rows and
+#' \code{sample_meta} their column facts) and these
 #' functions:
 #' \itemize{
 #'   \item{\code{memo(key, fun)}: \code{fun()}, computed once per key.}
@@ -172,6 +173,7 @@
 	ctx$sample <- if (is.null(sample)) dt else sample
 	smeta <- .sample_meta(meta, ctx$sample, nrow(dt))
 	ctx$meta <- meta
+	ctx$sample_meta <- smeta
 	ctx$response <- response
 	ctx$goal <- goal
 	ctx$values <- values

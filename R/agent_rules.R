@@ -2,6 +2,7 @@
 #'
 #' Every threshold a rule uses, documented in \code{?agent_report} under "Rules".
 #' \itemize{
+#'   \item{fdr: largest adjusted p-value of a finding that claims a relationship (see \code{.beyond_chance}).}
 #'   \item{per_rule: most findings one rule gives; the rest are summed up in one more finding.}
 #'   \item{call_columns: most columns a finding's call draws; a finding about more says how many it draws.}
 #'   \item{evidence_values: most values of an evidence vector printed; the rest are counted.}
@@ -26,8 +27,10 @@
 #'   \item{likely_target, likely_targets_top: least candidate score of a likely target, and most listed.}
 #'   \item{target_balance, target_skew: largest share of the smallest class of a discrete response, and least absolute
 #'   skewness of a numeric one.}
-#'   \item{leakage: least association with the response of a feature suspected of leaking it.}
-#'   \item{top_predictors, predictors_top: least association of a predictor, and most listed.}
+#'   \item{leakage, leakage_level_rows: least association with the response of a feature suspected of leaking it, and
+#'   least rows per level of the feature for Cramer's V to count without its correction.}
+#'   \item{top_predictors, predictors_top: least association of a predictor (also for \code{no_predictors} and
+#'   \code{uncertain_predictors}), and most listed.}
 #'   \item{missing_by_target: least difference of the response where a feature is missing.}
 #'   \item{scale_spread: least ratio of the largest to the smallest standard deviation of numeric columns.}
 #'   \item{correlated_groups, correlated_group_size: least absolute correlation linking two columns of a group, and
@@ -45,6 +48,8 @@
 #'   the most common value of a numeric column for the baseline to drop it, least share of the training rows a
 #'   level of a categorical column needs to be kept (and, under 2 levels left, the column goes), and least absolute
 #'   correlation of two numeric columns for the baseline to drop one.}
+#'   \item{baseline_shuffles, baseline_shuffle_rows: times the baseline shuffles each column for its importance, and
+#'   most held-out rows it does so with; above that it shuffles once.}
 #'   \item{baseline_share, baseline_dominant: least share of the baseline's importance for \code{baseline_importance},
 #'   and for \code{baseline_dominant}.}
 #'   \item{baseline_weak_r2, baseline_weak_auc, baseline_weak_accuracy: largest R-squared and AUC of a weak
@@ -59,9 +64,14 @@
 #'   \item{cluster_min_rows, cluster_rows, cluster_k: least complete rows for \code{cluster_tendency}, most rows
 #'   clustered (the rest are sampled) and the numbers of clusters tried.}
 #'   \item{cluster_strong, cluster_weak: least mean silhouette of strong and of weak cluster structure.}
+#'   \item{cluster_references: data sets without clusters whose silhouettes the data's must beat.}
+#'   \item{cluster_repeated, cluster_few_values, cluster_log_skewed: least share of the rows with one value, most
+#'   distinct values, and least absolute skewness left after \code{log1p}, for a column to form groups by itself
+#'   (\code{skewed} for a column not transformed).}
 #' }
 #' @noRd
 .agent_thresholds <- list(
+	fdr = 0.05,
 	per_rule = 5L,
 	call_columns = 10L,
 	evidence_values = 10L,
@@ -92,6 +102,7 @@
 	target_balance = 0.1,
 	target_skew = 1,
 	leakage = 0.9,
+	leakage_level_rows = 3,
 	top_predictors = 0.2,
 	predictors_top = 5L,
 	missing_by_target = 0.2,
@@ -112,6 +123,8 @@
 	baseline_near_constant = 0.99,
 	baseline_rare_share = 0.01,
 	baseline_duplicate_r = 0.95,
+	baseline_shuffles = 10L,
+	baseline_shuffle_rows = 1000L,
 	baseline_share = 0.05,
 	baseline_dominant = 0.8,
 	baseline_weak_r2 = 0.05,
@@ -128,7 +141,11 @@
 	cluster_rows = 2000L,
 	cluster_k = 2:6,
 	cluster_strong = 0.5,
-	cluster_weak = 0.25
+	cluster_weak = 0.25,
+	cluster_references = 19L,
+	cluster_repeated = 0.2,
+	cluster_few_values = 15L,
+	cluster_log_skewed = 0.7
 )
 
 #' Date formats \code{text_date} reads
@@ -351,6 +368,9 @@
 	list(id = "target_balance", section = "predict", fun = ".rule_target_balance", summary = NA_character_, when = ".when_predict"),
 	list(id = "leakage", section = "predict", fun = ".rule_leakage", summary = "that may leak the response", when = ".when_predict"),
 	list(id = "top_predictors", section = "predict", fun = ".rule_top_predictors", summary = NA_character_, when = ".when_predict"),
+	list(id = "no_predictors", section = "predict", fun = ".rule_no_predictors", summary = NA_character_, when = ".when_predict"),
+	list(id = "uncertain_predictors", section = "predict", fun = ".rule_uncertain_predictors", summary = NA_character_,
+	     when = ".when_predict"),
 	list(id = "missing_by_target", section = "predict", fun = ".rule_missing_by_target",
 	     summary = "missing where the response differs", when = ".when_predict"),
 	## The baseline fits a model once; a failure skips the section (.report_baseline)

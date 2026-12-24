@@ -48,9 +48,10 @@
 #' @param s a series from \code{.forecast_series}.
 #' @param seasons the periods to use as terms ("hour", "weekday", "month").
 #' @param season the strongest period, or \code{NA}.
+#' @param trend may the model have a trend, being beyond chance in the training part?
 #' @return a list with the mean absolute errors, the model, the term increases and the holdout's span.
 #' @noRd
-.forecast_score_series <- function(s, seasons, season) {
+.forecast_score_series <- function(s, seasons, season, trend = TRUE) {
 	n <- s$n
 	test <- (n - s$n_test + 1L):n
 	train <- seq_len(n - s$n_test)
@@ -90,7 +91,7 @@
 	}
 	val_trend <- val_level <- NA_real_
 	use_trend <- FALSE
-	if (n_val >= 1L && long_enough) {
+	if (trend && n_val >= 1L && long_enough) {
 		val_trend <- fit_mae(c("trend", seasons), inner, validation)$mae
 		val_level <- fit_mae(seasons, inner, validation)$mae
 		use_trend <- isTRUE(val_trend < val_level)
@@ -117,6 +118,18 @@
 		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
 		train_time = s$t[train], test_time = s$t[test]
 	)
+}
+
+#' Test a series' trend on its training part
+#' @param s a series from \code{.forecast_series}.
+#' @param seasons the periods tested, whose means are taken out first so that a season does not hide the trend.
+#' @return the p-value of the Spearman correlation with time.
+#' @noRd
+.p_trend <- function(s, seasons) {
+	train <- seq_len(s$n - s$n_test)
+	y <- s$y[train]
+	for (p in seasons) y <- y - stats::ave(y, .season_index(s$x[train], p))
+	.p_spearman(y, s$t[train])
 }
 
 #' The forecast baseline
@@ -182,9 +195,12 @@
 	py <- unlist(lapply(series, function(s) s$y[train_of(s)] - mean(s$y[train_of(s)])))
 	steps <- vapply(series, function(s) stats::median(diff(s$t[train_of(s)])), 0)
 	span <- diff(range(.time_days(px)))
-	found <- .detect_seasons(px, py, NA, span, stats::median(steps))
-	found <- found[!is.na(found$share) & found$share >= ifelse(found$period == "hour", th$seasonality_hour, th$seasonality), ,
-	               drop = FALSE]
+	found <- .detect_seasons(px, py, NA, span, stats::median(steps), length(series) - 1)
+	## The seasons and each series' trend are one family of tests, as in the report's trend and seasonality rules
+	p <- .adjust_p(c(found$p, vapply(series, .p_trend, 0, seasons = found$period)))
+	found$p_adjusted <- p[seq_len(nrow(found))]
+	trends <- .beyond_chance(p[nrow(found) + seq_along(series)])
+	found <- .clear_seasons(found)
 	seasons <- found$period
 	season <- if (nrow(found)) found$period[which.max(found$share)] else NA_character_
 	period_days <- if (is.na(season)) NA_real_ else .forecast_season_info$days[match(season, .forecast_season_info$period)]
@@ -199,9 +215,10 @@
 		sum(!long)
 	))
 	series <- series[long]
+	trends <- trends[long]
 	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
 
-	scored <- lapply(series, .forecast_score_series, seasons = seasons, season = season)
+	scored <- Map(function(s, trend) .forecast_score_series(s, seasons, season, trend), series, trends)
 	w <- vapply(scored, function(r) r$n_test, 0)
 	wmean <- function(f) stats::weighted.mean(vapply(scored, function(r) r[[f]], 0), w)
 	mae_last <- wmean("mae_last")
@@ -253,6 +270,8 @@
 		paste0("validation MAE ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_trend, 0), w[checked])),
 		       " with it vs ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_level, 0), w[checked])),
 		       " without")
+	} else if (!any(trends)) {
+		"no trend beyond chance in the training part"
 	} else {
 		"the training part is too short to validate it"
 	}
@@ -391,8 +410,8 @@
 
 .rule_forecast_drivers <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
-	## With no gain over the last value there is nothing to attribute
-	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0)) return(.no_findings())
+	## With no gain over the last value there is nothing to attribute, and shares of a weak gain are noise
+	if (is.null(b) || !isTRUE(b$metrics$skill_model > 0) || .forecast_weak(b$metrics)) return(.no_findings())
 	t <- utils::head(b$importance, 3L)
 	t <- t[t$importance >= .agent_thresholds$forecast_driver_share, , drop = FALSE]
 	.per_row(t, function(i) {
@@ -404,12 +423,21 @@
 	})
 }
 
+#' Does the forecast baseline barely beat the last value?
+#' @param m the metrics of a forecast baseline.
+#' @return \code{TRUE} when the skills of the model and of the season are both under
+#' \code{.agent_thresholds$forecast_weak_skill}.
+#' @noRd
+.forecast_weak <- function(m) {
+	weak <- .agent_thresholds$forecast_weak_skill
+	isTRUE(m$skill_model < weak) && (is.na(m$skill_seasonal) || m$skill_seasonal < weak)
+}
+
 .rule_forecast_weak <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
-	weak <- .agent_thresholds$forecast_weak_skill
-	if (!isTRUE(m$skill_model < weak) || !(is.na(m$skill_seasonal) || m$skill_seasonal < weak)) return(.no_findings())
+	if (!.forecast_weak(m)) return(.no_findings())
 	y <- ctx$response
 	.finding(
 		"baseline", "forecast_weak", 0.7,

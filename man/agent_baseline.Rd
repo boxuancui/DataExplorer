@@ -37,8 +37,13 @@ an object of class \code{de_agent_baseline}, a list with
   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
   \code{accuracy_majority}. All have \code{n_train} and \code{n_test}.}
-  \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
-  are shares and sum to 1.}
+  \item{p_value: how often a model that predicts nothing would score as well on the test rows: the one-sided t test
+  of the correlation between predictions and response for a regression, the Wilcoxon test behind the AUC for a binary
+  response, and the binomial test of the accuracy against the most frequent class's share of the training rows for
+  "multiclass". \code{NULL} for a forecast.}
+  \item{importance: a data.frame of \code{feature}, \code{importance} and \code{p_adjusted}, in decreasing order of
+  importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
+  loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
   \item{rows_dropped: rows without a response.}
   \item{seed, split: the seed, and "random 80/20".}
@@ -80,31 +85,35 @@ Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "S
 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
 that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
 
-Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
-and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-its share of the total rise, columns whose loss fell counting as 0.
+Importance is by permutation on the test rows: each original column is shuffled (a date's parts together), 10 times
+with up to 1,000 test rows and once with more, and the loss, averaged over the shuffles, rises by some amount:
+RMSE for a regression, log loss for a classification. A column's importance is its share of the total rise, columns
+whose loss fell counting as 0. A column of noise has a share too: some loss rises by chance. So the rise in each
+test row's average loss (the squared error for a regression) is tested for a mean above 0 with a one-sided t test,
+adjusted over the columns (Benjamini-Hochberg).
 }
 \section{Forecast}{
-
-With \code{goal = "forecast"} the response must be numeric and the data must have a date or date-time column. If
-repeated times are told apart by a column or pair of columns (the series key of \code{agent_report}), each series
-is scored on its own, the 10 with the most rows at most, and the errors are averaged weighted by held-out points.
-Rows with the same time in a series are averaged. Rows with a missing response, time or key are dropped
-(\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the held-out points are
-forecast from the training points alone. A series needs at least 10 held-out points and 2 full seasons of training
-data (20 training points without a season), or it is skipped and listed in the recipe; with no series left it is an
-error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the training rows: hour
-of day (steps under a day), weekday or month. Yardsticks: \code{last_value} (the last training value),
-\code{seasonal_repeat} (the last season's value at the same hour, weekday or month; none without a season) and the
-linear model, whose terms are a factor for each detected season with 2 levels in training and, when validation
-prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model
-with and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the
-rest is too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is dropped and the model refitted
-(negative rises counting as 0), as shares of the chosen model's terms. The result has \code{type = "forecast"}; \code{metrics} holds
-\code{mae_last}, \code{mae_seasonal}, \code{mae_model}, \code{mae_mean}, \code{skill_seasonal} and
-\code{skill_model} (one minus the error over \code{mae_last}), \code{n_train}, \code{n_test}, \code{n_series},
-\code{season} and \code{horizon} (the held-out span in days); \code{model} is the list of fitted models, and
-\code{series} the held-out times and errors of each.
+ With \code{goal = "forecast"} the response must be numeric and the data must have a date or
+date-time column. If repeated times are told apart by a column or pair of columns (the series key of
+\code{agent_report}), each series is scored on its own, the 10 with the most rows at most, and the errors are
+averaged weighted by held-out points. Rows with the same time in a series are averaged. Rows with a missing response,
+time or key are dropped (\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the
+held-out points are forecast from the training points alone. A series needs at least 10 held-out points and 2 full
+seasons of training data (20 training points without a season), or it is skipped and listed in the recipe; with no
+series left it is an error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the
+training rows (large enough, and beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
+\code{last_value} (the last training value), \code{seasonal_repeat} (the last season's value at the same hour,
+weekday or month; none without a season) and the linear model, whose terms are a factor for each detected season with
+2 levels in training and, when the trend is beyond chance in the training part (the Spearman correlation with time
+once the seasons are taken out, adjusted with the tests of the seasons and of the other series) and validation
+prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model with
+and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the rest is
+too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is
+dropped and the model refitted (negative rises counting as 0), as shares of the chosen model's terms. The result has
+\code{type = "forecast"}; \code{metrics} holds \code{mae_last}, \code{mae_seasonal}, \code{mae_model},
+\code{mae_mean}, \code{skill_seasonal} and \code{skill_model} (one minus the error over \code{mae_last}),
+\code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
+\code{model} is the list of fitted models, and \code{series} the held-out times and errors of each.
 }
 
 \examples{

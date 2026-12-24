@@ -30,29 +30,33 @@
 #' 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
 #' that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
 #'
-#' Importance is by permutation on the test rows: each original column is shuffled once (a date's parts together)
-#' and the loss rises by some amount: RMSE for a regression, log loss for a classification. A column's importance is
-#' its share of the total rise, columns whose loss fell counting as 0.
-#' @section Forecast:
-#' With \code{goal = "forecast"} the response must be numeric and the data must have a date or date-time column. If
-#' repeated times are told apart by a column or pair of columns (the series key of \code{agent_report}), each series
-#' is scored on its own, the 10 with the most rows at most, and the errors are averaged weighted by held-out points.
-#' Rows with the same time in a series are averaged. Rows with a missing response, time or key are dropped
-#' (\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the held-out points are
-#' forecast from the training points alone. A series needs at least 10 held-out points and 2 full seasons of training
-#' data (20 training points without a season), or it is skipped and listed in the recipe; with no series left it is an
-#' error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the training rows: hour
-#' of day (steps under a day), weekday or month. Yardsticks: \code{last_value} (the last training value),
-#' \code{seasonal_repeat} (the last season's value at the same hour, weekday or month; none without a season) and the
-#' linear model, whose terms are a factor for each detected season with 2 levels in training and, when validation
-#' prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model
-#' with and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the
-#' rest is too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is dropped and the model refitted
-#' (negative rises counting as 0), as shares of the chosen model's terms. The result has \code{type = "forecast"}; \code{metrics} holds
-#' \code{mae_last}, \code{mae_seasonal}, \code{mae_model}, \code{mae_mean}, \code{skill_seasonal} and
-#' \code{skill_model} (one minus the error over \code{mae_last}), \code{n_train}, \code{n_test}, \code{n_series},
-#' \code{season} and \code{horizon} (the held-out span in days); \code{model} is the list of fitted models, and
-#' \code{series} the held-out times and errors of each.
+#' Importance is by permutation on the test rows: each original column is shuffled (a date's parts together), 10 times
+#' with up to 1,000 test rows and once with more, and the loss, averaged over the shuffles, rises by some amount:
+#' RMSE for a regression, log loss for a classification. A column's importance is its share of the total rise, columns
+#' whose loss fell counting as 0. A column of noise has a share too: some loss rises by chance. So the rise in each
+#' test row's average loss (the squared error for a regression) is tested for a mean above 0 with a one-sided t test,
+#' adjusted over the columns (Benjamini-Hochberg).
+#' @section Forecast: With \code{goal = "forecast"} the response must be numeric and the data must have a date or
+#' date-time column. If repeated times are told apart by a column or pair of columns (the series key of
+#' \code{agent_report}), each series is scored on its own, the 10 with the most rows at most, and the errors are
+#' averaged weighted by held-out points. Rows with the same time in a series are averaged. Rows with a missing response,
+#' time or key are dropped (\code{rows_dropped}). Each series is cut at the last 20\% of its distinct time points: the
+#' held-out points are forecast from the training points alone. A series needs at least 10 held-out points and 2 full
+#' seasons of training data (20 training points without a season), or it is skipped and listed in the recipe; with no
+#' series left it is an error. The season is the strongest one \code{agent_report}'s seasonality finding detects in the
+#' training rows (large enough, and beyond chance): hour of day (steps under a day), weekday or month. Yardsticks:
+#' \code{last_value} (the last training value), \code{seasonal_repeat} (the last season's value at the same hour,
+#' weekday or month; none without a season) and the linear model, whose terms are a factor for each detected season with
+#' 2 levels in training and, when the trend is beyond chance in the training part (the Spearman correlation with time
+#' once the seasons are taken out, adjusted with the tests of the seasons and of the other series) and validation
+#' prefers it, numeric time in days. The form is chosen on the training part alone: its last 20\% validates a model with
+#' and one without the trend (both fitted on the rest), the lower error wins, and the trend is left out when the rest is
+#' too short; the recipe says which and gives the two errors. Importance is the rise in held-out error when a term is
+#' dropped and the model refitted (negative rises counting as 0), as shares of the chosen model's terms. The result has
+#' \code{type = "forecast"}; \code{metrics} holds \code{mae_last}, \code{mae_seasonal}, \code{mae_model},
+#' \code{mae_mean}, \code{skill_seasonal} and \code{skill_model} (one minus the error over \code{mae_last}),
+#' \code{n_train}, \code{n_test}, \code{n_series}, \code{season} and \code{horizon} (the held-out span in days);
+#' \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each.
 #' @param data input data, as \link{create_report} takes it.
 #' @param response name (or position) of the response column.
 #' @param seed an integer seed for the sample, the split and the shuffles.
@@ -69,8 +73,13 @@
 #'   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
 #'   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
 #'   \code{accuracy_majority}. All have \code{n_train} and \code{n_test}.}
-#'   \item{importance: a data.frame of \code{feature} and \code{importance}, in decreasing order; the importances
-#'   are shares and sum to 1.}
+#'   \item{p_value: how often a model that predicts nothing would score as well on the test rows: the one-sided t test
+#'   of the correlation between predictions and response for a regression, the Wilcoxon test behind the AUC for a binary
+#'   response, and the binomial test of the accuracy against the most frequent class's share of the training rows for
+#'   "multiclass". \code{NULL} for a forecast.}
+#'   \item{importance: a data.frame of \code{feature}, \code{importance} and \code{p_adjusted}, in decreasing order of
+#'   importance; the importances are shares and sum to 1. \code{p_adjusted} says how easily chance alone would make the
+#'   loss rise (see above); it is \code{NA} for features dropped after cleaning, and not there for a forecast.}
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response.}
 #'   \item{seed, split: the seed, and "random 80/20".}
@@ -364,10 +373,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	(sum(rank(p)[y]) - n1 * (n1 + 1) / 2) / (n1 * n0)
 }
 
-#' Log loss
+#' Log loss of each row
 #' @param p probabilities of the true classes.
 #' @noRd
-.log_loss <- function(p) -mean(log(pmin(pmax(p, 1e-15), 1 - 1e-15)))
+.log_loss <- function(p) -log(pmin(pmax(p, 1e-15), 1 - 1e-15))
 
 #' Predict with a fitted lm or glm
 #'
@@ -467,9 +476,10 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 #' @param y_train,y_test the response of those rows.
 #' @param lv,positive,majority the classes, the positive class and the most frequent one (\code{NULL} for a
 #' regression).
-#' @return a list with \code{model}, \code{metrics} (without the row counts), \code{note}, \code{loss} (a function
-#' of encoded test rows), \code{prep} (cleaning of rows), \code{X_test}, \code{design} (the \code{feature} and
-#' \code{column} of each model column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
+#' @return a list with \code{model}, \code{metrics} (without the row counts), \code{p_value}, \code{note}, \code{loss}
+#' (a function of encoded test rows giving the loss of each: the squared error, or the log loss; the rows may be the
+#' test rows several times over), \code{X_test}, \code{design} (the \code{feature} and \code{column} of each model
+#' column) and \code{aliased}: the rows of \code{design} the fit could not estimate.
 #' @noRd
 .baseline_fit <- function(type, specs, train, test, y_train, y_test, lv, positive, majority) {
 	X_train <- .baseline_encode(specs, train)
@@ -478,12 +488,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	safe <- make.names(c(".response", original), unique = TRUE)[-1L]
 	owner <- stats::setNames(attr(X_train, "owner"), safe)
 	names(X_train) <- safe
-	prep <- function(d) {
-		X <- .baseline_encode(specs, d)
-		names(X) <- safe
-		X
-	}
-	X_test <- prep(test)
+	X_test <- .baseline_encode(specs, test)
+	names(X_test) <- safe
 	note <- NULL
 	if (type == "regression") {
 		model <- stats::lm(.response ~ ., data = cbind(.response = as.numeric(y_train), X_train))
@@ -496,7 +502,8 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 			r2 = if (sst > 0) 1 - sse / sst else NA_real_, rmse = sqrt(mean((yt - pred)^2)),
 			rmse_mean = sqrt(mean((yt - mean(as.numeric(y_train)))^2))
 		)
-		loss <- function(X) sqrt(mean((yt - predict_fun(X))^2))
+		p_value <- .p_better(suppressWarnings(stats::cor(pred, yt)), length(yt))
+		loss <- function(X) (yt - predict_fun(X))^2
 		models <- list(model)
 	} else if (type == "binary") {
 		model <- .fit_glm(y_train == positive, X_train)
@@ -507,7 +514,14 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		metrics <- data.frame(
 			auc = .auc(p, pos), accuracy = mean((p >= 0.5) == pos), accuracy_majority = mean(y_test == majority)
 		)
-		loss <- function(X) .log_loss(ifelse(pos, predict_fun(X), 1 - predict_fun(X)))
+		## The Wilcoxon test, whose statistic is the AUC
+		n_pos <- as.numeric(sum(pos))
+		n_neg <- sum(!pos)
+		p_value <- stats::pnorm((metrics$auc - 0.5) / sqrt((n_pos + n_neg + 1) / (12 * n_pos * n_neg)), lower.tail = FALSE)
+		loss <- function(X) {
+			p <- predict_fun(X)
+			.log_loss(ifelse(rep_len(pos, length(p)), p, 1 - p))
+		}
 		models <- list(model)
 	} else {
 		model <- stats::setNames(lapply(lv, function(l) .fit_glm(y_train == l, X_train)), lv)
@@ -523,18 +537,29 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 		metrics <- data.frame(
 			accuracy = mean(guess == y_test), balanced_accuracy = mean(recall), accuracy_majority = mean(y_test == majority)
 		)
+		p_value <- stats::pbinom(sum(guess == y_test) - 1, length(y_test), mean(y_train == majority), lower.tail = FALSE)
 		truth <- match(y_test, lv)
 		loss <- function(X) {
 			p <- predict_fun(X)
-			.log_loss(p[cbind(seq_len(nrow(p)), truth)])
+			.log_loss(p[cbind(seq_len(nrow(p)), rep_len(truth, nrow(p)))])
 		}
 		models <- model
 	}
 	na_terms <- unique(unlist(lapply(models, function(m) setdiff(names(stats::coef(m))[is.na(stats::coef(m))], "(Intercept)"))))
 	design <- data.frame(feature = unname(owner), column = original, stringsAsFactors = FALSE)
 	aliased <- design[safe %in% na_terms, , drop = FALSE]
-	list(model = model, metrics = metrics, note = note, loss = loss, prep = prep, X_test = X_test, aliased = aliased,
-	     design = design)
+	list(model = model, metrics = metrics, p_value = p_value, note = note, loss = loss, X_test = X_test,
+	     aliased = aliased, design = design)
+}
+
+#' P-value of a prediction better than nothing
+#' @param r the correlation of the predictions with the response, on held-out rows.
+#' @param n those rows.
+#' @return the one-sided p-value: only predictions that go with the response count.
+#' @noRd
+.p_better <- function(r, n) {
+	p <- .p_correlation(r, n) / 2
+	if (isTRUE(r < 0)) 1 - p else p
 }
 
 #' Fit the baseline on a data.table
@@ -640,25 +665,32 @@ agent_baseline <- function(data, response, seed = 1L, max_rows = 1e5, goal = c("
 	metrics$n_train <- length(train_rows)
 	metrics$n_test <- length(test_rows)
 
-	## Permutation importance on the test rows, one shuffle of each original column
+	## Permutation importance on the test rows: each original column shuffled, several times when the rows are few, and
+	## each row's loss averaged over the shuffles. The shuffles are stacked, to be predicted in one go
+	total <- if (type == "regression") function(loss) sqrt(mean(loss)) else mean
 	base <- fit$loss(fit$X_test)
 	used <- names(specs)
-	rise <- .with_seed(seed, vapply(used, function(f) {
-		shuffled <- copy(test)
-		set(shuffled, j = f, value = test[[f]][sample.int(nrow(test))])
-		fit$loss(fit$prep(shuffled)) - base
-	}, 0))
-	rise <- pmax(rise, 0)
+	shuffles <- if (n_test <= .agent_thresholds$baseline_shuffle_rows) .agent_thresholds$baseline_shuffles else 1L
+	stacked <- as.data.frame(lapply(fit$X_test, rep, shuffles), optional = TRUE)
+	rises <- .with_seed(seed, vapply(used, function(f) {
+		rows <- unlist(lapply(seq_len(shuffles), function(k) sample.int(n_test)))
+		X <- stacked
+		X[fit$design$feature == f] <- .baseline_encode(specs[f], test[rows, f, with = FALSE])
+		loss <- rowMeans(matrix(fit$loss(X), n_test))
+		c(total(loss) - total(base), .p_rise(loss - base))
+	}, c(0, 0)))
+	rise <- pmax(rises[1L, ], 0)
 	share <- if (sum(rise) > 0) rise / sum(rise) else rise
 	importance <- data.frame(
-		feature = c(used, zero), importance = c(unname(share), rep(0, length(zero))), stringsAsFactors = FALSE
+		feature = c(used, zero), importance = c(unname(share), rep(0, length(zero))),
+		p_adjusted = c(.adjust_p(unname(rises[2L, ])), rep(NA_real_, length(zero))), stringsAsFactors = FALSE
 	)
 	importance <- importance[order(-importance$importance, seq_len(nrow(importance))), , drop = FALSE]
 	rownames(importance) <- NULL
 	rownames(recipe) <- NULL
 
 	structure(list(
-		type = type, model = model, metrics = metrics, importance = importance, recipe = recipe,
+		type = type, model = model, metrics = metrics, p_value = fit$p_value, importance = importance, recipe = recipe,
 		rows_dropped = as.integer(rows_dropped), seed = seed, split = "random 80/20", response = response,
 		features = used, cleaning = specs, positive = positive, majority = majority, note = note, has_date = has_date
 	), class = "de_agent_baseline")
@@ -677,6 +709,7 @@ print.de_agent_baseline <- function(x, ...) {
 	cat("\nTop features by share of permutation importance\n")
 	top <- utils::head(x$importance, 10L)
 	top$importance <- signif(top$importance, 3)
+	top$p_adjusted <- signif(top$p_adjusted, 3)
 	print(top, row.names = FALSE)
 	cat("\nRecipe\n")
 	if (nrow(x$recipe)) print(x$recipe, row.names = FALSE) else cat("No column needed cleaning.\n")
@@ -761,9 +794,11 @@ print.de_agent_baseline <- function(x, ...) {
 
 .rule_baseline_importance <- function(ctx) {
 	b <- .report_baseline(ctx)
-	if (is.null(b)) return(.no_findings())
-	t <- utils::head(b$importance, .agent_thresholds$predictors_top)
-	t <- t[t$importance >= .agent_thresholds$baseline_share, , drop = FALSE]
+	## Importances of a model that predicts nothing are noise
+	if (is.null(b) || .baseline_weak(b) || !.beyond_chance(b$p_value)) return(.no_findings())
+	t <- b$importance
+	t <- t[t$importance >= .agent_thresholds$baseline_share & .beyond_chance(t$p_adjusted), , drop = FALSE]
+	t <- utils::head(t, .agent_thresholds$predictors_top)
 	.per_row(t, function(i) {
 		.finding(
 			"baseline", "baseline_importance", 0.5 + 0.4 * t$importance[i],
@@ -776,7 +811,7 @@ print.de_agent_baseline <- function(x, ...) {
 .rule_baseline_dominant <- function(ctx) {
 	b <- .report_baseline(ctx)
 	if (is.null(b) || !nrow(b$importance) || b$importance$importance[1L] < .agent_thresholds$baseline_dominant ||
-	    .baseline_weak(b)) {
+	    !.beyond_chance(b$importance$p_adjusted[1L]) || .baseline_weak(b) || !.beyond_chance(b$p_value)) {
 		return(.no_findings())
 	}
 	f <- b$importance$feature[1L]
@@ -810,11 +845,19 @@ print.de_agent_baseline <- function(x, ...) {
 	b <- .report_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
-	if (!.baseline_weak(b)) return(.no_findings())
-	.finding(
-		"baseline", "baseline_weak", 0.7,
+	statement <- if (.baseline_weak(b)) {
 		paste0("The baseline barely beats a trivial guess: the features as given carry little linear signal for ",
-		       ctx$response, "; try interactions, a non-linear model, or more data."),
+		       ctx$response, "; try interactions, a non-linear model, or more data.")
+	} else if (!.beyond_chance(b$p_value)) {
+		paste0("The baseline's score could be chance: ",
+		       if (is.na(b$p_value)) "it cannot be tested on " else "a model that predicts nothing scores as well on ",
+		       .count(m$n_test), " held-out rows",
+		       if (!is.na(b$p_value)) paste0(" ", .pct(b$p_value), " of the time"),
+		       "; get more data, or repeat it with other seeds, before relying on it.")
+	}
+	if (is.null(statement)) return(.no_findings())
+	.finding(
+		"baseline", "baseline_weak", 0.7, statement,
 		as.list(m[setdiff(names(m), c("n_train", "n_test"))]), ctx$response, call = .baseline_call(ctx)
 	)
 }
@@ -834,7 +877,9 @@ print.de_agent_baseline <- function(x, ...) {
 	}
 	rbind(
 		part("metric", names(m), unlist(m, use.names = FALSE), rep(NA_character_, length(m))),
-		part("importance", b$importance$feature, b$importance$importance, rep(NA_character_, nrow(b$importance))),
+		part("metric", "p_value", b$p_value, NA_character_),
+		part("importance", b$importance$feature, b$importance$importance,
+		     ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))),
 		part("recipe", b$recipe$column, rep(NA_real_, nrow(b$recipe)), b$recipe$action)
 	)
 }
@@ -860,41 +905,119 @@ print.de_agent_baseline <- function(x, ...) {
 	mean(s)
 }
 
+#' Mean silhouette of each k
+#' @param m a numeric matrix.
+#' @return the mean silhouette of k-means for each of \code{.agent_thresholds$cluster_k}, named by k; \code{NA} for
+#' those that cannot be fitted.
+#' @noRd
+.silhouettes <- function(m) {
+	d <- as.matrix(stats::dist(m))
+	vapply(stats::setNames(nm = .agent_thresholds$cluster_k), function(k) {
+		fit <- tryCatch(suppressWarnings(stats::kmeans(m, centers = k, nstart = 5L)), error = function(e) NULL)
+		if (is.null(fit) || length(unique(fit$cluster)) != k) NA_real_ else .silhouette(d, fit$cluster)
+	}, 0)
+}
+
+#' The silhouette k-means reaches without clusters
+#'
+#' k-means splits any data, and in a few columns even noise gets a silhouette above 0.25. As in the gap statistic
+#' (Tibshirani and others, 2001), the reference is data spread evenly over the box of the data's principal components.
+#' @param m a numeric matrix.
+#' @return the best mean silhouette of \code{.agent_thresholds$cluster_references} such data sets, of at most 300 rows
+#' each. With 19, data without clusters beats it 1 time in 20.
+#' @noRd
+.chance_silhouette <- function(m) {
+	z <- m %*% svd(m, nu = 0L)$v
+	n <- min(nrow(z), 300L)
+	even <- function(x) stats::runif(n, min(x), max(x))
+	best <- replicate(.agent_thresholds$cluster_references, max(-1, .silhouettes(apply(z, 2L, even)), na.rm = TRUE))
+	max(best)
+}
+
+#' Cluster some columns by k-means
+#' @param x a data.table of numeric columns, missing values allowed.
+#' @return \code{NULL} with too few complete rows or no column with a standard deviation above 0 on them, else a list
+#' with \code{columns} (those with one), \code{k} (the best), \code{silhouette} (that k's mean silhouette),
+#' \code{by_k} (the mean silhouette of each k tried, named by k), \code{chance} (see \code{.chance_silhouette}) and
+#' \code{structured}: is the silhouette high enough, and beyond chance?
+#' @noRd
+.cluster_fit <- function(x) {
+	th <- .agent_thresholds
+	x <- x[stats::complete.cases(x)]
+	if (nrow(x) < th$cluster_min_rows) return(NULL)
+	cols <- names(x)[vapply(x, stats::sd, 0) > 0]
+	if (!length(cols)) return(NULL)
+	m <- scale(as.matrix(.sample_rows(x[, cols, with = FALSE], th$cluster_rows, 1L)$dt))
+	by_k <- .with_seed(1L, .silhouettes(m))
+	if (all(is.na(by_k))) return(NULL)
+	best <- which.max(by_k)
+	s <- by_k[[best]]
+	chance <- .with_seed(1L, .chance_silhouette(m))
+	list(columns = cols, k = as.integer(names(by_k)[best]), silhouette = s, by_k = by_k, chance = chance,
+	     structured = s >= th$cluster_weak && s > chance)
+}
+
 #' Cluster tendency
 #'
 #' The numeric columns with a standard deviation above 0 (the response and the columns the structure section finds
 #' identifier-like left out, as the cluster section flags them), scaled on their complete rows, are sampled to
-#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6.
+#' \code{.agent_thresholds$cluster_rows} rows and clustered by k-means for each k from 2 to 6. Skewed columns are
+#' transformed by \code{log1p} first, by the baseline's rule. Columns whose shape alone forms groups (see
+#' \code{.shape_groups}) can hide the groups of the others or pass for groups, so the others are clustered first; only
+#' when those have no structure are all the columns clustered.
 #' @param ctx the report's context.
-#' @return \code{NULL} when too few columns or rows, else a list with \code{k} (the best), \code{silhouette} (that
-#' k's mean silhouette), \code{by_k} (the mean silhouette of each k tried, named by k) and \code{columns}.
+#' @return \code{NULL} when too few columns or rows, else what \code{.cluster_fit} gives for the columns clustered, with
+#' \code{logged} (those transformed), \code{left_out} (the columns left out for their shape) and \code{shape} (those
+#' that may be all there is to the structure found). The last two are named by cause.
 #' @noRd
 .cluster_tendency <- function(ctx) {
 	ctx$memo("cluster_tendency", function() {
-		th <- .agent_thresholds
 		spread <- .cluster_spread(ctx)
 		if (is.null(spread)) return(NULL)
 		s <- .agent_structure(ctx)
 		cols <- setdiff(spread$feature, s$name[s$id_like %in% TRUE])
 		if (length(cols) < 2L) return(NULL)
-		x <- ctx$sample[, cols, with = FALSE][, lapply(.SD, as.numeric)]
-		x <- x[Reduce(`&`, lapply(x, is.finite))]
-		if (nrow(x) < th$cluster_min_rows) return(NULL)
-		sds <- vapply(x, stats::sd, 0)
-		cols <- cols[sds > 0]
-		if (length(cols) < 2L) return(NULL)
-		x <- .sample_rows(x[, cols, with = FALSE], th$cluster_rows, 1L)$dt
-		m <- scale(as.matrix(x))
-		d <- as.matrix(stats::dist(m))
-		by_k <- stats::setNames(rep(NA_real_, length(th$cluster_k)), th$cluster_k)
-		.with_seed(1L, for (k in th$cluster_k) {
-			fit <- tryCatch(suppressWarnings(stats::kmeans(m, centers = k, nstart = 5L)), error = function(e) NULL)
-			if (!is.null(fit) && length(unique(fit$cluster)) == k) by_k[[as.character(k)]] <- .silhouette(d, fit$cluster)
-		})
-		if (all(is.na(by_k))) return(NULL)
-		best <- which.max(by_k)
-		list(k = as.integer(names(by_k)[best]), silhouette = by_k[[best]], by_k = by_k, columns = cols)
+		finite <- function(v) replace(v, !is.finite(v), NA_real_)
+		x <- ctx$sample[, cols, with = FALSE][, lapply(.SD, function(v) finite(as.numeric(v)))]
+		logged <- cols[vapply(x, function(v) .learn_numeric(v, TRUE)$log, TRUE)]
+		if (length(logged)) set(x, j = logged, value = lapply(x[, logged, with = FALSE], log1p))
+		cause <- vapply(cols, function(col) .shape_groups(x[[col]][!is.na(x[[col]])], col %in% logged), "")
+		shape <- stats::setNames(cols, cause)[!is.na(cause)]
+		none <- character()
+		r <- if (length(shape) && anyNA(cause)) .cluster_fit(x[, cols[is.na(cause)], with = FALSE])
+		if (isTRUE(r$structured)) {
+			left_out <- shape
+			shape <- none
+		} else {
+			r <- .cluster_fit(x)
+			if (length(r$columns) < 2L) return(NULL)
+			left_out <- none
+			shape <- if (r$structured) shape[shape %in% r$columns] else none
+		}
+		c(r, list(logged = intersect(r$columns, logged), left_out = left_out, shape = shape))
 	})
+}
+
+#' What k-means may separate in a column without clusters
+#' @param v numeric, without missing values.
+#' @param logged is it transformed by \code{log1p}?
+#' @return \code{"zeros from non-zeros"} or \code{"repeated values from the rest"} when one value is in at least
+#' \code{.agent_thresholds$cluster_repeated} of the rows, \code{"extreme values from the rest"} when very skewed or
+#' heavy-tailed, \code{"the few distinct values"} with at most \code{.agent_thresholds$cluster_few_values} of them
+#' (such as weekdays, where every value repeats and k-means splits between them), else \code{NA}. A transformed column
+#' counts as very skewed from a lower skewness: with several of them, those that happen to be the least skewed would
+#' otherwise pass for groups.
+#' @noRd
+.shape_groups <- function(v, logged = FALSE) {
+	u <- unique(v)
+	count <- tabulate(match(v, u))
+	if (max(count) >= .agent_thresholds$cluster_repeated * length(v)) {
+		return(if (u[which.max(count)] == 0) "zeros from non-zeros" else "repeated values from the rest")
+	}
+	least <- .agent_thresholds[[if (logged) "cluster_log_skewed" else "skewed"]]
+	tails <- mean((v - mean(v))^4) / mean((v - mean(v))^2)^2 - 3
+	if (abs(.skew(v)) >= least || isTRUE(tails >= .agent_thresholds$heavy_tails)) return("extreme values from the rest")
+	if (length(u) <= .agent_thresholds$cluster_few_values) "the few distinct values" else NA_character_
 }
 
 .when_cluster_tendency <- function(ctx) .when_cluster(ctx) && !is.null(.cluster_tendency(ctx))
@@ -904,7 +1027,27 @@ print.de_agent_baseline <- function(x, ...) {
 	if (is.null(r)) return(.no_findings())
 	th <- .agent_thresholds
 	s <- r$silhouette
-	words <- if (s >= th$cluster_strong) "strong" else if (s >= th$cluster_weak) "weak" else "no clear"
+	may_only <- function(columns, max = th$per_rule) {
+		causes <- vapply(unique(names(columns)), function(cause) {
+			paste0(cause, " in ", .name_list(columns[names(columns) == cause], max))
+		}, "")
+		paste0("may only separate ", paste(causes, collapse = ", or "))
+	}
+	shape <- length(r$shape) > 0L
+	verdict <- if (shape) {
+		paste0(", but it ", may_only(r$shape), ": plot it before calling the groups clusters.")
+	} else if (!r$structured) {
+		paste0(": no clear cluster structure", if (s >= th$cluster_weak) ", as data without clusters reaches that too", ".")
+	} else {
+		paste0(": ", if (s >= th$cluster_strong) "strong" else "weak", " cluster structure.",
+		       if (length(r$left_out)) paste0(" Left out, as k-means ", may_only(r$left_out, 3L), "."))
+	}
+	of <- if (length(r$left_out)) paste0("of ", .name_list(r$columns), " ")
+	on <- if (length(r$logged)) paste0("on log1p of ", .name_list(r$logged), " ")
+	if (!is.null(of) && !is.null(on)) {
+		of <- sub(" $", ", ", of)
+		on <- sub(" $", ", ", on)
+	}
 	cols <- r$columns
 	drawn <- NULL
 	if (length(cols) > th$call_columns) {
@@ -916,11 +1059,19 @@ print.de_agent_baseline <- function(x, ...) {
 	} else {
 		paste0("as.data.frame(", ctx$data_expr, ")[", deparse1(cols), "]")
 	}
+	logged <- vapply(intersect(cols, r$logged), function(col) deparse1(as.name(col), backtick = TRUE), "")
+	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
 	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = 5)")
-	if (!is.null(drawn)) attr(call, "columns_drawn") <- as.integer(drawn)
+	## Without column names in the calls, none can name the columns to transform or to leave out
+	if ((length(logged) || length(r$left_out)) && isFALSE(ctx$select)) call <- NA_character_
+	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
-		"cluster", "cluster_tendency", 0.7,
-		paste0("The best k-means split is k = ", r$k, " with mean silhouette ", .num(s), ": ", words, " cluster structure."),
-		list(k = r$k, silhouette = s, silhouette_by_k = r$by_k), r$columns, call = call
+		"cluster", "cluster_tendency", if (shape) 0.4 else 0.7,
+		paste0("The best k-means split ", of, on, "is k = ", r$k, " with mean silhouette ", .num(s), verdict),
+		c(list(k = r$k, silhouette = s, silhouette_by_k = r$by_k, chance_silhouette = r$chance),
+		  if (length(r$logged)) list(log1p = r$logged),
+		  if (length(r$left_out)) list(left_out = unname(r$left_out)),
+		  if (shape) list(shape_only = unname(r$shape))),
+		r$columns, call = call
 	)
 }

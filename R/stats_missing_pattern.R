@@ -8,8 +8,8 @@
 #' (all-missing columns excluded) and \code{jaccard} (rows missing in both over rows missing in either) of at
 #' least 0.5, sorted descending; and, when \code{target} is given, \code{by_target}: for each other column with
 #' at least 1\% missing (of all rows) and both missing and present values among the rows where the target is
-#' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present} and
-#' \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
+#' present, \code{feature}, \code{pct_missing}, \code{target_when_missing}, \code{target_when_present},
+#' and \code{difference}. For a numeric target (dates count as numbers) the two values are means and \code{difference}
 #' is their absolute difference over the target's standard deviation; for a discrete target they are the share of
 #' its most common level, and \code{difference} is the total variation distance between the two class distributions.
 #' @noRd
@@ -68,8 +68,9 @@
 		n_present <- length(miss) - n_miss
 		if (n_miss == 0L || n_present == 0L) return(NULL)
 		if (tg$discrete) {
-			pm <- tabulate(y[miss], tg$levels) / n_miss
-			pp <- tabulate(y[!miss], tg$levels) / n_present
+			counts_miss <- tabulate(y[miss], tg$levels)
+			pm <- counts_miss / n_miss
+			pp <- (counts - counts_miss) / n_present
 			list(feature = f, pct_missing = share[match(f, meta$name)], target_when_missing = pm[top],
 				target_when_present = pp[top], difference = 0.5 * sum(abs(pm - pp)))
 		} else {
@@ -80,5 +81,30 @@
 		}
 	})
 	rows <- rows[!vapply(rows, is.null, TRUE)]
-	if (length(rows)) rbindlist(rows) else out
+	if (!length(rows)) return(out)
+	rbindlist(rows)
+}
+
+#' Could a column's missingness go with the target by chance?
+#'
+#' Tests whether the target differs at all where a column is missing, by its ranks (\code{.p_two_groups}) or its classes
+#' (\code{.p_table}). Only for differences large enough to report: a target of many classes makes each test slow.
+#' @inheritParams .stats_missing_pattern
+#' @param by_target the table of \code{.stats_missing_pattern}.
+#' @param least the least difference to test.
+#' @return a p-value for each row of \code{by_target}, adjusted over all of them as if those not tested had larger
+#' ones; \code{NA} where not tested.
+#' @noRd
+.missing_p <- function(dt, meta, target, by_target, least) {
+	row <- match(target, meta$name)
+	tg <- .assoc_column(dt[[target]], meta$kind[row], meta$n_unique[row])
+	y <- tg$value[!tg$na]
+	p <- rep(NA_real_, nrow(by_target))
+	test <- which(by_target$difference >= least)
+	p[test] <- vapply(by_target$feature[test], function(f) {
+		miss <- .is_na(dt[[f]])[!tg$na]
+		if (!tg$discrete) return(.p_two_groups(y, miss))
+		.p_table(rbind(tabulate(y[miss], tg$levels), tabulate(y[!miss], tg$levels)))
+	}, 0)
+	stats::p.adjust(p, "BH", n = nrow(by_target))
 }
