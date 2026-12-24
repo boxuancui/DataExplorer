@@ -90,7 +90,7 @@ test_that("the jump does not depend on the order of the rows, missing, infinite 
 	d <- shift_data()
 	f <- shift_findings(d, "level_shift")
 	expect_identical(shift_findings(d[sample(100), ], "level_shift")$statement, f$statement)
-	bad <- rbind(d, data.frame(when = as.Date(c(NA, Inf, "2020-02-01", "2020-02-02")), y = c(900, 900, NA, Inf)))
+	bad <- rbind(d, data.frame(when = as.Date("2020-02-01") + c(NA, Inf, 0, 1), y = c(900, 900, NA, Inf)))
 	expect_identical(shift_findings(bad, "level_shift")$statement, f$statement)
 	## Repeated measurements: the break is between two times
 	d <- d[rep(seq_len(100), each = 3), ]
@@ -345,18 +345,19 @@ test_that("the baseline's trend beside a jump is said to come from it, and is no
 	expect_match(f$statement[f$rule == "forecast_drivers"], "^weekday carries")
 	## A jump after the training data is not where its trend comes from
 	b <- list(features = "trend", series = list(list(train_time = 1:80, use_trend = TRUE)))
-	expect_identical(.jump_note(b, list(time = as.Date(61)), "y"), note)
-	expect_identical(.jump_note(b, list(time = as.Date(91)), "y"),
+	day <- function(n) as.Date("1970-01-01") + n
+	expect_identical(.jump_note(b, list(time = day(61)), "y"), note)
+	expect_identical(.jump_note(b, list(time = day(91)), "y"),
 	                 "y jumps after the training data, so do not extend the model's trend.")
 	## Nor is one that only the last training times are after: the jump's own time counts as one of them
-	expect_identical(.jump_note(b, list(time = as.Date(78)), "y"), note)
+	expect_identical(.jump_note(b, list(time = day(78)), "y"), note)
 	near <- "y jumps near the end of the training data, so do not extend the model's trend."
-	expect_identical(.jump_note(b, list(time = as.Date(79)), "y"), near)
-	expect_identical(.jump_note(b, list(time = as.Date(80)), "y"), near)
-	expect_identical(.jump_note(b, list(time = as.Date(81)), "y"),
+	expect_identical(.jump_note(b, list(time = day(79)), "y"), near)
+	expect_identical(.jump_note(b, list(time = day(80)), "y"), near)
+	expect_identical(.jump_note(b, list(time = day(81)), "y"),
 	                 "y jumps after the training data, so do not extend the model's trend.")
 	b$features <- "weekday"
-	expect_null(.jump_note(b, list(time = as.Date(61)), "y"))
+	expect_null(.jump_note(b, list(time = day(61)), "y"))
 	b$features <- "trend"
 	expect_null(.jump_note(b, NULL, "y"))
 })
