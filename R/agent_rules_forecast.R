@@ -45,7 +45,10 @@
 		series <- frankv(keys, ties.method = "dense")
 		first <- keys[match(seq_len(max(series)), series)]
 		labels <- lapply(k$key, function(col) {
-			text <- .short_level(as.character(first[[col]]))
+			text <- as.character(first[[col]])
+			blank <- !nzchar(trimws(text))
+			text <- .short_level(text)
+			text[blank] <- .quote_text(text[blank])
 			## A number alone says little
 			if (col %in% k$whole) paste(col, text) else text
 		})
@@ -432,13 +435,21 @@
 #' When the time column repeats, columns with 2 to \code{.agent_thresholds$series_key_levels} distinct values (not
 #' the response) are tried as a key: discrete columns, then numeric columns holding only whole numbers (such as a
 #' station number). One column first, then pairs of the first \code{series_key_columns}. A key qualifies when at least
-#' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key; the one making
-#' the fewest series wins (the first such: discrete columns first, then in column order). Series are counted on the
-#' rows with a key. Counts read all the data.
+#' \code{.agent_thresholds$series_key_unique} of the rows with a time are distinct in time and key, and its series have at
+#' least \code{series_key_rows} rows on average: a name for each row makes no series. The one making the fewest series wins
+#' (the first such: discrete columns first, then in column order). Series are counted on the rows with a key. Counts read
+#' all the data.
+#'
+#' When few times repeat, almost any column passes that. So with less than \code{series_key_repeats} of the rows sharing
+#' their time with another, a key must do more: tell the same share of those rows apart, which no column that follows from
+#' the time does, such as the weekday, and leave steady series, at least \code{series_key_steady} of the steps in each
+#' about as long as its usual one, which no column unrelated to the time does. An hourly and a daily series in one table
+#' pass, or a long series and short ones.
 #' @param ctx the report's context.
 #' @return \code{NULL} when the times do not repeat (or there is no time column), else a list with \code{column},
-#' \code{rows}, \code{distinct} (distinct times), \code{tried} (columns tried), \code{key} (\code{character()}
-#' when none qualifies), \code{series}, \code{rows_without_key} and \code{unique_share}.
+#' \code{rows}, \code{distinct} (distinct times), \code{few_repeats} (is it the second case?), \code{tried} (columns
+#' tried), \code{levels} (the most levels tried), \code{key} (\code{character()} when none qualifies), \code{series},
+#' \code{rows_without_key} and \code{unique_share}.
 #' @noRd
 #' @import data.table
 .series_key <- function(ctx) {
@@ -453,8 +464,9 @@
 		rows <- sum(ok)
 		distinct <- uniqueN(dt[[col]][ok])
 		if (distinct >= rows) return(NULL)
+		most_levels <- min(th$series_key_levels, rows %/% th$series_key_rows)
 		meta <- ctx$meta
-		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= th$series_key_levels & !(meta$name %in% c(col, ctx$response))
+		levels_ok <- meta$n_unique >= 2L & meta$n_unique <= most_levels & !(meta$name %in% c(col, ctx$response))
 		discrete <- meta$name[levels_ok & meta$kind == "discrete"]
 		discrete <- discrete[!vapply(discrete, function(k) is.list(dt[[k]]), TRUE)]
 		whole <- meta$name[levels_ok & meta$kind == "continuous"]
@@ -468,17 +480,31 @@
 		## Most columns are no key, and few rows are enough to see it: with as many repeated rows among the earliest times
 		## as a key may leave in all, or too few levels to tell the rows apart
 		time <- as.numeric(sub[[col]])
+		shared <- sub[duplicated(time) | duplicated(time, fromLast = TRUE)]
+		few_repeats <- nrow(shared) < th$series_key_repeats * rows
 		early <- sub[time <= sort(time, partial = ceiling(rows / 5))[ceiling(rows / 5)]]
 		no_key <- function(keys) {
 			distinct * prod(meta$n_unique[match(keys, meta$name)] + 1) < th$series_key_unique * rows ||
 				nrow(early) - uniqueN(early, by = c(col, keys)) > (1 - th$series_key_unique) * rows + 1
 		}
+		steady <- function(keys, i) {
+			.time_steps(sub[[col]][i], frankv(sub[i, keys, with = FALSE], ties.method = "dense"))$steady >= th$series_key_steady
+		}
 		try_keys <- function(keys) {
 			if (no_key(keys)) return(NULL)
-			share <- uniqueN(sub, by = c(col, keys)) / rows
-			if (share < th$series_key_unique) return(NULL)
+			same <- nrow(shared) - uniqueN(shared, by = c(col, keys))
+			if (same > (1 - th$series_key_unique) * (if (few_repeats) nrow(shared) else rows)) return(NULL)
+			if (few_repeats) {
+				## One series is enough to turn most columns down
+				level <- shared[stats::complete.cases(shared[, keys, with = FALSE])][1L]
+				one <- which(Reduce(`&`, lapply(keys, function(k) sub[[k]] == level[[k]])))
+				if (!steady(keys, one)) return(NULL)
+			}
 			keyed <- stats::complete.cases(sub[, keys, with = FALSE])
-			list(key = keys, share = share, series = uniqueN(sub[keyed], by = keys), rows_without_key = sum(!keyed))
+			series <- uniqueN(sub[keyed], by = keys)
+			if (sum(keyed) < th$series_key_rows * series) return(NULL)
+			if (few_repeats && !steady(keys, which(keyed))) return(NULL)
+			list(key = keys, share = (rows - same) / rows, series = series, rows_without_key = sum(!keyed))
 		}
 		pick <- function(tried) {
 			tried <- Filter(Negate(is.null), tried)
@@ -493,9 +519,9 @@
 		if (is.null(best)) {
 			best <- list(key = character(), share = distinct / rows, series = NA_integer_, rows_without_key = NA_integer_)
 		}
-		list(column = col, rows = rows, distinct = distinct, tried = length(candidates), key = best$key,
-		     series = best$series, rows_without_key = best$rows_without_key, unique_share = best$share,
-		     whole = intersect(best$key, whole))
+		list(column = col, rows = rows, distinct = distinct, few_repeats = few_repeats, tried = length(candidates),
+		     levels = most_levels, key = best$key, series = best$series, rows_without_key = best$rows_without_key,
+		     unique_share = best$share, whole = intersect(best$key, whole))
 	})
 }
 
@@ -506,12 +532,15 @@
 	repeats <- paste0(k$column, " repeats: ", .count(k$rows), " rows over ", .n_of(k$distinct, "distinct time"))
 	check <- "check whether these are separate series or repeated measurements before forecasting."
 	if (!length(k$key)) {
-		none <- if (k$tried == 0L) {
-			paste0(", and no text, factor or whole-number column has 2 to ", th$series_key_levels, " levels to tell them apart; ")
+		none <- if (k$few_repeats) {
+			paste0(". Under ", .pct(th$series_key_repeats), " of the rows share their time with another, and no column splits them ",
+			       "into series with steady steps; ")
+		} else if (k$tried == 0L) {
+			paste0(", and no text, factor or whole-number column has 2 to ", k$levels, " levels to tell them apart; ")
 		} else {
 			paste0(", and ", if (k$tried == 1L) "the only column tried (a" else paste0("none of the ", .count(k$tried), " columns tried ("),
 			       if (k$tried == 1L) " text, factor or whole-number column" else "text, factor or whole-number columns", " with 2 to ",
-			       th$series_key_levels, " levels", if (k$tried > 1L) paste(", and pairs of the first", th$series_key_columns), ") ",
+			       k$levels, " levels", if (k$tried > 1L) paste(", and pairs of the first", th$series_key_columns), ") ",
 			       if (k$tried == 1L) "does not tell" else "tells", " them apart; ")
 		}
 		return(.finding(

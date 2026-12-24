@@ -165,6 +165,9 @@
 	seasonality_weeks = 4L, # least weeks of data
 	seasonality_days = 14L, # least days of data with steps under a day
 	seasonality_hour = 0.2, # least share of the response's variance within a day between hours of the day
+	series_key_repeats = 0.5, # with a smaller share of rows that share their time with another, a key needs steady series
+	series_key_steady = 0.75, # then the least share of the steps of each series about as long as its usual one
+	series_key_rows = 2L, # least rows for each series, on average
 	series_key_levels = 50L, # most levels of a column tried as the key of repeated times
 	series_key_unique = 0.99, # least share of rows a key makes distinct
 	series_key_columns = 10L, # how many of the first columns are tried in pairs

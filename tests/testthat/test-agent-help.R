@@ -103,7 +103,10 @@ test_that("the help page gives each rule's section, score and thresholds as they
 			th$level_shift_series, th$level_shift_points
 		),
 		trend = c(score$trend, th$trend),
-		series_key = c(score$series_key, 2, th$series_key_levels, th$series_key_columns, th$series_key_unique),
+		series_key = c(
+			score$series_key, 2, th$series_key_levels, th$series_key_columns, th$series_key_rows, th$series_key_unique,
+			th$series_key_repeats, th$series_key_unique, th$series_key_steady
+		),
 		seasonality = c(
 			score$seasonality, th$seasonality, th$seasonality_months, th$seasonality_weeks, th$seasonality_days, th$seasonality_hour
 		),

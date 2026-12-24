@@ -490,11 +490,14 @@ the jump does the work of a test: random values, random walks and straight lines
   training part, which can also be too short to validate one, or no better validation with it), or that it does no
   better than the last value. Call: \code{plot_scatterplot}.}
   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
-  else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
-  time and column, as the key of several series in one table: the one making the fewest series, counted on the
-  rows with a key. Discrete columns are tried first, then numeric columns holding only whole numbers. The rows
-  without a key are counted. Without a key, it says how many columns were tried, and to check whether the rows
-  are separate series or repeated measurements. Call: \code{plot_bar} on the key (its discrete columns), or
+  else a pair of the first 10 such columns), not the response, that has at least 2 rows for each level on average and
+  makes at least 99\% of the rows distinct in time and column, as the key of several series in one
+  table: the one making the fewest series, counted on the rows with a key. Discrete columns are tried first, then
+  numeric columns holding only whole numbers. The rows without a key are counted. When under 50\% of the rows share
+  their time with another, almost any column does that, so the key must also tell 99\% of those rows apart, and in each
+  of its series at least 75\% of the steps must be about as long as the usual one. Without a key, it says so or how many
+  columns were tried, and to check whether the rows are separate series or repeated measurements. Call:
+  \code{plot_bar} on the key (its discrete columns), or
   \code{plot_histogram} for a whole-number key.}
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps

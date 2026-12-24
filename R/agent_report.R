@@ -442,11 +442,14 @@
 #'   training part, which can also be too short to validate one, or no better validation with it), or that it does no
 #'   better than the last value. Call: \code{plot_scatterplot}.}
 #'   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
-#'   else a pair of the first 10 such columns), not the response, that makes at least 99\% of the rows distinct in
-#'   time and column, as the key of several series in one table: the one making the fewest series, counted on the
-#'   rows with a key. Discrete columns are tried first, then numeric columns holding only whole numbers. The rows
-#'   without a key are counted. Without a key, it says how many columns were tried, and to check whether the rows
-#'   are separate series or repeated measurements. Call: \code{plot_bar} on the key (its discrete columns), or
+#'   else a pair of the first 10 such columns), not the response, that has at least 2 rows for each level on average and
+#'   makes at least 99\% of the rows distinct in time and column, as the key of several series in one
+#'   table: the one making the fewest series, counted on the rows with a key. Discrete columns are tried first, then
+#'   numeric columns holding only whole numbers. The rows without a key are counted. When under 50\% of the rows share
+#'   their time with another, almost any column does that, so the key must also tell 99\% of those rows apart, and in each
+#'   of its series at least 75\% of the steps must be about as long as the usual one. Without a key, it says so or how many
+#'   columns were tried, and to check whether the rows are separate series or repeated measurements. Call:
+#'   \code{plot_bar} on the key (its discrete columns), or
 #'   \code{plot_histogram} for a whole-number key.}
 #'   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
 #'   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
@@ -650,8 +653,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
 #'   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days} (the usual step), \code{n_gaps} (as date_gaps in
 #'   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
-#'   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest time from one row to
-#'   the next, also when that is no gap) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
+#'   \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
+#'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
 #'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns

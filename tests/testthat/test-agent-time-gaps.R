@@ -233,3 +233,144 @@ test_that("series that start and end at different times, or have other steps, ar
 	expect_identical(agent_section(r, "forecast")$n_gaps, NA_integer_)
 	expect_false(agent_section(r, "forecast")$regular)
 })
+
+test_that("a few repeated rows make no column the key of series", {
+	time_numbers <- function(r, feature) {
+		t <- agent_section(r, "distribution")
+		t[t$feature == feature, c("step_days", "n_gaps", "longest_gap_days", "regular")]
+	}
+	same_as_one_series <- function(d, time, gaps, longest, response = "y") {
+		x <- agent_report(d, max_findings = 100L)
+		r <- gap_report(d, response = response)
+		for (report in list(x, r)) {
+			expect_equal(time_numbers(report, time), data.frame(step_days = longest[1L], n_gaps = gaps, longest_gap_days = longest[2L], regular = gaps == 0L),
+			             ignore_attr = TRUE)
+		}
+		expect_identical(nrow(gap_rule(x, "date_gaps")), as.integer(gaps > 0L))
+		expect_identical(agent_section(r, "forecast")$series_key[1L], "")
+		f <- gap_rule(r, "series_key")
+		expect_match(f$statement, "Under 50% of the rows share their time with another, and no column splits them into series with steady steps", fixed = TRUE)
+		r
+	}
+	## One row twice, beside a column of two levels
+	d <- data.frame(when = utc + 3600 * (0:4999))
+	d$holiday <- ifelse(as.POSIXlt(d$when)$yday %% 17 == 0, "yes", "no")
+	d$y <- sin(seq_len(5000) / 5)
+	d <- rbind(d, d[100, ])
+	d$y[5001] <- 9
+	same_as_one_series(d, "when", 0L, c(1, 1) / 24)
+	d <- data.frame(day = as.Date("2021-01-01") + 0:729)
+	d$promo <- as.integer(seq_len(730) %% 9 == 0)
+	d$y <- (seq_len(730) * 7) %% 31 + 0.5
+	same_as_one_series(d[c(1:730, 50), ], "day", 0L, c(1, 1))
+	## Beside the name of the weekday, whose season stays
+	set.seed(5)
+	d <- data.frame(day = as.Date("2020-01-01") + 0:699)
+	d$dow <- weekdays(d$day)
+	d$y <- 5 * (as.POSIXlt(d$day)$wday %in% c(0, 6)) + stats::rnorm(700)
+	r <- same_as_one_series(d[c(1:700, 5), ], "day", 0L, c(1, 1))
+	expect_match(gap_rule(r, "seasonality")$statement, "y varies with the day of the week", fixed = TRUE)
+	## A real gap stays, with up to 10% of the rows repeated at random
+	set.seed(7)
+	hole <- as.Date("2020-01-01") + c(0:299, 340:699)
+	for (repeated in c(1, 15, 70)) for (regions in c(2, 4, 20)) {
+		d <- data.frame(day = hole[c(1:660, sample(660, repeated))])
+		d$region <- paste0("r", sample(regions, nrow(d), TRUE))
+		d$y <- stats::rnorm(nrow(d))
+		same_as_one_series(d, "day", 1L, c(1, 41))
+	}
+	## One series on a wall clock read as UTC: one hour comes twice, and the parts of the date are no key
+	skip_if_not_installed("nycflights13")
+	w <- as.data.frame(nycflights13::weather)
+	w <- w[w$origin == "EWR", ]
+	w$when <- ISOdatetime(w$year, w$month, w$day, w$hour, 0, 0, tz = "UTC")
+	r <- agent_report(w[c("when", "month", "day", "hour", "temp", "humid")], max_findings = 100L)
+	expect_match(gap_rule(r, "date_gaps")$statement, "^when has 18 gaps in time, the longest")
+})
+
+test_that("a column with a level for almost each row is no key", {
+	set.seed(4)
+	d <- data.frame(name = paste0("p", 1:40), hired = as.Date("2015-01-01") + c(sort(sample(3000, 39)), 1), pay = stats::rnorm(40))
+	d$hired[40] <- d$hired[3]
+	alone <- gap_numbers(d$hired)
+	## All hired on 10 days: most dates repeat
+	for (many in c(FALSE, TRUE)) {
+		if (many) {
+			d$hired <- rep(d$hired[c(1, 2, 5, 9, 14, 20, 21, 28, 33, 39)], 4)
+			alone <- gap_numbers(d$hired)
+		}
+		expect_false(alone$regular)
+		r <- gap_report(d, response = "pay")
+		for (s in c("forecast", "distribution")) {
+			t <- agent_section(r, s)
+			t <- t[t$feature == "hired", ]
+			expect_false(t$regular)
+			expect_equal(t[c("step_days", "n_gaps", "longest_gap_days")], as.data.frame(alone)[c("step_days", "n_gaps", "longest_gap_days")], ignore_attr = TRUE)
+		}
+		expect_identical(agent_section(r, "forecast")$series_key, "")
+	}
+	expect_match(gap_rule(r, "series_key")$statement, "no text, factor or whole-number column has 2 to 20 levels to tell them apart", fixed = TRUE)
+	## Nor is a pair of columns with one row for each combination
+	d <- data.frame(day = as.Date("2021-01-01") + rep(c(0, 1, 5, 6, 30), each = 20), a = rep(1:10, 10), b = rep(1:10, each = 10))
+	expect_identical(agent_section(gap_report(d), "forecast")$series_key, "")
+	## Two rows for each person are enough
+	d <- data.frame(name = rep(paste0("p", 1:40), 2), wave = as.Date("2020-01-01") + rep(c(0, 30), each = 40), y = stats::rnorm(80))
+	r <- gap_report(d, response = "y")
+	expect_identical(agent_section(r, "forecast")$series_key, "name")
+	expect_true(agent_section(r, "forecast")$regular)
+})
+
+test_that("tables of several series keep their key", {
+	set.seed(6)
+	d <- expand.grid(when = utc + 3600 * (0:499), s = c("a", "b"), stringsAsFactors = FALSE)
+	d$y <- stats::rnorm(1000)
+	r <- gap_report(d[-sample(1000, 200), ], response = "y")
+	expect_identical(agent_section(r, "forecast")$series_key, "s")
+	## Few times repeat, but each series is steady: a long one and short ones, and a monthly one
+	for (d in list(
+		data.frame(when = as.Date("2020-01-01") + c(0:399, rep(0:11, 5)), s = rep(letters[1:6], c(400, rep(12, 5)))),
+		data.frame(when = c(utc + 3600 * (0:4999)[-c(100, 900, 901)], seq(utc, by = "month", length.out = 7)), s = rep(c("sensor", "meter"), c(4997, 7)))
+	)) {
+		expect_identical(agent_section(gap_report(d), "forecast")$series_key, "s")
+	}
+	## A few rows that a column marks as corrected are no series of their own
+	set.seed(8)
+	d <- data.frame(day = as.Date("2020-01-01") + c(0:699, sample(0:699, 30)), version = rep(c("first", "corrected"), c(700, 30)))
+	r <- gap_report(d)
+	expect_identical(agent_section(r, "forecast")$series_key, "")
+	expect_true(agent_section(r, "forecast")$regular)
+	skip_if_not_installed("ggplot2")
+	h <- as.data.frame(ggplot2::txhousing)
+	h$when <- as.Date(paste(h$year, h$month, 1, sep = "-"))
+	r <- gap_report(h, response = "sales")
+	expect_identical(agent_section(r, "forecast")$series_key, "city")
+	expect_true(agent_section(r, "forecast")$regular)
+})
+
+test_that("the longest gap is a gap, not the usual step of another series", {
+	d <- rbind(data.frame(when = utc + 3600 * (0:999)[-500], s = "hourly"), data.frame(when = utc + 86400 * (0:41), s = "daily"))
+	d$y <- seq_len(nrow(d)) %% 7 + 0.5
+	r <- gap_report(d, response = "y")
+	f <- gap_rule(r, "irregular_time")
+	expect_match(f$statement, "1 gap within the 2 series of s (in hourly) where at least one usual step of its series (1 hour to 1 day) is missing, 2 hours from one row to the next", fixed = TRUE)
+	expect_equal(f$evidence[[1L]]$longest_gap_days, 2 / 24)
+	expect_equal(f$evidence[[1L]]$max_step_days, 1)
+	for (s in c("forecast", "distribution")) {
+		t <- agent_section(r, s)
+		expect_equal(t$longest_gap_days[t$feature == "when"], 2 / 24)
+	}
+	x <- agent_report(d, max_findings = 100L)
+	expect_match(gap_rule(x, "date_gaps")$statement, "1 gap in time within the 2 series of s (in hourly), of 2 hours from one row to the next", fixed = TRUE)
+	## Without gaps
+	r <- gap_report(rbind(d, data.frame(when = utc + 3600 * 499, s = "hourly", y = 1)), response = "y")
+	expect_true(agent_section(r, "forecast")$regular)
+})
+
+test_that("a blank level of the key is named", {
+	for (blank in c("", "  ")) {
+		d <- expand.grid(day = as.Date("2021-01-01") + 0:199, s = c(blank, "b"), stringsAsFactors = FALSE)
+		d <- d[-c(20, 30, 220), ]
+		f <- gap_rule(agent_report(d, max_findings = 100L), "date_gaps")
+		expect_match(f$statement, paste0("(most in \"", blank, "\": 2)"), fixed = TRUE)
+	}
+})

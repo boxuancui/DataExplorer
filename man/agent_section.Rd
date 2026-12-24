@@ -47,8 +47,8 @@ numbers are:
   \code{NA} where they are not looked for: identifiers and columns with too few values), and for date columns
   \code{date_min}, \code{date_max}, \code{span_days}, \code{step_days} (the usual step), \code{n_gaps} (as date_gaps in
   \link{agent_report} counts them, so within each series of the time column; \code{NA} without a usual step),
-  \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest time from one row to
-  the next, also when that is no gap) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
+  \code{n_weekend_gaps} (those that are weekends in daily data), \code{longest_gap_days} (the longest gap, from one row to
+  the next; without gaps the longest step) and \code{regular} (no gaps, and even steps). Other cells are \code{NA}.}
   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
