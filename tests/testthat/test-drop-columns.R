@@ -34,3 +34,42 @@ test_that("duplicated column names can be dropped by position (#227)", {
   expect_identical(names(dt), "a")
   expect_identical(dt$a, 3:4)
 })
+
+## data.tables whose internal pointer R has lost: data.table cannot drop their columns in place
+unlinked_tables <- function(dt) {
+  file <- withr::local_tempfile()
+  saveRDS(dt, file)
+  rda <- withr::local_tempfile()
+  save(dt, file = rda)
+  loaded <- new.env()
+  load(rda, envir = loaded)
+  list(readRDS(file), loaded$dt, structure(as.list(dt), row.names = seq_len(nrow(dt)), class = c("data.table", "data.frame")))
+}
+
+test_that("a data.table that cannot lose its columns in place stops, and says what to do (#353)", {
+  for (e in unlinked_tables(data.table(id = 1:3, ssn = letters[1:3], z = 3:1))) {
+    expect_error(drop_columns(e, "ssn"), "The columns are still in `e`: .* Run data.table::setDT\\(e\\) first, then try again.")
+    expect_identical(names(e), c("id", "ssn", "z"))
+    data.table::setDT(e)
+    drop_columns(e, "ssn")
+    expect_identical(names(e), c("id", "z"))
+  }
+  ## A name that is no column changes nothing, as before
+  e <- unlinked_tables(data.table(id = 1:3))[[1L]]
+  expect_warning(drop_columns(e, "nope"), "does not exist")
+  ## Data without a name of its own
+  expect_error(drop_columns(unlinked_tables(data.table(a = 1, b = 2))[[1L]], 1L), "still in `data`", fixed = TRUE)
+})
+
+test_that("the other functions that change a data.table do change one read from a file (#353)", {
+  for (e in unlinked_tables(data.table(g = c("a", "a", "a", "b"), x = c(1, NA, 3, 4)))) {
+    suppressMessages(set_missing(e, 0))
+    expect_identical(e$x, c(1, 0, 3, 4))
+    update_columns(e, "x", as.character)
+    expect_identical(e$x, c("1", "0", "3", "4"))
+    group_category(e, "g", 0.3, update = TRUE)
+    expect_identical(e$g, c("a", "a", "a", "OTHER"))
+    ## A function that gives NULL drops the column
+    expect_error(update_columns(e, "x", function(x) NULL), "The columns are still in `e`")
+  }
+})

@@ -4,7 +4,8 @@
 #' @param data input data
 #' @param ind a vector of either names or column positions of the variables to be dropped.
 #' @keywords drop_columns
-#' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
+#' @details \bold{This function updates \link[data.table]{data.table} object directly.} A data.table read with \code{readRDS} or \code{load} cannot lose columns in place: run \link[data.table]{setDT} on it first, or the function stops. Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector. A grouped tibble comes back as a plain one.
+#' @return The data without the columns, in the class of the input. For a \link[data.table]{data.table}, which is changed in place, \code{NULL}, invisibly.
 #' @export
 #' @examples
 #' # Load packages
@@ -29,12 +30,31 @@
 #' drop_columns(df, letters[2L:25L])
 
 drop_columns <- function(data, ind) {
+  expr <- substitute(data)
   ## Set data to data.table (data.table input is changed in place)
   input <- .as_dt(data, unique_names = FALSE)
   is_data_table <- is.data.table(data)
+  given <- data
   data <- input$dt
   ## Drop columns
   data[, (ind) := NULL]
+  if (is_data_table) .check_dropped(given, data, expr)
   ## Set data class back to original
   if (!is_data_table) return(input$restore(data))
+}
+
+#' Stop when the user's data.table still has the columns dropped from it
+#'
+#' data.table changes a copy instead when the table has lost its internal pointer, e.g., in \code{readRDS} (#353).
+#' @param given the user's data.table.
+#' @param data the data.table without the columns.
+#' @param expr expression the user gave for the data.
+#' @noRd
+.check_dropped <- function(given, data, expr) {
+  if (length(given) == length(data)) return(invisible())
+  name <- if (is.name(expr) && !identical(expr, quote(.))) deparse(expr, backtick = TRUE) else "data"
+  stop(
+    "The columns are still in `", gsub("`", "", name, fixed = TRUE), "`: data.table cannot drop columns of a table read with readRDS() or load(), or made without data.table(). ",
+    "Run data.table::setDT(", name, ") first, then try again.", call. = FALSE
+  )
 }

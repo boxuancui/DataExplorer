@@ -13,11 +13,14 @@ update_columns(data, ind, what)
 
 \item{what}{either a function or a non-empty character string naming the function to be called. See \link[base]{do.call}.}
 }
+\value{
+The data with the columns updated, in the class of the input. For a \link[data.table]{data.table}, which is changed in place, \code{NULL}, invisibly.
+}
 \description{
 Quickly update selected variables using column names or positions.
 }
 \details{
-\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
+\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector. A grouped tibble comes back as a plain one.
 }
 \examples{
 str(update_columns(iris, 1L, as.factor))
