@@ -42,4 +42,8 @@ test_that("categories with the same syntactic name keep a column each", {
   d <- data.frame(grade = c("A-", "A+", "B", "A+"))
   expect_identical(c(dummify(d)), list(grade_A. = c(0L, 1L, 0L, 1L), grade_A..1 = c(1L, 0L, 0L, 0L), grade_B = c(0L, 0L, 1L, 0L)))
   expect_identical(c(dummify(data.frame(a = c("NA", NA)))), list(a_NA = 0:1, a_NA.1 = 1:0))
+  ## UTF-8 without a mark, as read.csv(fileEncoding = "latin1") returns it
+  city <- c("Montr\u00e9al", "Paris")
+  Encoding(city) <- "unknown"
+  expect_named(dummify(data.frame(city = city)), c("city_Montr\u00e9al", "city_Paris"))
 })

@@ -69,8 +69,8 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
           values <- as.character(.plain_values(discrete[[x]]))
           distinct <- unique(values)
           ## Categories that make.names() would give one name, like "A+" and "A-", keep a column each.
-          ## Sorted, so that the suffixes do not depend on the order of the rows
-          text <- .valid_text(distinct)
+          ## Sorted, so that the suffixes do not depend on the order of the rows. The radix sort needs marked text.
+          text <- enc2utf8(.valid_text(distinct))
           categories <- sort(unique(text), method = "radix", na.last = FALSE)
           columns <- make.names(paste0(valid[[x]], "_", categories), unique = TRUE)
           columns[match(text, categories)][match(values, distinct)]
