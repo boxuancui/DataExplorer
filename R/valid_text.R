@@ -64,26 +64,50 @@
 	if (is.factor(x)) sum(tabulate(x, length(text))[bad]) else length(bad)
 }
 
+#' Can columns be selected and shown by these names?
+#' @param x column names.
+#' @return \code{FALSE} for a name that is not valid UTF-8 (see \code{.is_valid_text}) or is \code{""}, which selects nothing.
+#' @noRd
+.is_valid_name <- function(x) .is_valid_text(x) & nzchar(x)
+
 #' Column names as valid UTF-8
 #' @param x unique column names.
-#' @return \code{x} with the names that are not valid UTF-8 read as \code{.valid_text} reads them, and still unique: the
-#' other names stay as they are.
+#' @return \code{x} with the names that are not valid UTF-8 read as \code{.valid_text} reads them, and \code{""} as "V" and its
+#' position, as data.table names it in a data frame (#353). They are still unique: the other names stay as they are.
 #' @noRd
 .valid_names <- function(x) {
-	for (i in which(!.is_valid_text(x))) x[i] <- .unused_names(x[-i], .valid_text(x[i]))[[1L]]
+	for (i in which(!.is_valid_name(x))) {
+		x[i] <- .unused_names(x[-i], if (nzchar(x[i])) .valid_text(x[i]) else paste0("V", i))[[1L]]
+	}
 	x
+}
+
+#' Find columns by the \code{make.names} form of their names
+#'
+#' Scripts written for 0.10.0 or earlier had to give that form, and \code{split_columns} returns it (#353).
+#' @param x names that are no column.
+#' @param names valid column names.
+#' @return for each of \code{x}, the position of the only column whose name has that form, or \code{NA}.
+#' @noRd
+.match_syntactic <- function(x, names) {
+	forms <- make.names(names)
+	i <- match(x, forms)
+	i[x %in% forms[duplicated(forms)]] <- NA
+	i
 }
 
 #' Find columns by the readable form of their names
 #' @param dt input data.table.
 #' @param columns names of columns, or anything else.
-#' @return \code{columns}, where a name that is no column but the valid form of one (see \code{.valid_names}) is the name
-#' that column has in \code{dt}.
+#' @return \code{columns}, where a name that is no column but the valid form of one (see \code{.valid_names}), or the
+#' \code{make.names} form of exactly one, is the name that column has in \code{dt}.
 #' @noRd
 .given_names <- function(dt, columns) {
 	given <- names(dt)
-	if (!is.character(columns) || all(.is_valid_text(given))) return(columns)
-	i <- match(columns, .valid_names(given))
+	if (!is.character(columns) || all(columns %in% given)) return(columns)
+	valid <- .valid_names(given)
+	i <- match(columns, valid)
+	i[is.na(i)] <- .match_syntactic(columns[is.na(i)], valid)
 	readable <- !(columns %in% given) & !is.na(i)
 	columns[readable] <- given[i[readable]]
 	columns
@@ -94,7 +118,7 @@
 #' @return \code{dt} when its names are valid; otherwise a new data.table sharing the columns.
 #' @noRd
 .with_valid_names <- function(dt) {
-	if (all(.is_valid_text(names(dt)))) return(dt)
+	if (all(.is_valid_name(names(dt)))) return(dt)
 	cols <- lapply(dt, identity)
 	names(cols) <- .valid_names(names(dt))
 	setDT(cols)

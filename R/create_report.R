@@ -103,13 +103,11 @@ create_report <- function(data,
                           config = configure_report(),
                           report_title = "Data Profiling Report",
                           ...) {
-  .check_not_null(data)
-  ## Check if input is data.table
-  if (!is.data.table(data)) data <- data.table(data)
+  data <- .as_dt(data)$dt
   ## Check response variable
   if (!is.null(y)) {
-    ## A name that is not valid UTF-8 can also be given as the report shows it (#307)
-    if (!(y %in% names(data) || y %in% .valid_names(names(data)))) stop("`", y, "` not found in data!")
+    ## A name can also be given as the report shows it (#307)
+    if (!(.given_names(data, y) %in% names(data))) stop("`", y, "` not found in data!")
   }
   ## Plan the report's sections, with the call drawing each one
   sections <- .plan_sections(data, y, config)

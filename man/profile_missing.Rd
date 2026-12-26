@@ -10,7 +10,7 @@ profile_missing(data)
 \item{data}{input data}
 }
 \value{
-missing value profile, such as frequency, percentage and suggested action, in input data class (a data.frame for a vector).
+the number and share of missing values of each feature, in input data class (a data.frame for a vector, a plain tibble for a grouped one).
 }
 \description{
 Analyze missing value profile

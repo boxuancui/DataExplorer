@@ -6,7 +6,7 @@
 #' @keywords split_columns
 #' @details Features with all missing values will be dropped from the output data, but will be counted towards the column count.
 #' @details A vector is treated as one column named \code{data}: it is returned as \code{discrete} or \code{continuous}, and the other is an empty vector of its type.
-#' @details The elements in the output list will have the same class as the input data.
+#' @details The elements in the output list will have the same class as the input data, except that a grouped tibble gives plain ones.
 #' @details Column names are passed through \link{make.names}, e.g., \code{"a b"} becomes \code{"a.b"}.
 #' @return \code{discrete} all discrete features
 #' @return \code{continous} all continuous features
@@ -24,7 +24,7 @@
 
 split_columns <- function(data, binary_as_factor = FALSE) {
   input <- .as_dt(data)
-  meta <- .col_meta(input$dt, binary_as_factor = binary_as_factor)
+  meta <- .col_meta(input$dt, binary_as_factor = binary_as_factor, unique = binary_as_factor)
   ## Dates are discrete here
   continuous <- .select_cols(input$dt, meta, "continuous")
   discrete <- .select_cols(input$dt, meta, c("discrete", "date", "datetime"))
