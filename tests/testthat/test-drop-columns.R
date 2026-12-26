@@ -57,8 +57,19 @@ test_that("a data.table that cannot lose its columns in place stops, and says wh
   ## A name that is no column changes nothing, as before
   e <- unlinked_tables(data.table(id = 1:3))[[1L]]
   expect_warning(drop_columns(e, "nope"), "does not exist")
-  ## Data without a name of its own
-  expect_error(drop_columns(unlinked_tables(data.table(a = 1, b = 2))[[1L]], 1L), "still in `data`", fixed = TRUE)
+  ## setDT() works on an element of a list, but not deeper
+  l <- list(d = unlinked_tables(data.table(a = 1, b = 2))[[1L]])
+  expect_error(drop_columns(l$d, "a"), "The columns are still in `l\\$d`: .* Run data.table::setDT\\(l\\$d\\) first")
+  data.table::setDT(l$d)
+  drop_columns(l$d, "a")
+  expect_identical(names(l$d), "b")
+  ## Data without a name that setDT() could take: a pipe's `.`, a call, an element of an element
+  nested <- list(l = list(d = e))
+  . <- e
+  for (call in list(quote(drop_columns(., 1L)), quote(drop_columns(identity(e), 1L)), quote(drop_columns(nested$l$d, 1L)),
+                    quote(lapply(nested$l, drop_columns, 1L)))) {
+    expect_error(eval(call), "The columns are still in the data: .* Run data.table::setDT\\(\\) on it first")
+  }
 })
 
 test_that("the other functions that change a data.table do change one read from a file (#353)", {

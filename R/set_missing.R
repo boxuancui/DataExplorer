@@ -6,8 +6,8 @@
 #' @param exclude column index or name to be excluded.
 #' @keywords set_missing
 #' @details The class of \code{value} will determine what type of columns to be set, e.g., if \code{value} is 0, then missing values for continuous features will be set.
-#' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date}, date-time (\link[base]{POSIXct}) or \link[base]{difftime} value fills columns of its type. A factor is read as its label.
-#' A message names the columns left missing that you may expect to be filled: integer columns, when the number is not whole or too large; text columns, for a logical value; and date-time columns for a date, or the reverse. Other columns are left unchanged and not reported.
+#' Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns and list columns that hold only text (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date}, date-time (\link[base]{POSIXct}) or \link[base]{difftime} value fills columns of its type. A factor is read as its label.
+#' A message names the columns left missing that you may expect to be filled: integer columns, when the number is not whole or too large; text columns, for a logical value; list columns that do not hold only text, for a character value; and date-time columns for a date, or the reverse. A missing \code{value} fills nothing. Other columns are left unchanged and not reported.
 #' When supplying a list of two values, only one numeric and one non-numeric is allowed.
 #' @details \bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector. A grouped tibble comes back as a plain one.
 #' @return The data with its missing values set, in the class of the input. For a \link[data.table]{data.table}, which is changed in place, \code{NULL}, invisibly.
@@ -70,7 +70,7 @@ set_missing <- function(data, value, exclude = NULL) {
       .fill_columns(data, col_ind[!is_number], value[[which(!val_ind)]])
     )
   }
-  if (length(left)) message(paste(left, collapse = "\n"))
+  if (length(left)) message(paste(unique(left), collapse = "\n"))
   ## Set data class back to original
   if (!is_data_table) return(input$restore(data))
 }
@@ -86,6 +86,7 @@ set_missing <- function(data, value, exclude = NULL) {
 .fill_columns <- function(data, columns, value) {
   if (is.factor(value)) value <- as.character(value)
   if (inherits(value, "POSIXlt")) value <- as.POSIXct(value)
+  if (length(value) == 1L && is.na(value)) return(paste0("Nothing is filled with ", value, ", since it is a missing value."))
   left <- reasons <- character()
   for (j in columns) {
     col <- data[[j]]
@@ -114,7 +115,7 @@ set_missing <- function(data, value, exclude = NULL) {
 #'
 #' A value is never changed to fit, so an integer column takes only whole numbers (#228).
 #' @param col a column with missing values.
-#' @param value single value, not a factor.
+#' @param value single value, neither missing nor a factor.
 #' @param shown \code{value} as text.
 #' @return \code{NULL} when it does; otherwise a sentence with \code{\%s} for the columns, or \code{""} when nobody would
 #' expect it to.
@@ -123,21 +124,24 @@ set_missing <- function(data, value, exclude = NULL) {
   type <- function(x) {
     if (is.numeric(x)) return("number")
     if (is.character(x) || is.factor(x)) return("text")
+    if (is.list(x)) return(if (all(vapply(x[!is.na(x)], is.character, TRUE))) "text" else "list")
     if (is.logical(x)) return("logical")
+    if (is.complex(x)) return("complex")
     c(intersect(c("Date", "POSIXct", "difftime"), class(x)), "other")[1L]
   }
   types <- c(type(value), type(col))
   if (types[1L] == types[2L] && types[1L] != "other") {
-    if (types[1L] %in% c("text", "logical") || (is.double(col) && !inherits(col, "integer64"))) return(NULL)
+    if (types[1L] %in% c("text", "logical", "complex") || (is.double(col) && !inherits(col, "integer64"))) return(NULL)
     number <- as.numeric(value)
     largest <- if (inherits(col, "integer64")) 2^63 else .Machine$integer.max
-    if (is.na(number) || (number == round(number) && abs(number) <= largest)) return(NULL)
+    if (number == round(number) && abs(number) <= largest) return(NULL)
     return(paste0("Not filled, since integer columns cannot hold ", shown, ": %s. ",
                   if (number == round(number)) "Make them numeric first." else "Give a whole number, or make them numeric first."))
   }
   switch(
     paste(types, collapse = " "),
     "logical text" = paste0("Not filled, since ", shown, " is logical: %s. To fill text, give \"", shown, "\" as text."),
+    "text list" = "Not filled, since these list columns do not hold only text: %s.",
     "Date POSIXct" = paste0("Not filled, since ", shown, " is a date: %s. To fill date-times, give a POSIXct."),
     "POSIXct Date" = paste0("Not filled, since ", shown, " is a date-time: %s. To fill dates, give a Date."),
     ""

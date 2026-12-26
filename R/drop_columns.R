@@ -52,9 +52,12 @@ drop_columns <- function(data, ind) {
 #' @noRd
 .check_dropped <- function(given, data, expr) {
   if (length(given) == length(data)) return(invisible())
-  name <- if (is.name(expr) && !identical(expr, quote(.))) deparse(expr, backtick = TRUE) else "data"
+  ## setDT() takes a name or an element of a list, but silently changes nothing deeper in a list. A pipe's `.` is no name
+  is_name <- function(x) is.name(x) && !identical(x, quote(.))
+  element <- is.call(expr) && identical(expr[[1L]], quote(`$`)) && is_name(expr[[2L]])
+  name <- if (is_name(expr) || element) deparse1(expr, backtick = TRUE)
   stop(
-    "The columns are still in `", gsub("`", "", name, fixed = TRUE), "`: data.table cannot drop columns of a table read with ",
-    "readRDS() or load(), or made without data.table(). Run data.table::setDT(", name, ") first, then try again.", call. = FALSE
+    "The columns are still in ", if (is.null(name)) "the data" else paste0("`", gsub("`", "", name, fixed = TRUE), "`"), ": data.table cannot drop columns of a table read with ",
+    "readRDS() or load(), or made without data.table(). Run data.table::setDT(", name, ")", if (is.null(name)) " on it", " first, then try again.", call. = FALSE
   )
 }

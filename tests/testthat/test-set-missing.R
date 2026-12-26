@@ -203,3 +203,27 @@ test_that("integer64 columns take whole numbers only (#353)", {
   suppressMessages(set_missing(dt, 3e9))
   expect_identical(as.character(dt$a), c("1", "3000000000", "3"))
 })
+
+test_that("a character value fills list columns of text, and names other list columns (#353)", {
+  dt <- data.table(l = list("a", NA, c("b", "c")), m = list(1, NA, "b"), s = c("a", NA, "b"))
+  msgs <- capture_messages(set_missing(dt, "u"))
+  expect_identical(dt$l, list("a", "u", c("b", "c")))
+  expect_identical(dt$m, list(1, NA, "b"))
+  expect_identical(msgs, c("Column [l]: Set 1 missing values to u\n", "Column [s]: Set 1 missing values to u\n",
+                           "Not filled, since these list columns do not hold only text: m (1 missing).\n"))
+  dt <- data.table(z = c(1i, NA))
+  suppressMessages(set_missing(dt, 2i))
+  expect_identical(dt$z, c(1i, 2i))
+})
+
+test_that("a missing value fills nothing, and says so (#353)", {
+  d <- data.frame(s = c("a", NA), i = c(1L, NA), x = c(1.5, NA), l = c(TRUE, NA))
+  for (value in list(NA, NA_real_, NA_character_, NaN, as.Date(NA))) {
+    msgs <- capture_messages(out <- set_missing(d, value))
+    expect_identical(msgs, paste0("Nothing is filled with ", value, ", since it is a missing value.\n"))
+    expect_identical(c(out), c(d))
+  }
+  msgs <- capture_messages(out <- set_missing(d, list(0L, NA)))
+  expect_identical(msgs[3L], "Nothing is filled with NA, since it is a missing value.\n")
+  expect_identical(out$x, c(1.5, 0))
+})
