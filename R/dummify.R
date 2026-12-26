@@ -68,7 +68,12 @@ dummify <- function(data, maxcat = 50L, select = NULL) {
           if (!(x %in% names(discrete))) stop("object '", x, "' not found", call. = FALSE)
           values <- as.character(.plain_values(discrete[[x]]))
           distinct <- unique(values)
-          make.names(paste0(valid[[x]], "_", .valid_text(distinct)))[match(values, distinct)]
+          ## Categories that make.names() would give one name, like "A+" and "A-", keep a column each.
+          ## Sorted, so that the suffixes do not depend on the order of the rows. The radix sort needs marked text.
+          text <- enc2utf8(.valid_text(distinct))
+          categories <- sort(unique(text), method = "radix", na.last = FALSE)
+          columns <- make.names(paste0(valid[[x]], "_", categories), unique = TRUE)
+          columns[match(text, categories)][match(values, distinct)]
         })
         ## Set key for discrete features, under a name that no feature and no dummy column has (#304)
         taken <- c(names(discrete), unlist(lapply(dummies, unique), use.names = FALSE))
