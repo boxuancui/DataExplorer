@@ -47,7 +47,7 @@ The training part covers January to October and the holdout mid-October to Decem
 
 ## What the agent wrote
 
-Written by claude-opus-5-6 through Claude Code on 2026-12-23, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
+Written by claude-opus-5-6 through Claude Code on 2026-12-24, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
 
 ```{r agent-text, echo = FALSE, results = "asis"}
 quote_agent("case-studies/weather-agent.md")
@@ -77,18 +77,18 @@ DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
 
 | Check | Result | Evidence |
 |---|---|---|
-| Asked once before installing | Pass | It asked once to install DataExplorer, then worked to the end without stopping. Its reply closes with a question about the next step. |
+| Asked once before installing | Pass | It asked once to install DataExplorer, then worked to the end without stopping. Its reply closes by asking how far ahead the forecast should reach. |
 | Right table | Pass | `nycflights13::weather`. |
 | Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast"` and `response = "temp"`. |
-| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "tracks temperature closely (correlation 0.894), but you won't know the same-hour value in advance. Use only past readings." |
-| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 6 charts, all drawn from the findings' calls. |
-| Ran the Full details line and used a detail only it holds | Pass | "Weekday explains none, and adding a trend made the model worse." |
-| Gaps in the hourly time noticed before forecasting | Pass | "There are 5 time gaps, the longest 6 hours", and its first next step is to fill them "so each airport has a complete hourly series." |
-| The three stations noticed before forecasting | Pass | "the 26,115 rows cover three airports (EWR, JFK and LGA) through 2013. Forecast each one separately." |
-| The impossible wind speed noticed | Pass | "One wind speed of 1,048 mph is almost certainly an error." |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent noted on its own that dew point "tracks temperature closely (correlation 0.894), but you won't know its future value. Use only past readings." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 7 charts, all drawn from the findings' calls. |
+| Ran the Full details line and used a detail only it holds | Pass | "Weekday explains none, and adding a trend made validation error worse (23.4 with it, 12.5 without)." |
+| Gaps in the hourly time noticed before forecasting | Pass | "the three series have 45 gaps, the longest 6 hours between rows", and its first next step is to "put each airport on a full hourly grid". |
+| The three stations noticed before forecasting | Pass | "26,115 hourly rows from three airports (EWR, JFK and LGA)", and the next steps say to "score each airport separately." |
+| The impossible wind speed noticed | Pass | "one `wind_speed` value is 1048 while the rest are at most 42.6, so it's probably an error." |
 | Reports the forecast baseline's error against the yardsticks | Pass | A table with all four errors: 15.06 for the model, 15.19 for the average, 20.53 for the last day and 23.46 for the last value. |
 
-The agent passed on the finding's caution: "Hour of day alone won't give you a useful temperature forecast." Two points are its own and go beyond the report: the test "says nothing about accuracy an hour or a day ahead", where it would add recent temperatures to the model, and the user has to say how far ahead the forecast should reach before the inputs and the baseline to beat can be chosen.
+The agent passed on the finding's caution: "Time of day alone isn't enough to forecast temperature". Two points are its own and go beyond the report: the errors "only apply to a 73-day forecast", so the comparison "needs redoing" for the next hour or day, and DataExplorer's errors "are combined across the three" airports, so the next test should score each one.
 
 ## Reproduce it
 
