@@ -291,3 +291,21 @@ test_that("a configured `by` gives every plot that takes one a section of its ow
   expect_identical(shown(NULL)[5L], list("Bar Chart (with frequency)" = NULL))
   expect_length(shown(NULL), 5L)
 })
+
+test_that("a configured `by` that has no bars says why (#353)", {
+  config <- configure_report(plot_bar_args = list(by = "price", with = "price"))
+  data <- data.frame(price = c(1.5, 2, 3, 4), g = c("a", "b", "a", "b"))
+  for (y in list(NULL, "g", "price")) {
+    plan <- .plan_sections(data, y, config)
+    names(plan) <- vapply(plan, "[[", "", "heading")
+    expect_identical(plan[["Bar Chart (by price)"]]$reason, "`price` is not a discrete or date feature. Skipping bar chart (by price).")
+    expect_null(plan[["Bar Chart (with frequency)"]]$reason)
+    if (identical(y, "price")) next
+    ## The bars of `with` are drawn without it
+    expect_null(plan[["Bar Chart (with price)"]]$args$by)
+    expect_identical(plan[["Bar Chart (with price)"]]$args$with, "price")
+  }
+  ## A name that is no column is still for the plot to refuse
+  plan <- .plan_sections(data, NULL, configure_report(plot_bar_args = list(by = "nope")))
+  expect_null(plan[[which(vapply(plan, "[[", "", "heading") == "Bar Chart (by nope)")]]$reason)
+})

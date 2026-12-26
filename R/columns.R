@@ -36,11 +36,11 @@
 #' @noRd
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
 	.check_not_null(data)
+	if (length(dim(data)) > 2L && !is.table(data)) {
+		stop("`data` has ", length(dim(data)), " dimensions: give a data frame, a matrix or a vector.", call. = FALSE)
+	}
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
 	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
-	if (length(dim(data)) > 2L && !is.table(data)) {
-		stop("`data` is an array of ", length(dim(data)), " dimensions: give a data frame or a matrix.", call. = FALSE)
-	}
 	if (is.data.table(data) || is.matrix(data) || is.table(data)) {
 		## A matrix gives data.tables back (#227), and so does a table of any dimension (#251)
 		out <- list(dt = if (is.data.table(data)) data else data.table(data), restore = identity, table = identity)

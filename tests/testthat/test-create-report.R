@@ -302,7 +302,7 @@ test_that("a PDF report with `plotly` has static charts (#353)", {
   skip_if_not_installed("plotly")
   skip_if(!nzchar(Sys.which("pdflatex")), "LaTeX is required to render a PDF report")
   dir <- withr::local_tempdir()
-  path <- create_report(iris, output_format = "pdf_document", output_dir = dir, plotly = TRUE, config = list(plot_histogram = list()), quiet = TRUE)
+  path <- create_report(iris, output_format = "pdf_document", output_dir = dir, plotly = TRUE, config = list(plot_intro = list()), quiet = TRUE)
   expect_identical(basename(path), "report.pdf")
   expect_gt(file.size(path), 1000)
 })
@@ -315,6 +315,7 @@ test_that("a report title may hold quotes and backslashes (#353)", {
     grep("^title:", m$text, value = TRUE)
   }
   expect_identical(title('Sales "2024"'), 'title: "Sales \\"2024\\""')
+  expect_identical(title("Sales\n\n2024\r\nNorth"), 'title: "Sales 2024 North"')
   dir <- withr::local_tempdir()
   html <- readLines(create_report(data.frame(a = 1:3), report_title = 'C:\\data "new"', config = list(introduce = list()), output_dir = dir, quiet = TRUE), warn = FALSE)
   expect_match(html, "<title>C:\\data \u201cnew\u201d</title>", fixed = TRUE, all = FALSE)
@@ -340,4 +341,12 @@ test_that("a report with `by` in every plot's arguments renders (#353)", {
     expect_length(m$errors, 0)
     expect_true(all(c("#### Bar Chart (with frequency)", "#### Histogram (by Species)", "#### Density Estimates (by Species)") %in% m$sections))
   }
+})
+
+test_that("a report with a numeric `by` for bars renders (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, config = list(plot_bar = list(by = "Sepal.Length")))
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "`Sepal.Length` is not a discrete or date feature. Skipping bar chart (by Sepal.Length).", fixed = TRUE, all = FALSE)
 })

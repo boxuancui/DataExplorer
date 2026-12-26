@@ -142,8 +142,9 @@ create_report <- function(data,
     output_dir <- NULL
   }
   ## The title stands between double quotes in the template's header, and pandoc then reads it as Markdown, where a backslash
-  ## can start LaTeX code (#353)
-  title <- gsub("\"", "\\\"", gsub("\\", "\\\\\\\\", report_title, fixed = TRUE), fixed = TRUE)
+  ## can start LaTeX code. A line break would end the header's line (#353)
+  title <- gsub("[[:space:]]*[\r\n]+[[:space:]]*", " ", report_title)
+  title <- gsub("\"", "\\\"", gsub("\\", "\\\\\\\\", title, fixed = TRUE), fixed = TRUE)
   ## Render report
   report_path <- suppressWarnings(render(
     input = report_dir,

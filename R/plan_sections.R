@@ -139,7 +139,12 @@
 			    c(list(data = input, by = response), opts("plot_bar", c("with", "by"))))
 		}
 		by <- config[["plot_bar"]][["by"]]
-		if (!is.null(by) && !identical(response, by) && bar_draws(by)) {
+		if (identical(by %in% names(dt), TRUE) && !(by %in% bars || .isDate(dt[[by]]))) {
+			## plot_bar would stop the report
+			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar",
+			    reason = paste0("`", by, "` is not a discrete or date feature. Skipping bar chart (by ", by, ")."))
+			config[["plot_bar"]][["by"]] <- by <- NULL
+		} else if (!is.null(by) && !identical(response, by) && bar_draws(by)) {
 			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
 		}
 		with <- config[["plot_bar"]][["with"]]

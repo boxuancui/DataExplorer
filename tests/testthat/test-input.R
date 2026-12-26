@@ -460,7 +460,7 @@ test_that("a grouped tibble comes back as a plain one (#353)", {
 
 test_that("an array of more than two dimensions stops with a clear message (#353)", {
   for (f in list(introduce, plot_bar, profile_missing, dummify, create_report, agent_report)) {
-    expect_error(f(iris3), "`data` is an array of 3 dimensions: give a data frame or a matrix.", fixed = TRUE)
+    expect_error(f(iris3), "`data` has 3 dimensions: give a data frame, a matrix or a vector.", fixed = TRUE)
   }
   ## Tables of any dimension are read, one row per cell
   expect_identical(introduce(HairEyeColor)$rows, 32L)

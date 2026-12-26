@@ -48,7 +48,7 @@
 		if (wide && ncol(pc_data) > .agent_thresholds$pca_wide && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
 			.prcomp_wide(pc_data)
 		} else {
-			do.call("prcomp", c(prcomp_args_list, prcomp_args))
+			do.call("prcomp", .with_defaults(prcomp_args, prcomp_args_list))
 		},
 		error = function(e) {
 			if (!grepl("missing", e$message)) stop(e)
