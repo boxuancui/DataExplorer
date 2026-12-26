@@ -68,7 +68,7 @@ test_that("a data.table that cannot lose its columns in place stops, and says wh
   . <- e
   for (call in list(quote(drop_columns(., 1L)), quote(drop_columns(identity(e), 1L)), quote(drop_columns(nested$l$d, 1L)),
                     quote(lapply(nested$l, drop_columns, 1L)))) {
-    expect_error(eval(call), "The columns are still in the data: .* Run data.table::setDT\\(\\) on it first")
+    expect_error(eval(call), "The columns are still in the data: .* Give the data a name of its own, run data.table::setDT\\(\\) on that name, then try again.")
   }
 })
 

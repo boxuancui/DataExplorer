@@ -58,6 +58,8 @@ drop_columns <- function(data, ind) {
   name <- if (is_name(expr) || element) deparse1(expr, backtick = TRUE)
   stop(
     "The columns are still in ", if (is.null(name)) "the data" else paste0("`", gsub("`", "", name, fixed = TRUE), "`"), ": data.table cannot drop columns of a table read with ",
-    "readRDS() or load(), or made without data.table(). Run data.table::setDT(", name, ")", if (is.null(name)) " on it", " first, then try again.", call. = FALSE
+    "readRDS() or load(), or made without data.table(). ",
+    if (is.null(name)) "Give the data a name of its own, run data.table::setDT() on that name" else paste0("Run data.table::setDT(", name, ") first"),
+    ", then try again.", call. = FALSE
   )
 }
