@@ -54,7 +54,7 @@ drop_columns <- function(data, ind) {
   if (length(given) == length(data)) return(invisible())
   name <- if (is.name(expr) && !identical(expr, quote(.))) deparse(expr, backtick = TRUE) else "data"
   stop(
-    "The columns are still in `", gsub("`", "", name, fixed = TRUE), "`: data.table cannot drop columns of a table read with readRDS() or load(), or made without data.table(). ",
-    "Run data.table::setDT(", name, ") first, then try again.", call. = FALSE
+    "The columns are still in `", gsub("`", "", name, fixed = TRUE), "`: data.table cannot drop columns of a table read with ",
+    "readRDS() or load(), or made without data.table(). Run data.table::setDT(", name, ") first, then try again.", call. = FALSE
   )
 }

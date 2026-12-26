@@ -91,14 +91,15 @@ set_missing <- function(data, value, exclude = NULL) {
     col <- data[[j]]
     na_ind <- which(.is_na(col))
     if (length(na_ind) == 0L) next
+    fill <- value
     ## A column holds its differences in time in units of its own
-    if (inherits(value, "difftime") && inherits(col, "difftime")) units(value) <- units(col)
-    shown <- if (inherits(value, "difftime")) format(value) else as.character(value)
-    reason <- .why_not_filled(col, value, shown)
+    if (inherits(fill, "difftime") && inherits(col, "difftime")) units(fill) <- units(col)
+    shown <- if (inherits(fill, "difftime")) format(fill) else as.character(fill)
+    reason <- .why_not_filled(col, fill, shown)
     if (is.null(reason)) {
       ## A character value fills a factor by adding it as a level, which the message says (#251)
-      new_level <- is.factor(col) && !(value %in% levels(col))
-      set(data, i = na_ind, j = j, value = value)
+      new_level <- is.factor(col) && !(fill %in% levels(col))
+      set(data, i = na_ind, j = j, value = fill)
       message(paste0("Column [", names(data)[j], "]: Set ", length(na_ind), " missing values to ", shown,
                      if (new_level) " (added as a new level)" else ""))
     } else if (nzchar(reason)) {
