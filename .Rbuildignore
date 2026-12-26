@@ -19,3 +19,5 @@
 ^\.claude-plugin$
 ^vignettes/articles$
 ^CITATION\.cff$
+^CONTRIBUTING\.md$
+^LICENSE\.md$
