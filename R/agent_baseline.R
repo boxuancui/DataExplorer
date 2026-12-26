@@ -138,6 +138,16 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 ## Cleaning
 
+#' Count the distinct texts of a column
+#' @param x a character vector.
+#' @return a table of the values that are not missing, most frequent first, ties by name. The text "NaN" is one of them, which
+#' \code{table} leaves out by default (#349).
+#' @noRd
+.count_levels <- function(x) {
+	counts <- table(x, exclude = NA)
+	counts[order(-as.integer(counts), names(counts), method = "radix")]
+}
+
 #' Learn the cleaning of the features
 #'
 #' The statistics every cleaning step needs, from the training rows only.
@@ -307,8 +317,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' \code{lumped_name} (\code{NULL} when nothing was lumped) and \code{n_kept}, the number of levels kept.
 #' @noRd
 .learn_categorical <- function(x, max_levels, min_share = 0) {
-	counts <- table(x)
-	counts <- counts[order(-as.integer(counts), names(counts), method = "radix")]
+	counts <- .count_levels(x)
 	lv <- names(counts)
 	keep <- seq_along(lv) <= max_levels & as.integer(counts) / length(x) >= min_share
 	lumped <- !all(keep)
@@ -769,7 +778,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	if (is.numeric(y_all) && any(is.infinite(y_all)) && data.table::uniqueN(y_all[keep]) < 2L) {
 		stop("agent_baseline() needs a response with at least 2 finite values: ", response, call. = FALSE)
 	}
-	if (is.numeric(y_all) && .too_large(y_all[keep])) {
+	## With room to spare, as the errors of a model can be larger than the values (#349)
+	if (is.numeric(y_all) && .too_large(1e3 * y_all[keep])) {
 		stop("agent_baseline() cannot use a response with values this large: ", response, ". Rescale it first.", call. = FALSE)
 	}
 	if (is.numeric(y_all) && .too_small(y_all[keep])) {
@@ -815,8 +825,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 	lv <- positive <- majority <- NULL
 	if (type != "regression") {
-		counts <- table(y)
-		lv <- names(counts)[order(-as.integer(counts), names(counts), method = "radix")]
+		lv <- names(.count_levels(y))
 		majority <- lv[1L]
 		if (type == "binary") positive <- lv[2L]
 	}
@@ -843,7 +852,16 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	zero <- c(dup$dropped, limited$dropped)
 	repeat {
 		fit <- .baseline_fit(type, specs, train, test, y_train, y_test, lv, positive, majority)
-		if (!nrow(fit$aliased)) break
+		if (!nrow(fit$aliased)) {
+			base <- fit$loss(fit$X_test)
+			## A test value so far from the training ones that its squared error is infinite, or nearly so, leaves no metric or
+			## importance to compute (#349)
+			if (is.finite(1e6 * sum(base))) break
+			f <- fit$design$feature[which.max(apply(abs(fit$X_test[, -1L, drop = FALSE]), 2L, max))]
+			recipe <- rbind(recipe, data.frame(column = f, action = "dropped: a test value is too far from the training ones"))
+			zero <- c(zero, f)
+			specs[[f]] <- NULL
+		}
 		## Only the aliased design columns go; a feature goes when every one of its columns is aliased
 		for (f in unique(fit$aliased$feature)) {
 			bad <- fit$aliased$column[fit$aliased$feature == f]
@@ -865,7 +883,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	## Permutation importance on the test rows: each original column shuffled, several times when the rows are few, and
 	## each row's loss averaged over the shuffles. The shuffles are stacked, to be predicted in one go
 	total <- if (type == "regression") function(loss) sqrt(mean(loss)) else mean
-	base <- fit$loss(fit$X_test)
 	used <- names(specs)
 	shuffles <- if (n_test <= .agent_thresholds$baseline_shuffle_rows) .agent_thresholds$baseline_shuffles else 1L
 	stacked <- fit$X_test[rep(seq_len(n_test), shuffles), , drop = FALSE]
