@@ -52,7 +52,7 @@
 		error = function(e) {
 			if (!grepl("missing", e$message)) stop(e)
 			.stats_note(e$message)
-			.stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call())
+			.stats_skip("\nConsider passing `na.omit(data)` as input.", call)
 		}
 	)
 

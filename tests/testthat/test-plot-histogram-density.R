@@ -67,3 +67,41 @@ test_that("a constant numeric `by` is labelled like the other groups (#251)", {
   expect_identical(levels(DataExplorer:::.groupBy(c(123456L, 123456L))), levels(DataExplorer:::.groupBy(c(123456, 123456))))
   expect_identical(levels(DataExplorer:::.groupBy(as.Date(c("2025-01-01", "2025-01-01")))), "[2025-01-01,2025-01-01]")
 })
+
+test_that("geom arguments replace the defaults with a `by` (#353)", {
+  alpha <- function(p) unique(ggplot2::layer_data(p[[1]])$alpha)
+  p <- expect_no_warning(plot_histogram(iris, by = "Species", geom_histogram_args = list(alpha = 0.1, position = "stack", bins = 10L)))
+  expect_identical(alpha(p), 0.1)
+  expect_s3_class(p[[1]]$layers[[1]]$position, "PositionStack")
+  ## The other defaults stay
+  p <- plot_histogram(iris, by = "Species", geom_histogram_args = list(bins = 10L))
+  expect_identical(alpha(p), 0.5)
+  expect_s3_class(p[[1]]$layers[[1]]$position, "PositionIdentity")
+  expect_warning(plot_density(airquality, geom_density_args = list(na.rm = FALSE)), "non-finite")
+})
+
+test_that("dates without a density leave their panels empty (#353)", {
+  days <- as.Date("2020-01-01") + c(0, 31, 60)
+  d <- data.frame(day = days, late = c(days[1:2], NA), m = c("a", "b", "a"))
+  for (data in list(d, transform(d, m = c("a", "b", "c")), transform(d, day = as.POSIXct(day), late = as.POSIXct(late)), d[2L, ])) {
+    suppressWarnings({
+      p <- plot_density(data, by = "m")
+      expect_identical(facet_names(p), list(page_1 = c("day", "late")))
+      drawn <- ggplot2::layer_data(p[[1]])
+    })
+    ## Only the first panel has a group of two dates
+    expect_identical(sum(is.finite(drawn$density)) > 0L, identical(data$m, d$m))
+  }
+})
+
+test_that("values too large to bin are left out with a warning (#353)", {
+  d <- data.frame(size = c(-1e308, 1, 2, 3, NA), y = c(1.5, 2, 3, 4, 5))
+  for (fun in list(plot_histogram, plot_density)) {
+    expect_warning(p <- fun(d), "Values beyond 1e+307 are too large to draw and are left out: size", fixed = TRUE)
+    drawn <- ggplot2::layer_data(p[[1]])
+    expect_true(all(abs(drawn$x[drawn$PANEL == 1]) < 10))
+    expect_warning(fun(d["size"][1, , drop = FALSE], binary_as_factor = FALSE), "are left out: size")
+  }
+  ## They fit on a log scale
+  expect_no_warning(plot_histogram(data.frame(size = c(1e308, 1, 2, 3)), scale_x = "log10"))
+})

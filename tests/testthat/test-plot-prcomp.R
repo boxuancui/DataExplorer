@@ -23,3 +23,9 @@ test_that("no feature with variance gives a clear error (#226)", {
   ## Other prcomp errors are no longer hidden
   expect_error(plot_prcomp(iris, prcomp_args = list(tol = "a")), "non-numeric argument")
 })
+
+test_that("the error for missing values names plot_prcomp (#353)", {
+  error <- tryCatch(suppressMessages(plot_prcomp(airquality)), error = identity)
+  expect_match(conditionMessage(error), "na.omit(data)", fixed = TRUE)
+  expect_identical(conditionCall(error), quote(plot_prcomp(airquality)))
+})

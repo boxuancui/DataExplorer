@@ -33,7 +33,9 @@
 
 	if (col_type == "all") {
 		if (ncol(discrete) == 0) {
-			final_data <- data
+			## Numbers, and columns with every value missing, of which cor() takes no text (#353)
+			final_data <- data[, vapply(data, function(x) is.numeric(x) || is.logical(x), TRUE), with = FALSE]
+			if (ncol(final_data) == 0) .stats_skip("No continuous or discrete features found!", call)
 		} else {
 			final_data <- .dummified_numbers(data, maxcat)
 		}
@@ -42,6 +44,6 @@
 	## Calculate correlation: it does not depend on the scale, but fails for huge and tiny values (#307)
 	scaled <- lapply(final_data, .near_one)
 	if (!identical(scaled, as.list(final_data))) final_data <- setDT(scaled)
-	cor_args_list <- list("x" = final_data)
-	new_de_stats(list(matrix = do.call("cor", c(cor_args_list, cor_args))))
+	## By name, so that a warning shows the call without the data
+	new_de_stats(list(matrix = do.call("cor", c(list("x" = quote(final_data)), cor_args))))
 }

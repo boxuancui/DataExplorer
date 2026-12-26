@@ -168,3 +168,38 @@ test_that("plot_bar() with nothing left to draw besides `with` and `by` skips (#
   expect_error(plot_bar(d, with = "b01", by = "g"), "No features left to plot after removing `g`", fixed = TRUE,
                class = "dataexplorer_skip")
 })
+
+test_that("bars broken down by a feature are ordered by their whole length (#353)", {
+  d <- data.frame(k = rep(c("A", "B"), c(10, 18)), by = c(rep("g1", 10), rep(c("g1", "g2"), 9)))
+  ## The last is drawn on top
+  expect_identical(axis_labels(plot_bar(d, by = "by", by_position = "stack")[[1]], "y"), c("A", "B"))
+})
+
+test_that("categories are labelled in full (#353)", {
+  d <- data.frame(a = c("p___q", "p___q", "p___q", "p___r", "p___r", "p", NA, NA, NA, NA))
+  for (order_bar in c(TRUE, FALSE)) {
+    expect_setequal(axis_labels(plot_bar(d, order_bar = order_bar)[[1]], "y"), if (order_bar) c("p___q", "p___r", "p", "NA") else c("p___q", "p___r", "p", NA))
+  }
+  expect_identical(axis_labels(plot_bar(d)[[1]], "y"), c("p", "p___r", "p___q", "NA"))
+})
+
+test_that("`with` sums a factor or text of numbers where the decimal mark is a comma (#353)", {
+  withr::local_options(OutDec = ",")
+  ## R writes these labels with a comma there
+  d <- data.frame(g = c("a", "b", "a"), f = factor(c(1.5, 2.5, 3)))
+  expect_identical(levels(d$f), c("1,5", "2,5", "3"))
+  d$s <- as.character(d$f)
+  d$point <- c("1.5", "2.5", "3")
+  for (with in c("f", "s", "point")) {
+    p <- expect_no_warning(plot_bar(d[c("g", with)], with = with))
+    expect_identical(p[[1]]$data$frequency, c(4.5, 2.5))
+  }
+})
+
+test_that("a numeric or date `by` without any value is one group of missing values (#353)", {
+  for (by in list(rep(NA_real_, 20), as.Date(rep(NA, 20)))) {
+    d <- data.frame(n = by, x = as.numeric(1:20))
+    expect_identical(axis_labels(plot_boxplot(d, by = "n")[[1]], "y"), NA_character_)
+    expect_identical(as.character(unique(plot_qq(d, by = "n")[[1]]$data$group)), NA_character_)
+  }
+})

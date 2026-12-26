@@ -12,16 +12,17 @@
 #' Numeric and date features are split into 5 equal ranges; other features are returned as is.
 #' A numeric or date feature with one value is one group, labelled like a range: \code{[2.5,2.5]} (#226).
 #' The ranges cover the finite values, and infinite ones are in no group, unless there are fewer than two distinct
-#' finite values: then each distinct value is a group (#294).
+#' finite values: then each distinct value is a group (#294). Without any value, every row is in the group of missing values.
 #' @param x input vector.
 #' @return a factor for numeric and date features, otherwise \code{x}.
 #' @noRd
 .groupBy <- function(x) {
 	if (!is.numeric(x) && !.isDate(x)) return(x)
 	values <- x[!is.na(x)]
+	if (!length(values)) return(factor(rep(NA, length(x))))
 	finite <- values[is.finite(as.numeric(values))]
 	few_finite <- length(finite) < length(values) && length(unique(finite)) < 2L
-	if (length(values) && (all(values == values[1L]) || few_finite)) {
+	if (all(values == values[1L]) || few_finite) {
 		## cut_interval stops on a range of zero width ("'breaks' are not unique") and without finite values
 		groups <- sort(unique(values))
 		## Numbers are formatted as cut_interval does, with 3 significant digits (#251)
@@ -50,6 +51,13 @@
 .unused_names <- function(taken, names) {
 	setNames(vapply(names, function(name) make.unique(c(taken, name))[length(taken) + 1L], ""), names)
 }
+
+#' Arguments of a geom, with defaults for those not given
+#' @param args a list of arguments, some of which may have no name.
+#' @param defaults a named list.
+#' @return \code{defaults} that \code{args} does not name, followed by \code{args}.
+#' @noRd
+.with_defaults <- function(args, defaults) c(defaults[setdiff(names(defaults), names(args))], args)
 
 #' Melt features next to the groups of \code{by}
 #'
@@ -85,6 +93,7 @@
 #'
 #' Lay the melted groups of \code{.stats_distribution} out in pages for distribution plots.
 #' Each group (numbers, dates, date-times) has its own pages, so each page has one type of x axis.
+#' Numbers so large that the edges of their bins would be infinite, which stops ggplot2, are left out with a warning (#353).
 #' @param groups the \code{groups} table of \code{.stats_distribution}.
 #' @param scale_x scale of x axis for continuous features.
 #' @param nrow number of rows per page.
@@ -100,6 +109,13 @@
 		} else if (inherits(value, "POSIXt")) {
 			scale_x_datetime()
 		} else {
+			large <- if (scale_x == "continuous") which(is.finite(value) & abs(value) > 1e307)
+			if (length(large)) {
+				warning("Values beyond 1e+307 are too large to draw and are left out: ",
+				        toString(unique(dt[["variable"]][large])), call. = FALSE)
+				dt <- copy(dt)
+				set(dt, i = large, j = "value", value = NA)
+			}
 			do.call(paste0("scale_x_", scale_x), list())
 		}
 		.paginate(unique(dt[["variable"]]), nrow, ncol, function(features) FUN(.page_rows(dt, features)) + x_scale)
