@@ -7,22 +7,25 @@
 set_missing(data, value, exclude = NULL)
 }
 \arguments{
-\item{data}{input data, in \link[data.table]{data.table} format only.}
+\item{data}{input data}
 
 \item{value}{a single value or a list of two values to be set to. See 'Details'.}
 
 \item{exclude}{column index or name to be excluded.}
+}
+\value{
+The data with its missing values set, in the class of the input. For a \link[data.table]{data.table}, which is changed in place, \code{NULL}, invisibly.
 }
 \description{
 Quickly set all missing values to indicated value.
 }
 \details{
 The class of \code{value} will determine what type of columns to be set, e.g., if \code{value} is 0, then missing values for continuous features will be set.
-Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date} value fills Date columns.
-Other columns, e.g., date-time (POSIXct) and difftime columns, and columns a value does not fit, are left unchanged and not reported.
+Each type of value fills only these column types: a number fills double columns, and integer columns only if it is a whole number; a character value fills character and factor columns (a factor gains the value as a new level when it is not one already, and the message says so); a logical value fills logical columns; a \link[base]{Date}, date-time (\link[base]{POSIXct}) or \link[base]{difftime} value fills columns of its type. A factor is read as its label.
+A message names the columns left missing that you may expect to be filled: integer columns, when the number is not whole or too large; text columns, for a logical value; and date-time columns for a date, or the reverse. Other columns are left unchanged and not reported.
 When supplying a list of two values, only one numeric and one non-numeric is allowed.
 
-\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
+\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector. A grouped tibble comes back as a plain one.
 }
 \examples{
 # Load packages

@@ -81,7 +81,8 @@ test_that("a character value does not claim to fill Date or logical columns (#22
 test_that("a fractional value is not truncated into an integer column (#228)", {
   dt <- data.table(i = c(1L, NA), n = c(1, NA))
   msgs <- capture_messages(expect_no_warning(set_missing(dt, 0.5)))
-  expect_identical(msgs, "Column [n]: Set 1 missing values to 0.5\n")
+  expect_identical(msgs, c("Column [n]: Set 1 missing values to 0.5\n",
+                           "Not filled, since integer columns cannot hold 0.5: i (1 missing). Give a whole number, or make them numeric first.\n"))
   expect_identical(dt$i, c(1L, NA))
   expect_identical(dt$n, c(1, 0.5))
   ## An integer-valued double fills an integer column and keeps its type
@@ -92,7 +93,8 @@ test_that("a fractional value is not truncated into an integer column (#228)", {
 test_that("a list of two values reports only what it set (#228)", {
   dt <- data.table(i = c(1L, NA), l = c(NA, NA), s = c("a", NA))
   msgs <- capture_messages(set_missing(dt, list(0.5, "unknown")))
-  expect_identical(msgs, "Column [s]: Set 1 missing values to unknown\n")
+  expect_identical(msgs, c("Column [s]: Set 1 missing values to unknown\n",
+                           "Not filled, since integer columns cannot hold 0.5: i (1 missing). Give a whole number, or make them numeric first.\n"))
   expect_identical(dt$i, c(1L, NA))
   expect_identical(dt$l, c(NA, NA))
 })
@@ -130,4 +132,74 @@ test_that("the message says when a character value added a factor level (#251)",
                            "Column [s]: Set 1 missing values to z\n"))
   expect_identical(levels(dt$f), c("a", "z"))
   expect_identical(levels(dt$g), "z")
+})
+
+test_that("one message names every column a value of its kind did not fill (#353)", {
+  value <- mean(airquality$Ozone, na.rm = TRUE)
+  msgs <- capture_messages(expect_no_warning(out <- set_missing(airquality, value)))
+  expect_identical(msgs, paste0("Not filled, since integer columns cannot hold ", value,
+                                ": Ozone (37 missing), Solar.R (7 missing). Give a whole number, or make them numeric first.\n"))
+  expect_identical(c(out), c(airquality))
+  ## Excluded columns, and columns without missing values, are not named
+  expect_no_message(set_missing(airquality, 0.5, exclude = c("Ozone", "Solar.R")))
+  expect_message(set_missing(data.frame(i = c(1L, NA)), 3e9), "integer columns cannot hold 3e+09", fixed = TRUE)
+})
+
+test_that("a logical value leaves text missing, and says so (#353)", {
+  dt <- data.table(s = c("a", NA), f = factor(c(NA, "b")), l = c(TRUE, NA), d = as.Date(c(NA, "2020-01-01")))
+  msgs <- capture_messages(set_missing(dt, FALSE))
+  expect_identical(msgs, c("Column [l]: Set 1 missing values to FALSE\n",
+                           "Not filled, since FALSE is logical: s (1 missing), f (1 missing). To fill text, give \"FALSE\" as text.\n"))
+  expect_identical(dt$l, c(TRUE, FALSE))
+  expect_identical(dt$s, c("a", NA))
+})
+
+test_that("date-time and difftime values fill columns of their type (#353)", {
+  t <- as.POSIXct(c("2020-01-01 10:00:00", NA), tz = "UTC")
+  value <- as.POSIXct("2000-01-01 12:30:00", tz = "UTC")
+  for (v in list(value, as.POSIXlt(value), list(value))) {
+    dt <- data.table(t = t, d = as.Date(c("2020-01-01", NA)))
+    msgs <- capture_messages(expect_no_warning(set_missing(dt, v)))
+    expect_identical(dt$t, c(t[1], value))
+    expect_identical(msgs, c("Column [t]: Set 1 missing values to 2000-01-01 12:30:00\n",
+                             "Not filled, since 2000-01-01 12:30:00 is a date-time: d (1 missing). To fill dates, give a Date.\n"))
+  }
+  dt <- data.table(t = t, d = as.Date(c("2020-01-01", NA)))
+  expect_message(set_missing(dt, as.Date("2000-01-01")),
+                 "Not filled, since 2000-01-01 is a date: t (1 missing). To fill date-times, give a POSIXct.", fixed = TRUE)
+  expect_identical(dt$d, as.Date(c("2020-01-01", "2000-01-01")))
+  ## A difference in time is converted to the units of each column
+  dt <- data.table(m = as.difftime(c(1, NA), units = "mins"), h = as.difftime(c(NA, 2), units = "hours"), n = c(1, NA))
+  msgs <- capture_messages(expect_no_warning(set_missing(dt, as.difftime(90, units = "mins"))))
+  expect_identical(dt$m, as.difftime(c(1, 90), units = "mins"))
+  expect_identical(dt$h, as.difftime(c(1.5, 2), units = "hours"))
+  expect_identical(dt$n, c(1, NA))
+  expect_identical(msgs, c("Column [m]: Set 1 missing values to 90 mins\n", "Column [h]: Set 1 missing values to 1.5 hours\n"))
+  ## Nor is it truncated when the column is stored as whole numbers
+  hours <- structure(c(NA, 2L), units = "hours", class = "difftime")
+  dt <- data.table(h = hours)
+  expect_message(set_missing(dt, as.difftime(90, units = "mins")), "cannot hold 1.5 hours: h (1 missing)", fixed = TRUE)
+  expect_identical(dt$h, hours)
+})
+
+test_that("a factor is read as its label, and a list of one as its value (#353)", {
+  for (v in list(factor("u"), list("u"), list(factor("u", levels = c("z", "u"))))) {
+    out <- suppressMessages(set_missing(data.frame(s = c("a", NA), f = factor(c("b", NA))), v))
+    expect_identical(out$s, c("a", "u"))
+    expect_identical(as.character(out$f), c("b", "u"))
+  }
+  out <- suppressMessages(set_missing(data.frame(n = c(1.5, NA), s = c("a", NA)), list(0)))
+  expect_identical(c(out), list(n = c(1.5, 0), s = c("a", NA)))
+  out <- suppressMessages(set_missing(data.frame(n = c(1.5, NA), s = c("a", NA)), list(factor("u"), 0)))
+  expect_identical(c(out), list(n = c(1.5, 0), s = c("a", "u")))
+})
+
+test_that("integer64 columns take whole numbers only (#353)", {
+  skip_if_not_installed("bit64")
+  dt <- data.table(a = bit64::as.integer64(c(1, NA, 3)))
+  msgs <- capture_messages(expect_no_warning(set_missing(dt, 0.5)))
+  expect_match(msgs, "integer columns cannot hold 0.5: a (1 missing)", fixed = TRUE)
+  expect_identical(is.na(dt$a), c(FALSE, TRUE, FALSE))
+  suppressMessages(set_missing(dt, 3e9))
+  expect_identical(as.character(dt$a), c("1", "3000000000", "3"))
 })
