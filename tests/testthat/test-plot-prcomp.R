@@ -29,3 +29,8 @@ test_that("the error for missing values names plot_prcomp (#353)", {
   expect_match(conditionMessage(error), "na.omit(data)", fixed = TRUE)
   expect_identical(conditionCall(error), quote(plot_prcomp(airquality)))
 })
+
+test_that("an error from prcomp() does not print the data (#353)", {
+  error <- tryCatch(plot_prcomp(iris, prcomp_args = list(tol = "a")), error = identity)
+  expect_false(grepl("structure(", deparse1(conditionCall(error)), fixed = TRUE))
+})

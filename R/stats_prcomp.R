@@ -41,7 +41,8 @@
 	## .nothing_to_analyse(variance = TRUE).
 	reason <- .no_pca_reason(pc_data)
 	if (!is.null(reason)) .stats_skip(reason, call)
-	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
+	## By name, so that an error shows the call without the data
+	prcomp_args_list <- list("x" = quote(pc_data), "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
 		if (wide && ncol(pc_data) > .agent_thresholds$pca_wide && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
