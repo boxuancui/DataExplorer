@@ -85,11 +85,11 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		missing_by_target = c(score$missing_by_target, th$missing_by_target, th$missing_by_target_share, th$leakage),
 		baseline_fit = c(
 			score$baseline_fit, th$baseline_min_rows, th$baseline_max_rows, 1, th$baseline_holdout, th$classes, 2, 3, th$classes,
-			th$baseline_near_constant, th$baseline_rare_share, th$baseline_duplicate_r
+			th$baseline_few_rows, th$baseline_few_of_class, 2, th$baseline_few_of_class, 3, th$baseline_near_constant, th$baseline_rare_share, th$baseline_duplicate_r
 		),
 		baseline_importance = c(range$baseline_importance[c("from", "rise")], th$predictors_top, th$baseline_share),
 		baseline_dominant = c(score$baseline_dominant, th$baseline_dominant),
-		baseline_weak = c(score$baseline_weak, th$baseline_weak_r2, th$baseline_weak_auc, th$baseline_weak_accuracy, th$fdr),
+		baseline_weak = c(score$baseline_weak, th$baseline_weak_r2, th$baseline_weak_auc, th$baseline_weak_accuracy, th$baseline_columns_many, th$fdr),
 		scale_spread = c(score$scale_spread, th$scale_spread, 0),
 		correlated_groups = c(score$correlated_groups, th$correlated_group_size, th$correlated_groups),
 		ids_to_drop = c(score$ids_to_drop, th$counter_steps, 1, th$counter_run, 31),
@@ -201,16 +201,19 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 			## Value and description
 			1, 0, th$baseline_columns, 100 * (1 - held), 100 * held, 0, 1, th$name_chars, 3, th$classes,
 			## Cleaning
-			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1, 0,
-			th$baseline_columns, th$baseline_columns,
+			1 - th$baseline_near_constant, th$baseline_near_constant, 0, 1,
+			th$baseline_near_constant, 0, 1, 0, th$skewed, th$baseline_unlogged_gain, th$baseline_levels, th$baseline_rare_share, th$baseline_duplicate_r, 0, 1,
+			th$baseline_duplicate_own, 0, th$baseline_columns,
 			## Split and importance, and between them what two large baselines took
-			1 - held, held, 0, 1, 1e5, 24, 100, 10, 22, 300, 2, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
+			1 - held, held, th$baseline_small_class, 0, 1, 1e5, 24, 100, 10, 22, 300, 2, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
 			## Forecast
 			th$forecast_max_series, th$forecast_holdout, th$forecast_min_holdout, th$forecast_train_seasons, th$forecast_min_train, 2,
 			th$forecast_holdout, 0
 		),
 		"agent_baseline"
 	)
+	## The text has this in words: half
+	expect_identical(th$baseline_columns_share, 0.5)
 	expect_numbers(
 		help_page("agent_section", c("\\arguments", "\\value", "\\section")),
 		c(th$component_rows, 8, 8, th$cell_chars, th$pca_chars, 0, 1, th$fdr, th$missing_by_target, 0, th$label_print_chars),

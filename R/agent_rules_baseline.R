@@ -71,8 +71,13 @@
 	statement <- switch(
 		b$type,
 		regression = paste0(
-			"A linear regression", on, " explains R\u00b2 = ", .num(m$r2), " of ", y,
-			" on held-out rows (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
+			"A linear regression", on,
+			if (isTRUE(m$r2 < 0)) {
+				paste0(" predicts ", y, " worse than its average does on held-out rows: R\u00b2 = ", .num(m$r2))
+			} else {
+				paste0(" explains R\u00b2 = ", .num(m$r2), " of ", y, " on held-out rows")
+			},
+			" (RMSE ", .num(m$rmse), " vs ", .num(m$rmse_mean), " predicting the mean)."
 		),
 		binary = {
 			evidence$positive <- positive
@@ -91,6 +96,7 @@
 	if (used < usable) {
 		statement <- paste0(statement, " It read a sample of ", .count(used), " of the ", .count(usable), " rows with ", y, ".")
 	}
+	statement <- paste0(statement, .left_out_note(b, y), .few_held_out(b, y, values))
 	if (b$has_date) {
 		statement <- paste0(statement, " The split is random; if rows are ordered in time, a time-based split is more honest.")
 	}
@@ -99,8 +105,8 @@
 
 .rule_baseline_importance <- function(ctx) {
 	b <- .report_baseline(ctx)
-	## Importances of a model that predicts nothing are noise
-	if (is.null(b) || .baseline_weak(b) || !.beyond_chance(b$p_value)) return(.no_findings())
+	## Importances of a model that predicts nothing are noise, and a model's only feature has all of it, whatever the data
+	if (is.null(b) || length(b$features) < 2L || .baseline_weak(b) || !.beyond_chance(b$p_value)) return(.no_findings())
 	t <- b$importance
 	t <- t[t$importance >= .agent_thresholds$baseline_share & .beyond_chance(t$p_adjusted), , drop = FALSE]
 	t <- utils::head(t, .agent_thresholds$predictors_top)
@@ -111,6 +117,51 @@
 			list(importance = t$importance[i]), c(t$feature[i], ctx$response), call = .baseline_call(ctx)
 		)
 	})
+}
+
+#' The model columns a baseline leaves out for their number
+#' @param b a \code{de_agent_baseline}.
+#' @param y the response's name.
+#' @return a sentence, or \code{NULL} when all stay.
+#' @noRd
+.left_out_note <- function(b, y) {
+	n <- b$left_out
+	if (is.null(n)) return(NULL)
+	paste0(
+		" It left out ", .count(n[["columns"]]), " of ", .count(n[["of"]]), " model columns, ",
+		if (n[["columns"]] == 1) "the one" else "those", " least correlated with ", y, ", as it uses at most ",
+		if (n[["most"]] < .agent_thresholds$baseline_columns) {
+			paste0("half as many columns as there are training rows (", .count(b$metrics$n_train), ").")
+		} else {
+			paste0(.count(n[["most"]]), " columns.")
+		}
+	)
+}
+
+#' How little a baseline's score rests on
+#' @param b a \code{de_agent_baseline}.
+#' @param y the response's name.
+#' @param values may a class be named?
+#' @return a sentence when few rows, or few rows of a class, were held out, else \code{NULL}.
+#' @noRd
+.few_held_out <- function(b, y, values) {
+	m <- b$metrics
+	## A class of one row is not held out at all
+	class <- b$class_rows[b$class_rows > 0L]
+	class <- class[which.min(class)]
+	then <- "another split can give a clearly different score"
+	few <- if (m$n_test < .agent_thresholds$baseline_few_rows) {
+		paste0(.n_of(m$n_test, "row"), if (m$n_test == 1L) " was" else " were", " held out")
+	} else if (length(class) && class < .agent_thresholds$baseline_few_of_class) {
+		## The AUC of 2 classes rests on these rows, the accuracy of more hardly does
+		if (b$type == "multiclass") then <- "how well the model finds that class is uncertain"
+		paste0(class, " of the ", .count(m$n_test), " held-out rows ", if (values) {
+			paste(if (class == 1L) "has" else "have", y, "=", .short_level(names(class)))
+		} else {
+			paste(if (class == 1L) "is" else "are", if (b$type == "binary") "of the less frequent class" else "of the smallest class")
+		})
+	}
+	if (!is.null(few)) paste0(" Only ", few, ": ", then, ".")
 }
 
 #' What a share of the importance is worth for a column that adds up with others
@@ -125,7 +176,7 @@
 
 .rule_baseline_dominant <- function(ctx) {
 	b <- .report_baseline(ctx)
-	if (is.null(b) || !nrow(b$importance) || b$importance$importance[1L] < .agent_thresholds$baseline_dominant ||
+	if (is.null(b) || length(b$features) < 2L || b$importance$importance[1L] < .agent_thresholds$baseline_dominant ||
 	    !.beyond_chance(b$importance$p_adjusted[1L]) || .baseline_weak(b) || !.beyond_chance(b$p_value)) {
 		return(.no_findings())
 	}
@@ -142,8 +193,9 @@
 #' Does the baseline barely beat a trivial guess?
 #' @param b a \code{de_agent_baseline}.
 #' @return \code{TRUE} for a regression with R-squared under \code{baseline_weak_r2}, a binary baseline with an AUC
-#' under \code{baseline_weak_auc}, or a multiclass one with an accuracy at most \code{baseline_weak_accuracy} above
-#' always guessing the majority class.
+#' under \code{baseline_weak_auc}, or a multiclass one with an accuracy and a balanced accuracy at most
+#' \code{baseline_weak_accuracy} above always guessing the majority class: beside a class of 98\% of the rows the accuracy of a
+#' perfect model is no higher.
 #' @noRd
 .baseline_weak <- function(b) {
 	m <- b$metrics
@@ -152,23 +204,64 @@
 		b$type,
 		regression = isTRUE(m$r2 < th$baseline_weak_r2),
 		binary = isTRUE(m$auc < th$baseline_weak_auc),
-		multiclass = isTRUE(m$accuracy <= m$accuracy_majority + th$baseline_weak_accuracy)
+		multiclass = isTRUE(m$accuracy <= m$accuracy_majority + th$baseline_weak_accuracy) &&
+			isTRUE(m$balanced_accuracy <= 1 / sum(b$class_rows > 0L) + th$baseline_weak_accuracy)
 	)
+}
+
+#' Why a baseline is weak, as far as it can tell
+#' @param b a weak \code{de_agent_baseline}.
+#' @param y the response's values.
+#' @param name its name.
+#' @return the end of a sentence.
+#' @noRd
+.weak_reason <- function(b, y, name) {
+	model <- if (b$type == "multiclass") b$model[[1L]] else b$model
+	columns <- length(stats::coef(model)) - 1L
+	if (columns > .agent_thresholds$baseline_columns_many * b$metrics$n_train) {
+		return(paste0("its ", .count(columns), " model columns are many for ", .count(b$metrics$n_train),
+		              " training rows, which can hide a signal; try fewer features or more data."))
+	}
+	unordered <- .order_unused(b, y, name)
+	if (!is.null(unordered)) return(paste0("it ", unordered))
+	paste0("the features as given carry little linear signal for ", name, "; try interactions, a non-linear model, or more data.")
+}
+
+#' What a baseline of classes makes of a rating or a count
+#' @inheritParams .weak_reason
+#' @return the end of a sentence, or \code{NULL} when the response is no number or ordered factor taken as 3 or more classes.
+#' @noRd
+.order_unused <- function(b, y, name) {
+	if (b$type != "multiclass" || !(is.numeric(y) || is.ordered(y))) return(NULL)
+	paste0("takes the values of ", name, " as classes without an order. If their order has a meaning, try a model that uses it.")
 }
 
 .rule_baseline_weak <- function(ctx) {
 	b <- .report_baseline(ctx)
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
+	classes <- b$type == "multiclass"
 	statement <- if (.baseline_weak(b)) {
-		paste0("The baseline barely beats a trivial guess: the features as given carry little linear signal for ",
-		       ctx$response, "; try interactions, a non-linear model, or more data.")
+		beats <- switch(
+			b$type, regression = m$r2 > 0, binary = m$auc > 0.5,
+			multiclass = m$accuracy > m$accuracy_majority || m$balanced_accuracy > 1 / sum(b$class_rows > 0L)
+		)
+		paste0("The baseline ", if (beats) "barely beats" else "does not beat", " a trivial guess: ",
+		       .weak_reason(b, ctx$dt[[ctx$response]], ctx$response))
 	} else if (!.beyond_chance(b$p_value)) {
-		paste0("The baseline's score could be chance: ",
-		       if (is.na(b$p_value)) "it cannot be tested on " else "a model that predicts nothing scores as well on ",
+		## More data does not mend what the model cannot see
+		unordered <- .order_unused(b, ctx$dt[[ctx$response]], ctx$response)
+		paste0("The baseline's ", if (classes) "accuracy" else "score", " could be chance: ",
+		       if (is.na(b$p_value)) {
+		       	"it cannot be tested on "
+		       } else if (classes) {
+		       	"always guessing the most frequent class is as accurate on "
+		       } else {
+		       	"a model that predicts nothing scores as well on "
+		       },
 		       .n_of(m$n_test, "held-out row"),
 		       if (!is.na(b$p_value)) paste0(" ", .pct(b$p_value), " of the time"),
-		       "; get more data, or repeat it with other seeds, before relying on it.")
+		       if (is.null(unordered)) "; get more data, or repeat it with other seeds, before relying on it." else paste0(". It ", unordered))
 	}
 	if (is.null(statement)) return(.no_findings())
 	.finding(

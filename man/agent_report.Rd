@@ -463,22 +463,27 @@ the jump does the work of a test: random values, random walks and straight lines
   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)
   for a numeric response with more than 10 values, a logistic regression (AUC, and accuracy against always guessing
   the more frequent class) for 2 classes, and one-vs-rest logistic regressions (accuracy, balanced accuracy and the
-  majority class's accuracy) for 3 to 10. The statement says so when it read a sample. With \code{values = FALSE} classes are not named. When the data has a date
+  majority class's accuracy) for 3 to 10. The statement says so when it read a sample, how many model columns it left out as too many, and
+  when few rows were held out: with fewer than 50, or fewer than 10 of the less frequent of 2 classes, another split can give a
+  clearly different score, and with fewer than 10 of the smallest of 3 or more classes it is uncertain how well the model finds
+  that class. With \code{values = FALSE} classes are not named. When the data has a date
   column, the statement says that a time-based split is more honest. Before the fit, near-constant columns (one value
   in 99\% of rows, or all levels under 1\%), near-duplicates (|r| of 0.95 or more: the one less related to the
-  response goes) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
+  response goes, unless their difference matters) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
   Call: \code{agent_baseline}.}
   \item{baseline_importance (baseline, score 0.5 + 0.4 x share)}{The 5 features with the most permutation
   importance on the held-out rows, each with a share of at least 5\% of the total and a rise in the held-out rows'
   loss that is beyond chance (a one-sided paired t test, adjusted over the features). The statement names the columns
   that a feature adds up with exactly, such as a total and its parts, or follows from: the split between them is arbitrary, as
-  the model could do without any one of them. Not when baseline_weak fires: shares of nothing say nothing.}
+  the model could do without any one of them. Not when baseline_weak fires: shares of nothing say nothing. Nor when the model
+  has one feature, which has all of the importance whatever the data.}
   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance,
   beyond chance as for baseline_importance: check that it is known at prediction time. It names columns that add up as
-  baseline_importance does. Not when baseline_weak fires.}
+  baseline_importance does. Not when baseline_weak fires, or when the model has one feature.}
   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
-  under 0.6, or a multiclass one with an accuracy no more than 0.02 above always guessing the majority class. Or a
-  better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
+  under 0.6, or a multiclass one with an accuracy and a balanced accuracy no more than 0.02 above always guessing the majority
+  class. The statement gives a likely reason: more model columns than 20\% of the training rows, numbers or ordered categories
+  taken as classes (also said of a score that could be chance), or else features that carry little linear signal. Or a better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
   the statement then says.}
   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those of
   ids_to_drop aside, is at least 100 times the smallest above 0.}
@@ -500,7 +505,7 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{cluster_tendency (cluster, score 0.7 or 0.4)}{With at least 2 numeric columns (the response and
   the columns of ids_to_drop aside) with a standard deviation above 0 and at least 30 complete rows: the columns sampled
   to 2,000 rows with seed 1 and scaled, and k-means (\code{nstart} = 5) for k from 2 to 6. Columns without negative
-  values and with an absolute skewness of at least 1 are first transformed by \code{log1p}, as for the baseline; the
+  values and with a skewness of at least 1 are first transformed by \code{log1p}; the
   statement and the call name them. The best k has the highest mean silhouette, which says whether the cluster
   structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the
   silhouette beats \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly

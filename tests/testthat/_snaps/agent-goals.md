@@ -69,7 +69,7 @@
       Goal: predict (assumed)
       
       Findings (14 of 14, most important first):
-      1. [baseline] A linear regression on 5 cleaned features explains R² = 0.626 of Ozone on held-out rows (RMSE 27.5 vs 45 predicting the mean).
+      1. [baseline] A linear regression on 5 cleaned features explains R² = 0.626 of Ozone on held-out rows (RMSE 27.5 vs 45 predicting the mean). Only 23 rows were held out: another split can give a clearly different score.
          Evidence: type=regression; r2=0.626; rmse=27.5; rmse_mean=45; features=5; n_train=93; n_test=23
          Call: DataExplorer::agent_baseline(airquality, "Ozone")
       2. [predict] Ozone is skewed to the right (skewness 1.23).

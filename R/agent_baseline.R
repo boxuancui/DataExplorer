@@ -7,32 +7,39 @@
 #'
 #' The data is cleaned in this order, with every statistic learned on the training rows only:
 #' \itemize{
-#'   \item{Rows whose response is missing are dropped. Columns that are identifier-like (a different value in every
-#'   row), constant or all missing are dropped.}
+#'   \item{Rows whose response is missing are dropped. Columns that look like identifiers (by the rule of id_like in
+#'   \code{agent_report}, on all the rows), constant or all missing are dropped.}
+#'   \item{A column whose values say nothing, as it is constant, near-constant or has rare levels only (see below), can still say
+#'   something by where it is missing: with 1\% to 99\% of its values missing, a \code{<column>_missing} 0/1 flag takes its
+#'   place, unless another column is missing in the same rows.}
 #'   \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part;
 #'   a part with one value is left out, and the recipe names those kept.}
 #'   \item{Numeric columns: one whose most common value (missing values counted as the median) covers 99\% of the
 #'   rows is dropped as near-constant. Missing values are replaced by the median, with a \code{<column>_missing} 0/1
-#'   flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
-#'   absolute value; the column is then standardised.}
+#'   flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1, unless
+#'   the column by itself explains the response clearly better without it (at least 5\% less is left unexplained); the column is
+#'   then standardised.}
 #'   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
 #'   flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other"
 #'   ("Other levels" when the column has a level "Other" of its own, which the recipe then says);
-#'   a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
-#'   as near-constant.}
+#'   a column with no level that large, or with each level in one row, is dropped ("all levels rare"), and one left with a
+#'   single level is dropped as near-constant.}
 #'   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
 #'   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
 #'   decreasing correlation, and the recipe names the one it duplicates, and what became of that one when it was dropped
-#'   too. A model column (a level's dummy, a missing flag) whose
+#'   too. Both stay when their difference matters, as for a gain between two prices: when the partial correlation of the one
+#'   with the response, given the other, is at least 0.5. A model column (a level's dummy, a missing flag) whose
 #'   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
 #'   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
 #'   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
-#'   \item{Of more than 500 model columns, the 500 most correlated with the response (as for near-duplicates) are kept, to
-#'   limit the time of the fit; the recipe says so, and names the features left without any.}
+#'   \item{The model has at most 500 columns, to limit the time of the fit, and at most half as many as there are training rows,
+#'   as with more it would fit their noise. Those most correlated with the response (as for near-duplicates) are kept; the recipe
+#'   says so, and names the features left without any.}
 #' }
 #' Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
-#' 80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
-#' that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
+#' 80\% to train and 20\% to test, with the same seed. When a class has fewer than 50 rows, each class is split so by itself, with
+#' at least one row in each part. The user's random numbers are left as they were. Warnings that fitted probabilities are 0 or 1
+#' are not shown: \code{note} says when the model sets a class of the training rows apart completely ("perfect separation").
 #'
 #' Small data takes a second or less. The time grows with the rows, with the model columns and with the classes, each of
 #' which has a model of its own: 100,000 rows took 24 seconds with 100 numeric columns and 10 classes, and 22 seconds with
@@ -77,14 +84,15 @@
 #' \code{NULL}. With another goal it is an error.
 #' @param seed an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
 #' it only keeps the seed in its result.
-#' @param max_rows most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.
+#' @param max_rows most rows to use, at least 10; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.
 #' @param values may the recipe name levels, months and weekdays of the data? \code{FALSE} leaves them out, so that none is
 #' printed, as \code{agent_report(values = FALSE)} does. The model in the result still holds the data. The recipe of
 #' \code{goal = "forecast"} never names any.
 #' @return an object of class \code{de_agent_baseline}, a list with
 #' \itemize{
 #'   \item{type: "regression", "binary" or "multiclass".}
-#'   \item{model: the fitted \code{lm} or \code{glm}; for "multiclass" a list of \code{glm}s, one per class.}
+#'   \item{model: the fitted \code{lm} or \code{glm}; for "multiclass" a list of \code{glm}s, one per class. It
+#'   takes the cleaned and standardised columns, so \code{predict} with it on the data as given stops or gives wrong numbers.}
 #'   \item{metrics: a one-row data.frame, on the test rows. Regression: \code{r2}, \code{rmse}, and \code{rmse_mean}
 #'   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
 #'   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
@@ -104,10 +112,11 @@
 #'   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
 #'   \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
 #'   \item{seed, split: the seed, and "random 80/20".}
-#'   \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
-#'   to clean each of them (for the model's use, on the training rows); the less frequent
-#'   class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
-#'   \code{NULL}; and whether the data has a date column.}
+#'   \item{response, features, cleaning, positive, majority, class_rows, left_out, note, has_date: the response; the columns used; what
+#'   was learned to clean each of them (for the model's use, on the training rows); the less frequent
+#'   class of a binary response, the most frequent class, and the test rows of each class (all \code{NULL} for a
+#'   regression); how many model columns were left out for their number, of how many, and the most the model uses (\code{NULL} when
+#'   all stay); a note of perfect separation or \code{NULL}; and whether the data has a date column.}
 #' }
 #' Code can rely on \code{type}, \code{metrics}, \code{importance}, \code{recipe} and \code{rows_dropped}. The other fields,
 #' such as \code{cleaning}, and the wording of the actions may change between versions. Shares are from 0 to 1.
@@ -121,7 +130,12 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	goal <- if (missing(goal)) "predict" else .check_goal(goal, c("predict", "forecast"))
 	.check_count(max_rows, "max_rows")
 	.check_values(values)
-	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
+	least <- .agent_thresholds$baseline_fit_rows
+	if (goal != "forecast" && max_rows < least) stop("`max_rows` must be at least ", least, ".", call. = FALSE)
+	largest <- .Machine$integer.max
+	if (!(is.numeric(seed) && length(seed) == 1L && isTRUE(abs(seed) <= largest))) {
+		stop("`seed` must be one number from -", largest, " to ", largest, ".", call. = FALSE)
+	}
 	force(data)
 	force(response)
 	force(time)
@@ -171,15 +185,24 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param train the training rows, a data.table.
 #' @param features the columns to clean (not the response).
 #' @param meta output of \code{.col_meta(train)}.
+#' @param ids names of the identifiers, judged on all the rows (see \code{.is_identifier}).
+#' @param targets see \code{.drop_near_duplicates}.
 #' @return a list with \code{specs}, a named list with each kept column's recipe (see \code{.baseline_encode}), and
 #' \code{recipe}, the data.frame of \code{column} and \code{action}.
 #' @noRd
-.baseline_learn <- function(train, features, meta) {
+.baseline_learn <- function(train, features, meta, ids, targets) {
 	max_levels <- .agent_thresholds$baseline_levels
-	id_like <- stats::setNames(.id_like(train, meta), meta$name)
 	actions <- list()
 	act <- function(column, action) actions[[length(actions) + 1L]] <<- data.frame(column = column, action = action)
 	specs <- list()
+	## The values of a column say nothing, but where they are missing may
+	without_values <- function(f, x, reason) {
+		present <- mean(!.unusable_values(x))
+		most <- .agent_thresholds$baseline_near_constant
+		flag <- present > 1 - most && present < most
+		act(f, if (flag) paste0(reason, .only_flag) else paste0("dropped: ", reason))
+		if (flag) list(type = "flag", flag = TRUE)
+	}
 	for (f in features) {
 		x <- train[[f]]
 		i <- match(f, meta$name)
@@ -187,12 +210,12 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			act(f, "dropped: all missing")
 			next
 		}
-		if (id_like[[f]]) {
+		if (f %in% ids) {
 			act(f, "dropped: id-like")
 			next
 		}
 		if (meta$constant[i] %in% TRUE) {
-			act(f, "dropped: constant")
+			specs[[f]] <- without_values(f, x, "constant")
 			next
 		}
 		flag <- any(is.na(x))
@@ -211,7 +234,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			}, TRUE)
 			spec$parts <- spec$parts[varies]
 			if (!length(spec$parts)) {
-				act(f, "dropped: every part of the date is constant")
+				specs[[f]] <- without_values(f, x, "every part of the date is constant")
 				next
 			}
 			constant <- names(varies)[!varies]
@@ -224,22 +247,30 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			## The most common value, with missing values counted as the median that replaces them
 			z <- ifelse(is.na(x), stats::median(x, na.rm = TRUE), x)
 			if (max(tabulate(match(z, unique(z)))) / length(z) >= .agent_thresholds$baseline_near_constant) {
-				act(f, "dropped: near-constant")
+				specs[[f]] <- without_values(f, x, "near-constant")
 				next
 			}
 			spec <- .learn_numeric(x, TRUE)
+			if (spec$log) {
+				## A column that goes with the response in a straight line loses that by a log. It must be clearly better without: for
+				## a column that hardly matters the two differ by chance, and without a log its far values move the predictions a lot
+				plain <- .learn_numeric(x, FALSE)
+				r <- .relevance(lapply(list(plain, spec), function(sp) .encode_one(f, sp, x)[[1L]]), targets)
+				if (1 - r[1L]^2 <= (1 - .agent_thresholds$baseline_unlogged_gain) * (1 - r[2L]^2)) spec <- plain
+			}
 			spec$flag <- flag
 			if (flag) act(f, "imputed median + missing flag")
 			if (spec$log) act(f, "log1p")
 		} else {
 			x <- as.character(x)
 			spec <- .learn_categorical(x, max_levels, .agent_thresholds$baseline_rare_share)
-			if (spec$n_kept == 0L) {
-				act(f, "dropped: all levels rare")
+			## A level of one row has nothing to learn from
+			if (spec$n_kept == 0L || !anyDuplicated(x[!is.na(x)])) {
+				specs[[f]] <- without_values(f, x, "all levels rare")
 				next
 			}
 			if (length(spec$levels) < 2L) {
-				act(f, "dropped: near-constant")
+				specs[[f]] <- without_values(f, x, "near-constant")
 				next
 			}
 			spec$flag <- flag
@@ -255,11 +286,21 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	list(specs = specs, recipe = recipe)
 }
 
+#' The end of the recipe action of a column of which only the missing flag is used
+#' @noRd
+.only_flag <- ": only its missing flag is used"
+
+#' Which values can the model not use?
+#' @param x a column.
+#' @return a logical vector: missing or, in numbers, infinite.
+#' @noRd
+.unusable_values <- function(x) if (is.numeric(x)) !is.finite(x) else is.na(x)
+
 #' Share missing flags between columns missing in the same rows
 #'
 #' Such columns would give identical flags: the first column still in the model keeps its flag for the group, the
 #' others' recipe rows say so. Run after the near-duplicates are dropped, so the flag stays with a column that is
-#' in the model.
+#' in the model. A column with nothing but its flag is the last to keep it, and goes without it.
 #' @param specs the cleaning of each feature.
 #' @param recipe the recipe so far.
 #' @param train the training rows.
@@ -268,14 +309,19 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 .share_missing_flags <- function(specs, recipe, train) {
 	flagged <- names(specs)[vapply(specs, function(sp) isTRUE(sp$flag), TRUE)]
 	if (length(flagged) < 2L) return(list(specs = specs, recipe = recipe))
-	key <- vapply(flagged, function(f) {
-		x <- train[[f]]
-		miss <- if (is.numeric(x)) !is.finite(x) else is.na(x)
-		paste(which(miss), collapse = ",")
-	}, "")
+	only <- vapply(specs[flagged], function(sp) sp$type == "flag", TRUE)
+	flagged <- flagged[order(only)]
+	key <- vapply(flagged, function(f) paste(which(.unusable_values(train[[f]])), collapse = ","), "")
 	for (k in unique(key)) {
 		members <- flagged[key == k]
 		for (m in members[-1L]) {
+			if (only[[m]]) {
+				specs[[m]] <- NULL
+				idx <- recipe$column == m & endsWith(recipe$action, .only_flag)
+				reason <- substring(recipe$action[idx], 1L, nchar(recipe$action[idx]) - nchar(.only_flag))
+				recipe$action[idx] <- paste0("dropped: ", reason, ", and missing in the same rows as ", members[1L])
+				next
+			}
 			specs[[m]]$flag <- FALSE
 			idx <- recipe$column == m & grepl(" \\+ missing flag$", recipe$action)
 			recipe$action[idx] <- sub(" \\+ missing flag$", paste0(" (missing flag shared with ", members[1L], ")"), recipe$action[idx])
@@ -301,14 +347,14 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 #' Learn how to clean a numeric column
 #' @param x numeric, with non-finite values already missing.
-#' @param log may \code{log1p} be applied?
+#' @param log may \code{log1p} be applied? It is to a column without negative values that is skewed to the right.
 #' @return a list: \code{median}, \code{log}, \code{center} and \code{scale} (of the transformed, imputed values).
 #' @noRd
 .learn_numeric <- function(x, log) {
 	x <- as.numeric(x)
 	med <- stats::median(x, na.rm = TRUE)
 	v <- x[!is.na(x)]
-	log <- log && length(v) > 0L && min(v) >= 0 && abs(.skew(v)) >= .agent_thresholds$skewed
+	log <- log && length(v) > 0L && min(v) >= 0 && .skew(v) >= .agent_thresholds$skewed
 	z <- ifelse(is.na(x), med, x)
 	if (log) z <- log1p(z)
 	sdz <- stats::sd(z)
@@ -348,8 +394,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @param specs the \code{specs} of \code{.baseline_learn}.
 #' @param dt rows with the features' columns, a data.table.
 #' @return a data.frame of numbers: for a numeric column the standardised value (and its \code{_missing} flag),
-#' for a categorical column a 0/1 column for each level but the first, for a date its parts the same ways; with
-#' the attribute \code{owner}, the column each model column comes from.
+#' for a categorical column a 0/1 column for each level but the first, for a date its parts the same ways, and for a
+#' "flag" its \code{_missing} flag alone; with the attribute \code{owner}, the column each model column comes from.
 #' @noRd
 .baseline_encode <- function(specs, dt) {
 	cols <- list()
@@ -361,18 +407,12 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		if (spec$type == "date") {
 			parts <- .date_parts(x, hour = !is.null(spec$parts$hour))
 			for (p in names(spec$parts)) fc <- c(fc, .encode_one(paste0(f, "_", p), spec$parts[[p]], parts[[p]]))
-			missing <- is.na(x)
-		} else {
-			if (spec$type == "numeric") {
-				x <- as.numeric(x)
-				x[!is.finite(x)] <- NA_real_
-			} else {
-				x <- as.character(x)
-			}
-			fc <- .encode_one(f, spec, x)
-			missing <- is.na(x)
+		} else if (spec$type == "numeric") {
+			fc <- .encode_one(f, spec, replace(as.numeric(x), .unusable_values(x), NA_real_))
+		} else if (spec$type == "categorical") {
+			fc <- .encode_one(f, spec, as.character(x))
 		}
-		if (spec$flag) fc[[paste0(f, "_missing")]] <- as.numeric(missing)
+		if (spec$flag) fc[[paste0(f, "_missing")]] <- as.numeric(.unusable_values(x))
 		## Design columns the fit found aliased are left out
 		if (length(spec$exclude)) fc <- fc[setdiff(names(fc), spec$exclude)]
 		cols <- c(cols, fc)
@@ -553,20 +593,19 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 }
 
 #' Fit a glm, noting perfect separation
-#' @return the fit, with attribute \code{separated}.
+#'
+#' R's warning that fitted probabilities are 0 or 1 is no sign of it: one far value of a long-tailed column is enough (#355).
+#' @return the fit, with attribute \code{separated}: does it set all the rows of \code{y} apart from the others?
 #' @noRd
 .fit_glm <- function(y, X) {
-	separated <- FALSE
 	fit <- withCallingHandlers(
 		stats::glm(.response ~ ., data = cbind(.response = y, X), family = stats::binomial(), control = stats::glm.control(maxit = 50L)),
 		warning = function(w) {
-			if (grepl("fitted probabilities numerically 0 or 1|did not converge", conditionMessage(w))) {
-				separated <<- TRUE
-				invokeRestart("muffleWarning")
-			}
+			if (grepl("fitted probabilities numerically 0 or 1|did not converge", conditionMessage(w))) invokeRestart("muffleWarning")
 		}
 	)
-	attr(fit, "separated") <- separated
+	eta <- fit$linear.predictors
+	attr(fit, "separated") <- min(eta[y]) > max(eta[!y])
 	fit
 }
 
@@ -589,7 +628,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' Drop near-duplicate numeric features
 #'
 #' Of each pair of numeric features whose training columns correlate at least \code{baseline_duplicate_r} in
-#' absolute value, the one less related to the response goes, taking pairs in decreasing correlation.
+#' absolute value, the one less related to the response goes, taking pairs in decreasing correlation. Both stay when what
+#' the one has of its own goes with the response (\code{baseline_duplicate_own}), as in a gain of closing over opening prices.
 #' @param specs the cleaning of each feature (see \code{.baseline_learn}).
 #' @param X the encoded training rows.
 #' @param targets a list of numeric vectors the features are compared with: the response, or the 0/1 indicator of
@@ -614,6 +654,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		if (!(alive[[a]] && alive[[b]])) next
 		keep <- if (relevance[[b]] > relevance[[a]]) b else a
 		drop <- if (keep == a) b else a
+		if (.own_relevance(X[[drop]], X[[keep]], targets) >= .agent_thresholds$baseline_duplicate_own) next
 		alive[[drop]] <- FALSE
 		actions[[length(actions) + 1L]] <- data.frame(
 			column = drop, kept = keep, action = paste0("dropped: near-duplicate of ", keep, " (r = ", signif(cm[a, b], 3), ")")
@@ -630,6 +671,20 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	list(specs = specs[setdiff(names(specs), recipe$column)], recipe = recipe, dropped = recipe$column)
 }
 
+#' How much what a column has of its own goes with the response
+#' @param x,other two numeric columns.
+#' @param targets see \code{.drop_near_duplicates}.
+#' @return the largest absolute partial correlation of \code{x} with one of the targets, given \code{other}; 0 for a copy.
+#' @noRd
+.own_relevance <- function(x, other, targets) {
+	z <- other - mean(other)
+	rest <- function(v) v - mean(v) - z * sum(z * v) / sum(z^2)
+	own <- rest(x)
+	## What is left of a copy is rounding
+	if (stats::sd(own) < 1e-6 * stats::sd(x)) return(0)
+	.relevance(list(own), lapply(targets, rest))[[1L]]
+}
+
 #' How much each model column goes with the response
 #' @param x a list of numeric columns.
 #' @param targets see \code{.drop_near_duplicates}.
@@ -644,15 +699,17 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 
 #' Keep the model columns that go with the response most
 #'
-#' The time of a fit grows with the square of the number of columns, and 100 categories of 10 levels make 1,000 (#317).
+#' The time of a fit grows with the square of the number of columns, and 100 categories of 10 levels make 1,000 (#317). A model
+#' with nearly as many columns as training rows fits their noise and predicts nothing.
 #' @param specs the cleaning of each feature.
 #' @param train the training rows.
 #' @param targets see \code{.drop_near_duplicates}.
-#' @return a list as \code{.drop_near_duplicates} gives; without anything to do when there are at most
-#' \code{.agent_thresholds$baseline_columns}.
+#' @return a list as \code{.drop_near_duplicates} gives, with \code{left_out}: the number of model columns left out, those
+#' there were, and the most the model uses (\code{NULL} when all stay); without anything to do when there are at most
+#' \code{.agent_thresholds$baseline_columns}, and at most \code{.agent_thresholds$baseline_columns_share} of the rows.
 #' @noRd
 .limit_columns <- function(specs, train, targets) {
-	most <- .agent_thresholds$baseline_columns
+	most <- min(.agent_thresholds$baseline_columns, max(1, floor(.agent_thresholds$baseline_columns_share * nrow(train))))
 	none <- list(specs = specs, recipe = data.frame(column = character(), action = character()), dropped = character())
 	x <- .baseline_encode(specs, train)
 	if (ncol(x) <= most) return(none)
@@ -667,7 +724,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 			rep(paste0("dropped: not among the ", .count(most), " model columns kept"), length(gone))
 		)
 	)
-	list(specs = specs[setdiff(names(specs), gone)], recipe = recipe, dropped = gone)
+	list(specs = specs[setdiff(names(specs), gone)], recipe = recipe, dropped = gone,
+	     left_out = c(columns = ncol(x) - most, of = ncol(x), most = most))
 }
 
 #' Fit the model and score it
@@ -727,7 +785,8 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		models <- list(model)
 	} else {
 		model <- stats::setNames(lapply(lv, function(l) .fit_glm(y_train == l, X_train)), lv)
-		if (any(vapply(model, function(m) isTRUE(attr(m, "separated")), TRUE))) note <- "perfect separation"
+		apart <- sum(vapply(model, function(m) isTRUE(attr(m, "separated")), TRUE))
+		if (apart > 0L) note <- paste("perfect separation of", apart, "of the", length(lv), "classes from the others")
 		predict_fun <- function(X) {
 			p <- vapply(model, function(m) .model_predict(m, X), numeric(nrow(X)))
 			if (is.null(dim(p))) p <- matrix(p, nrow = nrow(X))
@@ -779,6 +838,24 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	dt
 }
 
+#' Draw the held-out rows
+#'
+#' At random from all the rows. When a class has under \code{.agent_thresholds$baseline_small_class} rows, which could all come
+#' to be in one part, the same share of each class is drawn: at least one row, but not the only one.
+#' @param y the response.
+#' @param type "regression", "binary" or "multiclass".
+#' @param seed an integer seed.
+#' @return the positions of the rows held out, in increasing order.
+#' @noRd
+.split_rows <- function(y, type, seed) {
+	perm <- .with_seed(seed, sample.int(length(y)))
+	small <- type != "regression" && min(.count_levels(as.character(y))) < .agent_thresholds$baseline_small_class
+	groups <- if (small) split(perm, as.character(y)[perm]) else list(perm)
+	sort(unlist(lapply(groups, function(rows) {
+		if (length(rows) > 1L) rows[seq_len(max(1, round(.agent_thresholds$baseline_holdout * length(rows))))]
+	}), use.names = FALSE))
+}
+
 #' Fit the baseline on a data.table
 #' @param dt a plottable data.table.
 #' @param response the response's name.
@@ -787,7 +864,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @return a \code{de_agent_baseline} (see \code{agent_baseline}).
 #' @noRd
 .baseline_run <- function(dt, response, seed, max_rows) {
-	dt <- .without_missing_level(dt)
+	all_rows <- dt <- .without_missing_level(dt)
 	y_all <- dt[[response]]
 	keep <- if (is.numeric(y_all)) is.finite(y_all) else !.is_na(y_all)
 	rows_dropped <- sum(!keep)
@@ -805,9 +882,12 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	## The model's type is that of the rows it can use
 	n_unique <- .col_meta(dt[keep, response, with = FALSE])$n_unique
 	most <- .agent_thresholds$classes
+	## Classes go by their text, which numbers that differ by rounding share
+	if (n_unique <= most) n_unique <- length(unique(as.character(y_all[keep])))
 	type <- if (.isDate(y_all)) {
 		NA_character_
-	} else if (is.numeric(y_all) && n_unique > most) {
+	} else if (is.numeric(y_all) && (n_unique > most || (n_unique > 2L && sum(keep) < 2L * n_unique))) {
+		## Also a few numbers that hardly repeat
 		"regression"
 	} else if (n_unique == 2L) {
 		"binary"
@@ -821,20 +901,26 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 	least <- .agent_thresholds$baseline_fit_rows
 	if (nrow(dt) < least) stop("agent_baseline() needs at least ", least, " rows with a response.", call. = FALSE)
 	features <- setdiff(names(dt), response)
+	ids <- features[vapply(features, function(f) .is_identifier(all_rows[[f]], f), TRUE)]
 	## An infinite date or time has no parts: it is missing (#294)
 	for (f in features[vapply(dt[, features, with = FALSE], .isDate, TRUE)]) {
 		data.table::set(dt, i = which(is.infinite(as.numeric(dt[[f]]))), j = f, value = NA)
 	}
 	has_date <- any(vapply(dt[, features, with = FALSE], .isDate, TRUE))
-	dt <- .sample_rows(dt, max_rows, seed)$dt
-	n <- nrow(dt)
+	drawn <- .sample_rows(dt, max_rows, seed)
+	dt <- drawn$dt
 	holdout <- .agent_thresholds$baseline_holdout
 	y <- dt[[response]]
-	if (type != "regression") y <- as.character(y)
-	perm <- .with_seed(seed, sample.int(n))
-	n_test <- max(1L, as.integer(round(holdout * n)))
-	test_rows <- sort(perm[seq_len(n_test)])
-	train_rows <- sort(perm[-seq_len(n_test)])
+	if (type != "regression") {
+		y <- as.character(y)
+		if (sum(.count_levels(y) >= 2L) < 2L) {
+			stop("agent_baseline() needs at least 2 classes with 2 or more rows each: ", response,
+			     if (!is.null(drawn$sampled)) paste0(", in the ", .count(nrow(dt)), " rows sampled. A larger `max_rows` reads more"), ".", call. = FALSE)
+		}
+	}
+	test_rows <- .split_rows(y, type, seed)
+	n_test <- length(test_rows)
+	train_rows <- seq_along(y)[-test_rows]
 	train <- dt[train_rows]
 	test <- dt[test_rows]
 	y_train <- y[train_rows]
@@ -855,7 +941,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		lapply(lv, function(l) as.numeric(y_train == l))
 	}
 
-	learned <- .baseline_learn(train, features, .col_meta(train))
+	learned <- .baseline_learn(train, features, .col_meta(train), ids, targets)
 	specs <- learned$specs
 	numbers <- names(specs)[vapply(specs, function(spec) spec$type == "numeric", TRUE)]
 	relations <- .exact_relations(dt, numbers)
@@ -893,6 +979,11 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		}
 		if (!length(specs)) stop("agent_baseline() has no features left after cleaning.", call. = FALSE)
 	}
+	if (any(vapply(specs, function(spec) spec$type == "numeric", TRUE))) {
+		recipe <- rbind(recipe, data.frame(
+			column = "(numeric columns)", action = "standardised: mean 0 and standard deviation 1 in the training rows"
+		))
+	}
 	metrics <- fit$metrics
 	metrics$n_train <- length(train_rows)
 	metrics$n_test <- length(test_rows)
@@ -928,7 +1019,9 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 		type = type, model = fit$model, metrics = metrics, p_value = fit$p_value, importance = importance, relations = relations,
 		recipe = recipe, rows_dropped = rows_dropped, seed = seed,
 		split = paste0("random ", 100 * (1 - holdout), "/", 100 * holdout), response = response,
-		features = used, cleaning = specs, positive = positive, majority = majority, note = fit$note, has_date = has_date
+		features = used, cleaning = specs, positive = positive, majority = majority,
+		class_rows = if (type != "regression") vapply(lv, function(l) sum(y_test == l), 0L), left_out = limited$left_out,
+		note = fit$note, has_date = has_date
 	), class = "de_agent_baseline")
 }
 
