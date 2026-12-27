@@ -29,7 +29,7 @@ described under "Forecast".}
 \item{seed}{an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
 it only keeps the seed in its result.}
 
-\item{max_rows}{most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
+\item{max_rows}{most rows to use, at least 10; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
 
 \item{values}{may the recipe name levels, months and weekdays of the data? \code{FALSE} leaves them out, so that none is
 printed, as \code{agent_report(values = FALSE)} does. The model in the result still holds the data. The recipe of
@@ -39,7 +39,8 @@ printed, as \code{agent_report(values = FALSE)} does. The model in the result st
 an object of class \code{de_agent_baseline}, a list with
 \itemize{
   \item{type: "regression", "binary" or "multiclass".}
-  \item{model: the fitted \code{lm} or \code{glm}; for "multiclass" a list of \code{glm}s, one per class.}
+  \item{model: the fitted \code{lm} or \code{glm}; for "multiclass" a list of \code{glm}s, one per class. It
+  takes the cleaned and standardised columns, so \code{predict} with it on the data as given stops or gives wrong numbers.}
   \item{metrics: a one-row data.frame, on the test rows. Regression: \code{r2}, \code{rmse}, and \code{rmse_mean}
   (predicting the training mean). Binary: \code{auc}, \code{accuracy} and \code{accuracy_majority} (always
   guessing the more frequent class). Multiclass: \code{accuracy}, \code{balanced_accuracy} and
@@ -59,10 +60,11 @@ an object of class \code{de_agent_baseline}, a list with
   \item{recipe: a data.frame of \code{column} and \code{action}, one row for each thing done to a column.}
   \item{rows_dropped: rows without a response, also those of a factor whose missing values are a level.}
   \item{seed, split: the seed, and "random 80/20".}
-  \item{response, features, cleaning, positive, majority, note, has_date: the response; the columns used; what was learned
-  to clean each of them (for the model's use, on the training rows); the less frequent
-  class of a binary response, and the most frequent class (\code{NULL} for a regression); "perfect separation" or
-  \code{NULL}; and whether the data has a date column.}
+  \item{response, features, cleaning, positive, majority, class_rows, left_out, note, has_date: the response; the columns used; what
+  was learned to clean each of them (for the model's use, on the training rows); the less frequent
+  class of a binary response, the most frequent class, and the test rows of each class (all \code{NULL} for a
+  regression); how many model columns were left out for their number, of how many, and the most the model uses (\code{NULL} when
+  all stay); a note of perfect separation or \code{NULL}; and whether the data has a date column.}
 }
 Code can rely on \code{type}, \code{metrics}, \code{importance}, \code{recipe} and \code{rows_dropped}. The other fields,
 such as \code{cleaning}, and the wording of the actions may change between versions. Shares are from 0 to 1.
@@ -78,32 +80,39 @@ a binary one a logistic regression, and one with 3 to 10 classes one-vs-rest log
 \details{
 The data is cleaned in this order, with every statistic learned on the training rows only:
 \itemize{
-  \item{Rows whose response is missing are dropped. Columns that are identifier-like (a different value in every
-  row), constant or all missing are dropped.}
+  \item{Rows whose response is missing are dropped. Columns that look like identifiers (by the rule of id_like in
+  \code{agent_report}, on all the rows), constant or all missing are dropped.}
+  \item{A column whose values say nothing, as it is constant, near-constant or has rare levels only (see below), can still say
+  something by where it is missing: with 1\% to 99\% of its values missing, a \code{<column>_missing} 0/1 flag takes its
+  place, unless another column is missing in the same rows.}
   \item{Dates and date-times are split into year, month and weekday, and hour when the column has a time part;
   a part with one value is left out, and the recipe names those kept.}
   \item{Numeric columns: one whose most common value (missing values counted as the median) covers 99\% of the
   rows is dropped as near-constant. Missing values are replaced by the median, with a \code{<column>_missing} 0/1
-  flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1 in
-  absolute value; the column is then standardised.}
+  flag when any was missing; \code{log1p} is applied when the minimum is at least 0 and the skewness at least 1, unless
+  the column by itself explains the response clearly better without it (at least 5\% less is left unexplained); the column is
+  then standardised.}
   \item{Character, factor and logical columns: missing values are replaced by the most frequent level, with a
   flag as above, and levels outside the 10 most frequent, or with under 1\% of the rows, are lumped into "Other"
   ("Other levels" when the column has a level "Other" of its own, which the recipe then says);
-  a column with no level that large is dropped ("all levels rare"), and one left with a single level is dropped
-  as near-constant.}
+  a column with no level that large, or with each level in one row, is dropped ("all levels rare"), and one left with a
+  single level is dropped as near-constant.}
   \item{Of two numeric columns correlating at 0.95 or more in absolute value, the one less correlated with the
   response (for a class response, the largest correlation with a class's 0/1 indicator) is dropped, taking pairs in
   decreasing correlation, and the recipe names the one it duplicates, and what became of that one when it was dropped
-  too. A model column (a level's dummy, a missing flag) whose
+  too. Both stay when their difference matters, as for a gain between two prices: when the partial correlation of the one
+  with the response, given the other, is at least 0.5. A model column (a level's dummy, a missing flag) whose
   coefficient the fit cannot estimate (aliased with others) is left out and the model refitted; the feature goes
   only when all its model columns do. Features dropped after cleaning are listed with an importance of 0.}
   \item{Columns missing in the same rows share one missing flag, named after the first of them.}
-  \item{Of more than 500 model columns, the 500 most correlated with the response (as for near-duplicates) are kept, to
-  limit the time of the fit; the recipe says so, and names the features left without any.}
+  \item{The model has at most 500 columns, to limit the time of the fit, and at most half as many as there are training rows,
+  as with more it would fit their noise. Those most correlated with the response (as for near-duplicates) are kept; the recipe
+  says so, and names the features left without any.}
 }
 Data with more than \code{max_rows} rows is sampled (see \code{agent_report}, "Sampling"), then split at random,
-80\% to train and 20\% to test, with the same seed. The user's random numbers are left as they were. Warnings
-that fitted probabilities are 0 or 1 are not shown: they set \code{note} to "perfect separation".
+80\% to train and 20\% to test, with the same seed. When a class has fewer than 50 rows, each class is split so by itself, with
+at least one row in each part. The user's random numbers are left as they were. Warnings that fitted probabilities are 0 or 1
+are not shown: \code{note} says when the model sets a class of the training rows apart completely ("perfect separation").
 
 Small data takes a second or less. The time grows with the rows, with the model columns and with the classes, each of
 which has a model of its own: 100,000 rows took 24 seconds with 100 numeric columns and 10 classes, and 22 seconds with

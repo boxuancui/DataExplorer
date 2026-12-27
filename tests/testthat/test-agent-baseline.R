@@ -84,7 +84,7 @@ test_that("pure noise fires baseline_weak", {
 	d$y <- rnorm(500)
 	f <- agent_report(d, response = "y", max_findings = 100L)$findings
 	expect_true("baseline_weak" %in% f$rule)
-	expect_match(f$statement[f$rule == "baseline_weak"], "^The baseline barely beats a trivial guess: ")
+	expect_match(f$statement[f$rule == "baseline_weak"], "^The baseline does not beat a trivial guess: the features as given carry little linear signal for y; ")
 	expect_false("baseline_dominant" %in% f$rule)
 })
 
@@ -106,7 +106,7 @@ test_that("messy columns are cleaned and recorded in the recipe", {
 		id = seq_len(n), const = "a", empty = NA_real_, x = rexp(n), g = sample(letters, n, TRUE),
 		when = as.POSIXct("2020-01-01 00:00:00", tz = "UTC") + 3600 * seq_len(n)
 	)
-	d$y <- 2 * d$x + rnorm(n)
+	d$y <- 5 * log1p(d$x) + rnorm(n, 0, 0.2)
 	d$x[seq(5, 150, by = 10)] <- NA
 	d$g[seq(7, 150, by = 10)] <- NA
 	b <- agent_baseline(d, "y")
@@ -672,4 +672,351 @@ test_that("values just below the largest squares leave no importance empty (#349
 	for (large in list(replace(d$y, test[1], 1e154), d$y * 6e152)) {
 		expect_error(agent_baseline(transform(d, y = large), "y"), "cannot use a response with values this large: y. Rescale it first.", fixed = TRUE)
 	}
+})
+
+## What the cleaning keeps (#355)
+
+action_of <- function(b, column) b$recipe$action[b$recipe$column == column]
+
+said_of <- function(d, response, rule, ...) {
+	f <- agent_report(d, response = response, goal = "predict", max_findings = 100L, ...)$findings
+	f$statement[f$rule == rule]
+}
+
+test_that("a whole number that never repeats is a feature, and a row number is not (#355)", {
+	set.seed(71)
+	d <- data.frame(row = 1:150, area = sample(10000:40000, 150), customer_id = sample(1e6, 150), age = sample(1:60, 150, TRUE))
+	d$price <- 1500 * d$area + rnorm(150, 0, 5e6)
+	b <- agent_baseline(d, "price")
+	expect_setequal(b$features, c("area", "age"))
+	expect_gt(b$metrics$r2, 0.7)
+	expect_identical(action_of(b, "row"), "dropped: id-like")
+	expect_identical(action_of(b, "customer_id"), "dropped: id-like")
+	## All the rows say so, not those of the sample or the training rows, in which a row number has gaps and a value with a copy may have none
+	expect_identical(action_of(agent_baseline(d, "price", max_rows = 50), "row"), "dropped: id-like")
+	d$key <- c(1L, 1:149)
+	expect_false("dropped: id-like" %in% unlist(lapply(1:5, function(seed) action_of(agent_baseline(d, "price", seed = seed), "key"))))
+	## Text of which each value is there once in training has no level to learn from
+	d <- d[1:60, ]
+	d$name <- paste0("n", 1:60)
+	split <- .with_seed(1L, sample.int(60))
+	d$name[split[1]] <- d$name[split[60]]
+	expect_identical(action_of(agent_baseline(d, "price"), "name"), "dropped: all levels rare")
+})
+
+test_that("log1p is applied where it brings a right-skewed column closer to the response, and only there (#355)", {
+	set.seed(41)
+	x <- rlnorm(1500, 3, 1.3)
+	straight <- data.frame(x = x, y = 5 + 0.7 * x + rnorm(1500, 0, 0.1 * sd(x)))
+	b <- agent_baseline(straight, "y")
+	expect_false("log1p" %in% action_of(b, "x"))
+	expect_gt(b$metrics$r2, 0.95)
+	bent <- data.frame(x = x, y = log1p(x) + rnorm(1500, 0, 0.2))
+	b <- agent_baseline(bent, "y")
+	expect_true("log1p" %in% action_of(b, "x"))
+	expect_gt(b$metrics$r2, 0.95)
+	## A log makes a left skew worse, also where it goes with the response a little better
+	left <- 100 - rexp(500, 1 / 12)
+	left <- pmax(left, 0)
+	expect_false("log1p" %in% action_of(agent_baseline(data.frame(x = left, y = log1p(left)), "y"), "x"))
+	expect_false(.learn_numeric(left, TRUE)$log)
+	expect_true(.learn_numeric(100 - left, TRUE)$log)
+	## A column that hardly goes with the response keeps its log, whichever way the two correlations differ: without it, one far
+	## held-out value moves the prediction a lot
+	kept <- vapply(1:20, function(seed) {
+		set.seed(seed)
+		d <- data.frame(x = rlnorm(100, 3, 1.5), z = rnorm(100))
+		d$y <- d$z + rnorm(100)
+		"log1p" %in% action_of(agent_baseline(d, "y", seed = seed), "x")
+	}, TRUE)
+	expect_gte(sum(kept), 19L)
+	file <- withr::local_tempfile(fileext = ".csv")
+	utils::write.csv(state.x77, file, row.names = FALSE)
+	expect_true("log1p" %in% action_of(agent_baseline(utils::read.csv(file), "Life.Exp", seed = 7), "Area"))
+	## A class response is compared through its classes
+	d <- data.frame(x = x, y = ifelse(log(x) + rnorm(1500, 0, 0.5) > 3, "a", "b"))
+	expect_true("log1p" %in% action_of(agent_baseline(d, "y"), "x"))
+})
+
+test_that("a time difference is a number, in its own unit (#355)", {
+	set.seed(6)
+	start <- as.POSIXct("2025-01-01", tz = "UTC") + runif(400, 0, 1e6)
+	minutes <- rexp(400, 1 / 15) + 1
+	d <- data.frame(z = rnorm(400), fare = 3 + 0.8 * minutes + rnorm(400))
+	number <- agent_baseline(cbind(d, trip = minutes), "fare")
+	expect_gt(number$metrics$r2, 0.9)
+	d$trip <- start + minutes * 60 - start
+	units(d$trip) <- "mins"
+	b <- agent_baseline(d, "fare")
+	expect_equal(b$metrics, number$metrics)
+	expect_equal(b$recipe, number$recipe)
+	expect_s3_class(d$trip, "difftime")
+	## As the response too, also of a forecast
+	expect_identical(agent_baseline(d, "trip")$type, "regression")
+	d$when <- as.Date("2025-01-01") + 0:399
+	expect_identical(agent_baseline(d[c("when", "trip")], "trip", goal = "forecast")$type, "forecast")
+})
+
+test_that("where a column of one value is missing can say something (#355)", {
+	set.seed(10)
+	n <- 800
+	left <- rbinom(n, 1, 0.3) == 1
+	d <- data.frame(cancel = ifelse(left & runif(n) < 0.9, "yes", NA), z = rnorm(n), churn = ifelse(left, "left", "stay"))
+	b <- agent_baseline(d, "churn")
+	expect_identical(action_of(b, "cancel"), "constant: only its missing flag is used")
+	expect_gt(b$metrics$auc, 0.9)
+	expect_identical(names(stats::coef(b$model)), c("(Intercept)", "cancel_missing", "z"))
+	expect_identical(b$importance$feature[1], "cancel")
+	## Other columns whose values say nothing: numbers, dates, nearly one value, and text that is different in each row
+	gone <- is.na(d$cancel)
+	values <- list(
+		number = ifelse(gone, NA, 1), date = as.Date("2024-01-01") + ifelse(gone, NA, 0), near = ifelse(gone, NA, 1), text = ifelse(gone, NA, paste("note", seq_len(n)))
+	)
+	values$near[which(!gone)[1:3]] <- 2
+	reason <- c(number = "constant", date = "constant", near = "near-constant", text = "all levels rare")
+	for (kind in names(values)) {
+		d$cancel <- values[[kind]]
+		b <- agent_baseline(d, "churn")
+		expect_identical(action_of(b, "cancel"), paste0(reason[[kind]], ": only its missing flag is used"), info = kind)
+		expect_gt(b$metrics$auc, 0.9)
+	}
+	## A column that keeps its values takes the flag they share
+	d$cancel <- ifelse(gone, NA, "yes")
+	d$fee <- ifelse(gone, NA, rnorm(n))
+	b <- agent_baseline(d, "churn")
+	expect_identical(action_of(b, "cancel"), "dropped: constant, and missing in the same rows as fee")
+	expect_identical(action_of(b, "fee"), "imputed median + missing flag")
+	expect_identical(b$features, c("z", "fee"))
+	## Too few gaps, or too few values, to tell
+	d <- data.frame(few = replace(rep("yes", n), 1:4, NA), most = replace(rep(NA, n), 1:4, "yes"), z = rnorm(n), y = rnorm(n))
+	b <- agent_baseline(d, "y")
+	expect_identical(action_of(b, "few"), "dropped: constant")
+	expect_identical(action_of(b, "most"), "dropped: constant")
+})
+
+test_that("the model has at most half as many columns as training rows (#355)", {
+	set.seed(4)
+	d <- cbind(as.data.frame(matrix(rnorm(60 * 150), 60)), signal = rnorm(60))
+	d$y <- 3 * d$signal + rnorm(60)
+	b <- agent_baseline(d, "y")
+	expect_identical(b$recipe$action[b$recipe$column == "model"], "the 24 of 151 model columns most correlated with the response are kept")
+	expect_length(b$features, 24L)
+	expect_true("signal" %in% b$features)
+	expect_gt(b$metrics$r2, 0.4)
+	expect_false(any(grepl("aliased", b$recipe$action)))
+	expect_match(said_of(d, "y", "baseline_fit"), paste0(
+		" It left out 127 of 151 model columns, those least correlated with y, as it uses at most half as many columns as there are ",
+		"training rows (48)."
+	), fixed = TRUE)
+	## Many modest predictors all stay
+	set.seed(5)
+	x <- matrix(rnorm(150 * 40), 150)
+	d <- cbind(as.data.frame(x), y = rowSums(x) / 3 + rnorm(150, 0, 0.5))
+	expect_length(agent_baseline(d, "y")$features, 40L)
+	expect_no_match(said_of(d, "y", "baseline_fit"), "left out")
+	local_mocked_bindings(.agent_thresholds = utils::modifyList(.agent_thresholds, list(baseline_columns = 39L)))
+	expect_match(said_of(d, "y", "baseline_fit"), " It left out 1 of 40 model columns, the one least correlated with y, as it uses at most 39 columns.", fixed = TRUE)
+})
+
+test_that("both columns of a near-duplicate pair stay when their difference goes with the response (#355)", {
+	set.seed(8)
+	open <- cumsum(rnorm(1000)) + 100
+	d <- data.frame(open = open, close = open + rnorm(1000), other = rnorm(1000))
+	expect_gt(cor(d$open, d$close), 0.95)
+	d$gain <- d$close - d$open + rnorm(1000, 0, 0.1)
+	b <- agent_baseline(d, "gain")
+	expect_setequal(b$features, c("open", "close", "other"))
+	expect_gt(b$metrics$r2, 0.95)
+	d$level <- d$open + rnorm(1000)
+	expect_match(action_of(agent_baseline(d[c("open", "close", "other", "level")], "level"), "close"), "^dropped: near-duplicate of open")
+	## What is left of a copy is rounding, also where that goes with the response
+	rounding <- rnorm(1000) * 1e-9
+	expect_identical(.own_relevance(d$open + rounding, d$open, list(rounding)), 0)
+	expect_gt(.own_relevance(d$open + 1e6 * rounding, d$open, list(rounding)), 0.99)
+	## A copy, and one in another unit, have no difference
+	d$copy <- d$open / 3
+	b <- agent_baseline(d[c("open", "copy", "level")], "level")
+	expect_length(b$features, 1L)
+})
+
+## Classes, splits and arguments (#355)
+
+test_that("a small class is in both parts of the split, and other splits are as before (#355)", {
+	for (seed in 1:30) {
+		set.seed(seed)
+		d <- data.frame(x = rnorm(400), y = sample(rep(c("a", "b"), c(395, 5))))
+		b <- agent_baseline(d, "y", seed = seed)
+		expect_identical(sum(b$model$y), 4)
+		expect_identical(c(b$metrics$n_train, b$metrics$n_test), c(320L, 80L))
+		expect_true(is.finite(b$metrics$auc))
+	}
+	## Two rows of a class: one in each part
+	d$y <- rep(c("a", "b"), c(398, 2))
+	expect_identical(sum(agent_baseline(d, "y")$model$y), 1)
+	## Classes of 50 rows or more are drawn together
+	split <- .split_rows(iris$Species, "multiclass", 1L)
+	expect_identical(split, sort(.with_seed(1L, sample.int(150))[1:30]))
+	expect_identical(.split_rows(1:10, "regression", 1L), sort(.with_seed(1L, sample.int(10))[1:2]))
+})
+
+test_that("a response without two classes of 2 rows is refused, with the reason (#355)", {
+	d <- data.frame(x = as.numeric(1:100), y = rep(c("a", "b"), c(99, 1)))
+	message <- "agent_baseline() needs at least 2 classes with 2 or more rows each: y"
+	expect_error(agent_baseline(d, "y"), paste0(message, "."), fixed = TRUE)
+	r <- agent_report(d, response = "y")
+	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], paste0(message, "."))
+	set.seed(1)
+	d <- data.frame(x = rnorm(5000), y = sample(rep(c("a", "b"), c(4998, 2))))
+	expect_error(agent_baseline(d, "y", max_rows = 100), paste0(message, ", in the 100 rows sampled. A larger `max_rows` reads more."), fixed = TRUE)
+	## One stray row is no reason to refuse the other classes
+	d <- iris
+	d$Species <- as.character(d$Species)
+	d$Species[1] <- "stray"
+	b <- agent_baseline(d, "Species")
+	expect_gt(b$metrics$balanced_accuracy, 0.8)
+	expect_identical(b$class_rows, c(versicolor = 10L, virginica = 10L, setosa = 10L, stray = 0L))
+})
+
+test_that("perfect separation is noted only where the training rows are separated (#355)", {
+	set.seed(1)
+	x <- rnorm(4000)
+	y <- rbinom(4000, 1, plogis(4 * x))
+	b <- expect_no_warning(agent_baseline(data.frame(x = c(x, 40), y = c(y, 1)), "y"))
+	expect_gt(max(stats::fitted(b$model)), 1 - 1e-15)
+	expect_null(b$note)
+	expect_null(agent_baseline(data.frame(x = x, y = findInterval(x + rnorm(4000), c(-1, 1))), "y")$note)
+	expect_identical(agent_baseline(data.frame(x = x, y = as.integer(x > 0)), "y")$note, "perfect separation")
+	d <- data.frame(x = c(x, rnorm(500, 20)), y = c(ifelse(y == 1, "b", "c"), rep("a", 500)))
+	expect_identical(agent_baseline(d, "y")$note, "perfect separation of 1 of the 3 classes from the others")
+})
+
+test_that("the type of a baseline goes by the values as they are used (#355)", {
+	## Two doubles that print alike are one class
+	d <- data.frame(x = rnorm(100), y = rep(c(0.3, 0.1 + 0.2), 50))
+	expect_error(agent_baseline(d, "y"), "agent_baseline() needs a numeric response or one with 2-10 classes: y", fixed = TRUE)
+	## Ten different numbers in ten rows are no classes
+	set.seed(1)
+	d <- data.frame(x = rnorm(10), y = rnorm(10))
+	expect_identical(agent_baseline(d, "y")$type, "regression")
+	d <- data.frame(x = rnorm(20), y = rep(1:10, 2))
+	expect_identical(agent_baseline(d, "y")$type, "multiclass")
+})
+
+test_that("arguments that cannot give a baseline are refused (#355)", {
+	expect_error(agent_baseline(mtcars, "mpg", max_rows = 9), "`max_rows` must be at least 10.", fixed = TRUE)
+	expect_identical(agent_baseline(mtcars, "mpg", max_rows = 10)$metrics$n_train, 8L)
+	for (seed in list(1e10, -1e10, Inf, NA, "1", 1:2)) {
+		expect_error(agent_baseline(mtcars, "mpg", seed = seed), "`seed` must be one number from -2147483647 to 2147483647.", fixed = TRUE)
+	}
+	expect_identical(agent_baseline(mtcars, "mpg", seed = 2147483647)$seed, .Machine$integer.max)
+})
+
+test_that("the recipe says that numbers are standardised (#355)", {
+	action <- "standardised: mean 0 and standard deviation 1 in the training rows"
+	expect_identical(action_of(agent_baseline(mtcars, "mpg"), "(numeric columns)"), action)
+	expect_false("(numeric columns)" %in% agent_baseline(data.frame(g = rep(c("a", "b"), 50), y = rnorm(100)), "y")$recipe$column)
+	expect_true(action %in% agent_section(iris, "baseline", response = "Species")$detail)
+})
+
+## What the findings claim (#355)
+
+test_that("the statement says when few rows were held out (#355)", {
+	few <- "Only 30 rows were held out: another split can give a clearly different score."
+	expect_match(said_of(iris, "Sepal.Length", "baseline_fit"), few, fixed = TRUE)
+	expect_match(said_of(iris, "Species", "baseline_fit"), few, fixed = TRUE)
+	set.seed(1)
+	d <- data.frame(x = rnorm(400), y = sample(rep(c("a", "b"), c(380, 20))))
+	expect_match(said_of(d, "y", "baseline_fit"), " Only 4 of the 80 held-out rows have y = b: another split can give a clearly different score.", fixed = TRUE)
+	expect_match(said_of(d, "y", "baseline_fit", values = FALSE), "Only 4 of the 80 held-out rows are of the less frequent class: another", fixed = TRUE)
+	d$y <- rnorm(400)
+	expect_no_match(said_of(d, "y", "baseline_fit"), "another split")
+	d$y <- rep(c("a", "b"), 200)
+	expect_no_match(said_of(d, "y", "baseline_fit"), "another split")
+	## The smallest of more classes; a class of one row is not held out at all
+	d$y <- rep(c("a", "b", "c", "stray"), c(359, 30, 10, 1))
+	expect_match(said_of(d, "y", "baseline_fit"), " Only 2 of the 80 held-out rows have y = c: how well the model finds that class is uncertain.", fixed = TRUE)
+	expect_match(said_of(d, "y", "baseline_fit", values = FALSE), " Only 2 of the 80 held-out rows are of the smallest class: how well the model finds that class is uncertain.", fixed = TRUE)
+	d$y <- rep(c("a", "b", "c", "a"), 100)
+	expect_no_match(said_of(d, "y", "baseline_fit"), "another split|uncertain")
+})
+
+test_that("a score below a trivial guess is called that (#355)", {
+	set.seed(3)
+	d <- as.data.frame(matrix(rnorm(300 * 20), 300))
+	d$y <- rnorm(300)
+	expect_lt(agent_baseline(d, "y")$metrics$r2, 0)
+	expect_match(said_of(d, "y", "baseline_fit"),
+		"^A linear regression on 20 cleaned features predicts y worse than its average does on held-out rows: R\u00b2 = -0[.][0-9]+ \\(RMSE [0-9.]+ vs [0-9.]+ predicting the mean\\)\\.$")
+	expect_match(said_of(d, "y", "baseline_weak"), "^The baseline does not beat a trivial guess: the features as given carry little linear signal for y; ")
+})
+
+test_that("a weak baseline of many columns does not blame the features (#355)", {
+	set.seed(9)
+	d <- as.data.frame(matrix(rnorm(100 * 60), 100))
+	d$y <- rnorm(100)
+	b <- agent_baseline(d, "y")
+	expect_true(.baseline_weak(b))
+	expect_match(said_of(d, "y", "baseline_weak"),
+		": its 40 model columns are many for 80 training rows, which can hide a signal; try fewer features or more data.", fixed = TRUE)
+})
+
+test_that("a multiclass baseline is weak only when it tells no class apart (#355)", {
+	set.seed(12)
+	n <- 3000
+	k <- sample(c("ok", "bad", "worse"), n, TRUE, c(0.985, 0.0075, 0.0075))
+	d <- data.frame(x = rnorm(n) + c(ok = 0, bad = 9, worse = -9)[k], z = rnorm(n), k = k)
+	b <- agent_baseline(d, "k")
+	expect_lt(b$metrics$accuracy - b$metrics$accuracy_majority, 0.02)
+	expect_gt(b$metrics$balanced_accuracy, 0.9)
+	expect_false(.baseline_weak(b))
+	expect_length(said_of(d, "k", "baseline_weak"), 0L)
+	expect_match(said_of(d, "k", "baseline_dominant"), "^x alone carries")
+	d$x <- rnorm(n)
+	expect_true(.baseline_weak(agent_baseline(d, "k")))
+	## Its accuracy is what was tested
+	b <- agent_baseline(iris, "Species")
+	b$p_value <- 0.2
+	local_mocked_bindings(.baseline_run = function(...) b)
+	expect_identical(said_of(iris, "Species", "baseline_weak"), paste0(
+		"The baseline's accuracy could be chance: always guessing the most frequent class is as accurate on 30 held-out rows 20% of ",
+		"the time; get more data, or repeat it with other seeds, before relying on it."
+	))
+})
+
+test_that("numbers with few values and ordered factors are said to be taken as classes (#355)", {
+	set.seed(21)
+	d <- data.frame(x = rnorm(1500), z = rnorm(1500))
+	d$r <- pmin(7, pmax(1, round(4 + 0.1 * d$x + rnorm(1500, 0, 0.8))))
+	expect_true(.baseline_weak(agent_baseline(d, "r")))
+	ordered <- "does not beat a trivial guess: it takes the values of r as classes without an order. If their order has a meaning, try a model that uses it."
+	expect_match(said_of(d, "r", "baseline_weak"), ordered, fixed = TRUE)
+	d$r <- factor(d$r, ordered = TRUE)
+	expect_match(said_of(d, "r", "baseline_weak"), ordered, fixed = TRUE)
+	d$r <- as.character(d$r)
+	expect_match(said_of(d, "r", "baseline_weak"), "carry little linear signal for r", fixed = TRUE)
+	## So is a rating whose accuracy could be chance, which more data would not mend
+	b <- agent_baseline(iris, "Species")
+	b$p_value <- 0.123
+	local_mocked_bindings(.baseline_run = function(...) b)
+	d <- iris
+	for (order in list(as.integer(iris$Species), factor(iris$Species, ordered = TRUE))) {
+		d$Species <- order
+		expect_identical(said_of(d, "Species", "baseline_weak"), paste0(
+			"The baseline's accuracy could be chance: always guessing the most frequent class is as accurate on 30 held-out rows 12.3% of ",
+			"the time. It takes the values of Species as classes without an order. If their order has a meaning, try a model that uses it."
+		))
+	}
+})
+
+test_that("the only feature of a model is not said to carry all of it (#355)", {
+	set.seed(1)
+	d <- data.frame(x = rnorm(300), row = 1:300)
+	d$y <- d$x + rnorm(300)
+	for (d in list(d, d[c("x", "y")], cbind(d, copy = d$x))) {
+		expect_length(agent_baseline(d, "y")$features, 1L)
+		expect_length(said_of(d, "y", "baseline_dominant"), 0L)
+		expect_length(said_of(d, "y", "baseline_importance"), 0L)
+	}
+	d$z <- rnorm(300)
+	expect_match(said_of(d, "y", "baseline_dominant"), "alone carries")
 })

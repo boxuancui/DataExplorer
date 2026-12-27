@@ -130,6 +130,8 @@ test_that("whole numbers that do not repeat are identifiers only when they count
 	expect_false(any(.is_identifier(d$income, "income"), .is_identifier(d$row + 0.5, "row"), .is_identifier(c(1:30, NA), "id"),
 	                 .is_identifier(c(1:30, 30L), "id"), .is_identifier(1:19, "id"), .is_identifier(as.Date("2020-01-01") + 1:30, "id")))
 	expect_true(all(.is_identifier(paste("a", 1:30), "x"), .is_identifier(1:30, "x"), .is_identifier(1:30 * 1000, "UserID")))
+	## Counting up, over at most twice the rows
+	expect_identical(c(.is_identifier(c(1:99, 201L), "x"), .is_identifier(c(1:99, 202L), "x")), c(TRUE, FALSE))
 	named <- function(names) names[vapply(names, .id_name, TRUE, USE.NAMES = FALSE)]
 	said <- c("id", "PID", "Order", "customerID", "customerId", "id_customer", "IDNumber", "ID2", "Invoice No.", "zip.code", "uuid", "SSN", "sku", "index", "index_1")
 	expect_identical(named(said), said)

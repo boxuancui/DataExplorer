@@ -197,8 +197,13 @@
 	baseline_near_constant = 0.99, # share of the training rows with one value at which a numeric column is dropped
 	## Least share of the training rows for a level of a categorical column to be kept; under 2 levels left, the column goes
 	baseline_rare_share = 0.01,
+	baseline_unlogged_gain = 0.05, # least cut in the response's unexplained variance for a skewed column to stay without a log
 	baseline_duplicate_r = 0.95, # least absolute correlation of two numeric columns to drop one
+	baseline_duplicate_own = 0.5, # least absolute partial correlation with the response, given the other one, to keep it
 	baseline_columns = 500L, # most columns of the model matrix
+	baseline_columns_share = 0.5, # the same as a share of the training rows
+	baseline_columns_many = 0.2, # and the share above which a weak baseline may be weak for its many columns
+	baseline_small_class = 50L, # rows under which a class is split by itself
 	baseline_shuffles = 10L, # times each column is shuffled for its importance
 	baseline_shuffle_rows = 1000L, # most held-out rows for that; with more, once
 	baseline_printed = 10L, # most features the printed baseline lists
@@ -206,7 +211,9 @@
 	baseline_dominant = 0.8, # the same for baseline_dominant
 	baseline_weak_r2 = 0.05, # largest R-squared of a weak baseline
 	baseline_weak_auc = 0.6, # largest AUC of one
-	baseline_weak_accuracy = 0.02, # how far above always guessing the majority class a multiclass accuracy may be
+	baseline_weak_accuracy = 0.02, # how far above always guessing the majority class a multiclass accuracy, or balanced accuracy, may be
+	baseline_few_rows = 50L, # held-out rows under which the statement says that another split can score differently
+	baseline_few_of_class = 10L, # the same for those of the smallest class
 
 	## Forecast baseline
 	forecast_holdout = 0.2, # share of each series' time points held out
