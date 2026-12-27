@@ -17,7 +17,7 @@
 ## 5. When another rule can say the same of the same columns, say in .agent_repeats (agent_engine.R) which one covers which.
 ##    A rule claiming a relationship needs a p-value too, adjusted for all that it compared (.adjust_p, .beyond_chance).
 ## 6. Describe it in the Rules section of ?agent_report (agent_report.R), score and thresholds included, and what it says of
-##    the baseline in ?agent_baseline (agent_baseline.R). Run devtools::document(). test-agent-help.R compares every number
+##    the baseline in ?agent_baseline (agent_baseline.R). Run roxygen2::roxygenise(). test-agent-help.R compares every number
 ##    on these pages and in ?agent_section with this file: add the new ones.
 ## 7. Test data where it fires, also in more than per_rule columns, data just under its thresholds, and values = FALSE.
 
@@ -188,6 +188,10 @@
 	series_key_levels = 50L, # most levels of a column tried as the key of repeated times
 	series_key_unique = 0.99, # least share of rows a key makes distinct
 	series_key_columns = 10L, # how many of the first columns are tried in pairs
+	series_key_early = 0.2, # share of the rows, those of the earliest times, enough to see that most columns are no key
+	series_key_values = 1000L, # most values of a column read to choose the levels whose series are counted first
+	series_key_some = 2.5, # least rows of these levels, as a multiple of the rows that share their time
+	series_key_most = 0.5, # and the share of all rows they stay under
 
 	## Baseline (?agent_baseline)
 	baseline_min_rows = 50L, # least rows with a response for the baseline in a report

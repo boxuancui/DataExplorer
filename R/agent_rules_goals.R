@@ -87,7 +87,6 @@
 .target_candidates <- function(ctx) {
 	ctx$memo("target_candidates", function() {
 		meta <- ctx$meta
-		if (!nrow(meta)) return(data.frame(feature = character(), score = numeric(), reason = character()))
 		s <- .agent_structure(ctx)
 		points <- .agent_rules$likely_targets$score
 		most <- .agent_thresholds$classes
@@ -219,7 +218,7 @@
 		f <- t$feature[i]
 		call <- .response_call(ctx, f)
 		.finding(
-			"predict", rule, score(t$value[i]), describe(f, .association_words(ctx, t[i], !is.na(call))),
+			.agent_rules[[rule]]$section, rule, score(t$value[i]), describe(f, .association_words(ctx, t[i], !is.na(call))),
 			.association_evidence(t, i, compared), c(f, ctx$response), call = call
 		)
 	})
@@ -929,7 +928,6 @@
 .numbers_predict <- function(ctx) {
 	t <- .predictor_table(ctx)
 	m <- .missing_by_response(ctx)
-	if (is.null(t) && is.null(m)) return(data.frame())
 	## Dates, columns of one value and those of many levels are not compared with the response, but may be missing by it
 	features <- union(t$feature, m$feature)
 	if (!length(features)) return(data.frame())

@@ -186,3 +186,12 @@ test_that("an AUC has the p-value of a test on ranks (#354)", {
 	expect_lte(false(500, 5, 1), 0.08)
 	expect_lte(false(500, 20, 3), 0.08)
 })
+
+test_that("means taken out of the values count as degrees of freedom of the test (#359)", {
+	set.seed(6)
+	## Two readings on each of 30 days, without the days' means
+	d <- data.frame(day = rep(1:30, each = 2), hour = rep(1:2, 30), y = rnorm(60))
+	own <- d$y - ave(d$y, d$day)
+	expected <- stats::anova(stats::lm(y ~ factor(day) + factor(hour), d))[["Pr(>F)"]][2L]
+	expect_equal(.eta_test(own, d$hour, absorbed = 29)$p, expected)
+})

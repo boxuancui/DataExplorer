@@ -1020,3 +1020,18 @@ test_that("the only feature of a model is not said to carry all of it (#355)", {
 	d$z <- rnorm(300)
 	expect_match(said_of(d, "y", "baseline_dominant"), "alone carries")
 })
+
+test_that("a baseline of classes is weak up to its limits, and not above them (#359)", {
+	binary <- function(auc) .baseline_weak(list(type = "binary", metrics = list(auc = auc)))
+	expect_true(binary(0.55))
+	expect_false(binary(0.65))
+	## Half of the rows in one of 4 classes: guessing it has an accuracy of 0.5, and a balanced one of 0.25
+	classes <- function(accuracy, balanced) {
+		.baseline_weak(list(type = "multiclass", class_rows = c(a = 50L, b = 20L, c = 20L, d = 10L), metrics = list(
+			accuracy = accuracy, accuracy_majority = 0.5, balanced_accuracy = balanced
+		)))
+	}
+	expect_true(classes(0.51, 0.26))
+	expect_false(classes(0.55, 0.26))
+	expect_false(classes(0.51, 0.3))
+})

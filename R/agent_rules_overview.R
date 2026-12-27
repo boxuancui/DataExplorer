@@ -147,7 +147,6 @@
 			number_share = number_share,
 			text_date = above(date_share),
 			date_share = date_share,
-			## Dates stored as integers (IDate) are time, not identifiers
 			id_like = .id_like(dt, meta)
 		)
 	})

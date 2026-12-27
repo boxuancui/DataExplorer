@@ -350,7 +350,6 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @return a list: \code{median}, \code{log}, \code{center} and \code{scale} (of the transformed, imputed values).
 #' @noRd
 .learn_numeric <- function(x, log) {
-	x <- as.numeric(x)
 	med <- stats::median(x, na.rm = TRUE)
 	v <- x[!is.na(x)]
 	log <- log && length(v) > 0L && min(v) >= 0 && .skew(v) >= .agent_thresholds$skewed
