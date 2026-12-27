@@ -1,5 +1,5 @@
 ## Reason for this update
-This version fixes the test errors of version 0.10.0 on the CRAN check page (r-devel and r-patched on Linux). They started with jsonlite 2.1.0, released on 2026-12-22: it warns about formulas that plotly keeps in its charts, and our tests expect no warnings. The formulas are now left out of the charts.
+This version fixes the test errors of version 0.10.0 on the CRAN check page (Linux and Windows). They started with jsonlite 2.1.0, released on 2026-12-22: it warns about formulas that plotly keeps in its charts, and our tests expect no warnings. The formulas are now left out of the charts.
 
 ## Test environments
 GitHub Actions, on a counterpart of each CRAN check machine, with tests that use `skip_on_cran()` left out:

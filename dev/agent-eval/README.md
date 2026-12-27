@@ -47,4 +47,4 @@ The instructions have the agent ask once before installing anything. In print mo
 
 ## Grading
 
-Open `checklist.md` in the output folder. Read the agent's questions and commands in `transcript.jsonl` (for example `jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text" or .type=="tool_use")' transcript.jsonl`), open the HTML in `files/`, and mark each of the six items pass or fail with notes. For a case study, compare the report with that study's expected findings.
+Open `checklist.md` in the output folder. Read the agent's questions and commands in `transcript.jsonl` (for example `jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text" or .type=="tool_use")' transcript.jsonl`), open the HTML in `files/`, and mark each item pass or fail with notes. For a case study, compare the report with that study's expected findings.

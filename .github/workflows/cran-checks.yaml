@@ -3,7 +3,8 @@
 # Containers: https://r-hub.github.io/containers/containers.html
 #
 # The weekly run finds new versions of dependencies that break the package before CRAN reports them. GitHub runs it on the
-# default branch, which holds the released version.
+# default branch, which holds the released version. It stops weekly runs, these and those of agent-performance.yaml, after 60 days
+# without activity in the repository: turn them on again on the Actions page.
 on:
   schedule:
     - cron: '0 7 * * 1'

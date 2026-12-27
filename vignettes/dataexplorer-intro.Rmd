@@ -320,8 +320,8 @@ plot_prcomp(pca_df, variance_cap = 0.9, nrow = 2L, ncol = 2L)
 `variance_cap` is a ceiling: components are kept while their cumulative variance stays within it. Here the first 4 principal components capture roughly 84% of the total variance, and a fifth would take it to 94%, past the 90% cap. Let's interpret the four:
 
 * **PC1 (~25% variance) - Flight delay severity.** The dominant loadings are `dep_delay` (0.60) and `arr_delay` (0.61), both pointing in the same direction. This is unsurprising since departure and arrival delays are tightly coupled. A high PC1 score indicates a severely delayed flight.
-* **PC2 (~22% variance) - Long-haul route profile (JFK hub).** `origin_JFK` (0.53), `air_time` (0.47), and `seats` (0.36) all load positively, while `origin_LGA` (-0.30) loads negatively. This component separates JFK's international and long-haul flights, which use larger, wide-body aircraft, from LaGuardia's shorter domestic routes on smaller planes. In essence, PC2 captures the type of route rather than whether it was delayed.
-* **PC3 (~19% variance) - LaGuardia vs. Newark contrast.** `origin_LGA` (0.68) and `origin_EWR` (-0.64) dominate this component. Since PC2 already isolated the JFK effect, PC3 picks up the remaining airport distinction: LaGuardia vs. Newark. The secondary loading on `year_planes` (-0.26) suggests that fleet age varies slightly between the two airports.
+* **PC2 (~22% variance) - Long-haul route profile (JFK hub).** `origin_JFK` (0.52), `air_time` (0.47), and `seats` (0.36) all load positively, while `origin_LGA` (-0.30) loads negatively. This component separates JFK's international and long-haul flights, which use larger, wide-body aircraft, from LaGuardia's shorter domestic routes on smaller planes. In essence, PC2 captures the type of route rather than whether it was delayed.
+* **PC3 (~19% variance) - LaGuardia vs. Newark contrast.** `origin_LGA` (0.68) and `origin_EWR` (-0.64) dominate this component. Since PC2 already isolated the JFK effect, PC3 picks up the remaining airport distinction: LaGuardia vs. Newark. The secondary loading on `year_planes` (-0.25) suggests that fleet age varies slightly between the two airports.
 * **PC4 (~18% variance) - Aircraft age vs. size trade-off.** `year_planes` (0.51) loads positively while `seats` (-0.47) and `air_time` (-0.38) load negatively. Newer planes in this fleet tend to be smaller and fly shorter routes, while older planes (lower `year_planes`) tend to have more seats and fly longer ones.
 
 Together, these four components reveal that the main sources of variation in this flight data are (1) delay behavior, (2) route length and aircraft class, (3) departure airport identity, and (4) fleet age composition, a clean separation of operationally distinct dimensions.
@@ -387,7 +387,7 @@ plot_scatterplot(arr_delay_df2, by = "arr_delay", sampled_rows = 1000L, geom_poi
 ```
 
 ### Interactive Plots
-All plotting functions in **DataExplorer** support an optional `plotly = TRUE` argument that converts static **ggplot2** charts into interactive [plotly](https://plotly.com/r/) widgets. This is especially useful when you are exploring large, messy datasets where hovering, zooming, and panning can reveal patterns that are hard to see in a static image.
+All plotting functions in **DataExplorer** except `plot_str()`, which is always interactive, support an optional `plotly = TRUE` argument that converts static **ggplot2** charts into interactive [plotly](https://plotly.com/r/) widgets. This is especially useful when you are exploring large, messy datasets where hovering, zooming, and panning can reveal patterns that are hard to see in a static image.
 
 To use this feature, install the **plotly** package:
 
@@ -395,7 +395,7 @@ To use this feature, install the **plotly** package:
 install.packages("plotly")
 ```
 
-**Basic usage**: Simply pass `plotly = TRUE` to any plot function:
+**Basic usage**: Simply pass `plotly = TRUE` to the plot function:
 
 ```{r eda-plotly-bar, eval=FALSE}
 plot_bar(final_data, plotly = TRUE)

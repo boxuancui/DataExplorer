@@ -48,20 +48,20 @@ Claude Code:
 claude mcp add dataexplorer -- Rscript -e "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"
 ```
 
-Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`) use the same entry:
+Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`) take the entry below. They may start the server outside your project, so name the folder with your data as `root`, with its full path (on Windows with forward slashes):
 
 ```json
 {
   "mcpServers": {
     "dataexplorer": {
       "command": "Rscript",
-      "args": ["-e", "mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"]
+      "args": ["-e", "mcptools::mcp_server(tools = DataExplorer::agent_tools(root = '/path/to/your/data'), session_tools = FALSE)"]
     }
   }
 }
 ```
 
-The server reads files only under the folder it starts in. That folder is the tools' `root`, which is the working directory by default; set `options(DataExplorer.agent_root = "path/to/folder")` to use another. URLs and paths that lead out of the folder are refused.
+The server reads files only under the tools' `root`. Without one, that is the folder the server starts in, or the one set with `options(DataExplorer.agent_root = "path/to/folder")`. URLs and paths that lead out of the folder are refused.
 
 In an ellmer chat, register the tools directly: `chat$register_tools(DataExplorer::agent_tools())`.
 

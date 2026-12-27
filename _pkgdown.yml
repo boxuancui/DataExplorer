@@ -102,7 +102,8 @@ reference:
   desc: >
     Describe a dataset, then plot its distributions, missing values,
     correlations and principal components. Every plot function returns
-    ggplot2 objects, one per page, and takes `plotly = TRUE` for interactive charts.
+    ggplot2 objects, one per page, and takes `plotly = TRUE` for interactive charts,
+    except `plot_str()`, which draws an interactive network.
   contents:
   - '`introduce`'
   - '`plot_bar`'

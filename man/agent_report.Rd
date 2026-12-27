@@ -244,7 +244,9 @@ correlated_groups, trend and seasonality. P-values are adjusted (Benjamini and H
 compared, not only what it reports: all the features with the response, all the pairs of numeric columns, all the
 columns with missing values, all the pairs of a predictor and a category, or the trend and the seasons together. So
 about 1 report in 20 on data without any relationship still has a false finding from each of these comparisons, and
-a real but modest relationship in few rows may be missed: uncertain_predictors names such columns. The tests are:
+a real but modest relationship in few rows may be missed: uncertain_predictors names such columns. The tests take the
+rows as independent: with several rows per subject, or rows in time order, unrelated columns often pass them. The
+tests are:
 \itemize{
   \item{the t test of a Pearson correlation (on each pair's own complete rows) or of a Spearman one;}
   \item{the one-way F test of a correlation ratio, confirmed by Welch's test, which allows for groups of unequal spread (the larger
