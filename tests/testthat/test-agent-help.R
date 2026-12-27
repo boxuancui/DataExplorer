@@ -101,7 +101,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		),
 		level_shift = c(
 			score$level_shift, th$level_shift_points, th$level_shift_share, th$level_shift_jump, 0, th$level_shift_line,
-			th$level_shift_jump, th$level_shift_second, th$level_shift_autocorrelation, 0.5, th$level_shift_jump, th$level_shift_each,
+			th$level_shift_jump, th$level_shift_second, th$level_shift_autocorrelation, 0.5, th$seasonality_months, th$level_shift_jump, th$level_shift_each,
 			th$level_shift_series, th$level_shift_points
 		),
 		trend = c(score$trend, th$trend),
@@ -114,10 +114,14 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		),
 		forecast_baseline = c(
 			score$forecast_baseline, th$forecast_max_series, 1 - th$forecast_holdout, th$forecast_holdout, th$forecast_min_holdout,
-			th$forecast_train_seasons, th$forecast_min_train, th$forecast_holdout, th$forecast_same_error
+			th$forecast_train_seasons, th$forecast_holdout, th$forecast_same_error,
+			th$forecast_same_error
 		),
 		forecast_drivers = c(range$forecast_drivers[c("from", "rise")], th$forecast_drivers_top, th$forecast_driver_share, 0, 0),
-		forecast_weak = c(score$forecast_weak, th$forecast_weak_skill)
+		forecast_weak = c(
+			score$forecast_weak, th$forecast_weak_skill, th$forecast_walk, th$forecast_unrelated, 0, th$forecast_walk_error,
+			th$forecast_unrelated, 0
+		)
 	)
 	## The other rules' texts have no number but the score
 	for (id in names(items)) expect_numbers(items[[id]], if (is.null(expected[[id]])) score[[id]] else expected[[id]], id)
@@ -207,7 +211,7 @@ test_that("?agent_baseline and ?agent_section give the thresholds as they are", 
 			## Split and importance, and between them what two large baselines took
 			1 - held, held, th$baseline_small_class, 0, 1, 1e5, 24, 100, 10, 22, 300, 2, th$baseline_shuffles, th$baseline_shuffle_rows, 0, 0,
 			## Forecast
-			th$forecast_max_series, th$forecast_holdout, th$forecast_min_holdout, th$forecast_train_seasons, th$forecast_min_train, 2,
+			th$forecast_max_series, th$forecast_holdout, th$forecast_min_holdout, th$forecast_train_seasons, 2,
 			th$forecast_holdout, 0
 		),
 		"agent_baseline"

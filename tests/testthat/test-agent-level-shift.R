@@ -178,6 +178,30 @@ test_that("a season on top neither hides a jump nor makes one", {
 	expect_equal(c(f$evidence[[1]]$before, f$evidence[[1]]$after), c(10, 15), tolerance = 0.05)
 })
 
+test_that("a straight line over two calendar years is a trend, not a jump (#356)", {
+	set.seed(1)
+	day <- as.Date("2022-01-01") + 0:729
+	year <- 2 * pi * as.POSIXlt(day)$yday / 365
+	d <- data.frame(when = day, y = 100 + 20 * (1:730) / 730 + rnorm(730))
+	expect_identical(shift_findings(d, c("level_shift", "trend", "seasonality"))$rule, "trend")
+	## Also with a season on top, which a line fitted alone would take a part of
+	month <- seq(as.Date("2022-01-01"), by = "month", length.out = 24)
+	d <- data.frame(when = month, y = 10 * (1:24) / 12 + 5 * sin(2 * pi * (1:24) / 12) + rnorm(24, sd = 0.5))
+	expect_setequal(shift_findings(d, c("level_shift", "trend", "seasonality"))$rule, c("trend", "seasonality"))
+	## Also without noise
+	for (noise in c(0, 0.01, 0.1)) {
+		d <- data.frame(when = month, y = 1:24 + rnorm(24, sd = noise))
+		expect_identical(shift_findings(d, c("level_shift", "trend"))$rule, "trend")
+	}
+	d <- data.frame(when = month, y = rep(c(3, 8), each = 12))
+	expect_identical(shift_findings(d, c("level_shift", "trend"))$rule, "level_shift")
+	## A jump stays one, in the middle and beside a season
+	d <- data.frame(when = day, y = 8 * (1:730 > 365) + rnorm(730))
+	expect_identical(shift_findings(d, c("level_shift", "trend", "seasonality"))$rule, "level_shift")
+	d <- data.frame(when = day, y = 8 * (1:730 > 300) + 3 * sin(year) + rnorm(730))
+	expect_setequal(shift_findings(d, c("level_shift", "trend", "seasonality"))$rule, c("level_shift", "seasonality"))
+})
+
 test_that("several series give a jump only when they all do", {
 	set.seed(7)
 	d <- shift_series(rep(5, 4), scales = c(1, 1, 10, 0.1))
@@ -242,7 +266,6 @@ with_trend <- "; but a model with this trend forecasts no better than repeating 
 without_trend <- paste0("; but the baseline forecasts the last part of its training data better without this trend than with it, ",
                         "so do not extend it")
 no_trend <- ". The baseline forecast found no trend to use"
-too_short <- ". The baseline forecast left out the trend of its training part, which is too short to validate it"
 no_gain <- ". The baseline forecast left out the trend of its training part, as validation was no better with it"
 no_better <- ". The baseline forecast does no better than repeating the last value"
 
@@ -272,7 +295,6 @@ test_that("the trend's caveat says only what the baseline tested", {
 		list(found_trend = TRUE, use_trend = use, trend_slope = slope, val_trend = val_trend, val_level = val_level)
 	}
 	none <- list(found_trend = FALSE, use_trend = FALSE, trend_slope = NA_real_, val_trend = NA_real_, val_level = NA_real_)
-	short <- series(FALSE, NA_real_, NA_real_, NA_real_)
 	caveat <- function(..., skill = -0.1, seasonal = NA_real_, rho = 0.5) {
 		.trend_caveat(list(metrics = data.frame(skill_model = skill, skill_seasonal = seasonal), series = list(...)), rho)
 	}
@@ -285,10 +307,9 @@ test_that("the trend's caveat says only what the baseline tested", {
 	expect_null(caveat(series(TRUE), skill = 0.05))
 	expect_identical(caveat(series(FALSE), skill = 0.05), no_gain)
 	expect_identical(caveat(series(TRUE), seasonal = 0.2), no_better)
-	## No trend beyond chance in the training part, one that was not compared, and one that was no worse
+	## No trend beyond chance in the training part, and one that was no worse
 	for (skill in c(-0.1, 0.05)) {
 		expect_identical(caveat(none, skill = skill), no_trend)
-		expect_identical(caveat(short, skill = skill), too_short)
 		expect_identical(caveat(series(FALSE, val_level = 2), skill = skill), no_gain)
 	}
 	## The training part goes the other way
@@ -301,10 +322,8 @@ test_that("the trend's caveat says only what the baseline tested", {
 	expect_identical(caveat(series(TRUE), series(FALSE)), no_better)
 	expect_null(caveat(series(TRUE), series(FALSE), skill = 0.2))
 	expect_identical(caveat(none, none), no_trend)
-	expect_identical(caveat(short, short, skill = 0.2), too_short)
-	expect_null(caveat(none, short, skill = 0.2))
 	expect_null(caveat(none, series(FALSE), skill = 0.2))
-	expect_identical(caveat(none, short), no_better)
+	expect_identical(caveat(none, series(FALSE)), no_better)
 })
 
 test_that("the trend's caveat gives the reason that the recipe gives", {
@@ -313,13 +332,6 @@ test_that("the trend's caveat gives the reason that the recipe gives", {
 		b <- agent_section(r, "baseline")
 		list(trend = r$findings$statement[r$findings$rule == "trend"], recipe = b$detail[b$part == "recipe" & b$name == "model"])
 	}
-	## 3 years of days with a season of a year: the trend is found, and 2 years are too few to validate it
-	set.seed(1)
-	d <- data.frame(when = as.Date("2021-01-01") + 0:1094)
-	d$y <- 100 + 0.03 * 1:1095 + 20 * sin(2 * pi * as.numeric(format(d$when, "%j")) / 365) + rnorm(1095, sd = 5)
-	s <- said(d)
-	expect_match(s$recipe, "(trend left out: the training part is too short to validate it)", fixed = TRUE)
-	expect_match(s$trend, paste0(too_short, "."), fixed = TRUE)
 	## A trend with a dip in the last part of the training data
 	set.seed(3)
 	d <- data.frame(when = as.POSIXct("2024-01-01", tz = "UTC") + 3600 * 1:480)

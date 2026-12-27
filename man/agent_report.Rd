@@ -493,7 +493,7 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{ids_to_drop (cluster, score 0.7)}{The identifier-like columns of the structure section, and the numeric
   columns that count up by one from row to row, such as a sample number that starts again for each species: leave them out
   unless they are real measures, as a year or a day of the year may be. The statement says so of an identifier that counts
-  up too, and that a count starts again: it falls to a number that was there before and goes on from there. A row that comes
+  up too, and that a count starts again: it falls, goes on from there and comes to numbers that were there before. A row that comes
   late is no new start, and a column with such rows, or with numbers left out, counts up "in nearly all rows".
   They are whole numbers of which at least 95\% of the steps from one row to the next are exactly 1, in runs of at
   least 32 rows on average (days of the month have runs of at most 31). It goes by the order of the rows, all of them also
@@ -538,9 +538,11 @@ the jump does the work of a test: random values, random walks and straight lines
   for its bias in short series. The trend finding is then left out. Seasons that the seasonality rule would report
   around the two levels are taken out first, and the statement names them. The levels are means, and the date is the
   first one after the break; a change spread over up to about a fifth of the time span can count as a jump too, and so
-  can one that went back only for the last one or two times. Two kinds of jump are mostly missed: in a series whose
-  neighbouring times are strongly related (an autocorrelation of about 0.5 or more), whatever its size, and across a
-  long gap in time, where a straight line fits about as well; the trend finding then describes them. With several
+  can one that went back only for the last one or two times. Three kinds of jump are mostly missed: in a series whose
+  neighbouring times are strongly related (an autocorrelation of about 0.5 or more), whatever its size; across a
+  long gap in time, where a straight line fits about as well; and, with a yearly season, in the middle of
+  exactly 24 monthly values or at the turn of the year in two calendar years of daily ones, as a straight line with another
+  yearly season draws the same. The trend finding then describes them. With several
   series (see series_key), each around its own levels, they must jump together: at the same time, by 3 standard
   deviations on average and each by at least 1.5 the same way, with at least 80\% of the values in series that have 10
   points on both sides. With \code{values = FALSE} the date and the levels are left out. When the response is a date or
@@ -548,11 +550,12 @@ the jump does the work of a test: random values, random walks and straight lines
   in the response section. The rows are then pooled: several series in one table are not told apart, so a jump is one of
   the column's mean, which not every series need share. Call: \code{plot_scatterplot}.}
   \item{trend (forecast, score 0.6)}{A numeric response with a Spearman correlation of at least 0.3 in absolute
-  value with the time column, beyond chance, unless level_shift describes it. The statement says not to
+  value with the time column, beyond chance, unless level_shift describes it. With several series (see series_key) it is
+  the average of the correlations within each, weighted by their rows, so one of them can go another way. The statement says not to
   extend the trend when forecast_weak fires too, the forecast baseline's model does no better than the last value, and
   that model has the trend or left it out because its validation was better without it (in every series, and with a
   trend going the same way). Otherwise it says why that baseline has no trend (none beyond chance in the
-  training part, which can also be too short to validate one, or no better validation with it), or that it does no
+  training part, or no better validation with it), or that it does no
   better than the last value. Call: \code{plot_scatterplot}.}
   \item{series_key (forecast, score 0.75)}{The time column repeats. Names the column with 2 to 50 levels (or
   else a pair of the first 10 such columns), not the response, that has at least 2 rows for each level on average and
@@ -565,33 +568,36 @@ the jump does the work of a test: random values, random walks and straight lines
   the same time, such as devices that each keep their own clock, are read as one. Without a key, it says how many
   columns were tried, and to check whether the rows are separate series or repeated measurements. When the steps within
   the series have no usual length (see date_gaps), the statement says that not all of them have even
-  steps, and gaps, steps and seasons are those of the distinct times. Call:
+  steps, and gaps and steps are those of the distinct times. Call:
   \code{plot_bar} on the key (its discrete columns), or
   \code{plot_histogram} for a whole-number key.}
   \item{seasonality (forecast, score 0.5)}{A numeric response with at least 10\% of its variance between months of
   the year (with at least 24 months of data) or between days of the week (with at least 4 weeks of data and steps
   under a week); or, for a date-time time column with steps under a day and at least 14 days of data, with at
-  least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. When
-  level_shift fires, all of these are shares of the variance around its two levels, as the jump would hide a season. The
+  least 20\% of its variance within a day (around each calendar day's mean) between hours of the day. All of these
+  are shares of the variance around a straight line over time, one for each series (see series_key) and taken together over
+  all series, as a trend would hide a season; a trend that bends strongly still can. When level_shift fires, they are shares
+  of the variance around its two levels instead. The
   shares are corrected for the number of months, weekdays or hours, and must be beyond chance; months are tested on
-  the means of the calendar months and weekdays on those of the days, as the values within one move together. Data
+  the means of the calendar months and weekdays on those of the days, as the values within one move together, and without a
+  jump their p-value is doubled, as a random walk of few years often seems to have a season. Data
   sampled
   to far fewer rows than \code{max_rows} leaves few rows in each day, and the share is then biased low. For the hours,
   the call adds an "hour of day" column and draws \code{plot_boxplot} of the response by it.}
   \item{forecast_baseline (baseline, score 0.9)}{Under the forecast goal, with a numeric response and a time column
   (the first date column): each series (see series_key; the 10 with the most rows) is cut at 80\% of its distinct
-  time points, rows with the same time averaged, and the last 20\% held out; it needs at least 10 held-out points and
-  2 full seasons of training data (20 training points when there is no season), and when no series qualifies nothing
+  time points, rows with the same time averaged (without a series key the statement then says that the errors are those of
+  the mean at each time), and the last 20\% held out; it needs at least 10 held-out points, and when no series qualifies nothing
   is fitted and the section is skipped, saying why. The season is the strongest the seasonality rule's detector finds in the
-  training rows (hour of day, weekday or month), if any is large enough and beyond chance. The held-out points are
+  training rows (hour of day, weekday or month), if any is large enough and beyond chance; a series without 2 full seasons of training data is scored without it, and the statement says how many have
+  it, or that all are too short for it. The held-out points are
   forecast from the training data alone by repeating the last value, by repeating the last season (the same hour,
   weekday or month; absent without a season) and by a linear model (\code{lm}) of the season, with the trend when it
   is beyond chance in the training part and validation prefers it: the last 20\% of the training part validates a
-  model with and one without the trend, both fitted on the rest, and the lower error wins (the trend is left out when
-  the rest is too short); the recipe records the choice. The statement gives their mean absolute errors and
+  model with and one without the trend, both fitted on the rest, and the lower error wins; the recipe records the choice. The statement gives their mean absolute errors and
   that of predicting the training average, weighted by held-out points across series, and compares the model with the
   last value (its skill, one minus its error over the last value's error) and with the average (about the same when
-  the errors differ by less than 1\%). Rows without a usable response, time or series key are left out before the
+  the errors differ by less than 1\%), and with repeating the last season when all the series have one and it does better by at least 1\%. Rows without a usable response, time or series key are left out before the
   cut, and the statement counts them. When level_shift fires and the model has a trend, the statement says not to
   extend it. With \code{values = FALSE} no dates are printed. Call: \code{agent_baseline} with \code{goal = "forecast"}.}
   \item{forecast_drivers (baseline, score 0.5 + 0.4 x share)}{Only when the model beats the last value and
@@ -599,8 +605,12 @@ the jump does the work of a test: random values, random walks and straight lines
   10\% of what the model gains: the rise in held-out error when the term is dropped and the model refitted, rises
   below 0 counting as 0, as shares of the total. Not for a model of one term, which has all of the gain whatever the data.
   When level_shift fires the trend is left out, as the jump makes it.}
-  \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1: the response
-  behaves close to a random walk at this horizon. When level_shift fires, the statement points to the values since the
+  \item{forecast_weak (baseline, score 0.7)}{The model's skill and the season's are both under 0.1. The statement says
+  that the response behaves close to a random walk at this horizon only when neighbouring values of the training part are
+  strongly related (an autocorrelation of at least 0.8, corrected for its bias in short series), the changes between them
+  are not (one within 0.2 of 0, or within what chance would give), as they are in plain growth, and the last value's error
+  is under 0.9 of the average's. It says that the response varies around a constant average when the model found no season
+  and no trend, and the values' autocorrelation is within 0.2 of 0 and within what chance would give. When level_shift fires, the statement points to the values since the
   jump instead, and says so when the baseline found no season where the jump hides one.}
 }
 }

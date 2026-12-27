@@ -96,7 +96,7 @@
 	if (used < usable) {
 		statement <- paste0(statement, " It read a sample of ", .count(used), " of the ", .count(usable), " rows with ", y, ".")
 	}
-	statement <- paste0(statement, .left_out_note(b, y), .few_held_out(b, y, values))
+	statement <- paste0(statement, .left_out_columns_note(b, y), .few_held_out(b, y, values))
 	if (b$has_date) {
 		statement <- paste0(statement, " The split is random; if rows are ordered in time, a time-based split is more honest.")
 	}
@@ -124,7 +124,7 @@
 #' @param y the response's name.
 #' @return a sentence, or \code{NULL} when all stay.
 #' @noRd
-.left_out_note <- function(b, y) {
+.left_out_columns_note <- function(b, y) {
 	n <- b$left_out
 	if (is.null(n)) return(NULL)
 	paste0(
@@ -320,6 +320,28 @@
 	       if (k == 1L) " was" else " were", " left out, so the span ends with the last usable row.")
 }
 
+#' The seasons that a forecast baseline found but had too little data for, in words
+#' @param b a forecast baseline.
+#' @return "the yearly season", or \code{NULL} when no season was left out of all the series.
+#' @noRd
+.left_out_seasons <- function(b) {
+	k <- length(b$left_out)
+	if (k == 0L) return(NULL)
+	words <- .forecast_season_info$adjective[match(b$left_out, .forecast_season_info$period)]
+	paste("the", .join_words(words), if (k == 1L) "season" else "seasons")
+}
+
+#' Why a forecast baseline leaves out a season that the report may name
+#' @inheritParams .left_out_seasons
+#' @return a sentence, or \code{NULL}.
+#' @noRd
+.left_out_seasons_note <- function(b) {
+	seasons <- .left_out_seasons(b)
+	if (is.null(seasons)) return(NULL)
+	paste0(" ", sub("^the", "The", seasons), if (length(b$left_out) == 1L) " is" else " are", " left out, as the training data",
+	       if (b$metrics$n_series > 1L) " of each series", " has fewer than ", .agent_thresholds$forecast_train_seasons, " full seasons.")
+}
+
 #' What a jump makes of the forecast baseline's trend
 #'
 #' The series is flat on both sides of a jump, so a trend fitted on data that holds the jump is made by it,
@@ -339,18 +361,30 @@
 
 #' How a forecast baseline's model compares with the last value and with the training average
 #' @param m its metrics.
+#' @param seasonal do all the series have an error of repeating the last season?
 #' @return the end of the sentence, such as ": 36% better than the last value, and about the same as the average". A yardstick
-#' without an error has no comparison.
+#' without an error has no comparison. Repeating the last season is named only when it does better than the model.
 #' @noRd
-.forecast_compared <- function(m) {
+.forecast_compared <- function(m, seasonal = TRUE) {
 	pct <- function(s) paste0(.pct(abs(s)), if (s < 0) " worse" else " better", " than the ")
-	last <- if (!is.na(m$skill_model)) paste0(pct(m$skill_model), "last value")
+	last_same <- isTRUE(m$skill_model == 0)
+	last <- if (last_same) "about the same as the last value" else if (!is.na(m$skill_model)) paste0(pct(m$skill_model), "last value")
 	gain <- if (isTRUE(m$mae_mean > 0) && is.finite(m$mae_model)) 1 - m$mae_model / m$mae_mean
 	same <- !is.null(gain) && abs(gain) < .agent_thresholds$forecast_same_error
-	average <- if (same) "about the same as the average" else if (!is.null(gain)) paste0(pct(gain), "average")
+	average <- if (same) paste0(if (!last_same) "about the same ", "as the average") else if (!is.null(gain)) paste0(pct(gain), "average")
 	if (is.null(last) && is.null(average)) return("")
-	paste0(": ", paste(c(last, average), collapse = if (same) ", and " else " and "))
+	behind <- if (seasonal && isTRUE(m$mae_seasonal > 0)) m$mae_model / m$mae_seasonal - 1 else 0
+	paste0(
+		": ", paste(c(last, average), collapse = if (same && !last_same) ", and " else " and "),
+		if (behind >= .agent_thresholds$forecast_same_error) paste0(", and ", .pct(behind), " worse than repeating the last ", .season_word(m$season))
+	)
 }
+
+#' The time after which a season repeats
+#' @param season the label of the strongest season, or \code{NA}.
+#' @return "day", "week" or "year", or \code{NA}.
+#' @noRd
+.season_word <- function(season) .forecast_season_info$word[match(season, .forecast_season_info$label)]
 
 .rule_forecast_baseline <- function(ctx) {
 	b <- .report_forecast_baseline(ctx)
@@ -358,21 +392,36 @@
 	m <- b$metrics
 	y <- ctx$response
 	form <- .model_form(b$features)
-	## Each series chooses for itself whether to have a trend
-	trends <- vapply(b$series, function(s) isTRUE(s$use_trend), TRUE)
-	partly <- if (any(trends) && !all(trends)) paste(sum(trends), "of", length(trends))
+	## Each series chooses for itself whether to have a trend, and a short one has no yearly season
+	some_of <- function(n) if (n < m$n_series) paste("in", n, "of", m$n_series, "series")
+	partly <- unlist(lapply(b$features, function(f) {
+		some <- some_of(sum(vapply(b$series, function(s) f %in% s$terms, TRUE)))
+		if (!is.null(some)) paste("the", f, some)
+	}))
+	last_season <- some_of(sum(vapply(b$series, function(s) !is.na(s$mae_seasonal), TRUE)))
 	jump <- .jump_note(b, .forecast_shift(ctx), y)
-	period <- if (is.na(m$season)) NA_character_ else .forecast_season_info$word[match(m$season, .forecast_season_info$label)]
+	period <- .season_word(m$season)
+	## The error is that of averages when several rows have one time and nothing tells them apart
+	total <- function(part) sum(vapply(b$series, function(s) s[[part]], 0L))
+	rows <- total("rows")
+	times <- total("n_train") + total("n_test")
+	of <- if (!length(b$key) && rows > times) {
+		paste0("the mean of ", y, " at each time (", .count(rows), " rows over ", .count(times), " times)")
+	} else {
+		y
+	}
 	statement <- paste0(
 		"Over the last ", .pct(.agent_thresholds$forecast_holdout), " of the time points (", .days(m$horizon),
-		if (m$n_series > 1L) paste0(", per series across ", m$n_series, " series"),
-		"), ", form, " model", if (length(partly)) paste0(" (the trend in ", partly, " series)"), " forecasts ", y, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
+		if (b$series_total > 1L) {
+			paste0(", per series across ", m$n_series, if (b$series_total > m$n_series) paste(" of", .count(b$series_total)), " series")
+		},
+		"), ", form, " model", if (length(partly)) paste0(" (", .join_words(partly), ")"), " forecasts ", of, " with mean absolute error ", .num(m$mae_model), ", vs ", .num(m$mae_last),
 		" repeating the last value",
-		if (!is.na(period)) paste0(", ", .num(m$mae_seasonal), " repeating the last ", period),
+		if (!is.na(period)) paste0(", ", .num(m$mae_seasonal), " repeating the last ", period, if (!is.null(last_season)) paste0(" (", last_season, ")")),
 		", and ", .num(m$mae_mean), " predicting the training average",
 		## Beating the last value is easy when it is far from the average, so the statement compares with both (#326)
-		.forecast_compared(m), ".",
-		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump)
+		.forecast_compared(m, is.null(last_season)), ".",
+		.dropped_note(b), if (!is.null(jump)) paste0(" ", jump), .left_out_seasons_note(b)
 	)
 	evidence <- as.list(m)
 	## Counts stay whole; the rest is rounded
@@ -443,13 +492,12 @@
 #' @noRd
 .trend_left_out <- function(series) {
 	reason <- unique(vapply(series, function(s) {
-		if (s$use_trend) "used" else if (!s$found_trend) "none" else if (is.na(s$val_trend)) "short" else "no gain"
+		if (s$use_trend) "used" else if (!s$found_trend) "none" else "no gain"
 	}, ""))
 	if (length(reason) != 1L) return(NULL)
 	switch(
 		reason,
 		none = ". The baseline forecast found no trend to use",
-		short = ". The baseline forecast left out the trend of its training part, which is too short to validate it",
 		"no gain" = ". The baseline forecast left out the trend of its training part, as validation was no better with it"
 	)
 }
@@ -476,33 +524,44 @@
 	if (!.forecast_weak(m)) return(.no_findings())
 	y <- ctx$response
 	shift <- .forecast_shift(ctx)
+	th <- .agent_thresholds
+	r <- b$neighbours$value
+	found_trend <- any(vapply(b$series, function(s) s$found_trend, TRUE))
 	## Only what the model has can fail to beat the last value
 	trend <- "trend" %in% b$features
 	season <- !is.na(m$season)
+	left_out <- .left_out_seasons(b)
 	neither <- if (season && trend) {
 		"Neither the season nor the trend beats"
 	} else if (season) {
 		"The season does not beat"
 	} else if (trend) {
 		"The trend does not beat"
+	} else if (!is.null(left_out)) {
+		paste0("The model has no trend and leaves out ", left_out, ", and its mean does not beat")
 	} else {
 		"The model found neither a season nor a trend to use, and its mean does not beat"
 	}
-	enough <- paste("by", .pct(.agent_thresholds$forecast_weak_skill), "or more: ")
+	enough <- paste("by", .pct(th$forecast_weak_skill), "or more")
 	neither <- paste(neither, "repeating the last value", enough)
 	## The jump can hide a season from the baseline, which then has not tried it
-	if (length(shift$periods) && is.na(m$season)) {
+	if (length(shift$periods) && is.na(m$season) && is.null(left_out)) {
 		neither <- paste("The baseline, which found no season in its training data, does not beat repeating the last value", enough)
 	}
 	.finding(
 		"baseline", "forecast_weak", .score("forecast_weak"),
-		if (is.null(shift)) {
-			paste0(neither, y, " behaves close to a random walk at this horizon; forecast it from its recent values or from ",
-			       "other columns.")
-		} else {
-			paste0(neither, "forecast ", y, " from its values since the jump, or from other columns.")
-		},
-		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3)),
+		## Not beating the last value makes no random walk: values that vary around one level do so whenever their last is near it
+		paste0(neither, if (!is.null(shift)) {
+			paste0(": forecast ", y, " from its values since the jump, or from other columns")
+		} else if (!length(b$features) && !found_trend && is.null(left_out) && isTRUE(abs(r) <= min(th$forecast_unrelated, b$neighbours$edge))) {
+			paste0(": ", y, " varies around a constant average", if (m$n_series > 1L) " in each series",
+			       ", and its values show no relation to the ones before; forecast it from that average or from other columns")
+		} else if (isTRUE(r >= th$forecast_walk) && isTRUE(m$mae_last < th$forecast_walk_error * m$mae_mean) &&
+			## Growth has such neighbours too, but its changes are related, or go back and forth
+			isTRUE(abs(b$neighbours$change) <= max(th$forecast_unrelated, b$neighbours$edge))) {
+			paste0(": ", y, " behaves close to a random walk at this horizon; forecast it from its recent values or from other columns")
+		}, "."),
+		list(skill_model = signif(m$skill_model, 3), skill_seasonal = signif(m$skill_seasonal, 3), autocorrelation = signif(r, 3)),
 		c(y, b$time), call = .baseline_call(ctx)
 	)
 }
