@@ -65,6 +65,8 @@ plot_bar <- function(data, with = NULL,
   if (!is.null(by)) setnames(dt2, by, by_col)
   cols <- c(cols, .unused_names(c(by_col, cols), "facet_value"))
   set(dt2, j = cols[["facet_value"]], value = paste0(dt2[[cols[["value"]]]], "___", dt2[[cols[["variable"]]]]))
+  ## With `order_bar`, the bars' names hold the feature too, but their labels do not
+  category <- setNames(paste0(dt2[[cols[["value"]]]]), dt2[[cols[["facet_value"]]]])
   value <- as.name(cols[["value"]])
   frequency <- as.name(cols[["frequency"]])
   facet_value <- as.name(cols[["facet_value"]])
@@ -72,7 +74,7 @@ plot_bar <- function(data, with = NULL,
   pages <- .paginate(feature_names, nrow, ncol, function(features) {
     if (order_bar) {
       base_plot <- ggplot(.page_rows(dt2, features, cols[["variable"]]),
-                          aes(x = reorder(!!facet_value, !!frequency), y = !!frequency))
+                          aes(x = reorder(!!facet_value, !!frequency, FUN = sum), y = !!frequency))
     } else {
       base_plot <- ggplot(.page_rows(dt2, features, cols[["variable"]]), aes(x = !!value, y = !!frequency))
     }
@@ -87,7 +89,7 @@ plot_bar <- function(data, with = NULL,
       if (by_col != by) base_plot2 <- base_plot2 + labs(fill = by)
     }
     base_plot2 +
-      scale_x_discrete(labels = function(x) tstrsplit(x, "___")[[1]]) +
+      scale_x_discrete(labels = function(x) if (order_bar) unname(category[x]) else x) +
       coord_flip() +
       xlab("")
   })

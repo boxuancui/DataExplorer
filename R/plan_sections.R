@@ -30,7 +30,7 @@
 	## for the plot function to refuse
 	column_name <- function(x) tryCatch(.check_column(dt, x, "by"), error = function(e) x)
 	if (is.character(response)) response <- column_name(response)
-	for (fun in intersect(names(config), c("plot_bar", "plot_qq", "plot_boxplot", "plot_scatterplot"))) {
+	for (fun in intersect(names(config), c("plot_bar", "plot_histogram", "plot_density", "plot_qq", "plot_boxplot", "plot_scatterplot"))) {
 		for (name in intersect(names(config[[fun]]), c("by", "with"))) config[[fun]][name] <- list(column_name(config[[fun]][[name]]))
 	}
 	meta <- .col_meta(dt)
@@ -86,9 +86,8 @@
 	plan <- list()
 	add_section <- function(x) plan[[length(plan) + 1L]] <<- x
 	add <- function(...) add_section(section(...))
-	## Sections of the continuous features broken down by y, and by the configured `by`
-	add_by <- function(fun, label, add_to = add) {
-		features <- continuous(fun)
+	## Sections of the features (continuous ones by default) broken down by y, and by the configured `by`
+	add_by <- function(fun, label, add_to = add, features = continuous(fun)) {
 		if (has_y && besides(features, response)) {
 			add_to(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
 			       c(list(data = input, by = response), opts(fun, "by")))
@@ -126,24 +125,30 @@
 		if (length(features) > 0) {
 			add(fun, label, 4L, fun, c(list(data = input), opts(fun, "by")))
 		}
-		if (has_y && besides(features, response)) {
-			add(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
-			    c(list(data = input, by = response), opts(fun, "by")))
-		}
+		add_by(fun, label, features = features)
 	}
 	## Features plot_bar draws as bars: with its `binary_as_factor`, also numbers with at most two values (#246)
 	bars <- .cols(kinds("plot_bar"), "discrete")
 	if (has("plot_bar") && length(bars) > 0) {
 		if (bar_draws()) {
-			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
+			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", c("with", "by"))))
 		}
 		## Bars broken down by a discrete or date y, when there are other discrete features
 		if (has_y && (response %in% bars || is_date(response)) && besides(bars, response) && bar_draws(response)) {
 			add("plot_response_bar", paste0("Bar Chart (by ", response, ")"), 4L, "plot_bar",
-			    c(list(data = input, by = response), opts("plot_bar", "with")))
+			    c(list(data = input, by = response), opts("plot_bar", c("with", "by"))))
+		}
+		by <- config[["plot_bar"]][["by"]]
+		if (identical(by %in% names(dt), TRUE) && !(by %in% bars || .isDate(dt[[by]]))) {
+			## plot_bar would stop the report
+			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar",
+			    reason = paste0("`", by, "` is not a discrete or date feature. Skipping bar chart (by ", by, ")."))
+			config[["plot_bar"]][["by"]] <- by <- NULL
+		} else if (!is.null(by) && !identical(response, by) && bar_draws(by)) {
+			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
 		}
 		with <- config[["plot_bar"]][["with"]]
-		if (!is.null(with) && !identical(response, with) && bar_draws(with)) {
+		if (!is.null(with) && !identical(response, with) && bar_draws(c(with, by))) {
 			add("plot_with_bar", paste0("Bar Chart (with ", with, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar")))
 		}
 	}

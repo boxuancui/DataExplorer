@@ -77,7 +77,7 @@ plot_missing <- function(data,
     "show.legend" = FALSE
   )
   output <- output +
-    do.call("geom_label", c(geom_label_args_list, geom_label_args))
+    do.call("geom_label", .with_defaults(geom_label_args, geom_label_args_list))
   ## Plot object
   .present_single(
     plot = output,

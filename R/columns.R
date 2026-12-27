@@ -27,7 +27,8 @@
 #' names. A one-dimensional array (other than a table) is a vector, given back without its dim attribute.
 #'
 #' A table of any dimension is read as a matrix is (#251): by data.table, as one row per cell with a count column
-#' \code{N}, and results are data.tables. \code{NULL} stops: there is nothing to explore (#251).
+#' \code{N}, and results are data.tables. \code{NULL} stops: there is nothing to explore (#251). So does any other array of
+#' more than two dimensions.
 #'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
@@ -35,6 +36,9 @@
 #' @noRd
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
 	.check_not_null(data)
+	if (length(dim(data)) > 2L && !is.table(data)) {
+		stop("`data` has ", length(dim(data)), " dimensions: give a data frame, a matrix or a vector.", call. = FALSE)
+	}
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
 	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
 	if (is.data.table(data) || is.matrix(data) || is.table(data)) {
@@ -46,7 +50,8 @@
 		setnames(dt, vector_name)
 		out <- list(dt = dt, restore = function(x) .as_vector(x, data, vector_name), table = as.data.frame)
 	} else {
-		data_class <- class(data)
+		## Without the groups, whose rows are no longer known (#353)
+		data_class <- setdiff(class(data), c("grouped_df", "rowwise_df"))
 		restore <- function(x) {
 			class(x) <- data_class
 			x
@@ -87,7 +92,7 @@
 #' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
 #' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
 #' taken it, becomes that column's name. A name that was not valid UTF-8 may be given as it was or as \code{.plottable}
-#' made it.
+#' made it, and any other also in its \code{make.names} form (see \code{.match_syntactic}).
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
@@ -105,8 +110,10 @@
 	}
 	i <- match(x, attr(dt, "given_names", exact = TRUE))
 	if (!is.na(i)) return(names(dt)[i])
-	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", .valid_text(x), call. = FALSE)
-	x
+	if (x %in% names(dt)) return(x)
+	i <- .match_syntactic(x, names(dt))
+	if (is.na(i)) stop("`", arg, "` is not a column: ", .valid_text(x), call. = FALSE)
+	names(dt)[i]
 }
 
 #' Give data back as a vector
@@ -142,7 +149,8 @@
 #'   values) the column is left as it is.}
 #'   \item{list columns (such as nested tibbles) become character, one deparsed value per row, as dummify labels
 #'   them, so they can be counted as discrete features (#227). Missing values stay missing.}
-#'   \item{text and column names that are not valid UTF-8 are made so, see \code{.valid_text} (#307).}
+#'   \item{complex and raw columns, which data.table cannot reshape, become character (#353).}
+#'   \item{text and column names that are not valid UTF-8 are made so, see \code{.valid_text} (#307) and \code{.valid_names}.}
 #' }
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
@@ -158,9 +166,10 @@
 			return(chr)
 		}
 		if (inherits(x, "integer64") && requireNamespace("bit64", quietly = TRUE)) return(suppressWarnings(as.double(x)))
+		if (is.complex(x) || is.raw(x)) return(as.character(x))
 		.plain_values(x)
 	}
-	unusable <- vapply(dt, function(x) is.list(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
+	unusable <- vapply(dt, function(x) is.list(x) || is.complex(x) || is.raw(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
 	cols <- lapply(dt, function(x) x)
 	if (any(unusable)) cols[unusable] <- lapply(cols[unusable], convert)
 	valid <- vapply(cols, function(x) {
@@ -168,7 +177,7 @@
 		!is.character(x) || all(.is_valid_text(x))
 	}, TRUE)
 	given <- names(dt)
-	valid_names <- all(.is_valid_text(given))
+	valid_names <- all(.is_valid_name(given))
 	if (!any(unusable) && all(valid) && valid_names) return(dt)
 	if (!valid_names) names(cols) <- .valid_names(given)
 	invalid <- vapply(cols[!valid], .invalid_rows, 0L)
@@ -222,14 +231,14 @@
 
 #' Find complete rows
 #'
-#' \link[stats]{complete.cases}, which refuses list columns and does not see missing integer64 values: an element
-#' of those columns is missing when \code{.is_na} says so (#227, #219). An element of a list column is missing when
+#' \link[stats]{complete.cases}, which refuses list and raw columns and does not see missing integer64 values: an element
+#' of those columns is missing when \code{.is_na} says so (#227, #219, #353). An element of a list column is missing when
 #' it is a single \code{NA}.
 #' @param dt input data.table.
 #' @return a logical vector, one element per row.
 #' @noRd
 .complete_cases <- function(dt) {
-	special <- vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE)
+	special <- vapply(dt, function(x) is.list(x) || is.raw(x) || inherits(x, "integer64"), TRUE)
 	if (!any(special)) return(complete.cases(dt))
 	complete <- if (all(special)) rep(TRUE, nrow(dt)) else complete.cases(dt[, !special, with = FALSE])
 	for (x in dt[, special, with = FALSE]) complete <- complete & !.is_na(x)

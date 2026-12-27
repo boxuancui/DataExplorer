@@ -30,7 +30,7 @@ Features with all missing values will be dropped from the output data, but will 
 
 A vector is treated as one column named \code{data}: it is returned as \code{discrete} or \code{continuous}, and the other is an empty vector of its type.
 
-The elements in the output list will have the same class as the input data.
+The elements in the output list will have the same class as the input data, except that a grouped tibble gives plain ones.
 
 Column names are passed through \link{make.names}, e.g., \code{"a b"} becomes \code{"a.b"}.
 }

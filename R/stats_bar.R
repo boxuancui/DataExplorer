@@ -50,10 +50,10 @@
 	feature_names <- copy(names(discrete))
 	if (!is.null(with)) {
 		if (is.factor(dt[[with]])) {
-			measure_var <- suppressWarnings(as.numeric(levels(dt[[with]]))[dt[[with]]])
+			measure_var <- suppressWarnings(.as_numbers(levels(dt[[with]])))[dt[[with]]]
 		} else if (is.character(dt[[with]])) {
 			## Coercion warnings carry the plot function's call, as they always have
-			measure_var <- withCallingHandlers(as.numeric(dt[[with]]), warning = function(w) {
+			measure_var <- withCallingHandlers(.as_numbers(dt[[with]]), warning = function(w) {
 				warning(simpleWarning(conditionMessage(w), call))
 				invokeRestart("muffleWarning")
 			})
@@ -91,3 +91,10 @@
 	out$columns <- cols
 	out
 }
+
+#' Numbers from text
+#' @param x a character vector.
+#' @return \code{x} as numbers, also when R wrote them with the decimal mark of the option \code{OutDec}, as
+#' \code{as.character} does and \code{as.numeric} does not read (#353).
+#' @noRd
+.as_numbers <- function(x) as.numeric(sub(getOption("OutDec"), ".", x, fixed = TRUE))

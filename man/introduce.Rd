@@ -10,7 +10,7 @@ introduce(data)
 \item{data}{input data}
 }
 \value{
-Describe basic information in input data class (a data.frame for a vector):
+Describe basic information in input data class (a data.frame for a vector, a plain tibble for a grouped one):
 \itemize{
   \item{rows: number of rows}
   \item{columns: number of columns}

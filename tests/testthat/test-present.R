@@ -108,3 +108,23 @@ test_that("laying out no features is a skip, not an internal error (#251)", {
   expect_s3_class(err, "dataexplorer_skip")
   expect_identical(conditionMessage(err), "No features left to plot.")
 })
+
+test_that("arguments of labels replace the plot functions' own (#353)", {
+  local_device()
+  label_layer <- function(p) p$layers[[which(vapply(p$layers, function(l) inherits(l$geom, c("GeomLabel", "GeomText")), TRUE))[1L]]]
+  own <- ggplot2::aes(label = "own")
+  for (draw in list(
+    function(...) plot_missing(airquality, geom_label_args = list(...)),
+    function(...) plot_intro(airquality, geom_label_args = list(...)),
+    function(...) plot_prcomp(iris, geom_label_args = list(...))[[1L]],
+    function(...) plot_correlation(iris, type = "c", geom_text_args = list(...))
+  )) {
+    p <- draw(show.legend = TRUE, mapping = own, size = 2)
+    expect_true(label_layer(p)$show.legend)
+    expect_identical(unique(ggplot2::layer_data(p, 2L)$label), "own")
+    ## The other defaults stay
+    expect_false("own" %in% ggplot2::layer_data(draw(size = 2), 2L)$label)
+  }
+  expect_false(label_layer(plot_missing(airquality, geom_label_args = list(size = 2)))$show.legend)
+  expect_length(plot_prcomp(iris, prcomp_args = list(scale. = TRUE, retx = TRUE)), 2L)
+})

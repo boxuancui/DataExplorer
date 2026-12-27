@@ -267,3 +267,45 @@ test_that("principal component analysis needs a feature with variance (#226)", {
   expect_null(pca(data.frame(a = rep(1, 5), b = c("u", "v", "u", "v", "u")))$reason)
   expect_null(pca(data.frame(a = c(1, 2, 1, 2, 1), b = rep("u", 5)))$reason)
 })
+
+test_that("a configured `by` gives every plot that takes one a section of its own (#353)", {
+  config <- configure_report(add_plot_density = TRUE, plot_histogram_args = list(by = "cut"), plot_density_args = list(by = 2L),
+                             plot_bar_args = list(by = "cut", with = "x"))
+  data <- data.frame(x = c(1.5, 2, 3, 4), cut = c("a", "b", "a", "b"), color = c("u", "u", "v", "v"))
+  shown <- function(...) {
+    plan <- .plan_sections(data, ..., config)
+    by <- lapply(plan, function(section) section$args$by)
+    names(by) <- vapply(plan, "[[", "", "heading")
+    by[grepl("^(Hist|Dens|Bar)", names(by))]
+  }
+  expect_identical(shown(NULL), list(
+    "Histogram" = NULL, "Histogram (by cut)" = "cut", "Density Estimates" = NULL, "Density Estimates (by cut)" = "cut",
+    "Bar Chart (with frequency)" = NULL, "Bar Chart (by cut)" = "cut", "Bar Chart (with x)" = "cut"
+  ))
+  ## y does not get the configured `by` too
+  expect_identical(shown("color")[c("Histogram (by color)", "Bar Chart (by color)")],
+                   list("Histogram (by color)" = "color", "Bar Chart (by color)" = "color"))
+  expect_identical(sum(names(shown("cut")) == "Bar Chart (by cut)"), 1L)
+  ## The only discrete feature still gets its bars
+  data$color <- NULL
+  expect_identical(shown(NULL)[5L], list("Bar Chart (with frequency)" = NULL))
+  expect_length(shown(NULL), 5L)
+})
+
+test_that("a configured `by` that has no bars says why (#353)", {
+  config <- configure_report(plot_bar_args = list(by = "price", with = "price"))
+  data <- data.frame(price = c(1.5, 2, 3, 4), g = c("a", "b", "a", "b"))
+  for (y in list(NULL, "g", "price")) {
+    plan <- .plan_sections(data, y, config)
+    names(plan) <- vapply(plan, "[[", "", "heading")
+    expect_identical(plan[["Bar Chart (by price)"]]$reason, "`price` is not a discrete or date feature. Skipping bar chart (by price).")
+    expect_null(plan[["Bar Chart (with frequency)"]]$reason)
+    if (identical(y, "price")) next
+    ## The bars of `with` are drawn without it
+    expect_null(plan[["Bar Chart (with price)"]]$args$by)
+    expect_identical(plan[["Bar Chart (with price)"]]$args$with, "price")
+  }
+  ## A name that is no column is still for the plot to refuse
+  plan <- .plan_sections(data, NULL, configure_report(plot_bar_args = list(by = "nope")))
+  expect_null(plan[[which(vapply(plan, "[[", "", "heading") == "Bar Chart (by nope)")]]$reason)
+})

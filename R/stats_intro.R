@@ -2,7 +2,7 @@
 #'
 #' Count rows, columns by kind, missing values and memory usage.
 #' @param dt input data.table.
-#' @param meta output of \code{.col_meta(dt)}.
+#' @param meta output of \code{.col_meta(dt)}; \code{unique = FALSE} is enough.
 #' @return a \code{de_stats} object with table \code{intro}, the one row \link{introduce} returns.
 #' @noRd
 .stats_intro <- function(dt, meta) {

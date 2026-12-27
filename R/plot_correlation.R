@@ -43,7 +43,7 @@ plot_correlation <- function(data, type = c("all", "discrete", "continuous"), ma
   if (nrow(cor_matrix) <= 20) {
     geom_text_args_list <- list("mapping" = aes(label = round(value, 2)))
     output <- output +
-      do.call("geom_text", c(geom_text_args_list, geom_text_args))
+      do.call("geom_text", .with_defaults(geom_text_args, geom_text_args_list))
   }
   ## Plot object
   .present_single(

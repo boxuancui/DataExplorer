@@ -52,16 +52,25 @@ plot_density <- function(data, by = NULL, binary_as_factor = TRUE,
     groups = stats$tables$groups, scale_x = scale_x,
     nrow = nrow, ncol = ncol,
     FUN = function(page) {
-      if (is.null(by)) {
+      plot <- if (is.null(by)) {
         ggplot(page, aes(x = .data[["value"]])) +
-          do.call("geom_density", c("na.rm" = TRUE, geom_density_args)) +
+          do.call("geom_density", .with_defaults(geom_density_args, list("na.rm" = TRUE))) +
           ylab("Density")
       } else {
         ggplot(page, aes(x = .data[["value"]], color = .data[["by_f"]])) +
-          do.call("geom_density", c("na.rm" = TRUE, geom_density_args)) +
+          do.call("geom_density", .with_defaults(geom_density_args, list("na.rm" = TRUE))) +
           ylab("Density") +
           labs(color = by)
       }
+      ## A group has a density from two values on. An axis of dates needs values, so a panel without any density is given them
+      ## (#353)
+      if (.isDate(page[["value"]])) {
+        sizes <- page[!is.na(page[["value"]]), list(n = .N), by = c("variable", if (!is.null(by)) "by_f")]
+        if (!all(page[["variable"]] %in% sizes[["variable"]][sizes[["n"]] > 1L])) {
+          plot <- plot + geom_blank(aes(x = .data[["value"]]), inherit.aes = FALSE, na.rm = TRUE)
+        }
+      }
+      plot
     }
   )
   ## Plot objects

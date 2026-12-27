@@ -7,8 +7,9 @@
 #' @keywords dummify
 #' @details Continuous features will be ignored if added in \code{select}.
 #' @details \code{select} features will be ignored if categories exceed \code{maxcat}.
+#' @details Characters that column names cannot hold become dots, and categories that would then share a name get a suffix in sorted order: \code{"A+"} and \code{"A-"} of \code{grade} become \code{grade_A.} and \code{grade_A..1}. So a name depends on the categories present, and \code{grade_A.} can mean another category in other data. To use a model on new data, dummify the training data and the new data together.
 #' @note This is different from \link[stats]{model.matrix}, where the latter aims to create a full rank matrix for regression-like use cases. If your intention is to create a design matrix, use \link[stats]{model.matrix} instead.
-#' @return dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}.
+#' @return dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}, and a grouped tibble comes back as a plain one.
 #' @export
 #' @examples
 #' ## Dummify iris dataset
@@ -22,6 +23,8 @@
 dummify <- function(data, maxcat = 50L, select = NULL) {
   input <- .as_dt(data)
   data <- input$dt
+  ## A column called "" cannot be selected by its name (#353)
+  if (!all(nzchar(names(data)))) data <- .with_valid_names(data)
   select <- .given_names(data, select)
   ## Split data
   meta <- .col_meta(data)

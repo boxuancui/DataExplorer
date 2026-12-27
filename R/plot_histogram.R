@@ -58,11 +58,11 @@ plot_histogram <- function(data, by = NULL, binary_as_factor = TRUE,
     FUN = function(page) {
       if (is.null(by)) {
         ggplot(page, aes(x = .data[["value"]])) +
-          do.call("geom_histogram", c("na.rm" = TRUE, geom_histogram_args)) +
+          do.call("geom_histogram", .with_defaults(geom_histogram_args, list("na.rm" = TRUE))) +
           ylab("Frequency")
       } else {
         ggplot(page, aes(x = .data[["value"]], fill = .data[["by_f"]])) +
-          do.call("geom_histogram", c("na.rm" = TRUE, "position" = "identity", "alpha" = 0.5, geom_histogram_args)) +
+          do.call("geom_histogram", .with_defaults(geom_histogram_args, list("na.rm" = TRUE, "position" = "identity", "alpha" = 0.5))) +
           ylab("Frequency") +
           labs(fill = by)
       }

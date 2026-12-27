@@ -423,7 +423,7 @@ The `plotly = TRUE` option relies on `plotly::ggplotly()` to convert **ggplot2**
 * **`geom_label` rendering**: Functions that use `geom_label` (e.g., `plot_missing`, `plot_intro`, `plot_prcomp`) may render label text incorrectly in plotly. The labels can overlap, lose their background boxes, or display with unexpected formatting. This is an upstream limitation of `ggplotly()`'s translation of `geom_label`.
 * **Empty facet panels**: Some plots that use `facet_wrap` (e.g., `plot_boxplot`) may show blank panels in plotly. This is a [known issue](https://github.com/plotly/plotly.R/issues/2032) in the plotly R package.
 * **`coord_flip` translation**: Charts using `coord_flip` may not render identically in plotly. Hover text and axis labels can be swapped.
-* **PDF reports**: The `plotly` option only applies to HTML output. When generating PDF reports, static **ggplot2** plots are always used regardless of the `plotly` argument.
+* **Other report formats**: The `plotly` option only applies to HTML output. Reports in other formats, such as PDF, Word and Markdown, always use static **ggplot2** plots.
 
 ### Presentations
 When there are more features than fit on one page, plot functions draw several pages, and slide formats (e.g., `ioslides_presentation`, `beamer_presentation`) put every page on the same slide. Each function also returns its pages, so you can give every page its own slide:
