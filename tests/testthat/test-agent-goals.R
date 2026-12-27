@@ -502,6 +502,21 @@ test_that("scale_spread fires when standard deviations differ 100-fold", {
 	expect_false("scale_spread" %in% agent_report(d)$findings$rule)
 })
 
+test_that("a column that ids_to_drop names has no finding of its own as an identifier (#357)", {
+	set.seed(1)
+	d <- data.frame(replicate(7, sample(1e6L, 300)))
+	names(d) <- paste0("k", 1:7)
+	d$row1 <- 1:300
+	d$row2 <- 301:600
+	d$x <- stats::rnorm(300)
+	d$y <- stats::rnorm(300)
+	r <- agent_report(d, goal = "cluster", data_expr = "d", max_findings = 100L)
+	said <- rule_of(r, "ids_to_drop")$statement
+	expect_match(said, "^k1, k2, k3, k4, k5 and 2 more look like identifiers .* row1 and row2 count up")
+	## Only those it counts without naming them
+	expect_setequal(unlist(rule_of(r, "id_like")$columns), c("k6", "k7"))
+})
+
 test_that("correlated_groups, ids_to_drop and pca_structure fire for clustering", {
 	d <- cbind(id = as.character(seq_len(nrow(iris))), iris)
 	r <- agent_report(d, goal = "cluster", max_findings = 100L, data_expr = "d")

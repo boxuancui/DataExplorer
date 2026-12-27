@@ -47,7 +47,7 @@
 #' @noRd
 .baseline_call <- function(ctx) {
 	paste0("DataExplorer::agent_baseline(", ctx$data_expr, ", ", .code_text(.exact_names(ctx$dt, ctx$response)),
-	       if (.when_forecast(ctx)) ", goal = \"forecast\"", ")")
+	       if (.when_forecast(ctx)) ", goal = \"forecast\"", if (!isTRUE(ctx$values)) ", values = FALSE", ")")
 }
 
 .rule_baseline_fit <- function(ctx) {
@@ -424,12 +424,7 @@
 	b <- .report_baseline(ctx)
 	if (is.null(b)) return(data.frame())
 	m <- b$metrics
-	## Level names are values
-	if (!isTRUE(ctx$values)) {
-		b$recipe$action <- sub("^level .* aliased, left out$", "a level aliased, left out", b$recipe$action)
-		b$recipe$action <- sub("^(rare levels lumped .* kept\\)) as .*", "\\1", b$recipe$action)
-		b$recipe$action <- sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", b$recipe$action)
-	}
+	if (!isTRUE(ctx$values)) b$recipe$action <- .without_levels(b$recipe$action)
 	tested <- ifelse(is.na(b$importance$p_adjusted), "not tested", paste("p_adjusted =", signif(b$importance$p_adjusted, 3)))
 	with <- vapply(b$importance$feature, function(f) paste0(c("", .adds_up_with(b, f)), collapse = "; "), "")
 	.baseline_table(

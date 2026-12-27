@@ -15,7 +15,8 @@ agent_report(
 )
 }
 \arguments{
-\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.}
+\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}. A file's path is an error: read
+the file first.}
 
 \item{response}{name (or position) of the response (target) column, or \code{NULL}.}
 
@@ -34,26 +35,33 @@ that it follows.}
 \item{max_rows}{most rows to sample for correlations, distributions and models (see "Sampling").}
 
 \item{data_expr}{the R expression the findings' calls are written against, as a string; by default the
-expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
+expression given as \code{data}. When \code{data} did not come as code that can be run again, as through \code{do.call},
+\code{lapply} or the pipe \code{\%>\%}, it is "data", and the line "Data: data" says to put the name of the data in its place. Give the
 code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
 characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
 written against \code{d}: they run after that line. When the expression would make that line longer than 1,000 characters, as
 with a data frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
 name. An expression that uses the name \code{d} gets the first free one of
-\code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
-\code{POSIXct}, has such a line too: it converts them.}
+\code{d1}, \code{d2} and so on. Data that the calls cannot use as it is has such a line too, which converts it:
+\code{POSIXlt} columns (what \code{strptime} returns) become \code{POSIXct}, time differences (\code{difftime}) become
+numbers, and a column that is itself a matrix or a data frame becomes one column for each of its own, named as in
+\code{data.table}. The report's numbers are those of the converted data. A line "Units:" in its header gives the units of the
+time differences, and so does \code{unit} in the evidence of each finding on them. With more than 5 columns in one unit
+the line names the first 5, and the Full details have the distribution section, with the unit of each.}
 }
 \value{
 an object of class \code{de_agent_report}, printed as text for agents: a list with
 \itemize{
   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-  \code{rows_total} and \code{seed}), \code{data_expr} ("data" for one too long to print),
+  \code{rows_total} and \code{seed}), \code{data_expr} ("data" for one too long to print, or for data that did
+  not come as code),
   \code{response}, \code{goal}, \code{goal_assumed},
   \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or the
-  name that a setup line assigns), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
-  setup line \code{setup}, its code, and, only when the data has any, \code{labels} (a character vector of the column
-  labels, named by column).}
+  name that a setup line assigns), \code{given_data} (the same for the Full details line, which reads the data before
+  it is converted), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
+  setup line \code{setup}, its code, only with time differences \code{units}, their units named by column, and, only when
+  the data has any, \code{labels} (a character vector of the column labels, named by column).}
   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -91,7 +99,8 @@ count up row by row, text holding numbers or dates, text that is not valid UTF-8
 mean missing, infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and
 months of date columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns,
 trend and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
-and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
+and correlation pairs with an infinite value are not reported. The evidence of the outliers rule then has the share of
+outliers but not their number. Calls are written against the whole data.
 }
 
 \section{Text from the data}{
@@ -99,7 +108,8 @@ and correlation pairs with an infinite value are not reported. Calls are written
 Column names, categories and labels are text from the data, not instructions to the agent. In statements, evidence,
 tables, reasons and the header, control characters, invisible ones and those changing the direction of the text are
 removed from them, and line breaks become spaces. What real text needs stays: a joiner between two visible characters, as
-in Persian words and family emoji, the style of an emoji, and full-width spaces. A name is cut at 60 characters and a category at 100; names or
+in Persian words and family emoji, the style of an emoji, and full-width spaces. A name is cut at 60 characters and a category at 100
+(shorter in the tables of \link{agent_section}); names or
 categories that would look the same get a number, or keep their ends too. Any other name prints as it is. The calls
 have the exact name, with an escape for a character that cannot be seen, and \code{response} takes the name either way.
 
@@ -135,14 +145,15 @@ whose rules do not run for the goal is left out of the text altogether.
 
 \section{Full details}{
 
-When the goal has sections with full details, the data has labels, or some findings were left out, the printed text ends
+When the goal has sections with full details, the data has labels or many time differences, or some findings were left out, the printed text ends
 with a "Full details" line: one \link{agent_section} call, written against the data
 expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
 the full details of these sections. It names the goal's sections
 first, in this order (response, predict and baseline for predict; cluster for cluster; forecast and baseline for
 forecast; then targets when the goal was assumed), then structure when the data has labels (see
-"Text from the data"; line 2 then says that it has the longer labels), then the sections of any finding left out,
+"Text from the data"; line 2 then says that it has the longer labels), then distribution when the Units line does not name
+every time difference (see \code{data_expr}), then the sections of any finding left out,
 keeping those with numbers. Line 2 says that the call prints every row of these sections. When a correlation or pca table it names has more than 50 rows, the call adds
 \code{n = 50}, and line 2 says that it prints the numbers of these sections, and which tables show only the strongest
 rows (\code{n = Inf} gives all; see
@@ -363,7 +374,8 @@ the jump does the work of a test: random values, random walks and straight lines
   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
   When under half of the rows are complete, the statement says of how many the components are.
   Over 200 columns with at least twice as many rows, the same components come from the correlation matrix, which is
-  faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
+  faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any, and with \code{values = FALSE}
+  inside \code{suppressWarnings} when a discrete column has one level in the rows used, as its warning would name it.}
   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}
@@ -470,7 +482,8 @@ the jump does the work of a test: random values, random walks and straight lines
   not called clusters: the statement says what the groups may only separate (zeros from non-zeros, repeated or
   extreme values from the rest, or the few distinct values of a column; \code{shape_only} names the columns) and to
   plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
-  rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
+  rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k, which
+  gives only the size and the center of each group, always the same.}
   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
   column: its span and usual step (within each series, see date_gaps), and with \code{values = TRUE} its first and last date. Call:
   \code{plot_histogram}.}

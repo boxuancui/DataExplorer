@@ -51,8 +51,9 @@ numbers are:
   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
   When the steps within the series have no usual length, the steps, the gaps and \code{regular} are those of the
   distinct times.
-  Other cells are \code{NA}.}
-  \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
+  When the data has time differences, also \code{unit}, theirs. Other cells are \code{NA}.}
+  \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level} (cut to 40
+  characters when longer),
   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
   that are not text or look like identifiers, where they are not looked for), and \code{id_like}: does the column look
@@ -61,7 +62,7 @@ numbers are:
   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
-  are named by source column and level index; otherwise by source column and level, cut to 100 characters when
+  are named by source column and level index; otherwise by source column and level, cut to 60 characters when
   longer. The chart of \code{plot_prcomp} writes both as R names, with a dot in place of other characters
   ("Age.group_18.29"); the table does so for categories only ("Age group_18.29"). A component can be mirrored against that chart, with the opposite sign of every
   loading: that says the same.}
@@ -105,7 +106,8 @@ Names and categories are shown as in the report (see "Text from the data" in \li
 A goal section has numbers only when its rules ran for the report's goal.
 With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
 \code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{lone_values}, \code{date_min}, \code{date_max}, \code{top_level},
-\code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}.
+\code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}. The \code{mean} of a column with one distinct
+value, which is that value, is \code{NA}.
 }
 \description{
 The numbers behind the findings of one section of \link{agent_report}, or of several, for every column. The

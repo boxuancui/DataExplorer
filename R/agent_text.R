@@ -202,7 +202,7 @@
 #' @noRd
 .clean_text <- function(x) {
 	if (Encoding(x) == "bytes") Encoding(x) <- "unknown"
-	x <- enc2utf8(x)
+	x <- if (validUTF8(x)) .valid_text(x) else enc2utf8(x)
 	if (!validUTF8(x)) x <- iconv(x, "UTF-8", "UTF-8", sub = "byte")
 	## By code point: a regular expression with these ranges depends on the locale and on how PCRE was built
 	points <- utf8ToInt(x)
@@ -259,7 +259,7 @@
 
 #' A level's text
 #'
-#' For a statement or a table: a note of thousands of characters would leave no room for other findings.
+#' For a statement: a note of thousands of characters would leave no room for other findings.
 #' @param x strings, or \code{NULL}.
 #' @return \code{x} as \code{.shown_text} shows it, with the first \code{.agent_thresholds$level_chars} characters and "..." of longer ones.
 #' @noRd
@@ -297,7 +297,7 @@
 #' @return \code{x} with a space for each run of line breaks and tabs.
 #' @noRd
 .one_line <- function(x) {
-	x <- gsub("[\r\n\t\v\f]+", " ", x)
+	x <- gsub("[\r\n\t\v\f]+", " ", .valid_text(x))
 	for (point in .line_points) x <- gsub(intToUtf8(point), " ", x, fixed = TRUE)
 	x
 }
@@ -306,10 +306,22 @@
 
 #' Write a value as code
 #'
-#' \code{deparse1}, with an escape for each character that cannot be seen, so that a call shows what it holds.
+#' \code{deparse1}, with an escape for each character that cannot be seen, so that a call shows what it holds, and in a
+#' session that is not UTF-8 for each one outside ASCII, which \code{deparse1} would write as the text "<U+00E9>" there.
 #' @param x a character vector or another simple value.
 #' @noRd
 .code_text <- function(x) {
+	if (is.character(x) && !l10n_info()[["UTF-8"]] && any(Encoding(x) == "UTF-8")) {
+		quoted <- vapply(x, function(text) {
+			points <- utf8ToInt(enc2utf8(text))
+			shown <- vapply(points, intToUtf8, "")
+			plain <- points < 128
+			shown[plain] <- gsub("^\"|\"$", "", encodeString(shown[plain], quote = "\""))
+			shown[!plain] <- sprintf("\\U%08X", points[!plain])
+			paste0("\"", paste(shown, collapse = ""), "\"")
+		}, "", USE.NAMES = FALSE)
+		return(if (length(quoted) == 1L) quoted else paste0("c(", paste(quoted, collapse = ", "), ")"))
+	}
 	code <- deparse1(x)
 	points <- utf8ToInt(enc2utf8(code))
 	odd <- .is_odd_point(points, ends = utf8ToInt("\""))

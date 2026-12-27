@@ -44,7 +44,10 @@
 	data_expr_chars = 60L, # of a data expression written out in every call; a longer one is only in the Setup line
 	setup_chars = 1000L, # of a Setup line, an eighth of max_chars; a data expression that makes it longer is not printed
 	name_chars = 60L, # of a column's name
-	level_chars = 100L, # of a level
+	level_chars = 100L, # of a level in a finding
+	## Wider ones would leave no room for another cell beside them, and pass for a line of the text around the table
+	cell_chars = 40L, # of a level in the categories table
+	pca_chars = 60L, # of a level with its column in the pca table
 	end_chars = 20L, # how many of a name's or level's are its last ones, for long ones that start alike
 	quote_chars = 40L, # of a text quoted from the data (text_missing, spelling_variants)
 

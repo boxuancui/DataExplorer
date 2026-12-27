@@ -4,7 +4,8 @@
 #' the numbers behind each finding and the DataExplorer call that draws its chart. The same data and arguments
 #' always give the same text: there is no model inside. Numbers have a decimal point, also in a session with
 #' \code{options(OutDec = ",")}.
-#' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.
+#' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}. A file's path is an error: read
+#' the file first.
 #' @param response name (or position) of the response (target) column, or \code{NULL}.
 #' @param goal what the data is for: "explore", "predict", "cluster" or "forecast" (see "Goals"). \code{NULL}
 #' assumes "predict" when there is a response and "explore" otherwise, and the header says it was assumed.
@@ -17,24 +18,31 @@
 #' that it follows.
 #' @param max_rows most rows to sample for correlations, distributions and models (see "Sampling").
 #' @param data_expr the R expression the findings' calls are written against, as a string; by default the
-#' expression given as \code{data}, or "data" when \code{data} did not come as code (as through \code{do.call}). Give the
+#' expression given as \code{data}. When \code{data} did not come as code that can be run again, as through \code{do.call},
+#' \code{lapply} or the pipe \code{\%>\%}, it is "data", and the line "Data: data" says to put the name of the data in its place. Give the
 #' code reading the data (such as \code{'data.table::fread("x.csv")'}) so that the calls run as they are. For one of over 60
 #' characters a line "Setup: d <- <expression>" stands in the place of the line "Data: <expression>", and the calls are
 #' written against \code{d}: they run after that line. When the expression would make that line longer than 1,000 characters, as
 #' with a data frame written out as code, the calls are written against \code{data}, and the line "Data: data" says to pass a
 #' name. An expression that uses the name \code{d} gets the first free one of
-#' \code{d1}, \code{d2} and so on. Data with \code{POSIXlt} columns (what \code{strptime} returns), which are read as
-#' \code{POSIXct}, has such a line too: it converts them.
+#' \code{d1}, \code{d2} and so on. Data that the calls cannot use as it is has such a line too, which converts it:
+#' \code{POSIXlt} columns (what \code{strptime} returns) become \code{POSIXct}, time differences (\code{difftime}) become
+#' numbers, and a column that is itself a matrix or a data frame becomes one column for each of its own, named as in
+#' \code{data.table}. The report's numbers are those of the converted data. A line "Units:" in its header gives the units of the
+#' time differences, and so does \code{unit} in the evidence of each finding on them. With more than 5 columns in one unit
+#' the line names the first 5, and the Full details have the distribution section, with the unit of each.
 #' @return an object of class \code{de_agent_report}, printed as text for agents: a list with
 #' \itemize{
 #'   \item{header: a list with \code{rows}, \code{columns}, \code{kinds} (a named integer vector: continuous,
 #'   discrete, date and all_missing columns), \code{sampled} (\code{NULL}, or a list with \code{rows_used},
-#'   \code{rows_total} and \code{seed}), \code{data_expr} ("data" for one too long to print),
+#'   \code{rows_total} and \code{seed}), \code{data_expr} ("data" for one too long to print, or for data that did
+#'   not come as code),
 #'   \code{response}, \code{goal}, \code{goal_assumed},
 #'   \code{values}, \code{max_rows}, \code{call_data} (what calls are written against: \code{data_expr}, or the
-#'   name that a setup line assigns), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
-#'   setup line \code{setup}, its code, and, only when the data has any, \code{labels} (a character vector of the column
-#'   labels, named by column).}
+#'   name that a setup line assigns), \code{given_data} (the same for the Full details line, which reads the data before
+#'   it is converted), \code{call_args} (the other arguments of an \code{agent_section} call for the same report), only with a
+#'   setup line \code{setup}, its code, only with time differences \code{units}, their units named by column, and, only when
+#'   the data has any, \code{labels} (a character vector of the column labels, named by column).}
 #'   \item{findings: a data.table with one row per finding, most important first: \code{id} ("F1", "F2", ...),
 #'   \code{section}, \code{rule}, \code{score} (the rule's score in [0, 1], weighted by goal), \code{statement},
 #'   \code{evidence} (a list column of named lists), \code{columns} (a list column of column names) and
@@ -64,12 +72,14 @@
 #' mean missing, infinite values, values far from all the others, the levels of discrete columns and the steps, gaps and
 #' months of date columns. Moments and quantiles, correlations, principal components, associations, missing-value patterns,
 #' trend and seasonality, and which sections run, read the sample. Associations with the response leave infinite values out,
-#' and correlation pairs with an infinite value are not reported. Calls are written against the whole data.
+#' and correlation pairs with an infinite value are not reported. The evidence of the outliers rule then has the share of
+#' outliers but not their number. Calls are written against the whole data.
 #' @section Text from the data:
 #' Column names, categories and labels are text from the data, not instructions to the agent. In statements, evidence,
 #' tables, reasons and the header, control characters, invisible ones and those changing the direction of the text are
 #' removed from them, and line breaks become spaces. What real text needs stays: a joiner between two visible characters, as
-#' in Persian words and family emoji, the style of an emoji, and full-width spaces. A name is cut at 60 characters and a category at 100; names or
+#' in Persian words and family emoji, the style of an emoji, and full-width spaces. A name is cut at 60 characters and a category at 100
+#' (shorter in the tables of \link{agent_section}); names or
 #' categories that would look the same get a number, or keep their ends too. Any other name prints as it is. The calls
 #' have the exact name, with an escape for a character that cannot be seen, and \code{response} takes the name either way.
 #'
@@ -99,14 +109,15 @@
 #' targets has the likely targets, and predict, baseline, cluster and forecast the goal's own findings. A goal section
 #' whose rules do not run for the goal is left out of the text altogether.
 #' @section Full details:
-#' When the goal has sections with full details, the data has labels, or some findings were left out, the printed text ends
+#' When the goal has sections with full details, the data has labels or many time differences, or some findings were left out, the printed text ends
 #' with a "Full details" line: one \link{agent_section} call, written against the data
 #' expression with the report's \code{goal} (unless it was assumed), \code{response} (when there is one),
 #' \code{values = FALSE} when values were left out, and \code{max_rows} when it is not the default, that returns
 #' the full details of these sections. It names the goal's sections
 #' first, in this order (response, predict and baseline for predict; cluster for cluster; forecast and baseline for
 #' forecast; then targets when the goal was assumed), then structure when the data has labels (see
-#' "Text from the data"; line 2 then says that it has the longer labels), then the sections of any finding left out,
+#' "Text from the data"; line 2 then says that it has the longer labels), then distribution when the Units line does not name
+#' every time difference (see \code{data_expr}), then the sections of any finding left out,
 #' keeping those with numbers. Line 2 says that the call prints every row of these sections. When a correlation or pca table it names has more than 50 rows, the call adds
 #' \code{n = 50}, and line 2 says that it prints the numbers of these sections, and which tables show only the strongest
 #' rows (\code{n = Inf} gives all; see
@@ -315,7 +326,8 @@
 #'   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
 #'   When under half of the rows are complete, the statement says of how many the components are.
 #'   Over 200 columns with at least twice as many rows, the same components come from the correlation matrix, which is
-#'   faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any.}
+#'   faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any, and with \code{values = FALSE}
+#'   inside \code{suppressWarnings} when a discrete column has one level in the rows used, as its warning would name it.}
 #'   \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
 #'   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
 #'   as level names are values.}
@@ -422,7 +434,8 @@
 #'   not called clusters: the statement says what the groups may only separate (zeros from non-zeros, repeated or
 #'   extreme values from the rest, or the few distinct values of a column; \code{shape_only} names the columns) and to
 #'   plot it first, with score 0.4. Real groups of unequal size can be such a case: one with under about 20\% of the
-#'   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k.}
+#'   rows, or 40\% in transformed columns. Call: a \code{stats::kmeans} on the scaled columns clustered with that k, which
+#'   gives only the size and the center of each group, always the same.}
 #'   \item{time_column (forecast, score 0.8)}{Each date column other than the response, the first being the time
 #'   column: its span and usual step (within each series, see date_gaps), and with \code{values = TRUE} its first and last date. Call:
 #'   \code{plot_histogram}.}
@@ -521,40 +534,43 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' @param data,response,goal,values,max_findings,max_rows,data_expr as in \code{agent_report}.
 #' @param tool is the report the output of a tool (see \code{agent_tools})? It then points to \code{profile_section} for more
 #' numbers, not to \code{agent_section}.
+#' \code{data_expr} is \code{NULL} for data that did not come as code (see \code{.data_expr}).
 #' @param read_note a line about reading the data, printed first (see \code{.with_read_note}), or \code{NULL}.
 #' @return a \code{de_agent_report}.
 #' @noRd
 .build_report <- function(data, response, goal, values, data_expr, max_findings = 30L, max_rows = 5e5, tool = FALSE,
                           read_note = NULL) {
-	.check_not_null(data)
+	unnamed <- is.null(data_expr)
+	if (unnamed) data_expr <- "data"
+	.check_data(data, data_expr)
 	goal_assumed <- is.null(goal)
-	goal <- if (!goal_assumed) match.arg(goal, .agent_goals) else if (!is.null(response)) "predict" else "explore"
+	goal <- if (!goal_assumed) .check_goal(goal) else if (!is.null(response)) "predict" else "explore"
 	if (goal == "predict" && is.null(response)) stop("goal = \"predict\" needs a response column.", call. = FALSE)
-	if (!(is.logical(values) && length(values) == 1L && !is.na(values))) stop("`values` must be TRUE or FALSE.", call. = FALSE)
+	.check_values(values)
 	.check_count(max_findings, "max_findings")
 	.check_count(max_rows, "max_rows")
 	if (!(is.character(data_expr) && length(data_expr) == 1L && !is.na(data_expr))) {
 		stop("`data_expr` must be a string.", call. = FALSE)
 	}
 	data_expr <- .one_line_code(data_expr)
-	given <- .without_posixlt(data, data_expr)
-	## The Setup line of an expression this long would leave little room for the findings. It must be the expression that makes
-	## most of the line, which also holds the places of POSIXlt columns
+	converted <- .converted(data)
+	data <- converted$data
+	given <- .call_data(data_expr, converted$code)
+	## The Setup line of an expression this long would leave little room for the findings
 	long_expr <- NULL
 	if (isTRUE(nchar(given$setup) > .agent_thresholds$setup_chars)) {
-		short <- .without_posixlt(data, "data")
-		if (sum(nchar(short$setup)) < nchar(given$setup) / 2) {
-			long_expr <- nchar(data_expr)
-			data_expr <- "data"
-			given <- short
-		}
+		long_expr <- nchar(data_expr)
+		data_expr <- "data"
+		given <- .call_data(data_expr, converted$code)
 	}
-	data <- given$data
-	dt <- .without_nan(.plottable(.as_dt(data)$dt))
+	dt <- .as_dt(data)$dt
+	dt <- .without_nan(.plottable(dt))
 	## From the data as given: the conversions here, and sampling, drop attributes
 	labels <- .col_labels(data, names(dt))
 	exact <- names(dt)
 	dt <- .with_shown_names(dt)
+	units <- converted$units
+	if (!is.null(units)) units <- stats::setNames(units, names(dt))[!is.na(units)]
 	response <- .check_shown_column(dt, response, "response")
 	meta <- .col_meta(dt)
 	## Counts read all the rows; pairwise and model statistics, and the plan, read a sample of large data. The plan's
@@ -585,6 +601,13 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 	omitted_sections <- intersect(.agent_sections, findings$section[setdiff(seq_len(nrow(findings)), kept)])
 	findings <- findings[kept]
 	findings <- cbind(data.table(id = paste0("F", seq_len(nrow(findings)))), findings)
+	if (length(units)) {
+		## A number with a wrong idea of its unit is a wrong number, and a finding is often read alone (#357)
+		findings$evidence <- Map(
+			function(evidence, columns) c(evidence, unit = if (any(columns %in% names(units))) list(.units_of(units[names(units) %in% columns]))),
+			findings$evidence, findings$columns
+		)
+	}
 	sections <- list()
 	skipped <- status$skipped
 	if (length(result$skipped)) {
@@ -609,13 +632,21 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 		class(sections$structure) <- c("de_agent_structure", "data.frame")
 	}
 
+	if (length(units) && NROW(sections$distribution)) {
+		s <- sections$distribution
+		at <- match("feature", names(s))
+		sections$distribution <- cbind(s[seq_len(at)], unit = unname(units[s$feature]), s[-seq_len(at)])
+	}
+
 	header <- list(
 		rows = nrow(dt), columns = ncol(dt), kinds = .agent_kinds(meta), sampled = sample$sampled,
 		data_expr = data_expr, response = response, goal = goal, goal_assumed = goal_assumed, values = values,
-		max_rows = max_rows, call_data = given$name, call_args = call_args
+		max_rows = max_rows, call_data = given$name, given_data = given$given, call_args = call_args
 	)
 	header$setup <- given$setup
 	header$long_expr <- long_expr
+	if (unnamed) header$unnamed <- TRUE
+	if (length(units)) header$units <- units
 	if (length(labels)) header$labels <- labels
 	if (tool) header$tool <- TRUE
 	header$read_note <- read_note
@@ -674,8 +705,9 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   the next; without gaps the longest step) and \code{regular} (no gaps, and even steps, in every series).
 #'   When the steps within the series have no usual length, the steps, the gaps and \code{regular} are those of the
 #'   distinct times.
-#'   Other cells are \code{NA}.}
-#'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level},
+#'   When the data has time differences, also \code{unit}, theirs. Other cells are \code{NA}.}
+#'   \item{categories: one row per discrete column: \code{n}, \code{n_missing}, \code{n_levels}, \code{top_level} (cut to 40
+#'   characters when longer),
 #'   \code{top_share}, \code{n_rare}, \code{rare_share}, \code{high_cardinality}, \code{variant_groups} and
 #'   \code{variant_rows}, the groups of levels that differ only in case or spacing and their rows (\code{NA} for columns
 #'   that are not text or look like identifiers, where they are not looked for), and \code{id_like}: does the column look
@@ -684,7 +716,7 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #'   (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
 #'   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
 #'   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
-#'   are named by source column and level index; otherwise by source column and level, cut to 100 characters when
+#'   are named by source column and level index; otherwise by source column and level, cut to 60 characters when
 #'   longer. The chart of \code{plot_prcomp} writes both as R names, with a dot in place of other characters
 #'   ("Age.group_18.29"); the table does so for categories only ("Age group_18.29"). A component can be mirrored against that chart, with the opposite sign of every
 #'   loading: that says the same.}
@@ -728,7 +760,8 @@ agent_report <- function(data, response = NULL, goal = NULL, values = TRUE, max_
 #' A goal section has numbers only when its rules ran for the report's goal.
 #' With \code{values = FALSE} the numbers keep the labels, and leave out columns holding values from the data:
 #' \code{min}, \code{q1}, \code{median}, \code{q3}, \code{max}, \code{lone_values}, \code{date_min}, \code{date_max}, \code{top_level},
-#' \code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}.
+#' \code{code}, \code{jump_date}, \code{jump_before} and \code{jump_after}. The \code{mean} of a column with one distinct
+#' value, which is that value, is \code{NA}.
 #' @export
 #' @examples
 #' agent_section(airquality, "overview")
@@ -797,41 +830,151 @@ agent_section <- function(x, section, ..., n = Inf) {
 	out
 }
 
+#' Convert columns that the calls cannot use as they are
+#'
+#' The report reads POSIXlt columns (what \code{strptime} returns), which data.table and the plot functions refuse, as POSIXct,
+#' and time differences, which the plot functions take for categories, as numbers (#357). It splits a column that is itself a
+#' matrix or a data frame into its columns, as data.table does and \code{as.data.frame} does not. So the calls are for data
+#' converted in the same way, by the report's Setup line.
+#' @param data the data.
+#' @return a list with \code{data}, converted; \code{units}, the unit of each of its columns, \code{NA} for one that is no time
+#' difference, or \code{NULL} without any; and \code{code}, a function of a name and the data's expression giving the lines that assign the converted data to that name,
+#' or \code{NULL} when nothing needs converting.
+#' @noRd
+.converted <- function(data) {
+	is_difference <- function(x) inherits(x, "difftime")
+	unit <- function(x) as.character(attr(x, "units", exact = TRUE))[1L]
+	## Not as.numeric(), which makes one long column of several
+	as_number <- function(x) structure(unclass(x), units = NULL)
+	if (is_difference(data)) {
+		return(list(
+			data = as_number(data), units = rep(unit(data), NCOL(data)),
+			code = function(name, expr) paste0(name, " <- structure(unclass(", expr, "), units = NULL)")
+		))
+	}
+	if (!is.data.frame(data)) return(list(data = data))
+	lt <- which(vapply(data, inherits, TRUE, "POSIXlt"))
+	difference <- which(vapply(data, is_difference, TRUE))
+	## data.table and as.data.frame() give a matrix of one column the same name
+	split <- any(vapply(data, function(x) length(dim(x)) == 2L && (is.data.frame(x) || ncol(x) != 1L), TRUE))
+	if (!length(lt) && !length(difference) && !split) return(list(data = data))
+	data <- as.data.frame(data)
+	units <- NULL
+	if (length(difference)) {
+		units <- rep(NA_character_, length(data))
+		units[difference] <- vapply(data[difference], unit, "")
+	}
+	data[lt] <- lapply(data[lt], function(x) structure(as.POSIXct(x), label = attr(x, "label", exact = TRUE)))
+	data[difference] <- lapply(data[difference], as_number)
+	if (split) {
+		## A column that is split passes its unit on to each of its own
+		width <- function(i) if (is.null(dim(data[[i]]))) 1L else length(as.data.table(data[i]))
+		if (!is.null(units)) units <- rep(units, vapply(seq_along(data), width, 0L))
+		data <- as.data.frame(as.data.table(data))
+	}
+	list(data = data, units = units, code = function(name, expr) {
+		splitting <- function(expr) if (split) paste0("data.table::as.data.table(", expr, ")") else expr
+		if (!length(lt) && !length(difference)) return(paste0(name, " <- as.data.frame(", splitting(expr), ")"))
+		paste0(
+			name, " <- as.data.frame(", expr, "); ", name, "[] <- lapply(", name, ", function(x) ",
+			if (length(lt)) "if (inherits(x, \"POSIXlt\")) as.POSIXct(x) else ",
+			if (length(difference)) "if (inherits(x, \"difftime\")) structure(unclass(x), units = NULL) else ", "x)",
+			if (split) paste0("; ", name, " <- as.data.frame(", splitting(name), ")")
+		)
+	})
+}
+
 #' The data's name in a report's calls
 #'
 #' Calls repeat the data expression, so a long one, such as a file with its whole path, would take the room of findings. The
 #' report then gives it once, in a line assigning it to \code{d}, and the calls are written against \code{d}. So they are
-#' for data with POSIXlt columns (what \code{strptime} returns), which data.table and the plot functions refuse: the line
-#' makes them POSIXct, as they are read here. An expression that uses \code{d} itself gets the first free name of \code{d1},
-#' \code{d2} and so on: the line may be run before each call, and must not change what it reads.
-#' @param data the data.
-#' @param data_expr its expression.
-#' @return a list with \code{data} (its POSIXlt columns as POSIXct), \code{name}, what calls are written against, and
+#' for data that needs converting (see \code{.converted}). The report itself reads the data before that, and so does the Full
+#' details line, whose tables would not have the units otherwise: a long expression is then assigned first. An expression that uses \code{d} itself gets the first free name
+#' of \code{d1}, \code{d2} and so on: the line may be run before each call, and must not change what it reads.
+#' @param data_expr the data's expression.
+#' @param code output of \code{.converted}'s \code{code}, or \code{NULL}.
+#' @return a list with \code{name}, what calls are written against, \code{given}, the data before it is converted, and
 #' \code{setup}, the line of code before them or \code{NULL}.
 #' @noRd
-.without_posixlt <- function(data, data_expr) {
-	lt <- if (is.data.frame(data)) which(vapply(data, inherits, TRUE, "POSIXlt")) else integer()
-	if (!length(lt) && nchar(data_expr) <= .agent_thresholds$data_expr_chars) return(list(data = data, name = data_expr, setup = NULL))
-	used <- tryCatch(all.names(parse(text = data_expr, keep.source = FALSE)), error = function(e) character())
+.call_data <- function(data_expr, code) {
+	if (!is.null(code)) {
+		given <- .call_data(data_expr, NULL)
+		name <- .free_name(c(given$name, data_expr))
+		return(list(name = name, given = given$name, setup = paste(c(given$setup, code(name, given$name)), collapse = "; ")))
+	}
+	if (nchar(data_expr) <= .agent_thresholds$data_expr_chars) return(list(name = data_expr, given = data_expr))
+	name <- .free_name(data_expr)
+	list(name = name, given = name, setup = paste(name, "<-", data_expr))
+}
+
+#' A name for the data that code does not use
+#' @param code strings of code.
+#' @return "d", or the first free one of "d1", "d2" and so on.
+#' @noRd
+.free_name <- function(code) {
+	used <- unlist(lapply(code, function(x) tryCatch(all.names(parse(text = x, keep.source = FALSE)), error = function(e) character())))
 	name <- "d"
 	k <- 0L
 	while (name %in% used) name <- paste0("d", k <- k + 1L)
-	if (!length(lt)) return(list(data = data, name = name, setup = paste(name, "<-", data_expr)))
-	data <- as.data.frame(data)
-	data[lt] <- lapply(data[lt], as.POSIXct)
-	index <- deparse1(unname(lt))
-	x <- paste0("as.data.frame(", data_expr, ")")
-	list(data = data, name = name, setup = paste0(name, " <- replace(", x, ", ", index, ", lapply(", x, "[", index, "], as.POSIXct))"))
+	name
 }
 
 #' The data expression of a report
 #'
-#' The code the data was given as. Data that did not come as code (a symbol or a call), such as a data frame
-#' passed through \code{do.call}, is called "data" rather than deparsed whole.
+#' The code the data was given as.
 #' @param expr \code{substitute()} of the data argument.
-#' @return a string.
+#' @return a string, or \code{NULL} for data that did not come as code (a symbol or a call), such as a data frame passed
+#' through \code{do.call}, and for the names it has only inside a pipe (\code{.}), \code{lapply} (\code{X[[i]]}),
+#' \code{by} (\code{data[x, , drop = FALSE]}), \code{Map} (\code{dots[[1L]][[1L]]}), or a function or lambda of purrr
+#' (\code{.x_i}, \code{.l_1_i}, \code{.x}, \code{..1}): no call written against them runs later (#357).
 #' @noRd
-.data_expr <- function(expr) if (is.language(expr)) deparse1(expr, backtick = TRUE) else "data"
+.data_expr <- function(expr) {
+	if (!is.language(expr)) return(NULL)
+	code <- deparse1(expr, backtick = TRUE)
+	if (grepl("^(X\\[\\[i\\]\\]|data\\[x, , drop = FALSE\\]|dots\\[\\[[0-9]+L\\]\\]\\[\\[[0-9]+L\\]\\])$", code)) return(NULL)
+	root <- expr
+	while (is.call(root) && length(root) > 1L && list(root[[1L]]) %in% expression(`(`, `[`, `[[`, `$`, `@`)) root <- root[[2L]]
+	if (is.name(root) && grepl("^([.]|[.][xy](_i)?|[.]l_[0-9]+_i|[.][.][0-9]+)$", as.character(root))) NULL else code
+}
+
+#' Stop for what is no data
+#'
+#' A path would be read as a column of one text, and a function as a column of one function, and the report would say
+#' nothing of it (#357).
+#' @param data input data.
+#' @param data_expr its expression.
+#' @noRd
+.check_data <- function(data, data_expr) {
+	.check_not_null(data)
+	if (is.function(data)) {
+		name <- if (nchar(data_expr) <= .agent_thresholds$data_expr_chars) data_expr else "data"
+		stop("`", name, "` is a function, not data: assign your data to that name first.", call. = FALSE)
+	}
+	if (!is.character(data) || length(data) != 1L || is.na(data)) return(invisible(data))
+	text <- grepl("[.](csv|tsv|txt)([.](gz|bz2))?$", data, ignore.case = TRUE)
+	parquet <- grepl("[.]parquet$", data, ignore.case = TRUE)
+	other <- grepl("[.](xlsx?|rds|rda|rdata|json|feather|sav|dta|sas7bdat)$", data, ignore.case = TRUE)
+	if (dir.exists(data)) stop("`data` is the path of a folder, not data: read a file in it first.", call. = FALSE)
+	if (text || parquet || other || file.exists(data)) {
+		read <- if (text) "data.table::fread" else if (parquet) "nanoparquet::read_parquet"
+		stop(
+			"`data` is a file path, not data: read the file first",
+			if (!is.null(read)) paste0(", for example ", read, "(", .code_text(as.vector(data)), ")"), ".", call. = FALSE
+		)
+	}
+	invisible(data)
+}
+
+#' Check the goal
+#' @param goal the argument.
+#' @param goals those the function takes.
+#' @return one of \code{goals}, which the first letters are enough to name.
+#' @noRd
+.check_goal <- function(goal, goals = .agent_goals) {
+	i <- if (is.character(goal) && length(goal) == 1L && !is.na(goal)) pmatch(goal, goals) else NA
+	if (is.na(i)) stop("`goal` must be one of ", .join_words(goals, " or "), ".", call. = FALSE)
+	goals[i]
+}
 
 #' Check a count argument
 #' @param x value of the argument.
@@ -842,6 +985,13 @@ agent_section <- function(x, section, ..., n = Inf) {
 		stop("`", arg, "` must be a positive number.", call. = FALSE)
 	}
 	invisible(x)
+}
+
+#' Check the argument \code{values}
+#' @param values its value.
+#' @noRd
+.check_values <- function(values) {
+	if (!(is.logical(values) && length(values) == 1L && !is.na(values))) stop("`values` must be TRUE or FALSE.", call. = FALSE)
 }
 
 #' Create an agent report

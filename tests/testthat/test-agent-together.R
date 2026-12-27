@@ -205,7 +205,7 @@ test_that("each repeat in the table names rules that exist, and one alone covers
 })
 
 test_that("a covered finding goes with the same columns only, and leaves its other numbers", {
-	f <- function(rule, columns, evidence, call = NA_character_) .finding("predict", rule, 0.5, "Something.", evidence, columns, call = call)
+	f <- function(rule, columns, evidence, call = NA_character_) .finding("predict", rule, 0.5, paste0(paste(columns, collapse = ", "), ": something."), evidence, columns, call = call)
 	## Those that depend on the data (lone_values) are tested with it
 	for (repeats in Filter(function(r) is.null(r$only_when), .agent_repeats)) for (covered in repeats$covered) {
 		numbers <- stats::setNames(as.list(seq_along(repeats$adds)), repeats$adds)
@@ -615,7 +615,7 @@ test_that("a column from strptime() is read as a time", {
 	out <- format(r)
 	setup <- sub("^Setup: ", "", grep("^Setup: ", out, value = TRUE))
 	expect_length(setup, 1L)
-	expect_match(setup, "^d1 <- replace\\(as.data.frame\\(d\\), ")
+	expect_match(setup, "^d1 <- as.data.frame\\(d\\); d1\\[\\] <- lapply\\(d1, ")
 	expect_false(any(startsWith(out, "Data:")))
 	env <- new.env()
 	env$d <- d

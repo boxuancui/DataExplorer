@@ -165,7 +165,12 @@ test_that("every call runs on columns with value labels and uses the report's ro
 		found <- agent_report(d, data_expr = "d", max_findings = 100L, ...)$findings
 		unique(found$call[!is.na(found$call)])
 	}
-	rows <- function(call, d) nrow(eval(parse(text = call)[[1L]][[2L]], list(d = d)))
+	rows <- function(call, d) {
+		code <- parse(text = call)[[1L]]
+		## { set.seed(1); stats::kmeans(<data>, ...)[...] }
+		if (identical(code[[1L]], as.name("{"))) code <- code[[3L]][[2L]]
+		nrow(eval(code[[2L]], list(d = d)))
+	}
 	same_rows <- function(data, goal) {
 		omit <- grep("na.omit", calls(data, goal = goal), fixed = TRUE, value = TRUE)
 		expect_gte(length(omit), 1L)
@@ -847,6 +852,53 @@ test_that("in a locale without accents, such text and names still stop nothing (
 	skip_on_cran()
 	expect_no_error(suppressWarnings(every_goal(d, "b")))
 	expect_no_error(suppressWarnings(draw_all(d, "k")))
+})
+
+test_that("in a C locale, a UTF-8 file gives the report of any other session, and its calls run (#357)", {
+	skip_on_cran()
+	skip_unless_utf8()
+	set.seed(1)
+	n <- 120L
+	d <- data.frame(x = round(stats::rnorm(n), 3), city = rep(c("M\u00fcnchen", "Paris"), c(112, 8)), day = as.character(as.Date("2024-01-01") + 1:n))
+	d$cost <- round(d$x + stats::rnorm(n), 3)
+	d$twin <- round(d$cost + stats::rnorm(n, sd = 0.1), 3)
+	d$plus <- d$twin + d$x
+	names(d)[c(1, 4)] <- c("a\u00f1os", "caf\u00e9")
+	file <- withr::local_tempfile(fileext = ".csv")
+	data.table::fwrite(d, file)
+	## Read without a mark, by both readers, and marked, as a package's data is
+	out <- in_c_locale(c(
+		sprintf("file <- %s", deparse1(file)),
+		"read <- list(",
+		"  fread = data.table::fread(file), csv = utils::read.csv(file, check.names = FALSE),",
+		"  marked = data.table::fread(file, encoding = 'UTF-8')",
+		")",
+		"grDevices::pdf(NULL)",
+		"out <- lapply(read, function(d) lapply(list(explore = NULL, predict = 'caf\\u00e9'), function(response) {",
+		"  r <- agent_report(d, response = response, data_expr = 'd', max_findings = 100L)",
+		"  text <- format(r)",
+		"  printed <- utils::capture.output(print(r))",
+		"  calls <- c(stats::na.omit(r$findings$call), sub('^Full details: ', '', grep('^Full details: ', text, value = TRUE)))",
+		"  failed <- Filter(function(call) inherits(suppressWarnings(try(eval(parse(text = call), list(d = d)), TRUE)), 'try-error'), calls)",
+		"  list(text = text, printed = length(printed), n = length(calls), failed = failed, statements = r$findings$statement[r$findings$rule != 'pca_drivers'])",
+		"}))",
+		"out$typed <- agent_report(read$marked, response = rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9))))$header$response"
+	))
+	## dummify() makes R names of levels, for which "\u00fc" is no letter in a C locale: those of pca_drivers differ
+	session <- list(fread = data.table::fread(file), csv = utils::read.csv(file, check.names = FALSE))
+	session$marked <- session$fread
+	for (goal in c("explore", "predict")) for (how in names(session)) {
+		same <- agent_report(session[[how]], response = if (goal == "predict") "caf\u00e9", data_expr = "d", max_findings = 100L)
+		expected <- same$findings$statement[same$findings$rule != "pca_drivers"]
+		expect_true(any(grepl("M\u00fcnchen", expected)))
+		got <- out[[how]][[goal]]
+		expect_identical(got$statements, expected, info = paste(how, goal))
+		expect_false(any(grepl("not valid UTF-8", got$text)), info = paste(how, goal))
+		expect_identical(got$printed, length(got$text))
+		expect_gt(got$n, 3L)
+		expect_identical(got$failed, character(), info = paste(how, goal))
+	}
+	expect_identical(out$typed, "caf\u00e9")
 })
 
 ## All of it in one data set

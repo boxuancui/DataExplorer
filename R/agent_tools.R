@@ -253,7 +253,7 @@ agent_tools <- function(envir = NULL, root = getOption("DataExplorer.agent_root"
 	if (inside(path, self = TRUE) && dir.exists(path)) stop("`data` is a folder, not a file: ", data, call. = FALSE)
 	if (!inside(path)) outside()
 	ext <- tolower(tools::file_ext(path))
-	quoted <- encodeString(path, quote = "\"")
+	quoted <- .code_text(path)
 	if (ext %in% c("csv", "tsv", "txt")) {
 		read <- .with_read_note(data.table::fread(file = path))
 		list(data = read$value, data_expr = paste0("data.table::fread(file = ", quoted, ")"), read_note = read$note)

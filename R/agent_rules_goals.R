@@ -779,7 +779,9 @@
 	if (!isFALSE(ctx$select)) data <- .double_expr(ctx, .plain_expr(ctx, data, cols), cols)
 	logged <- vapply(.exact_names(ctx$dt, intersect(cols, r$logged)), .name_expr, "")
 	if (length(logged)) data <- paste0("transform(", data, ", ", paste0(logged, " = log1p(", logged, ")", collapse = ", "), ")")
-	call <- paste0("stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts, ")")
+	## The whole result prints the cluster of every row
+	call <- paste0("{ set.seed(1); stats::kmeans(scale(na.omit(", data, ")), centers = ", r$k, ", nstart = ", th$cluster_starts,
+	               ")[c(\"size\", \"centers\")] }")
 	## Without column names in the calls, none can name the numeric columns to transform or to leave out
 	unnamed <- c(logged, r$left_out, intersect(.cluster_left_out(ctx), .cols(ctx$meta, "continuous")))
 	if (length(unnamed) && isFALSE(ctx$select)) call <- NA_character_

@@ -110,9 +110,10 @@
 	}
 	i <- match(x, attr(dt, "given_names", exact = TRUE))
 	if (!is.na(i)) return(names(dt)[i])
+	if (!(x %in% names(dt))) x <- .valid_text(x)
 	if (x %in% names(dt)) return(x)
 	i <- .match_syntactic(x, names(dt))
-	if (is.na(i)) stop("`", arg, "` is not a column: ", .valid_text(x), call. = FALSE)
+	if (is.na(i)) stop("`", arg, "` is not a column: ", x, call. = FALSE)
 	names(dt)[i]
 }
 
