@@ -1064,3 +1064,54 @@ test_that("without the predict goal the response is compared where a column is m
 	expect_match(f$statement, "^y differs where close has a likely code for missing: its means there and elsewhere are [0-9.]+ standard deviations apart\\.$")
 	expect_named(f$evidence[[1L]], c("pct_missing_or_coded", "difference"))
 })
+
+test_that("a baseline that reads codes for missing as values says so (#361)", {
+	d <- withr::with_seed(1, data.frame(dose = round(stats::rnorm(300, 20, 4)), age = round(stats::rnorm(300, 45, 12)), e = stats::rnorm(300, 0, 3)))
+	at <- withr::with_seed(2, sample(300L, 40L))
+	d$score <- 2 * d$dose + d$e
+	d$e <- NULL
+	coded <- d
+	coded$dose[at] <- -999
+	f <- agent_report(coded, "score", goal = "predict", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "baseline_fit"], " It reads the likely codes for missing in dose as values: set them to NA and run the report again.", fixed = TRUE)
+	expect_match(f$statement[f$rule == "baseline_weak"], "guess: the likely codes for missing in dose, read as values, can hide a signal\\.$")
+	## Nor is the clean feature said to carry the model alone
+	coded$score <- coded$score + 0.3 * coded$age
+	f <- agent_report(coded, "score", goal = "predict", max_findings = 100L)$findings
+	expect_false("baseline_dominant" %in% f$rule)
+	expect_match(f$statement[f$rule == "baseline_fit"], "codes for missing in dose as values", fixed = TRUE)
+	expect_no_match(agent_report(d, "score", goal = "predict", max_findings = 100L)$findings$statement, "codes for missing", fixed = TRUE)
+})
+
+test_that("codes in a column that says nothing do not hide that one feature carries the baseline (#361)", {
+	d <- withr::with_seed(2, data.frame(leak = stats::rnorm(400), z = stats::rnorm(400), misc = round(stats::rnorm(400, 30, 5))))
+	d$y <- ifelse(d$leak + withr::with_seed(3, stats::rnorm(400, 0, 0.35)) > 0, "yes", "no")
+	d$misc[withr::with_seed(4, sample(400L, 30L))] <- -999
+	f <- agent_report(d, "y", goal = "predict", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "baseline_dominant"], "^leak alone carries .*: check that it is known at prediction time\\.$")
+	## A column dropped for its codes, which it shares with another, is named too
+	d <- withr::with_seed(5, data.frame(a = round(stats::rnorm(300, 20, 4)), b = round(stats::rnorm(300, 20, 4)), z = stats::rnorm(300)))
+	d$y <- d$a + 2 * d$b + withr::with_seed(6, stats::rnorm(300))
+	d[withr::with_seed(7, sample(300L, 40L)), c("a", "b")] <- -999
+	b <- agent_baseline(d, "y")
+	expect_match(b$recipe$action, "dropped: near-duplicate of", fixed = TRUE, all = FALSE)
+	f <- agent_report(d, "y", goal = "predict", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "baseline_fit"], "codes for missing in a and b as values", fixed = TRUE)
+	expect_false("baseline_dominant" %in% f$rule)
+})
+
+test_that("a forecast baseline finds no reason in a response with codes for missing (#361)", {
+	d <- data.frame(day = as.Date("2023-01-01") + 0:729)
+	d$sales <- withr::with_seed(2, round(100 + 20 * (seq_len(730) %% 7 == 0) + stats::rnorm(730, 0, 3)))
+	d$sales[withr::with_seed(3, sample(730L, 50L))] <- -999
+	f <- agent_report(d, "sales", goal = "forecast", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "forecast_weak"], "does not beat repeating the last value by 10% or more\\.$")
+})
+
+test_that("a code for missing in the response is not named as a class with few rows (#361)", {
+	d <- withr::with_seed(1, data.frame(x = stats::rnorm(400), z = stats::rnorm(400)))
+	d$flag <- as.integer(d$x + withr::with_seed(2, stats::rnorm(400)) > 0)
+	d$flag[1:12] <- -9L
+	f <- agent_report(d, "flag", goal = "predict", max_findings = 100L)$findings
+	expect_no_match(f$statement[f$rule == "baseline_fit"], "Only", fixed = TRUE)
+})

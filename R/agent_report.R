@@ -252,7 +252,7 @@
 #'   The score is 0.5 + 0.25 x min(1, share of rows / 0.05), and 1 for the response, where the statement says what is computed
 #'   with the codes. Correlations and associations are computed without the likely codes, and say so, though their charts show them;
 #'   missing_by_target and response_missing compare the response where a column has them. The principal components, the clustering and the baseline
-#'   are computed with them.
+#'   are computed with them, as baseline_fit and baseline_weak say.
 #'
 #'   Negative codes need no such distance when no other value is negative; the statement then gives that as the reason.
 #'   Whole numbers that run on from one of them are then codes too, such as -98 and -97 beside -99: at most 3 in a row,
@@ -420,7 +420,8 @@
 #'   majority class's accuracy) for 3 to 10. The statement says so when it read a sample, how many model columns it left out as too many, and
 #'   when few rows were held out: with fewer than 50, or fewer than 10 of the less frequent of 2 classes, another split can give a
 #'   clearly different score, and with fewer than 10 of the smallest of 3 or more classes it is uncertain how well the model finds
-#'   that class. With \code{values = FALSE} classes are not named. When the data has a date
+#'   that class. It names the features whose likely codes for missing (see coded_missing) the baseline reads as values. With
+#'   \code{values = FALSE} classes are not named. When the data has a date
 #'   column, the statement says that a time-based split is more honest. Before the fit, near-constant columns (one value
 #'   in 99\% of rows, or all levels under 1\%), near-duplicates (|r| of 0.95 or more: the one less related to the
 #'   response goes, unless their difference matters) and model columns aliased in the fit are dropped and listed in the recipe (see \link{agent_baseline}).
@@ -433,10 +434,11 @@
 #'   has one feature, which has all of the importance whatever the data.}
 #'   \item{baseline_dominant (baseline, score 0.95)}{The top feature carries at least 80\% of the importance,
 #'   beyond chance as for baseline_importance: check that it is known at prediction time. It names columns that add up as
-#'   baseline_importance does. Not when baseline_weak fires, or when the model has one feature.}
+#'   baseline_importance does. Not when baseline_weak fires, when the model has one feature, or when another feature has likely
+#'   codes for missing and goes with the response without them, as in top_predictors.}
 #'   \item{baseline_weak (baseline, score 0.7)}{A regression with R-squared under 0.05, a binary baseline with an AUC
 #'   under 0.6, or a multiclass one with an accuracy and a balanced accuracy no more than 0.02 above always guessing the majority
-#'   class. The statement gives a likely reason: more model columns than 20\% of the training rows, numbers or ordered categories
+#'   class. The statement gives a likely reason: likely codes for missing in the response or a feature (also said of a score that could be chance), more model columns than 20\% of the training rows, numbers or ordered categories
 #'   taken as classes (also said of a score that could be chance), or else features that carry little linear signal. Or a better score that could be chance on so few held-out rows (a p-value over 0.05, see \link{agent_baseline}), which
 #'   the statement then says.}
 #'   \item{scale_spread (cluster, score 0.7)}{The largest standard deviation of the numeric columns, those of
@@ -564,7 +566,7 @@
 #'   strongly related (an autocorrelation of at least 0.8, corrected for its bias in short series), the changes between them
 #'   are not (one within 0.2 of 0, or within what chance would give), as they are in plain growth, and the last value's error
 #'   is under 0.9 of the average's. It says that the response varies around a constant average when the model found no season
-#'   and no trend, and the values' autocorrelation is within 0.2 of 0 and within what chance would give. When level_shift fires, the statement points to the values since the
+#'   and no trend, and the values' autocorrelation is within 0.2 of 0 and within what chance would give. It says neither of a response with likely codes for missing. When level_shift fires, the statement points to the values since the
 #'   jump instead, and says so when the baseline found no season where the jump hides one.}
 #' }
 #' @export
