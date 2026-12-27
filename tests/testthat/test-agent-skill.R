@@ -102,3 +102,66 @@ test_that("the chart snippet in the instructions saves every finding's chart", {
 		expect_true(file.exists(file), info = calls[i])
 	}
 })
+
+test_that("the upgrade lines install from GitHub only while CRAN has no 1.0.0 (#358)", {
+	run <- grep("^Rscript -e 'if \\(packageVersion", DataExplorer:::.agent_instructions(), value = TRUE)
+	code <- parse(text = sub("^Rscript -e '(.*)'$", "\\1", run))
+	## What the lines install, for the version installed at first and the one that CRAN has
+	upgrade <- function(installed, cran) {
+		from <- character()
+		env <- list2env(list(
+			packageVersion = function(pkg) package_version(installed),
+			install.packages = function(pkgs, repos, type) {
+				from <<- c(from, if (is.null(repos)) pkgs else repos)
+				installed <<- if (is.null(repos)) "1.0.0" else cran
+			}
+		))
+		for (line in code) eval(line, env)
+		list(version = installed, from = from)
+	}
+	cran <- "https://cloud.r-project.org"
+	github <- "https://github.com/boxuancui/DataExplorer/archive/refs/heads/master.tar.gz"
+	expect_identical(upgrade("0.9.0", "0.10.0"), list(version = "1.0.0", from = c(cran, github)))
+	expect_identical(upgrade("0.10.0", "1.0.0"), list(version = "1.0.0", from = cran))
+	expect_identical(upgrade("1.0.0", "1.0.0"), list(version = "1.0.0", from = character()))
+})
+
+test_that("the instructions take the page of a PCA chart that shows what drives a component (#358)", {
+	text <- DataExplorer:::.agent_instructions()
+	expect_true(any(grepl("(\"PC1 ... loads most on ...\"), use `p[[2]]` in place of `p[[1]]`", text, fixed = TRUE)))
+	found <- agent_report(airquality)$findings
+	drivers <- found[found$rule == "pca_drivers", ]
+	expect_match(drivers$statement[1L], "^PC1 .* loads most on Temp, Ozone, Wind\\.$")
+	pdf(NULL)
+	withr::defer(dev.off())
+	pages <- eval(parse(text = drivers$call[1L]))
+	shown <- lapply(pages, function(p) unlist(lapply(p$data, function(x) if (!is.numeric(x)) as.character(x))))
+	expect_false(any(c("Temp", "Ozone", "Wind") %in% shown[[1L]]))
+	expect_true(all(c("PC1", "Temp", "Ozone", "Wind") %in% shown[[2L]]))
+})
+
+test_that("the instructions name the warnings of a file read in part (#358)", {
+	text <- DataExplorer:::.agent_instructions()
+	expect_true(any(grepl("a warning that `fread` stopped early on some line, or discarded the last one", text, fixed = TRUE)))
+	file <- withr::local_tempfile(fileext = ".csv")
+	rows <- c("id,city", paste0(1:200, ",Portland"))
+	writeLines(append(rows, "x,Portland, OR", 101L), file)
+	expect_warning(data <- DataExplorer:::.in_english(data.table::fread(file)), "^Stopped early on line 102\\.")
+	expect_identical(nrow(data), 100L)
+	writeLines(c(rows, "x,Portland, OR"), file)
+	expect_warning(DataExplorer:::.in_english(data.table::fread(file)), "^Discarded single-line footer")
+})
+
+test_that("n = Inf prints every row of a long table with the option the instructions give (#358)", {
+	line <- grep("`n = Inf`", DataExplorer:::.agent_instructions(), value = TRUE, fixed = TRUE)
+	option <- regmatches(line, regexpr("options\\([^)]*\\)", line))
+	expect_length(option, 1L)
+	withr::local_options(max.print = 1000L)
+	set.seed(1)
+	wide <- as.data.frame(matrix(rnorm(30 * 20), 20))
+	table <- agent_section(wide, "correlation", n = Inf)
+	printed <- function() utils::capture.output(print(table))
+	expect_match(printed(), "reached 'max'", fixed = TRUE, all = FALSE)
+	eval(parse(text = option))
+	expect_length(printed(), nrow(table) + 1L)
+})

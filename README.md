@@ -274,9 +274,10 @@ plot_boxplot(economics, by = "date")
 
 #### Interactive Plots
 
-All plotting functions support `plotly = TRUE` to generate interactive
-charts (requires the [plotly](https://plotly.com/r/) package). Hover,
-zoom, and pan to explore your data:
+All plotting functions except `plot_str()`, which is always interactive,
+support `plotly = TRUE` to generate interactive charts (requires the
+[plotly](https://plotly.com/r/) package). Hover, zoom, and pan to
+explore your data:
 
 ``` r
 plot_histogram(diamonds, plotly = TRUE)

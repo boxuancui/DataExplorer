@@ -21,3 +21,6 @@
 ^CITATION\.cff$
 ^CONTRIBUTING\.md$
 ^LICENSE\.md$
+^\.claude$
+^\.superpowers$
+(^|/)Rplots\.pdf$

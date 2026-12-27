@@ -89,7 +89,7 @@ while IFS= read -r prompt || [ -n "$prompt" ]; do
 		extra="$(jq -r '[.plugins[]? | .name | select(startswith("cc-plugin-") | not)] | join(",")' <<<"$init" 2>/dev/null)"
 		[ -n "$extra" ] && echo "WARNING: unexpected plugins loaded ($extra): question $n is invalid." >&2
 		result="$(jq -c 'select(.type=="result")' "$out/$raw" | tail -1)"
-		subtype="$(jq -r '.subtype // "no result"' <<<"${result:-{\}}")"
+		subtype="$(jq -r '.subtype // "no result"' <<<"${result:-null}")"
 		# The final answer; with search, the text the model wrote after its searches.
 		answer="$(jq -r '.result // empty' <<<"$result")"
 		printf '%s\n' "$answer" > "$out/${raw%.jsonl}.txt"
