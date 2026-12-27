@@ -18,7 +18,7 @@
       Findings (10 of 10, most important first):
       1. [cluster] The best k-means split is k = 2 with mean silhouette 0.582: strong cluster structure.
          Evidence: k=2; silhouette=0.582; silhouette_by_k=0.582, 0.46, 0.384, 0.346, 0.344; chance_silhouette=0.406
-         Call: stats::kmeans(scale(na.omit(as.data.frame(iris)[c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")])), centers = 2, nstart = 5)
+         Call: { set.seed(1); stats::kmeans(scale(na.omit(as.data.frame(iris)[c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")])), centers = 2, nstart = 5)[c("size", "centers")] }
       2. [cluster] Sepal.Length, Petal.Length, Petal.Width form a group of correlated columns (each linked to another by |r| of 0.8 or more); they count several times in the distances, so keep one or combine them.
          Evidence: columns=3; links=3; weakest_r=0.818
          Call: DataExplorer::plot_correlation(as.data.frame(iris)[c("Sepal.Length", "Petal.Length", "Petal.Width")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))

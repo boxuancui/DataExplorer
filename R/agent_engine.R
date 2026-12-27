@@ -119,9 +119,9 @@
 #' @noRd
 .is_not_checked <- function(x) !is.null(attr(x, "not_checked", exact = TRUE))
 
-#' Were columns given with names that are not valid UTF-8?
+#' Were columns given with names that are not valid UTF-8, or that R cannot translate?
 #'
-#' No code can give such a name, so the report's calls select by position (#307).
+#' No code can give such a name, so the report's calls select by position (#307, #357).
 #' @param ctx the report's context.
 #' @param columns names of columns in the report.
 #' @return \code{TRUE} when one of them has another name in the data.
@@ -129,6 +129,15 @@
 .renamed <- function(ctx, columns) {
 	given <- attr(ctx$dt, "given_names", exact = TRUE)
 	!is.null(given) && isTRUE(any(given[match(columns, names(ctx$dt))] != .exact_names(ctx$dt, columns)))
+}
+
+#' Columns whose names are not valid UTF-8, those that only lack a mark aside (see \code{.lacks_mark})
+#' @param ctx the report's context.
+#' @return their names in the report.
+#' @noRd
+.invalid_names <- function(ctx) {
+	given <- attr(ctx$dt, "given_names", exact = TRUE)
+	Filter(function(col) .renamed(ctx, col), names(ctx$dt)[!validUTF8(as.character(given))])
 }
 
 #' Write a selection of columns
@@ -604,7 +613,7 @@
 #'
 #' The one place for them (#317): when a finding of the rule \code{covering} stands for the same thing as one of
 #' \code{covered}, only the first is reported. \code{same} says what must match: "columns" (the same column, or pair of
-#' columns), "among" (the covered finding's column is one the covering finding names) or "nothing" (both are about the whole
+#' columns), "among" (the covered finding's column is one the covering finding's statement names) or "nothing" (both are about the whole
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
 #' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
 #' statement of the other lacks. \code{only_when} names a function of the context, the covered finding's rule and its column:
@@ -652,7 +661,8 @@
 	gone <- logical(nrow(findings))
 	for (repeats in .agent_repeats) {
 		for (i in which(findings$rule == repeats$covering & !gone)) {
-			named <- if (repeats$same == "among") utils::head(columns[[i]], .agent_thresholds$names_shown) else columns[[i]]
+			named <- columns[[i]]
+			if (repeats$same == "among") named <- named[!is.na(vapply(named, .named_at, 0L, statement[i]))]
 			for (j in which(findings$rule %in% repeats$covered & !gone)) {
 				same <- switch(repeats$same, columns = setequal(columns[[j]], named), among = all(columns[[j]] %in% named), nothing = TRUE)
 				if (!same) next

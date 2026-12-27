@@ -392,6 +392,22 @@ test_that("NULL data stops with a clear message in every function that takes dat
   }
 })
 
+test_that("columns of raw bytes work in the data functions and the agent report (#357)", {
+  d <- data.frame(a = 1:4, r = as.raw(c(1, 255, 1, 2)))
+  intro <- introduce(d)
+  expect_identical(intro$discrete_columns, 1L)
+  expect_identical(intro$complete_rows, 4L)
+  expect_identical(profile_missing(d)$num_missing, c(0L, 0L))
+  p <- plot_bar(d)
+  expect_setequal(as.character(p[[1L]]$data[[1L]]), "r")
+  expect_true("r_ff" %in% names(dummify(d)))
+  expect_type(set_missing(d, "x")$r, "raw")
+  expect_identical(agent_section(d, "categories")$top_level, "01")
+  local_device()
+  for (call in stats::na.omit(agent_report(d)$findings$call)) expect_no_error(suppressWarnings(eval(parse(text = call))))
+  expect_s3_class(agent_baseline(data.frame(y = rnorm(80), r = as.raw(1:2)), "y"), "de_agent_baseline")
+})
+
 test_that("a one-dimensional table is read like a matrix, giving data.tables (#251)", {
   x <- table(c("a", "b", "a", "c"))
   intro <- introduce(x)

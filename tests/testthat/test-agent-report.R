@@ -79,13 +79,38 @@ test_that("calls use the data expression as given (Review Focus 5)", {
 test_that("the data expression is \"data\" when the data did not come as code", {
 	r <- do.call(agent_report, list(iris))
 	out <- format(r)
-	expect_true("Data: data" %in% out)
+	line <- paste0("Data: data  # the data was not given by a name: replace `data` in the lines below by the name of your data, or give that ",
+	               "name as `data_expr`")
+	expect_true(line %in% out)
 	expect_identical(r$header$data_expr, "data")
 	expect_true(all(grepl("^DataExplorer::[a-z_]+\\(([a-z.:]+\\()*data[,)]", stats::na.omit(r$findings$call))))
 	expect_lt(sum(nchar(out)), 3000)
 	expect_identical(.data_expr(quote(iris)), "iris")
-	expect_identical(.data_expr(iris), "data")
-	expect_identical(.data_expr(1:3), "data")
+	expect_null(.data_expr(iris))
+	expect_null(.data_expr(1:3))
+	## Data that has this name needs no such line
+	data <- iris
+	expect_true("Data: data" %in% format(agent_report(data)))
+	expect_true("Data: data" %in% format(agent_report(iris, data_expr = "data")))
+
+	## Names that hold the data only inside a pipe or a loop (#357)
+	. <- .x <- iris
+	for (expr in expression(
+		., .[1:4], .x, .x[["a"]], .y, .x_i, .y_i, .l_1_i, .x[[i]], ..1, X[[i]], dots[[1L]][[2L]], data[x, , drop = FALSE], (.)$a
+	)) expect_null(.data_expr(expr))
+	expect_identical(.data_expr(quote(dots$a)), "dots$a")
+	expect_identical(.data_expr(quote(.x_items)), ".x_items")
+	expect_identical(.data_expr(quote(X[["a"]])), "X[[\"a\"]]")
+	expect_identical(.data_expr(quote(model.frame(y ~ ., d))), "model.frame(y ~ ., d)")
+	r <- agent_report(.)
+	expect_identical(r$findings$call, do.call(agent_report, list(iris))$findings$call)
+	expect_true(line %in% format(r))
+	expect_true(line %in% format(lapply(list(iris), agent_report)[[1L]]))
+	expect_identical(agent_section(., "overview"), agent_section(iris, "overview"))
+	## Beside a line that converts the data
+	d <- data.frame(x = 1:30, t = as.difftime(1:30, units = "mins"))
+	out <- format(lapply(list(d), agent_report)[[1L]])
+	expect_identical(which(out == line) + 1L, which(startsWith(out, "Setup: d <- as.data.frame(data); ")))
 	expect_identical(agent_report(iris)$header$data_expr, "iris")
 	expect_identical(agent_report(datasets::iris)$header$data_expr, "datasets::iris")
 })
@@ -116,11 +141,41 @@ test_that("agent_report handles more degenerate data: no columns, no rows, vecto
 
 test_that("agent_report checks its arguments", {
 	expect_error(agent_report(NULL), "nothing to explore")
-	expect_error(agent_report(iris, goal = "nope"), "should be one of")
+	for (goal in list("nope", NA_character_, 1, c("predict", "cluster"), "")) {
+		expect_error(agent_report(iris, goal = goal), "`goal` must be one of explore, predict, cluster or forecast.", fixed = TRUE)
+	}
+	expect_identical(agent_report(iris, goal = "clust")$header$goal, "cluster")
 	expect_error(agent_report(iris, values = NA), "`values` must be TRUE or FALSE")
 	expect_error(agent_report(iris, max_findings = 0), "`max_findings` must be")
 	expect_error(agent_report(iris, max_rows = -1), "`max_rows` must be")
 	expect_error(agent_report(iris, data_expr = 1), "`data_expr` must be")
+})
+
+test_that("a file path or a function in the place of the data stops, saying what to do (#357)", {
+	dir <- withr::local_tempdir()
+	withr::local_dir(dir)
+	message_of <- function(expr) tryCatch(expr, error = conditionMessage)
+	expect_identical(
+		message_of(agent_report("sales.csv", response = "y")),
+		"`data` is a file path, not data: read the file first, for example data.table::fread(\"sales.csv\")."
+	)
+	expect_match(message_of(agent_report("a/B.TSV")), "data.table::fread(\"a/B.TSV\")", fixed = TRUE)
+	expect_match(message_of(agent_report("x.csv.gz")), "data.table::fread(\"x.csv.gz\")", fixed = TRUE)
+	expect_match(message_of(agent_report("x.parquet")), "nanoparquet::read_parquet(\"x.parquet\")", fixed = TRUE)
+	writeLines("1", "sales.dat")
+	expect_identical(message_of(agent_section("sales.dat", "overview")), "`data` is a file path, not data: read the file first.")
+	## Files that are not there, of the usual kinds
+	for (file in c("a.xlsx", "b.rds", "c.SAV")) expect_identical(message_of(agent_report(file)), "`data` is a file path, not data: read the file first.")
+	dir.create("sales")
+	expect_identical(message_of(agent_report("sales")), "`data` is the path of a folder, not data: read a file in it first.")
+	unlink("sales", recursive = TRUE)
+	## Text that is no path, and a column of paths, are data
+	for (d in list("sales", c("a.csv", "b.csv"), data.frame(file = "a.csv"), NA_character_)) expect_s3_class(agent_report(d), "de_agent_report")
+
+	## Names of functions, which R finds when no data has them
+	expect_identical(message_of(agent_report(df)), "`df` is a function, not data: assign your data to that name first.")
+	expect_match(message_of(agent_section(data, "overview")), "`data` is a function, not data", fixed = TRUE)
+	expect_match(message_of(agent_report(function(x) x)), "is a function, not data", fixed = TRUE)
 })
 
 test_that("the header records the response, the goal and whether it was assumed", {

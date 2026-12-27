@@ -234,6 +234,25 @@ test_that("one aliased dummy is left out and the rest of its feature stays", {
 	detail <- agent_section(r, "baseline")$detail
 	expect_true("a level aliased, left out" %in% detail)
 	expect_false(any(grepl("^level ", detail), na.rm = TRUE))
+
+	## So does the call that the report gives for its baseline (#357)
+	call <- r$findings$call[r$findings$rule == "baseline_fit"]
+	expect_identical(call, "DataExplorer::agent_baseline(d, \"y\", values = FALSE)")
+	hidden <- eval(parse(text = call))
+	expect_identical(hidden$recipe$action[hidden$recipe$column == "g"], "a level aliased, left out")
+	expect_false(any(grepl("level [pqr] aliased", utils::capture.output(print(hidden)))))
+	expect_identical(hidden$metrics, b$metrics)
+	shown <- rule_of(agent_report(d, response = "y"), "baseline_fit")$call
+	expect_identical(shown, "DataExplorer::agent_baseline(d, \"y\")")
+	expect_error(agent_baseline(d, "y", values = NA), "`values` must be TRUE or FALSE.", fixed = TRUE)
+})
+
+test_that("the call of the forecast baseline passes values = FALSE on, and runs (#357)", {
+	set.seed(1)
+	d <- data.frame(day = as.Date("2024-01-01") + 0:199, y = stats::rnorm(200))
+	call <- rule_of(agent_report(d, response = "y", goal = "forecast", values = FALSE), "forecast_baseline")$call
+	expect_identical(call, "DataExplorer::agent_baseline(d, \"y\", goal = \"forecast\", values = FALSE)")
+	expect_s3_class(eval(parse(text = call)), "de_agent_baseline")
 })
 
 test_that("a date's parts are permuted together", {
@@ -283,6 +302,9 @@ test_that("unusable responses and small data", {
 	expect_false(any(r$findings$section == "baseline"))
 	expect_identical(r$skipped$reason[r$skipped$section == "baseline"], "Too few rows with Species for a baseline model (49; it needs 50).")
 	expect_error(agent_baseline(iris, "nope"), "not a column")
+	for (goal in list("x", "cluster", NA_character_, 1)) {
+		expect_error(agent_baseline(mtcars, "mpg", goal = goal), "`goal` must be one of predict or forecast.", fixed = TRUE)
+	}
 })
 
 test_that("a perfectly separated response is noted, not warned about", {
@@ -315,8 +337,8 @@ test_that("every baseline and cluster tendency call runs", {
 	}
 	expect_gt(run_calls(ChickWeight[1:150, ], "^DataExplorer::agent_baseline", response = "weight"), 0L)
 	expect_gt(run_calls(iris, "^DataExplorer::agent_baseline", response = "Species"), 0L)
-	expect_gt(run_calls(iris[1:4], "^stats::kmeans", goal = "cluster"), 0L)
-	expect_gt(run_calls(mtcars, "^stats::kmeans", goal = "cluster", response = "mpg"), 0L)
+	expect_gt(run_calls(iris[1:4], "stats::kmeans", goal = "cluster"), 0L)
+	expect_gt(run_calls(mtcars, "stats::kmeans", goal = "cluster", response = "mpg"), 0L)
 })
 
 ## Cluster tendency
@@ -329,7 +351,14 @@ test_that("three blobs give strong structure at k = 3, and noise gives none", {
 	t <- f[f$rule == "cluster_tendency"]
 	expect_match(t$statement, "^The best k-means split is k = 3 with mean silhouette [0-9.]+: strong cluster structure\\.$")
 	expect_identical(t$evidence[[1]]$k, 3L)
-	expect_match(t$call, "^stats::kmeans\\(scale\\(na.omit\\(as.data.frame\\(d\\)\\[c\\(\"a\", \"b\"\\)\\]\\)\\), centers = 3, nstart = 5\\)$")
+	expect_identical(t$call, paste0(
+		"{ set.seed(1); stats::kmeans(scale(na.omit(as.data.frame(d)[c(\"a\", \"b\")])), centers = 3, nstart = 5)",
+		"[c(\"size\", \"centers\")] }"
+	))
+	## A few lines, not one number per row, and the same ones each time (#357)
+	printed <- function() utils::capture.output(print(eval(parse(text = t$call))))
+	expect_lte(length(printed()), 10L)
+	expect_identical(printed(), printed())
 	expect_equal(t$score, 0.7 * 1.5)
 	set.seed(1)
 	u <- as.data.frame(matrix(runif(300 * 8), 300))
@@ -449,7 +478,7 @@ test_that("a missing value that is a level of a factor is missing", {
 })
 
 test_that("`time` is for a forecast only, and the arguments come in the order of agent_report()", {
-	expect_named(formals(agent_baseline), c("data", "response", "goal", "time", "seed", "max_rows"))
+	expect_named(formals(agent_baseline), c("data", "response", "goal", "time", "seed", "max_rows", "values"))
 	d <- data.frame(when = as.Date("2020-01-01") + 1:100, y = stats::rnorm(100), x = stats::rnorm(100))
 	message <- "`time` is only used with goal = \"forecast\"."
 	expect_error(agent_baseline(d, "y", time = "when"), message, fixed = TRUE)

@@ -172,11 +172,14 @@
 	## many_zeros has a finding for each of these
 	t <- t[.shape_flags$outliers(t) & !.only_zeros(t)]
 	iqr <- .agent_thresholds$outlier_iqr
+	sampled <- nrow(ctx$sample) < nrow(ctx$dt)
 	.per_row(t, function(i) {
 		col <- t$feature[i]
 		if (t$q1[i] == t$q3[i]) return(.mostly_one_value(ctx, t[i]))
 		statement <- paste0(col, " has ", .pct(t$pct_outlier[i]), " outliers, beyond ", iqr, " IQR from the quartiles")
-		evidence <- list(pct_outlier = t$pct_outlier[i], outliers = as.integer(round(t$pct_outlier[i] * t$n[i])))
+		evidence <- list(pct_outlier = t$pct_outlier[i])
+		## A sample's share gives no count of all the rows
+		if (!sampled) evidence$outliers <- as.integer(round(t$pct_outlier[i] * t$n[i]))
 		if (isTRUE(ctx$values)) {
 			x <- as.numeric(ctx$dt[[col]])
 			fence <- iqr * (t$q3[i] - t$q1[i])
@@ -239,7 +242,8 @@
 	x <- ctx$sample[[col]]
 	infinite <- if (is.double(x)) sum(is.infinite(x)) / sum(!is.na(x)) else 0
 	of <- paste0(" in ", .pct(1 - t$pct_outlier - infinite), " of its rows", if (t$n_missing > 0L) " with a value")
-	evidence <- list(pct_outlier = t$pct_outlier, other_rows = as.integer(round(t$pct_outlier * t$n)))
+	evidence <- list(pct_outlier = t$pct_outlier)
+	if (nrow(ctx$sample) == nrow(ctx$dt)) evidence$other_rows <- as.integer(round(t$pct_outlier * t$n))
 	others <- if (isTRUE(ctx$values)) .other_range(ctx, col, t$q1)
 	statement <- if (length(others)) {
 		evidence <- c(evidence, .apart_in_full(others))
@@ -437,7 +441,7 @@
 	p$n_invalid_text <- ifelse(p$feature %in% names(texts), 0L, NA_integer_)
 	p$n_invalid_text[match(names(invalid), p$feature)] <- invalid
 	## Few data sets have such a name, so the others go without the column
-	invalid_name <- vapply(p$feature, function(f) .renamed(ctx, f), TRUE, USE.NAMES = FALSE)
+	invalid_name <- p$feature %in% .invalid_names(ctx)
 	if (any(invalid_name)) p$invalid_name <- invalid_name
 	p[match(names(ctx$dt), p$feature), , drop = FALSE]
 }
@@ -468,15 +472,17 @@
 	if (!length(parts)) return(data.frame())
 	out <- as.data.frame(rbindlist(parts, fill = TRUE))
 	from_data <- c("min", "q1", "median", "q3", "max", "lone_values", "date_min", "date_max")
-	if (!isTRUE(ctx$values)) out <- out[setdiff(names(out), from_data)]
-	out
+	if (isTRUE(ctx$values)) return(out)
+	## The mean of a single value is that value
+	if (!is.null(out$mean)) out$mean[out$n_unique %in% 1L] <- NA_real_
+	out[setdiff(names(out), from_data)]
 }
 
 .numbers_categories <- function(ctx) {
 	t <- .agent_table(ctx, "levels", "discrete")
 	if (is.null(t)) return(data.frame())
 	t <- as.data.frame(t)
-	if (isTRUE(ctx$values)) t$top_level <- .short_level(t$top_level) else t$top_level <- NULL
+	if (isTRUE(ctx$values)) t$top_level <- .shown_text(t$top_level, .agent_thresholds$cell_chars) else t$top_level <- NULL
 	## NA for columns that were not looked at
 	variants <- .spelling_variants(ctx)
 	t$variant_groups <- unname(vapply(variants, function(v) length(unique(v$key)), 0L)[t$feature])
@@ -675,21 +681,28 @@
 
 #' Call drawing the principal components
 #'
-#' \code{plot_prcomp} stops at missing values, so the call omits them, and leaves out what \code{.pca_left_out} names.
+#' \code{plot_prcomp} stops at missing values, so the call omits them, and leaves out what \code{.pca_left_out} names. Its
+#' warning on columns without variance names the level of a discrete one, which is a value.
 #' @noRd
 .prcomp_call <- function(ctx) {
 	out <- .pca_left_out(ctx)
 	cols <- if (isFALSE(ctx$select)) NULL else setdiff(names(ctx$dt), out)
+	quiet <- function(call) {
+		if (isTRUE(ctx$values)) return(call)
+		used <- stats::na.omit(if (is.null(cols)) ctx$sample else ctx$sample[, cols, with = FALSE])
+		one_level <- .n_categories(used[, intersect(names(used), .cols(ctx$meta, "discrete")), with = FALSE]) == 1
+		if (any(one_level)) paste0("suppressWarnings(", call, ")") else call
+	}
 	## The analysis needs every other column: past the columns a call names, it drops those left out instead
 	call <- if (length(out) && length(cols) > .agent_thresholds$call_columns) {
 		.finding_call("plot_prcomp", ctx, drop = out)
 	} else {
 		.finding_call("plot_prcomp", ctx, if (length(out)) cols)
 	}
-	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(call)
+	if (!any(vapply(if (is.null(cols)) ctx$dt else ctx$dt[, cols, with = FALSE], anyNA, TRUE))) return(quiet(call))
 	data <- sub("^DataExplorer::plot_prcomp\\((.*)\\)$", "\\1", call)
 	data <- .plain_expr(ctx, data, if (is.null(cols)) names(ctx$dt) else cols)
-	paste0("DataExplorer::plot_prcomp(stats::na.omit(", data, "))")
+	quiet(paste0("DataExplorer::plot_prcomp(stats::na.omit(", data, "))"))
 }
 
 #' Components plot_prcomp keeps
@@ -939,8 +952,11 @@
 	rot <- .pca_table(ctx, "rotation")
 	if (is.null(v) || is.null(rot)) return(data.frame())
 	feat <- .pca_features(ctx)
+	coded <- !is.na(ctx$stats("prcomp")$features$level)
+	feature <- feat$label
+	feature[coded] <- .shown_text(feature[coded], .agent_thresholds$pca_chars)
 	rows <- lapply(seq_len(.pca_kept(v)), function(j) {
-		data.frame(component = v$pc[j], feature = feat$label, loading = rot[[j + 1L]], variance_share = v$pct[j],
+		data.frame(component = v$pc[j], feature = feature, loading = rot[[j + 1L]], variance_share = v$pct[j],
 		           cumulative_share = v$cum_pct[j])
 	})
 	do.call(rbind, rows)

@@ -10,11 +10,13 @@ agent_baseline(
   goal = c("predict", "forecast"),
   time = NULL,
   seed = 1L,
-  max_rows = 1e+05
+  max_rows = 1e+05,
+  values = TRUE
 )
 }
 \arguments{
-\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.}
+\item{data}{input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}. A time
+difference is read as a number, in its own units.}
 
 \item{response}{name (or position) of the response column.}
 
@@ -28,6 +30,10 @@ described under "Forecast".}
 it only keeps the seed in its result.}
 
 \item{max_rows}{most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.}
+
+\item{values}{may the recipe name levels, months and weekdays of the data? \code{FALSE} leaves them out, so that none is
+printed, as \code{agent_report(values = FALSE)} does. The model in the result still holds the data. The recipe of
+\code{goal = "forecast"} never names any.}
 }
 \value{
 an object of class \code{de_agent_baseline}, a list with

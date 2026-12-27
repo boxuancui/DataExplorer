@@ -68,7 +68,8 @@
 #' \code{model} is the list of fitted models, and \code{series} the held-out times and errors of each, with the validation
 #' errors with and without the trend (\code{val_trend}, \code{val_level}), whether the training part has a trend
 #' beyond chance (\code{found_trend}), the choice (\code{use_trend}) and the slope.
-#' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}.
+#' @param data input data, as \link{create_report} takes it. \code{NaN} is read as \code{NA}. A time
+#' difference is read as a number, in its own units.
 #' @param response name (or position) of the response column.
 #' @param goal "predict" (the default) fits the baseline above. "forecast" scores a time-based holdout instead, as
 #' described under "Forecast".
@@ -77,6 +78,9 @@
 #' @param seed an integer seed for the sample, the split and the shuffles. \code{goal = "forecast"} draws nothing at random:
 #' it only keeps the seed in its result.
 #' @param max_rows most rows to use; more are sampled. Not used by \code{goal = "forecast"}, which does not sample.
+#' @param values may the recipe name levels, months and weekdays of the data? \code{FALSE} leaves them out, so that none is
+#' printed, as \code{agent_report(values = FALSE)} does. The model in the result still holds the data. The recipe of
+#' \code{goal = "forecast"} never names any.
 #' @return an object of class \code{de_agent_baseline}, a list with
 #' \itemize{
 #'   \item{type: "regression", "binary" or "multiclass".}
@@ -113,15 +117,28 @@
 #' @seealso \link{agent_report}, whose predict goal reports the baseline.
 #' @examples
 #' agent_baseline(mtcars, "mpg")
-agent_baseline <- function(data, response, goal = c("predict", "forecast"), time = NULL, seed = 1L, max_rows = 1e5) {
-	goal <- match.arg(goal)
+agent_baseline <- function(data, response, goal = c("predict", "forecast"), time = NULL, seed = 1L, max_rows = 1e5, values = TRUE) {
+	goal <- if (missing(goal)) "predict" else .check_goal(goal, c("predict", "forecast"))
 	.check_count(max_rows, "max_rows")
+	.check_values(values)
 	if (!(is.numeric(seed) && length(seed) == 1L && !is.na(seed))) stop("`seed` must be one number.", call. = FALSE)
 	force(data)
 	force(response)
 	force(time)
 	if (goal != "forecast" && !is.null(time)) stop("`time` is only used with goal = \"forecast\".", call. = FALSE)
-	.with_point(.baseline_of(data, response, goal, time, as.integer(seed), max_rows))
+	b <- .with_point(.baseline_of(data, response, goal, time, as.integer(seed), max_rows))
+	if (!values) b$recipe$action <- .without_levels(b$recipe$action)
+	b
+}
+
+#' Leave the levels out of a recipe
+#' @param action the recipe's actions.
+#' @return \code{action}, without the names of levels, months and weekdays, which are values from the data.
+#' @noRd
+.without_levels <- function(action) {
+	action <- sub("^level .* aliased, left out$", "a level aliased, left out", action)
+	action <- sub("^(rare levels lumped .* kept\\)) as .*", "\\1", action)
+	sub("^(month|weekday) .* aliased, left out$", "a \\1 aliased, left out", action)
 }
 
 #' The baseline of a goal
@@ -129,7 +146,7 @@ agent_baseline <- function(data, response, goal = c("predict", "forecast"), time
 #' @return a \code{de_agent_baseline}.
 #' @noRd
 .baseline_of <- function(data, response, goal, time, seed, max_rows) {
-	dt <- .with_shown_names(.without_nan(.plottable(.as_dt(.without_posixlt(data, "data")$data)$dt)))
+	dt <- .with_shown_names(.without_nan(.plottable(.as_dt(.converted(data)$data)$dt)))
 	if (is.null(response)) stop("`response` must be one column name.", call. = FALSE)
 	response <- .check_shown_column(dt, response, "response")
 	if (goal == "forecast") return(.forecast_baseline_standalone(dt, response, time, seed))

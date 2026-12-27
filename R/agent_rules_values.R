@@ -202,7 +202,7 @@
 #' @noRd
 .rule_text_encoding <- function(ctx) {
 	rows <- attr(ctx$dt, "invalid_text", exact = TRUE)
-	renamed <- Filter(function(col) .renamed(ctx, col), names(ctx$dt))
+	renamed <- .invalid_names(ctx)
 	cols <- intersect(names(ctx$dt), c(names(rows), renamed))
 	if (!length(cols)) return(.no_findings())
 	counts <- vapply(cols, function(col) if (col %in% names(rows)) rows[[col]] else 0L, 0L)

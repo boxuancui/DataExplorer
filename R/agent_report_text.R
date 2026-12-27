@@ -28,11 +28,15 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 		if (!is.null(h$long_expr)) {
 			paste0("Data: ", h$data_expr, "  # stands for an expression of ", .count(h$long_expr),
 			       " characters: assign the data to a name and pass that name as `data_expr`")
+		} else if (isTRUE(h$unnamed)) {
+			paste0("Data: ", h$data_expr, "  # the data was not given by a name: replace `data` in the lines below by the name of your data, ",
+			       "or give that name as `data_expr`")
 		} else if (is.null(h$setup)) {
 			paste0("Data: ", h$data_expr)
 		},
 		if (!is.null(h$setup)) paste0("Setup: ", h$setup, "  # run this before any Call line"),
 		paste0(.n_of(h$rows, "row"), " x ", .n_of(h$columns, "column"), ": ", .format_kinds(h$kinds)),
+		.format_units(x),
 		paste0("Response: ", if (is.null(h$response)) "none" else h$response),
 		paste0("Goal: ", h$goal, if (h$goal_assumed) " (assumed)"),
 		if (!is.null(h$sampled)) {
@@ -96,6 +100,32 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 	with_labels(kept, out)
 }
 
+#' The line with the units of the time differences
+#' @param x a \code{de_agent_report} object.
+#' @return e.g. "Units: took in mins (time differences, read as numbers)", or \code{NULL} without any.
+#' @noRd
+.format_units <- function(x) {
+	if (!length(x$header$units)) return(NULL)
+	paste0(
+		"Units: ", paste(.units_of(x$header$units), collapse = ", "), " (time differences, read as numbers",
+		if (.many_units(x)) "; the distribution section has the unit of each", ")"
+	)
+}
+
+#' Columns and their unit
+#' @param units the units, named by column.
+#' @return a string for each unit, e.g. "took and wait in mins".
+#' @noRd
+.units_of <- function(units) {
+	by_unit <- split(names(units), factor(units, unique(units)))
+	paste(vapply(by_unit, .some_names, ""), "in", names(by_unit))
+}
+
+#' Has a report more time differences in one unit than a line names, and a table with the unit of each?
+#' @param x a \code{de_agent_report} object.
+#' @noRd
+.many_units <- function(x) NROW(x$sections$distribution) > 0L && any(table(x$header$units) > .agent_thresholds$names_shown)
+
 #' The sections of each goal
 #'
 #' The sections whose numbers an agent needs for the goal, named in the Full details line.
@@ -110,7 +140,8 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 #' The Full details block
 #'
 #' One \code{agent_section()} call for the goal's sections (and the likely targets when the goal was assumed), the
-#' structure section when the data has labels (it has the longer ones, and line 2 says so), then the sections of
+#' structure section when the data has labels (it has the longer ones, and line 2 says so), the distribution section when the
+#' Units line cannot name every time difference, then the sections of
 #' the findings left out, those with numbers, with the arguments that reproduce the report. When a correlation or pca
 #' table listed has more than \code{.agent_thresholds$full_rows} rows, the call takes that many as \code{n}, and line 2 names
 #' the tables it cuts.
@@ -121,9 +152,10 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 #' @noRd
 .format_full_details <- function(x, omitted, omitted_sections) {
 	h <- x$header
-	## The goal's sections in the goal's order, the labels' section, then those of the findings left out in report order
+	## The goal's sections in the goal's order, those of the labels and the units, then those of the findings left out in report order
 	sections <- c(
-		.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets", if (length(h$labels)) "structure"
+		.agent_goal_sections[[h$goal]], if (isTRUE(h$goal_assumed)) "targets", if (length(h$labels)) "structure",
+		if (.many_units(x)) "distribution"
 	)
 	sections <- unique(c(sections, intersect(.agent_sections, omitted_sections)))
 	sections <- sections[vapply(sections, function(s) NROW(x$sections[[s]]) > 0L, TRUE)]
@@ -131,7 +163,7 @@ format.de_agent_report <- function(x, ...) .with_point(.report_lines(x))
 	long <- intersect(.agent_long_sections, sections)
 	most <- .agent_thresholds$full_rows
 	cut <- long[vapply(long, function(s) nrow(x$sections[[s]]) > most, TRUE)]
-	args <- c(h$call_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", most))
+	args <- c(h$given_data, deparse1(sections), h$call_args, if (length(cut)) paste0("n = ", most))
 	c(
 		paste0("Full details: DataExplorer::agent_section(", paste(args, collapse = ", "), ")"),
 		paste0(

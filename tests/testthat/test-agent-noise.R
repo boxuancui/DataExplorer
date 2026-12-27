@@ -136,6 +136,9 @@ cluster_finding <- function(d) {
 	f[f$rule == "cluster_tendency"]
 }
 
+## The call of such a finding, giving the clusters of the rows too
+whole_fit <- function(call) sub("[c(\"size\", \"centers\")]", "", call, fixed = TRUE)
+
 test_that("groups that may only separate zeros or extreme values are not called clusters", {
 	only <- function(what) paste0(", but it may only separate ", what, " in V1, V2: plot it before calling the groups clusters.")
 	set.seed(18)
@@ -185,9 +188,12 @@ test_that("clusters beside columns that form groups by themselves are found and 
 		expect_null(e$shape_only)
 		expect_null(e$log1p)
 		expect_equal(f$score, 0.7 * 1.5)
-		expect_identical(f$call, "stats::kmeans(scale(na.omit(as.data.frame(d)[c(\"a\", \"b\")])), centers = 3, nstart = 5)")
+		expect_identical(f$call, paste0(
+			"{ set.seed(1); stats::kmeans(scale(na.omit(as.data.frame(d)[c(\"a\", \"b\")])), centers = 3, nstart = 5)",
+			"[c(\"size\", \"centers\")] }"
+		))
 		## The call clusters all the rows, those with a missing z1 too
-		expect_gt(purity(eval(parse(text = f$call))$cluster, p$group), 0.98)
+		expect_gt(purity(eval(parse(text = whole_fit(f$call)))$cluster, p$group), 0.98)
 	}
 	## The numbers are those of the two columns alone
 	alone <- cluster_finding(d[c("a", "b")])$evidence[[1L]]
@@ -233,10 +239,11 @@ test_that("clusters are found on the log scale of skewed columns, and the call r
 	f <- cluster_finding(d)
 	expect_match(f$statement, "^The best k-means split on log1p of a b is k = 2 with mean silhouette [0-9.]+: strong cluster structure\\.$")
 	expect_identical(f$call, paste0(
-		"stats::kmeans(scale(na.omit(transform(as.data.frame(d)[c(\"a b\", \"c\")], `a b` = log1p(`a b`)))), ",
-		"centers = 2, nstart = 5)"
+		"{ set.seed(1); stats::kmeans(scale(na.omit(transform(as.data.frame(d)[c(\"a b\", \"c\")], `a b` = log1p(`a b`)))), ",
+		"centers = 2, nstart = 5)[c(\"size\", \"centers\")] }"
 	))
-	fit <- eval(parse(text = f$call))
+	expect_named(eval(parse(text = f$call)), c("size", "centers"))
+	fit <- eval(parse(text = whole_fit(f$call)))
 	expect_gte(min(fit$size), 58L)
 	expect_equal(unname(fit$centers), unname(rowsum(scale(cbind(log1p(d[[1L]]), d$c)), fit$cluster) / fit$size))
 })
