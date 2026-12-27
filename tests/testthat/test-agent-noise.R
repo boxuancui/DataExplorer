@@ -2,7 +2,7 @@
 
 ## Rules that claim a relationship. uncertain_predictors says it could be chance, so it is not one of them.
 relationship_rules <- c(
-	"response_strongest", "top_predictors", "leakage", "missing_by_target", "strong_correlation", "near_duplicate",
+	"response_strongest", "response_missing", "top_predictors", "leakage", "missing_by_target", "strong_correlation", "near_duplicate",
 	"correlated_groups", "response_time_trend", "trend", "seasonality", "baseline_importance", "baseline_dominant",
 	"forecast_drivers", "reversal", "level_shift"
 )
@@ -446,7 +446,7 @@ test_that("p-values of ranks hold for columns of mostly one value", {
 	expect_equal(.p_spearman(x, y), stats::cor.test(x, y, method = "spearman", exact = FALSE)$p.value)
 })
 
-test_that("missing values are tested against the response only for the predict goal, and only where it could matter", {
+test_that("missing values are tested against the response only when there is one, and only where it could matter", {
 	set.seed(14)
 	d <- with_missing(noise_numbers(400, 6), 0.1)
 	d$V1 <- NULL
@@ -457,8 +457,8 @@ test_that("missing values are tested against the response only for the predict g
 	expect_identical(tested, !is.na(n$missing_difference) & n$missing_difference >= 0.2)
 	expect_true(any(tested) && !all(tested))
 	testthat::local_mocked_bindings(.missing_p = function(...) stop("tested"), .package = "DataExplorer")
-	expect_no_error(agent_report(d, response = "y", goal = "explore"))
-	expect_error(agent_report(d, response = "y", goal = "predict"), "tested")
+	expect_no_error(agent_report(d, goal = "explore"))
+	for (goal in c("explore", "predict")) expect_error(agent_report(d, response = "y", goal = goal), "tested")
 })
 
 test_that("a column with more levels than classes that determines the response is a leak", {
@@ -905,26 +905,26 @@ test_that("no_predictors says how many columns were compared and what the closes
 	y <- rep(c(-1, 1), 100)
 	noise <- function() rep(rnorm(100), each = 2)
 	f <- finding(data.frame(a = noise(), b = noise(), y = y + noise() / 10), "no_predictors")
-	expect_identical(f$statement, paste0("None of the 2 columns compared with y is related to it beyond what chance ",
-	                                     "would give; each was tested on its own."))
+	expect_identical(f$statement, paste0("None of the 2 columns compared with y shows a straight-line relationship beyond ",
+	                                     "chance; each was tested on its own, and a curved relationship is not ruled out."))
 	expect_identical(f$section, "predict")
 	expect_equal(f$score, 0.7 * 1.5)
 	expect_identical(f$evidence[[1L]]$compared, 2L)
 	expect_identical(finding(data.frame(a = noise(), y = y), "no_predictors")$statement,
-	                 "The 1 column compared with y is not related to it beyond what chance would give.")
+	                 "The 1 column compared with y does not show a difference in averages beyond chance.")
 	## Related but weakly: r = -0.1 over 5,000 rows
 	x <- as.numeric(scale(rnorm(5000)))
 	e <- as.numeric(scale(stats::resid(stats::lm(rnorm(5000) ~ x))))
 	d <- data.frame(x = x, z = stats::resid(stats::lm(rnorm(5000) ~ x + e)), y = -0.1 * x + sqrt(0.99) * e)
 	expect_identical(finding(d, "no_predictors")$statement,
-	                 "Of the 2 columns compared with y, 1 is related to it beyond chance, but weakly (x, correlation -0.1).")
+	                 "Of the 2 columns compared with y, 1 is related to it beyond chance, but weakly (x, correlation -0.1); a stronger curved relationship is not ruled out.")
 	d$w <- d$x + stats::resid(stats::lm(rnorm(5000) ~ x + e))
 	expect_identical(finding(d, "no_predictors")$statement, paste0(
 		"Of the 3 columns compared with y, 2 are related to it beyond chance, but all weakly (the strongest is x, ",
-		"correlation -0.1)."
+		"correlation -0.1); a stronger curved relationship is not ruled out."
 	))
 	expect_identical(finding(d[c("x", "y")], "no_predictors")$statement,
-	                 "The 1 column compared with y is related to it beyond chance, but weakly (correlation -0.1).")
+	                 "The 1 column compared with y is related to it beyond chance, but weakly (correlation -0.1); a stronger curved relationship is not ruled out.")
 	## Not with a predictor or a leak, nor for a response that cannot be used
 	expect_identical(nrow(finding(transform(iris, y = Petal.Length), "no_predictors")), 0L)
 	expect_identical(nrow(finding(transform(iris, y = 1), "no_predictors")), 0L)

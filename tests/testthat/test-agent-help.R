@@ -44,13 +44,13 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		duplicate_rows = c(range$duplicate_rows[c("from", "to", "from", "rise")], 1, th$duplicate_share, th$duplicate_share),
 		text_number = c(score$text_number, th$text_share, th$bar_maxcat),
 		text_date = c(score$text_date, th$text_share, 2020, 1, 31, 2020, 1, 31, 4, th$date_chars, 2, 3),
-		id_like = c(score$id_like, th$id_min_rows),
+		id_like = c(score$id_like, th$id_min_rows, th$id_range, th$years),
 		## Its score is the share alone
 		missing_heavy = th$missing_heavy,
-		missing_together = c(score$missing_together, th$missing_together_share, th$missing_together),
+		missing_together = c(score$missing_together, th$missing_together_share, th$missing_together, 1),
 		coded_missing = c(
 			range$coded_missing[c("from", "to")], th$coded_missing, th$coded_rows, th$coded_iqr, 99, 74, 95, 96,
-			range$coded_missing[c("from", "rise")], 1, th$missing_full, 98, 97, 99, th$coded_run, th$coded_rows,
+			range$coded_missing[c("from", "rise")], 1, th$missing_full, score$coded_missing[["response"]], 98, 97, 99, th$coded_run, th$coded_rows,
 			th$coded_scale[1L], 1, th$coded_scale[2L], 9, 0, 9, 99, th$coded_rows, 999, 9, 1, 5, 99, 9, 1
 		),
 		text_encoding = c(score$text_encoding, 8, 1, 1252, 1252, 81),
@@ -58,29 +58,31 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		skewed = c(score$skewed, 1, th$skewed_full, th$skewed, th$skewed_unique, th$per_rule),
 		heavy_tails = c(score$heavy_tails, th$heavy_tails),
 		outliers = c(score$outliers, th$outliers, th$outlier_iqr),
-		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
+		lone_values = c(score$lone_values[c("response", "other")], th$lone_rows, th$lone_rows_share, th$lone_share, 1 / th$lone_share, th$lone_step, th$lone_next, th$lone_unique),
+		date_range = c(score$date_range, abs(as.numeric(unlist(strsplit(th$placeholder_dates, "-"))))),
 		date_gaps = c(score$date_gaps, th$gap_steps, 6, 5, 0.5, th$gap_steps),
 		dominant_level = c(score$dominant_level, 2, th$dominant_level),
 		high_cardinality = c(score$high_cardinality, th$bar_maxcat, th$id_min_rows),
-		rare_levels = c(score$rare_levels, th$rare_level, th$rare_share, th$rare_levels, th$bar_maxcat),
+		rare_levels = c(score$rare_levels, th$rare_level, 1 / th$rare_level, th$rare_share, th$rare_levels, 1007.69, 10, 5, 2020, th$bar_maxcat),
 		spelling_variants = c(score$spelling_variants, th$variants_shown, th$quote_chars, th$bar_maxcat),
 		strong_correlation = c(score$strong_correlation, th$strong_correlation, th$near_duplicate),
 		near_duplicate = c(score$near_duplicate, th$near_duplicate),
 		pca_compact = c(score$pca_compact, th$pca_variance, th$pca_wide),
-		pca_drivers = c(score$pca_drivers, th$pca_features, 1),
-		response_strongest = c(score$response_strongest, th$response_top, th$response_strongest, th$bar_maxcat),
+		pca_drivers = c(score$pca_drivers, 3, th$pca_features, 1),
+		response_strongest = c(score$response_strongest, th$response_top, th$response_strongest, 3, th$classes, th$classes_gain, th$bar_maxcat),
+		response_missing = score$response_missing,
 		response_time_trend = c(score$response_time_trend, th$response_time_trend),
 		likely_targets = c(th$likely_targets_top, th$likely_target, score$likely_targets[["guess"]], 2, th$bar_maxcat),
-		target_balance = c(score$target_balance, th$target_balance, th$target_skew),
-		leakage = c(score$leakage, th$leakage, 1, th$leakage_level_rows),
-		top_predictors = c(score$top_predictors, th$predictors_top, th$top_predictors),
+		target_balance = c(score$target_balance, th$classes, th$target_balance, ceiling(th$target_even / th$target_balance) + 1, th$target_skew),
+		leakage = c(score$leakage, th$leakage, th$leakage_rank_biserial, (1 + th$leakage_rank_biserial) / 2, 1, th$leakage_level_rows),
+		top_predictors = c(score$top_predictors, th$predictors_top, th$top_predictors, 2, 1, 0.5, 1),
 		reversal = c(
 			score$reversal, 2, th$top_predictors, 2, th$reversal_levels, th$reversal_group_rows, 2, th$reversal_share, th$reversal_each,
 			th$reversal_within, th$reversal_each, th$reversal_top
 		),
-		no_predictors = c(score$no_predictors, th$top_predictors),
-		uncertain_predictors = c(score$uncertain_predictors, th$top_predictors, th$names_shown),
-		missing_by_target = c(score$missing_by_target, th$missing_by_target, th$missing_by_target_share),
+		no_predictors = c(score$no_predictors[["none"]], th$top_predictors, th$bar_maxcat, score$no_predictors[["missing"]]),
+		uncertain_predictors = c(score$uncertain_predictors, th$top_predictors, th$names_shown, 20, 10),
+		missing_by_target = c(score$missing_by_target, th$missing_by_target, th$missing_by_target_share, th$leakage),
 		baseline_fit = c(
 			score$baseline_fit, th$baseline_min_rows, th$baseline_max_rows, 1, th$baseline_holdout, th$classes, 2, 3, th$classes,
 			th$baseline_near_constant, th$baseline_rare_share, th$baseline_duplicate_r
@@ -94,7 +96,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 		cluster_tendency = c(
 			score$cluster_tendency[c("clusters", "shape")], 2, 0, th$cluster_min_rows, th$cluster_rows, 1, th$cluster_starts,
 			base::range(th$cluster_k), th$skewed, th$cluster_strong, th$cluster_weak, th$cluster_strong, th$cluster_weak,
-			th$cluster_references, th$cluster_reference_rows, 1, th$cluster_repeated, th$cluster_few_values, th$skewed,
+			th$cluster_references, th$cluster_reference_rows, 1, score$cluster_tendency[["shape"]], th$cluster_repeated, th$cluster_few_values, th$skewed,
 			th$cluster_log_skewed, th$heavy_tails, score$cluster_tendency[["shape"]], 0.2, 0.4
 		),
 		level_shift = c(
@@ -121,7 +123,7 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	for (id in names(items)) expect_numbers(items[[id]], if (is.null(expected[[id]])) score[[id]] else expected[[id]], id)
 	expect_numbers(
 		substr(rules, 1L, at[1L] - 1L),
-		c(th$fdr, 1, 1 / th$fdr, th$missing_by_target, th$chance_expected, th$chance_expected, th$chance_draws, 1,
+		c(th$fdr, 1, 1 / th$fdr, th$welch_rows, th$missing_by_target, th$chance_expected, th$chance_expected, th$chance_draws, 1,
 		  1 / (th$chance_draws + 1), th$chance_numbers / (th$chance_first + 1)),
 		"what all rules share"
 	)
@@ -131,9 +133,11 @@ test_that("the help page gives each rule's section, score and thresholds as they
 	## The text has these in words: half, a quarter, PC1 and PC2
 	expect_equal(
 		th[c("coded_price_share", "coded_gap", "coded_single_gap", "many_zeros", "lone_gap", "usual_steps", "high_cardinality", "pca_components",
-		     "pca_rows", "level_shift_second_size")],
+		     "pca_rows", "level_shift_second_size", "digit_levels", "target_even",
+		     "pca_loading", "missing_together_gain", "cluster_gap")],
 		list(coded_price_share = 0.5, coded_gap = 0.25, coded_single_gap = 0.5, many_zeros = 0.5, lone_gap = 1, usual_steps = 0.5, high_cardinality = 0.5,
-		     pca_components = 2L, pca_rows = 0.5, level_shift_second_size = 0.25)
+		     pca_components = 2L, pca_rows = 0.5, level_shift_second_size = 0.25, digit_levels = 0.5, target_even = 0.5, pca_loading = 0.5, missing_together_gain = 0.5,
+		     cluster_gap = 0.5)
 	)
 })
 

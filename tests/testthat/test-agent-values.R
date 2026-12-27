@@ -891,3 +891,176 @@ test_that("more than five columns with codes are summed up", {
 	expect_identical(nrow(f), 6L)
 	expect_identical(f$statement[6L], '2 more columns: with likely codes for missing; DataExplorer::agent_section(d, "missing") lists them.')
 })
+
+test_that("codes for missing in the same rows are no relationship (#354)", {
+	set.seed(1)
+	n <- 1000
+	coded <- sample(n, 40)
+	d <- data.frame(a = round(stats::rnorm(n, 50, 9), 1), b = round(stats::rnorm(n, 50, 9), 1), z = stats::rnorm(n))
+	plain <- d
+	d[coded, c("a", "b")] <- -999
+	related <- c("near_duplicate", "strong_correlation", "leakage", "top_predictors", "response_strongest")
+	expect_gt(stats::cor(d$a, d$b), 0.99)
+	expect_length(intersect(related, agent_report(d, max_findings = 100L)$findings$rule), 0L)
+	expect_length(intersect(related, agent_report(d, response = "b", max_findings = 100L)$findings$rule), 0L)
+	expect_length(intersect(related, agent_report(d, response = "b", goal = "explore", max_findings = 100L)$findings$rule), 0L)
+	## The numbers are those of the data with NA in their place, and the data is as it was
+	plain[coded, c("a", "b")] <- NA
+	before <- data.table::copy(d)
+	drop <- function(x) x[setdiff(names(x), "correlated_group")]
+	expect_equal(drop(agent_section(d, "correlation")), drop(agent_section(plain, "correlation")))
+	n_plain <- agent_section(plain, "response", response = "z")
+	expect_equal(agent_section(d, "response", response = "z")[names(n_plain)], n_plain)
+	expect_identical(d, before)
+	## A relationship that is there is found, and says how
+	d$c <- ifelse(d$a == -999, stats::rnorm(n), d$a + stats::rnorm(n))
+	expect_match(rule_findings(d, "near_duplicate")$statement,
+	             "^a and c are almost perfectly correlated \\(r = 0\\.99[0-9]* without the likely codes for missing; the chart includes them\\)\\.$")
+	expect_match(rule_findings(d, "leakage", response = "a")$statement, "\\(correlation 0\\.99[0-9]* without the likely codes for missing; the chart includes them\\)")
+})
+
+test_that("codes for missing in the response come first, and the report says what is computed with them (#354)", {
+	set.seed(1)
+	n <- 1000
+	d <- data.frame(x = stats::rnorm(n), z = stats::rnorm(n))
+	d$y <- round(d$x * 5 + stats::rnorm(n, 50), 1)
+	d$y[sample(n, 40)] <- -999
+	f <- agent_report(d, response = "y", max_findings = 100L)$findings
+	expect_identical(f$rule[1L], "coded_missing")
+	expect_match(f$statement[1L], "before using the column; the baseline is computed with it, so run the report again after that.", fixed = TRUE)
+	## Without a baseline nothing is computed with them
+	f <- rule_findings(d, "coded_missing", response = "y", goal = "explore")
+	expect_match(f$statement, "set it to NA before using the column.", fixed = TRUE)
+	expect_equal(.score("coded_missing", 1, case = "response"), 1)
+	expect_equal(.score("coded_missing", 0), 0.5)
+})
+
+test_that("in many rows more than five may be far from all the others (#354)", {
+	skip_on_cran()
+	x <- withr::with_seed(1, stats::rnorm(1e6))
+	x[1:10] <- 1e5 + 1:10
+	f <- rule_findings(data.frame(x = x), "lone_values")
+	expect_match(f$statement, "^x has 10 values far from all the others: 100001, 100002, 100003, 100004, 100005 and 5 more, while ")
+	x[1:11] <- 1e5 + 1:11
+	expect_identical(nrow(rule_findings(data.frame(x = x), "lone_values")), 0L)
+	expect_identical(nrow(rule_findings(data.frame(x = x[1:1e5]), "lone_values")), 0L)
+})
+
+test_that("a response that differs in the rows with a code is found (#354)", {
+	set.seed(1)
+	n <- 4000
+	before <- stats::rbinom(n, 1, 0.04)
+	d <- data.frame(age = round(stats::rnorm(n, 40, 10)), pdays = as.integer(ifelse(before == 1, stats::rpois(n, 6), 999)))
+	d$y <- stats::rbinom(n, 1, ifelse(before == 1, 0.64, 0.09))
+	r <- agent_report(d, response = "y", max_findings = 100L, data_expr = "d")
+	f <- r$findings[r$findings$rule == "missing_by_target"]
+	expect_match(f$statement, "^y differs where pdays has a likely code for missing: its classes are mixed differently there \\(total variation distance 0\\.[45]")
+	expect_equal(f$evidence[[1L]]$pct_missing_or_coded, mean(d$pdays == 999))
+	expect_match(rule_findings(d, "no_predictors", response = "y")$statement, " Likely codes for missing were left out of pdays; but y differs where pdays has one.", fixed = TRUE)
+	expect_equal(agent_section(r, "predict")$missing_difference[agent_section(r, "predict")$feature == "pdays"], f$evidence[[1L]]$difference)
+	## The chart's column says which rows are meant
+	local_device()
+	drawn <- sub("plot_bar(", "(function(data, by) data)(", f$call, fixed = TRUE)
+	drawn <- eval(parse(text = sub("DataExplorer::", "", drawn, fixed = TRUE)))
+	expect_identical(drawn[["pdays is missing or coded"]], as.character(d$pdays == 999))
+	expect_no_error(suppressMessages(eval(parse(text = f$call))))
+	## A code is a value
+	expect_true(is.na(rule_findings(d, "missing_by_target", response = "y", values = FALSE)$call))
+	## With missing values too, for a numeric response
+	d$pdays[1:200] <- NA
+	d$y <- stats::rnorm(n) + 3 * (is.na(d$pdays) | d$pdays == 999)
+	f <- rule_findings(d, "missing_by_target", response = "y")
+	expect_match(f$statement, "^y differs where pdays is missing or has a likely code for missing: its mean is ")
+	## Missing together is about missing values alone
+	d$other <- ifelse(is.na(d$pdays), NA, d$age)
+	expect_identical(rule_findings(d, "missing_together")$columns, list(c("pdays", "other")))
+})
+
+test_that("a code for missing is no class of the response (#354)", {
+	set.seed(1)
+	d <- data.frame(y = sample(c(1:5, 99), 2000, TRUE, c(0.2, 0.3, 0.3, 0.17, 0.03, 0.01)), x = stats::rnorm(2000))
+	f <- rule_findings(d, "target_balance", response = "y")
+	share <- mean(d$y[d$y != 99] == 5)
+	expect_identical(f$statement, paste0("y is imbalanced: its smallest class, '5', holds ", .pct(share), " of rows without the likely codes for missing."))
+	expect_identical(f$evidence[[1L]]$classes, 5L)
+	d$y[d$y == 5] <- 4
+	expect_identical(nrow(rule_findings(d, "target_balance", response = "y")), 0L)
+	## Nor does it make a number skewed
+	d$y <- replace(round(stats::rnorm(2000, 50, 9), 1), 1:80, -999)
+	expect_identical(nrow(rule_findings(d, "target_balance", response = "y")), 0L)
+	d$y <- replace(round(stats::rlnorm(2000), 2), 1:80, -999)
+	expect_match(rule_findings(d, "target_balance", response = "y")$statement,
+	             "^y is skewed to the right \\(skewness [0-9.]+ without the likely codes for missing; the chart includes them\\)\\.$")
+})
+
+test_that("no predictors is not the last word when the response differs where a column has a code or none (#354)", {
+	both <- function(d, ...) {
+		f <- agent_report(d, response = "y", goal = "predict", max_findings = 100L, ...)$findings
+		## Below the finding that names the column
+		expect_gt(match("no_predictors", f$rule), max(which(f$rule == "missing_by_target")))
+		f$statement[f$rule == "no_predictors"]
+	}
+	set.seed(303)
+	n <- 1500
+	y <- stats::rbinom(n, 1, 0.3)
+	d <- data.frame(close = ifelse(y == 1, round(stats::runif(n, 1, 60)), 999), z = stats::rnorm(n), y = y)
+	expect_match(both(d), " Likely codes for missing were left out of close; but y differs where close has one.", fixed = TRUE)
+	d$open <- d$close
+	expect_match(both(d), "left out of close, open; but y differs where close and open have one.", fixed = TRUE)
+	d$open <- NULL
+	d$close[1:50] <- NA
+	expect_match(both(d), "left out of close; but y differs where close is missing or has one.", fixed = TRUE)
+	## Values that are missing, beside a code that says nothing
+	d <- data.frame(fee = ifelse(y == 1, NA, stats::rnorm(n)), z = replace(round(stats::rnorm(n, 50, 9)), seq_len(60), -999), y = y)
+	expect_match(both(d), "; each was tested on its own. Likely codes for missing were left out of z; but y differs where fee is missing.", fixed = TRUE)
+	d$z <- stats::rnorm(n)
+	expect_match(both(d), "[^.]; but y differs where fee is missing\\.$")
+	## Nothing to add, and the score of before
+	d$fee <- stats::rnorm(n)
+	f <- rule_findings(d, "no_predictors", response = "y")
+	expect_no_match(f$statement, "but y differs")
+	expect_equal(f$score, 0.7 * 1.5)
+})
+
+test_that("without the predict goal the response is compared where a column is missing or has a code (#354)", {
+	set.seed(303)
+	n <- 1500
+	y <- stats::rbinom(n, 1, 0.3)
+	d <- data.frame(close = ifelse(y == 1, round(stats::runif(n, 1, 60)), 999), z = stats::rnorm(n), y = y)
+	## The code set to NA, as the report advises, keeps the finding
+	for (goal in c("explore", "forecast")) for (how in c("has a likely code for missing", "is missing")) {
+		x <- d
+		if (how == "is missing") x$close[x$close == 999] <- NA
+		if (goal == "forecast") x$day <- as.Date("2020-01-01") + seq_len(n)
+		r <- agent_report(x, response = "y", goal = goal, max_findings = 100L)
+		f <- r$findings[r$findings$section == "response"]
+		expect_identical(f$rule, "response_missing")
+		expect_match(f$statement, paste0("^y differs where close ", how, ": its classes are mixed differently there"))
+		expect_no_match(paste(utils::capture.output(print(r)), collapse = " "), "nothing notable:[^:]*response")
+	}
+	## The numbers of the predict goal
+	d$gap <- replace(stats::rnorm(n), y == 1 & stats::runif(n) < 0.5, NA)
+	e <- agent_report(d, response = "y", goal = "explore", max_findings = 100L)
+	p <- agent_report(d, response = "y", goal = "predict", max_findings = 100L)
+	of <- function(r, wanted) r$findings[r$findings$rule == wanted, c("statement", "evidence", "columns", "call")]
+	expect_identical(of(e, "response_missing")$columns, list(c("close", "y"), c("gap", "y")))
+	expect_identical(of(e, "response_missing"), of(p, "missing_by_target"))
+	n_e <- agent_section(e, "response")
+	n_p <- agent_section(p, "predict")
+	j <- c("missing_difference", "missing_p_adjusted")
+	expect_identical(n_e[match(c("close", "gap", "z"), n_e$feature), j], n_p[match(c("close", "gap", "z"), n_p$feature), j], ignore_attr = TRUE)
+	## Also when no column can be compared by its values
+	d <- data.frame(day = replace(as.Date("2020-01-01") + seq_len(n), y == 1, NA), y = y)
+	expect_identical(rule_findings(d, "response_missing", response = "y", goal = "explore")$columns, list(c("day", "y")))
+	n_d <- agent_section(d, "response", response = "y", goal = "explore")
+	expect_identical(n_d$feature, "day")
+	expect_identical(names(n_d), names(n_e))
+	## Without any the section has the columns it had
+	d <- data.frame(z = stats::rnorm(n), y = y)
+	expect_false("missing_difference" %in% names(agent_section(d, "response", response = "y", goal = "explore")))
+	## A mean date is no number to read
+	d <- data.frame(close = ifelse(y == 1, 1:60, 999), y = as.Date("2020-01-01") + sample(100, n, TRUE) - 300 * y)
+	f <- rule_findings(d, "response_missing", response = "y", goal = "explore")
+	expect_match(f$statement, "^y differs where close has a likely code for missing: its means there and elsewhere are [0-9.]+ standard deviations apart\\.$")
+	expect_named(f$evidence[[1L]], c("pct_missing_or_coded", "difference"))
+})

@@ -707,3 +707,29 @@ test_that("agent_baseline() evaluates the time column with the session's decimal
 	withr::local_options(OutDec = ",")
 	expect_s3_class(agent_baseline(d, "y", goal = "forecast", time = paste0("t", 0.5)), "de_agent_baseline")
 })
+
+test_that("correlations of pairs need no row that is complete in all columns (#354)", {
+	set.seed(1)
+	x <- stats::rnorm(100)
+	d <- data.frame(a = x, b = x + stats::rnorm(100) / 9, c = rep(c(NA, 1:2, 1), 25), e = rep(c(1:3, NA), each = 25))
+	d$a[76:100] <- NA
+	d$c[1:75] <- NA
+	r <- agent_report(d, max_findings = 100L)
+	expect_false("correlation" %in% r$skipped$section)
+	expect_true(any(r$findings$rule %in% c("near_duplicate", "strong_correlation")))
+	expect_true("pca" %in% r$skipped$section)
+})
+
+test_that("a skipped section gives the reason that is true (#354)", {
+	reason <- function(d, section, ...) {
+		s <- agent_report(d, ...)$skipped
+		s$reason[s$section == section]
+	}
+	d <- data.frame(t = as.Date("2020-01-01") + 0:99, y = withr::with_seed(1, stats::rnorm(100)))
+	expect_match(reason(d, "pca", response = "y"), "No column is left besides dates and the response (y), and components need two or more.", fixed = TRUE)
+	expect_identical(reason(d, "predict", response = "y"), "There is no column besides dates to compare with y.")
+	d <- data.frame(a = c(Inf, withr::with_seed(1, stats::rnorm(99))), b = 1:100)
+	expect_match(reason(d, "correlation"), "^No two numeric columns without infinite values \\(a has some\\) have enough rows in common")
+	d <- data.frame(k = as.character(1:60)[rep(1:60, 2)], y = withr::with_seed(1, stats::rnorm(120)))
+	expect_identical(reason(d, "predict", response = "y"), "No column could be tested against y: k (over 50 levels).")
+})

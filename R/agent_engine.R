@@ -308,11 +308,11 @@
 				levels = .stats_levels(dt, meta),
 				## Moments, pairs and models: the sample
 				shape = .stats_shape(sample, smeta),
-				association = .stats_association(sample, smeta, response),
-				missing_pattern = .stats_missing_pattern(sample, smeta, response),
+				association = .stats_association(.without_codes(ctx), smeta, response),
+				missing_pattern = .stats_missing_pattern(sample, smeta, response, .without_codes(ctx)),
 				## As the report's plots compute them: correlation of the numbers, pairwise complete (plot_correlation's
 				## defaults for maxcat), principal components of the complete rows without the response (plot_prcomp's)
-				correlation = suppressWarnings(.stats_correlation(sample, smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
+				correlation = suppressWarnings(.stats_correlation(.without_codes(ctx), smeta, "continuous", 20L, list(use = "pairwise.complete.obs"))),
 				prcomp = .agent_prcomp(ctx),
 				stop("Unknown statistics: ", name)
 			))
@@ -367,9 +367,10 @@
 	th <- .agent_thresholds
 	out <- .pca_left_out(ctx)
 	left <- as.list(ctx$dt)[setdiff(names(ctx$dt), out)]
-	if (length(out) && all(vapply(left, .isDate, TRUE))) {
+	if (length(out) && all(vapply(left, function(x) .isDate(x) || all(.is_na(x)), TRUE))) {
 		.stats_skip(paste0(
-			"No column is left besides ", if (length(left)) "dates and ", "those to leave out (", .name_list(out),
+			"No column is left besides ", if (any(vapply(left, .isDate, TRUE))) "dates and ",
+			if (identical(out, ctx$response)) "the response (" else "those to leave out (", .name_list(out),
 			"), and components need two or more."
 		))
 	}
@@ -510,6 +511,27 @@
 	list(run = run, skipped = skipped)
 }
 
+#' Run sections that the plan skips for a reason that is not true of the agent report
+#'
+#' \code{create_report} computes correlations on the complete rows of all the columns, the agent report on those of each pair:
+#' it can do so without any complete row. And the plan does not count the response among the features of the components, but
+#' calls it no feature at all: \code{.agent_prcomp} says what is left.
+#' @param status output of \code{.agent_section_status}.
+#' @param meta,response as in \code{.agent_context}.
+#' @return \code{status}, with these sections run.
+#' @noRd
+.keep_sections <- function(status, meta, response) {
+	kinds <- meta$kind[!(meta$name %in% response)]
+	keep <- c(
+		if (sum(meta$kind == "continuous") >= 2L) "correlation",
+		if (!is.null(response) && !any(kinds %in% c("continuous", "discrete"))) "pca"
+	)
+	keep <- intersect(keep, status$skipped$section)
+	status$run <- intersect(.agent_sections, c(status$run, keep))
+	status$skipped <- status$skipped[!(status$skipped$section %in% keep)]
+	status
+}
+
 #' Say that no discrete column is within plot_bar's limit
 #'
 #' \code{create_report} then leaves its bar chart out without a word, so the plan has no section to give a reason
@@ -580,11 +602,14 @@
 	findings <- rbindlist(found)
 	before <- unique(findings$section)
 	weight <- vapply(findings$section, function(s) .goal_weight(ctx$goal, s), 0, USE.NAMES = FALSE)
-	## Nearly every finding on the response is computed with its lone values, so they come before all of them
+	## Nearly every finding on the response is computed with its lone values, and the baseline with its codes for missing, so
+	## they come before all of them
 	lone <- which(findings$rule == "lone_values" & findings$columns %in% ctx$response)
-	weight[lone] <- max(unlist(.agent_goal_weight[[ctx$goal]]))
+	coded <- which(findings$rule == "coded_missing" & findings$columns %in% ctx$response)
+	weight[c(lone, coded)] <- max(unlist(.agent_goal_weight[[ctx$goal]]))
 	findings$score <- findings$score * weight
 	findings$statement[lone] <- .with_lone_use(findings$statement[lone], findings, ran, ctx)
+	findings$statement[coded] <- .with_code_use(findings$statement[coded], findings, ctx)
 	kept <- .drop_repeats(findings, ctx)
 	findings <- kept$findings
 	from <- from[kept$rows]
@@ -616,7 +641,7 @@
 #' columns), "among" (the covered finding's column is one the covering finding's statement names) or "nothing" (both are about the whole
 #' data). \code{adds} are the numbers of the covered finding to add to the evidence of the other when it lacks them, named
 #' as they are there. \code{says} has, by covered rule, a function of the covered finding's evidence giving words that the
-#' statement of the other lacks. \code{only_when} names a function of the context, the covered finding's rule and its column:
+#' statement of the other lacks, or \code{NULL} when it has none. \code{only_when} names a function of the context, the covered finding's rule and its column:
 #' the finding is covered only when that gives \code{TRUE}. With \code{keeps_rank} the covering finding takes the rank
 #' score of the other when that is higher, so that a report cut short never lacks both. A rule that is covered itself comes
 #' after the one covering it: a finding left out covers nothing.
@@ -625,24 +650,28 @@
 	list(covering = "leakage", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "top_predictors", covered = c("strong_correlation", "near_duplicate"), same = "columns"),
 	list(covering = "response_strongest", covered = c("strong_correlation", "near_duplicate"), same = "columns",
-	     says = list(near_duplicate = function(evidence) "they are near duplicates")),
+	     says = list(near_duplicate = function(evidence) "they are almost perfectly correlated")),
 	list(covering = "lone_values", covered = c("skewed", "heavy_tails", "outliers", "target_balance"), same = "columns",
 	     only_when = ".only_lone", keeps_rank = TRUE),
-	list(covering = "target_balance", covered = "skewed", same = "columns", adds = "unique_values"),
+	list(covering = "target_balance", covered = "skewed", same = "columns", adds = c("skewness", "unique_values")),
 	list(covering = "baseline_dominant", covered = "baseline_importance", same = "columns"),
 	list(covering = "pca_structure", covered = "pca_compact", same = "nothing"),
 	list(covering = "ids_to_drop", covered = "id_like", same = "among", adds = c("unique_values", "rows")),
-	list(covering = "time_column", covered = "date_range", same = "columns"),
+	list(covering = "time_column", covered = "date_range", same = "columns", adds = c("placeholder", "placeholder_rows"),
+	     says = list(date_range = function(evidence) .placeholder_words(evidence))),
 	list(covering = "irregular_time", covered = "date_gaps", same = "columns"),
-	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share"),
+	list(covering = "high_cardinality", covered = "rare_levels", same = "columns", adds = c("rare_levels", "rare_share", "rows_with_value", "digit_levels"),
 	     says = list(rare_levels = function(evidence) {
-	     	few <- .pct(.agent_thresholds$rare_level)
+	     	n_missing <- length(evidence$rows_with_value)
+	     	of <- paste(" of", .rows_words(n_missing))
+	     	advice <- function(pool) if (isTRUE(evidence$digit_levels)) .digits_advice else paste("group_category() can pool", pool)
 	     	if (isTRUE(evidence$rare_levels == evidence$levels)) {
-	     		return(paste0("all of them are rare (under ", few, " of rows each): group_category() can pool the smallest"))
+	     		return(paste0("all of them are rare (", .each_rare(n_missing), "): ", advice("the smallest")))
 	     	}
 	     	one <- evidence$rare_levels == 1L
-	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (under ", few, " of rows", if (!one) " each", ") and ",
-	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), " of rows: group_category() can pool ", if (one) "it" else "them")
+	     	paste0(.count(evidence$rare_levels), " of them ", if (one) "is" else "are", " rare (",
+	     	       if (one) paste0("under ", .pct(.agent_thresholds$rare_level), of) else .each_rare(n_missing), ") and ",
+	     	       if (one) "holds " else "hold ", .pct(evidence$rare_share), of, ": ", advice(if (one) "it" else "them"))
 	     }))
 )
 
@@ -674,7 +703,8 @@
 				if (length(columns[[i]]) == length(columns[[j]])) evidence[[i]][adds] <- evidence[[j]][adds]
 				if (is.na(call[i])) call[i] <- call[j]
 				says <- repeats$says[[findings$rule[j]]]
-				if (!is.null(says)) statement[i] <- paste0(sub("[.]$", "", statement[i]), "; ", says(evidence[[j]]), ".")
+				words <- if (!is.null(says)) says(evidence[[j]])
+				if (!is.null(words)) statement[i] <- paste0(sub("[.]$", "", statement[i]), "; ", words, ".")
 			}
 		}
 	}

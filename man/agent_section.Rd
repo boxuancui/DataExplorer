@@ -59,7 +59,7 @@ numbers are:
   that are not text or look like identifiers, where they are not looked for), and \code{id_like}: does the column look
   like an identifier? The findings about many or rare levels leave such columns out.}
   \item{correlation: one row per pair of numeric columns: \code{feature_1}, \code{feature_2}, \code{r}
-  (pairwise complete rows) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
+  (pairwise complete rows, without likely codes for missing) and \code{p_adjusted}, its p-value adjusted over all the pairs.}
   \item{pca: one row per feature and kept component: \code{component}, \code{feature}, \code{loading},
   \code{variance_share} (of the component) and \code{cumulative_share}. With \code{values = FALSE} dummy columns
   are named by source column and level index; otherwise by source column and level, cut to 60 characters when
@@ -68,19 +68,21 @@ numbers are:
   loading: that says the same.}
   \item{response: the association of each feature with the response: \code{feature}, \code{measure}
   (pearson, eta or cramers_v), \code{value} in [0, 1] (absolute for pearson; eta and cramers_v corrected for the
-  number of levels), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
+  number of levels; between two numeric columns these two mean that one of few values was read as classes, see
+  response_strongest in \link{agent_report}), \code{n}, \code{sign} (for pearson) and \code{p_adjusted}, by \code{value}. \code{p_adjusted} is
   the p-value adjusted over all the features: above 0.05, the association could be chance (see "Rules" in
   \link{agent_report}). When the response is a date, also \code{trend_rho}, the Spearman correlation of a numeric
   feature with it, and \code{trend_p_adjusted}, its p-value adjusted over these features, and for the features that
   jump \code{jump_sd}, \code{jump_share_before}, \code{jump_date}, \code{jump_before} and \code{jump_after} (as for
-  forecast).}
+  forecast). With enough missing values or likely codes for them in a column, also \code{missing_difference} and
+  \code{missing_p_adjusted} (as for predict).}
   \item{targets: every column's candidate score as a likely target: \code{feature}, \code{score} and
   \code{reason}, the terms that applied, by \code{score}.}
   \item{predict: for each feature compared with the response, or with enough missing values to compare its missing rows
   with the others, \code{feature}, \code{measure}, \code{value},
-  \code{p_adjusted} (as for response), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
+  \code{p_adjusted} (as for response, or \code{measure} rank_biserial, see top_predictors in \link{agent_report}), \code{leakage} (suspected), \code{missing_difference} (as missing_by_target
   measures it, or \code{NA}) and \code{missing_p_adjusted}, its p-value adjusted over the columns with missing
-  values (\code{NA} for a difference under 0.2, which is not tested).}
+  values or likely codes for them (\code{NA} for a difference under 0.2, which is not tested).}
   \item{baseline: the baseline's tables in one, with \code{part}, \code{name}, \code{value} and \code{detail}: the
   rows of part "metric" are its metrics (\code{name} and \code{value}) and, for the predict goal, \code{p_value} (see
   \link{agent_baseline}), those of "importance" each feature's share

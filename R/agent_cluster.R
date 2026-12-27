@@ -50,12 +50,36 @@
 	max(best)
 }
 
+#' Is there a gap between the groups of a clustering?
+#'
+#' k-means cuts a curve, or a cloud that widens, into groups with a high silhouette although nothing separates them. Between
+#' real groups few rows lie halfway from one centre to the next.
+#' @param m a numeric matrix.
+#' @param k the number of clusters.
+#' @return \code{TRUE} when, for each cluster and its nearest one, the middle fifth of the way between their centres holds under
+#' \code{.agent_thresholds$cluster_gap} of the rows that as wide a stretch around the emptier centre does.
+#' @noRd
+.has_gap <- function(m, k) {
+	fit <- suppressWarnings(stats::kmeans(m, centers = k, nstart = .agent_thresholds$cluster_starts))
+	apart <- as.matrix(stats::dist(fit$centers))
+	diag(apart) <- Inf
+	all(vapply(seq_len(k), function(a) {
+		b <- which.min(apart[a, ])
+		way <- fit$centers[b, ] - fit$centers[a, ]
+		rows <- m[fit$cluster %in% c(a, b), , drop = FALSE]
+		at <- drop(sweep(rows, 2L, fit$centers[a, ]) %*% way) / sum(way^2)
+		near <- function(place) sum(abs(at - place) < 0.1)
+		near(0.5) < .agent_thresholds$cluster_gap * max(1, min(near(0), near(1)))
+	}, TRUE))
+}
+
 #' Cluster some columns by k-means
 #' @param x a data.table of numeric columns, missing values allowed.
 #' @return \code{NULL} with too few complete rows or no column with a standard deviation above 0 on them, else a list
 #' with \code{columns} (those with one), \code{k} (the best), \code{silhouette} (that k's mean silhouette),
-#' \code{by_k} (the mean silhouette of each k tried, named by k), \code{chance} (see \code{.chance_silhouette}) and
-#' \code{structured}: is the silhouette high enough, and beyond chance?
+#' \code{by_k} (the mean silhouette of each k tried, named by k), \code{chance} (see \code{.chance_silhouette}),
+#' \code{structured}: is the silhouette high enough, and beyond chance?, \code{gap} (see \code{.has_gap}; \code{NA} without
+#' structure) and \code{rows_share}, the share of the rows that are complete.
 #' @noRd
 .cluster_fit <- function(x) {
 	th <- .agent_thresholds
@@ -71,8 +95,10 @@
 	best <- which.max(by_k)
 	s <- by_k[[best]]
 	chance <- .with_seed(1L, .chance_silhouette(m))
-	list(columns = cols, k = as.integer(names(by_k)[best]), silhouette = s, by_k = by_k, chance = chance,
-	     structured = s >= th$cluster_weak && s > chance)
+	k <- as.integer(names(by_k)[best])
+	structured <- s >= th$cluster_weak && s > chance
+	list(columns = cols, k = k, silhouette = s, by_k = by_k, chance = chance, structured = structured,
+	     gap = if (structured) .with_seed(1L, .has_gap(m, k)) else NA, rows_share = mean(complete))
 }
 
 #' Cluster tendency

@@ -1,6 +1,6 @@
 ---
 title: "Case study: what predicts a flight's arrival delay?"
-description: "agent_report() and Claude Code on 336,776 New York flights: a column that leaks the outcome, a skewed target and near-duplicate columns."
+description: "agent_report() and Claude Code on 336,776 New York flights: a column that leaks the outcome, a skewed target and almost perfectly correlated columns."
 ---
 
 ```{r setup, include = FALSE}
@@ -65,7 +65,7 @@ The target's skew:
 DataExplorer::plot_histogram(as.data.frame(nycflights13::flights)["arr_delay"])
 ```
 
-Two near-duplicate columns, distance and time in the air:
+Two almost perfectly correlated columns, distance and time in the air:
 
 ```{r chart-duplicates}
 DataExplorer::plot_correlation(as.data.frame(nycflights13::flights)[c("air_time", "distance")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))

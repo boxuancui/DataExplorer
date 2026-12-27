@@ -40,25 +40,71 @@
 #' Share of a text column's values that a parser reads
 #' @param x a character vector.
 #' @param reads a function of distinct values, telling which it reads.
-#' @return the share of non-missing values read, or \code{NA} when there are none.
+#' @param no_value texts that do not count.
+#' @return the share of the other non-missing values read, or \code{NA} when there are none.
 #' @noRd
-.parsed_share <- function(x, reads) {
+.parsed_share <- function(x, reads, no_value = character()) {
 	x <- x[!is.na(x)]
+	if (length(no_value)) x <- x[!(x %in% no_value)]
 	if (!length(x)) return(NA_real_)
 	u <- unique(x)
 	mean(reads(u)[match(x, u)])
 }
 
-#' Is a column identifier-like?
+#' Words of a column name
+#' @param name a column name.
+#' @return its words in lower case, without the numbers: "customer" and "id" for "customer_id", "customerID" and "CustomerID2".
+#' @noRd
+.id_words <- function(name) {
+	words <- gsub("([a-z])([A-Z0-9])", "\\1 \\2", gsub("([A-Z])([A-Z][a-z]|[0-9])", "\\1 \\2", name))
+	words <- tolower(strsplit(words, "[^A-Za-z0-9]+")[[1L]])
+	words[grepl("[a-z]", words)]
+}
+
+#' Does a column name say that it identifies rows?
+#' @param name a column name.
+#' @return \code{TRUE} when one of the words is an ID, when the last word is a key, a code or a number ("order no" identifies,
+#' "no_of_rooms" and "num_votes" count), when the first one is "index" ("price_index" is a measure), or for "order" alone.
+#' @noRd
+.id_name <- function(name) {
+	words <- .id_words(name)
+	any(words %in% c("id", "ids", "pid", "uid", "uuid", "guid", "identifier", "ssn", "sku")) || identical(words, "order") ||
+		any(utils::tail(words, 1L) %in% c("key", "code", "no", "nr", "num", "number")) || identical(words[1L], "index")
+}
+
+#' Is a column an identifier?
+#'
+#' A different value in every row says it of a text, but not of a whole number: incomes, prices and populations seldom repeat
+#' either. So numbers must have the name of an identifier, or count up without wide gaps, in any order. Only integers do the
+#' latter: a measure stored as a double can fill a narrow range too. And time counts up as well, one row for each year or day.
+#' @param x the column's values in all the rows: a counter has gaps in a sample.
+#' @param name the column's name.
+#' @return \code{TRUE} or \code{FALSE}; \code{FALSE} for dates, with a missing value and with fewer than
+#' \code{.agent_thresholds$id_min_rows} rows.
+#' @noRd
+.is_identifier <- function(x, name) {
+	th <- .agent_thresholds
+	n <- length(x)
+	if (n < th$id_min_rows || .isDate(x) || anyNA(x) || anyDuplicated(x)) return(FALSE)
+	if (!is.numeric(x)) return(TRUE)
+	counts <- is.integer(x)
+	x <- as.numeric(x)
+	if (!all(is.finite(x) & x == round(x))) return(FALSE)
+	if (.id_name(name)) return(TRUE)
+	time <- any(sub("s$", "", .id_words(name)) %in% c("year", "yr", "quarter", "month", "week", "day")) || (min(x) >= th$years[1L] && max(x) <= th$years[2L])
+	counts && !time && max(x) - min(x) <= th$id_range * n
+}
+
+#' Which columns are identifiers?
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
-#' @return a logical vector, one element per column: text, factor, logical or integer columns with a different
-#' value in every row, in data with at least \code{.agent_thresholds$id_min_rows} rows.
+#' @return a logical vector, one element per column (see \code{.is_identifier}).
 #' @noRd
 .id_like <- function(dt, meta) {
-	is_integer <- vapply(dt, is.integer, TRUE)
-	(meta$kind == "discrete" | (meta$kind == "continuous" & is_integer)) & meta$n_unique %in% nrow(dt) &
-		nrow(dt) >= .agent_thresholds$id_min_rows
+	## The distinct values are counted already, so few columns need a look
+	out <- meta$kind %in% c("discrete", "continuous") & meta$n_unique %in% nrow(dt)
+	out[out] <- vapply(which(out), function(j) .is_identifier(dt[[j]], meta$name[j]), TRUE)
+	out
 }
 
 #' Check each column's structure
@@ -74,8 +120,10 @@
 		meta <- ctx$meta
 		th <- .agent_thresholds
 		is_text <- vapply(dt, is.character, TRUE)
+		## Text that may mean missing, such as "N/A", is no value to read
+		no_value <- lapply(.missing_texts(ctx), `[[`, "value")
 		share <- function(reads) {
-			vapply(seq_along(dt), function(j) if (is_text[j]) .parsed_share(dt[[j]], reads) else NA_real_, 0)
+			vapply(seq_along(dt), function(j) if (is_text[j]) .parsed_share(dt[[j]], reads, no_value[[meta$name[j]]]) else NA_real_, 0)
 		}
 		number_share <- share(function(u) !is.na(suppressWarnings(as.numeric(u))))
 		## Each format is tried on every value, so a first value that is not a date does not hide the others
@@ -146,7 +194,7 @@
 	share <- k / nrow(ctx$dt)
 	.finding(
 		"overview", "duplicate_rows", .score("duplicate_rows", share / .agent_thresholds$duplicate_share),
-		paste0(.n_of(k, "row"), " (", .pct(share), ")", if (k == 1L) " duplicates" else " duplicate", " another row."),
+		paste0(.n_of(k, "row"), " (", .pct(share), ")", if (k == 1L) " repeats" else " repeat", " an earlier row."),
 		list(duplicate_rows = k, share = share)
 	)
 }
@@ -182,10 +230,13 @@
 	s <- s[s$text_number]
 	s <- s[order(-s$number_share)]
 	.per_row(s, function(i) {
+		no_value <- .n_missing_text(ctx, s$name[i])
 		.finding(
 			"structure", "text_number", .score("text_number"),
-			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers."),
-			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i], call = .text_number_call(ctx, s$name[i])
+			paste0(s$name[i], " is text but ", .pct(s$number_share[i]), " of its values are numbers",
+			       if (no_value) paste0(", leaving out ", .n_of(no_value, "row"), " with text that may mean missing"), "."),
+			list(share = s$number_share[i], values = nrow(ctx$dt) - s$n_missing[i] - no_value), s$name[i],
+			call = .text_number_call(ctx, s$name[i])
 		)
 	})
 }
@@ -199,7 +250,7 @@
 		.finding(
 			"structure", "text_date", .score("text_date"),
 			paste0(s$name[i], " is text but holds dates."),
-			list(share = s$date_share[i], values = nrow(ctx$dt) - s$n_missing[i]), s$name[i]
+			list(share = s$date_share[i], values = nrow(ctx$dt) - s$n_missing[i] - .n_missing_text(ctx, s$name[i])), s$name[i]
 		)
 	})
 }

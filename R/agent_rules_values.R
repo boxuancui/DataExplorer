@@ -112,6 +112,41 @@
 	})
 }
 
+#' The sampled rows without the likely codes for missing
+#'
+#' A code in the same rows of two columns makes them look alike, whatever their other values: relationships are computed
+#' without them.
+#' @param ctx the report's context.
+#' @return \code{ctx$sample}, with \code{NA} in the place of the codes.
+#' @noRd
+.without_codes <- function(ctx) {
+	columns <- names(.coded_values(ctx))
+	if (!length(columns)) return(ctx$sample)
+	ctx$memo("without_codes", function() {
+		x <- as.list(ctx$sample)
+		x[columns] <- lapply(columns, function(col) replace(x[[col]], as.numeric(x[[col]]) %in% .all_codes(ctx, col), NA))
+		setDT(x)[]
+	})
+}
+
+#' All likely codes for missing of a column, those in too few rows to be reported included
+#' @noRd
+.all_codes <- function(ctx, col) {
+	found <- .coded_values(ctx)[[col]]
+	c(found$codes$code, found$rare$code)
+}
+
+#' Words for a relationship of columns with such codes
+#' @param ctx the report's context.
+#' @param columns the columns.
+#' @param charted does the finding's chart show the rows with the codes?
+#' @return "" when none of them has any.
+#' @noRd
+.without_codes_words <- function(ctx, columns, charted = FALSE) {
+	if (!any(columns %in% names(.coded_values(ctx)))) return("")
+	paste0(" without the likely codes for missing", if (charted) "; the chart includes them")
+}
+
 #' Codes for missing in words
 #' @param found output of \code{.missing_codes}.
 #' @param values may the codes be named?
@@ -161,6 +196,26 @@
 	paste0("; ", who, if (k > 1L) " may be too" else " may be one too")
 }
 
+#' Say what a report computes with the codes for missing of the response
+#' @param statement the statement of coded_missing on the response, or none.
+#' @param findings the findings of all rules.
+#' @param ctx the report's context.
+#' @return the statement, naming the baseline, and to forecast the trend and the seasons, where the report has them.
+#' @noRd
+.with_code_use <- function(statement, findings, ctx) {
+	if (!length(statement)) return(statement)
+	codes <- .coded_values(ctx)[[ctx$response]]$codes$code
+	used <- c(
+		if ("baseline" %in% findings$section && any(codes %in% .baseline_values(ctx))) "the baseline",
+		if (.when_forecast_numeric(ctx)) c("the trend", "the seasons")
+	)
+	if (!length(used)) return(statement)
+	paste0(
+		sub("[.]$", "", statement), "; ", .join_words(used), if (length(used) == 1L) " is" else " are", " computed with ",
+		if (length(codes) == 1L) "it" else "them", ", so run the report again after that."
+	)
+}
+
 .rule_coded_missing <- function(ctx) {
 	coded <- .coded_values(ctx)
 	if (!length(coded)) return(.no_findings())
@@ -183,7 +238,9 @@
 			if (values) lapply(found[c("other_min", "other_max")], .in_full)
 		)
 		.finding(
-			"missing", "coded_missing", .score("coded_missing", share / .agent_thresholds$missing_full),
+			"missing", "coded_missing",
+			.score("coded_missing", if (col %in% ctx$response) 1 else share / .agent_thresholds$missing_full,
+			       case = if (col %in% ctx$response) "response"),
 			paste0(col, " has ", .n_of(rows, "row"), " (", .pct(share), ") equal to ", .codes_words(found, values),
 			       if (several) ": likely codes for missing, so check and set them" else ": likely a code for missing, so check and set it",
 			       " to NA before using the column", .rare_words(rare, values), "."),
@@ -278,6 +335,25 @@
 			if (all(t$key == "none")) t[0L] else t
 		})
 	})
+}
+
+#' Rows of a text column with text that may stand for missing
+#' @noRd
+.n_missing_text <- function(ctx, col) sum(.missing_texts(ctx)[[col]]$n)
+
+#' Do most levels of a column look like numbers or dates?
+#'
+#' Such as "$1,007.69", "33.5%" or "10/05/2020", which text_number and text_date do not read: to pool the rare ones as levels
+#' would throw them away.
+#' @param ctx the report's context.
+#' @param col the column.
+#' @return \code{TRUE} when at least \code{.agent_thresholds$digit_levels} of its levels, those that may mean missing aside, have
+#' digits and signs only: a letter makes "d101" a code.
+#' @noRd
+.digit_levels <- function(ctx, col) {
+	x <- setdiff(.text_values(ctx)[[col]]$value, .missing_texts(ctx)[[col]]$value)
+	if (!length(x)) return(FALSE)
+	mean(grepl("[0-9]", x) & !grepl("[[:alpha:]]", x)) >= .agent_thresholds$digit_levels
 }
 
 #' Columns by the rows a rule found in them
@@ -417,7 +493,8 @@
 #' @noRd
 .lone_most <- function(n) {
 	## The product can be a little under a whole number
-	min(.agent_thresholds$lone_rows, as.integer(floor(n * .agent_thresholds$lone_share + 1e-9)))
+	th <- .agent_thresholds
+	as.integer(floor(min(max(th$lone_rows, n * th$lone_rows_share), n * th$lone_share) + 1e-9))
 }
 
 #' Is a value further out than a long tail explains?
@@ -562,7 +639,7 @@
 			text <- function(v) .lone_text(v, more)
 			times <- tabulate(match(signif(found$values, 15), signif(values, 15)))
 			named <- paste0(vapply(values, text, ""), ifelse(times > 1L, paste0(" (", times, " rows)"), ""))
-			paste0(": ", .join_words(named), ", while the rest", if (found$coded) " without the likely codes for missing",
+			paste0(": ", .some_names(named), ", while the rest", if (found$coded) " without the likely codes for missing",
 			       " run from ", text(found$other_min), " to ", text(found$other_max))
 		} else {
 			paste0(", by ", if (both) "at least ", .num(found$gap), " times the range of the rest")

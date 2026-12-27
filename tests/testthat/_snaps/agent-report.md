@@ -22,11 +22,11 @@
       2. [pca] 3 of 6 components explain 76.3% of the variance.
          Evidence: components=3; total=6; variance_share=0.763
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
-      3. [pca] PC1 (41.1% of the variance) is driven by Temp, Ozone, Wind.
+      3. [pca] PC1 (41.1% of the variance) loads most on Temp, Ozone, Wind.
          Evidence: variance_share=0.411; features=Temp, Ozone, Wind; loadings=0.558, 0.557, -0.481
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
-      4. [pca] PC2 (18.6% of the variance) is driven by Month, Solar.R, Day.
-         Evidence: variance_share=0.186; features=Month, Solar.R, Day; loadings=0.71, -0.657, 0.17
+      4. [pca] PC2 (18.6% of the variance) loads most on Month, Solar.R.
+         Evidence: variance_share=0.186; features=Month, Solar.R; loadings=0.71, -0.657
          Call: DataExplorer::plot_prcomp(stats::na.omit(airquality))
       5. [missing] Ozone is 24.2% missing.
          Evidence: missing=37; pct_missing=0.242
@@ -81,7 +81,7 @@
          Call: DataExplorer::plot_intro(d)
       
       Skipped sections:
-      - correlation: Insufficient complete rows! Skipping correlation analysis.
+      - correlation: No two numeric columns have enough rows in common, and values that vary in them, to test a correlation.
       - pca: Insufficient complete rows! Skipping principal component analysis.
       
       Checked, nothing notable: missing, distribution, categories, targets

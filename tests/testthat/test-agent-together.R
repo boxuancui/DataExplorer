@@ -240,7 +240,7 @@ test_that("a finding that stands for another says what a reader would miss", {
 		rule_of(r, "high_cardinality")$statement,
 		"dest has 76 levels (3.8% of its values are distinct); 16 of them are rare (under 1% of rows each) and hold 4% of rows: group_category() can pool them."
 	)
-	expect_identical(rule_of(r, "response_strongest")$statement, "x goes with y (correlation -1); they are near duplicates.")
+	expect_identical(rule_of(r, "response_strongest")$statement, "x goes with y (correlation -1); they are almost perfectly correlated.")
 	## When every level is rare, pooling them all would leave one
 	d$dest <- sprintf("d%03d", rep(1:200, length.out = n))
 	expect_identical(
@@ -735,13 +735,13 @@ test_that("components led by categories name the real columns, whatever the name
 	named <- stats::setNames(d, c("a", "b", "x y", "Mother's education"))
 	r <- agent_report(named)
 	expect_true(all(leads(r) %in% names(named)[3:4]))
-	expect_true(all(grepl("driven by (x y|Mother's education)_[abc],", rule_of(r, "pca_drivers")$statement)))
+	expect_true(all(grepl("loads most on (x y|Mother's education)_[abc],", rule_of(r, "pca_drivers")$statement)))
 	## One component led by a category, the other by a number
 	mixed <- data.frame(a = d$a, b = d$a + stats::rnorm(n, sd = 0.1), c = d$a + stats::rnorm(n, sd = 0.1), g = g)
 	names(mixed)[4L] <- "x y"
 	expect_setequal(leads(agent_report(mixed)) == "x y", c(TRUE, FALSE))
 	skip_if_not_installed("ellmer")
-	expect_match(paste(agent_tools(envir = environment())[[1L]](data = "named"), collapse = "\n"), "PC1 [^\n]* is driven by (x y|Mother's education)_[abc],")
+	expect_match(paste(agent_tools(envir = environment())[[1L]](data = "named"), collapse = "\n"), "PC1 [^\n]* loads most on (x y|Mother's education)_[abc],")
 })
 
 test_that("encoded names that clash keep their columns", {
