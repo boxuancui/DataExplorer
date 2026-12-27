@@ -17,7 +17,7 @@
       
       Findings (10 of 10, most important first):
       1. [cluster] The best k-means split is k = 2 with mean silhouette 0.582: strong cluster structure.
-         Evidence: k=2; silhouette=0.582; silhouette_by_k=0.582, 0.46, 0.384, 0.346, 0.344; chance_silhouette=0.406
+         Evidence: k=2; silhouette=0.582; silhouette_by_k=0.582, 0.46, 0.384, 0.346, 0.344; chance_silhouette=0.406; gap=TRUE
          Call: { set.seed(1); stats::kmeans(scale(na.omit(as.data.frame(iris)[c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")])), centers = 2, nstart = 5)[c("size", "centers")] }
       2. [cluster] Sepal.Length, Petal.Length, Petal.Width form a group of correlated columns (each linked to another by |r| of 0.8 or more); they count several times in the distances, so keep one or combine them.
          Evidence: columns=3; links=3; weakest_r=0.818
@@ -34,12 +34,12 @@
       6. [correlation] Sepal.Length and Petal.Width are strongly correlated (r = 0.818).
          Evidence: r=0.818
          Call: DataExplorer::plot_correlation(as.data.frame(iris)[c("Sepal.Length", "Petal.Width")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))
-      7. [overview] 1 row (0.667%) duplicates another row.
+      7. [overview] 1 row (0.667%) repeats an earlier row.
          Evidence: duplicate_rows=1; share=0.00667
-      8. [pca] PC1 (62.2% of the variance) is driven by Petal.Length, Petal.Width, Species_setosa.
+      8. [pca] PC1 (62.2% of the variance) loads most on Petal.Length, Petal.Width, Species_setosa.
          Evidence: variance_share=0.622; features=Petal.Length, Petal.Width, Species_setosa; loadings=0.475, 0.465, -0.451
          Call: DataExplorer::plot_prcomp(iris)
-      9. [pca] PC2 (25.1% of the variance) is driven by Species_versicolor, Species_virginica, Sepal.Width.
+      9. [pca] PC2 (25.1% of the variance) loads most on Species_versicolor, Species_virginica, Sepal.Width.
          Evidence: variance_share=0.251; features=Species_versicolor, Species_virginica, Sepal.Width; loadings=0.7, -0.472, -0.449
          Call: DataExplorer::plot_prcomp(iris)
       10. [overview] 150 rows and 5 columns: 4 continuous, 1 discrete, 0 date, 0 all-missing.
@@ -68,7 +68,7 @@
       Response: Ozone
       Goal: predict (assumed)
       
-      Findings (13 of 13, most important first):
+      Findings (14 of 14, most important first):
       1. [baseline] A linear regression on 5 cleaned features explains R² = 0.626 of Ozone on held-out rows (RMSE 27.5 vs 45 predicting the mean).
          Evidence: type=regression; r2=0.626; rmse=27.5; rmse_mean=45; features=5; n_train=93; n_test=23
          Call: DataExplorer::agent_baseline(airquality, "Ozone")
@@ -90,22 +90,25 @@
       7. [predict] Wind helps predict Ozone (correlation -0.602).
          Evidence: measure=pearson; value=0.602; n=116; sign=-1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Wind", "Ozone")], by = "Ozone")
-      8. [predict] Solar.R helps predict Ozone (correlation 0.348).
+      8. [predict] Month helps predict Ozone (correlation ratio 0.456, reading the values of Month as classes).
+         Evidence: measure=eta; value=0.456; n=116; compared=5
+         Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Month", "Ozone")], by = "Ozone")
+      9. [predict] Solar.R helps predict Ozone (correlation 0.348).
          Evidence: measure=pearson; value=0.348; n=111; sign=1; compared=5
          Call: DataExplorer::plot_scatterplot(as.data.frame(airquality)[c("Solar.R", "Ozone")], by = "Ozone")
-      9. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
+      10. [overview] 153 rows and 6 columns: 6 continuous, 0 discrete, 0 date, 0 all-missing.
          Evidence: rows=153; columns=6; complete_rows=111; missing_values=44
          Call: DataExplorer::plot_intro(airquality)
-      10. [pca] 3 of 5 components explain 76.3% of the variance.
+      11. [pca] 3 of 5 components explain 76.3% of the variance.
          Evidence: components=3; total=5; variance_share=0.763
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      11. [pca] PC1 (35% of the variance) is driven by Temp, Wind, Month.
+      12. [pca] PC1 (35% of the variance) loads most on Temp, Wind, Month.
          Evidence: variance_share=0.35; features=Temp, Wind, Month; loadings=0.662, -0.518, 0.421
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      12. [pca] PC2 (23.3% of the variance) is driven by Solar.R, Day, Month.
+      13. [pca] PC2 (23.3% of the variance) loads most on Solar.R, Day, Month.
          Evidence: variance_share=0.233; features=Solar.R, Day, Month; loadings=0.661, -0.558, -0.471
          Call: DataExplorer::plot_prcomp(stats::na.omit(as.data.frame(airquality)[c("Solar.R", "Wind", "Temp", "Month", "Day")]))
-      13. [missing] Ozone is 24.2% missing.
+      14. [missing] Ozone is 24.2% missing.
          Evidence: missing=37; pct_missing=0.242
          Call: DataExplorer::plot_missing(as.data.frame(airquality)["Ozone"])
       

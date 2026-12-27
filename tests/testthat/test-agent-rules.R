@@ -45,7 +45,7 @@ test_that("duplicate_rows fires when a row repeats another, scored by share", {
 	f <- rule_findings(d, "duplicate_rows")
 	expect_identical(f$section, "overview")
 	expect_identical(f$score, 0.9)
-	expect_identical(f$statement, "1 row (25%) duplicates another row.")
+	expect_identical(f$statement, "1 row (25%) repeats an earlier row.")
 	expect_true(is.na(f$call))
 	expect_identical(f$evidence[[1]], list(duplicate_rows = 1L, share = 0.25))
 	d <- data.frame(a = c(1:99, 1))
@@ -115,6 +115,33 @@ test_that("id_like fires for discrete or integer columns unique per row", {
 	expect_identical(nrow(rule_findings(d[1:19, ], "id_like")), 0L)
 	expect_identical(nrow(rule_findings(data.frame(id = c(1:24, 1L)), "id_like")), 0L)
 	expect_identical(nrow(rule_findings(data.frame(day = data.table::as.IDate("2020-01-01") + 0:24), "id_like")), 0L)
+})
+
+test_that("whole numbers that do not repeat are identifiers only when they count up or are named so (#354)", {
+	d <- withr::with_seed(1, data.frame(
+		income = sample(20000:200000, 200), row = sample(200L), gaps = sort(sample(390L, 200)), customer_id = sample(1e6, 200),
+		orderNo = sample(1e6, 200) + 0, num_votes = sample(1e6, 200), spend = 0
+	))
+	d$spend <- as.integer(round(0.3 * d$income + withr::with_seed(2, stats::rnorm(200, 0, 500))))
+	expect_identical(unlist(rule_findings(d, "id_like")$columns), c("row", "gaps", "customer_id", "orderNo"))
+	## As doubles, as readxl and readr read them, only the name says so: a measure can fill a narrow range too
+	doubles <- as.data.frame(lapply(d, as.numeric))
+	expect_identical(unlist(rule_findings(doubles, "id_like")$columns), c("customer_id", "orderNo"))
+	expect_false(any(.is_identifier(d$income, "income"), .is_identifier(d$row + 0.5, "row"), .is_identifier(c(1:30, NA), "id"),
+	                 .is_identifier(c(1:30, 30L), "id"), .is_identifier(1:19, "id"), .is_identifier(as.Date("2020-01-01") + 1:30, "id")))
+	expect_true(all(.is_identifier(paste("a", 1:30), "x"), .is_identifier(1:30, "x"), .is_identifier(1:30 * 1000, "UserID")))
+	named <- function(names) names[vapply(names, .id_name, TRUE, USE.NAMES = FALSE)]
+	said <- c("id", "PID", "Order", "customerID", "customerId", "id_customer", "IDNumber", "ID2", "Invoice No.", "zip.code", "uuid", "SSN", "sku", "index", "index_1")
+	expect_identical(named(said), said)
+	expect_length(named(c("paid", "humid", "no_of_rooms", "num_votes", "order_value", "code_lines", "note", "1", "", "price_index")), 0L)
+	## Two groups in measures that do not repeat are still found
+	d <- withr::with_seed(1, data.frame(income = round(c(stats::rnorm(60, 3e4, 2e3), stats::rnorm(60, 9e4, 2e3)))))
+	d$spend <- round(d$income * 0.3 + withr::with_seed(2, stats::rnorm(120, 0, 900)))
+	d[] <- lapply(d, as.integer)
+	expect_false(anyDuplicated(d$income) > 0L)
+	f <- agent_report(d, goal = "cluster")$findings
+	expect_false("ids_to_drop" %in% f$rule)
+	expect_identical(f$evidence[f$rule == "cluster_tendency"][[1]]$k, 2L)
 })
 
 test_that("a rule matching more than five columns keeps its top five and sums up the rest", {
@@ -302,7 +329,7 @@ test_that("outliers fires beyond 3 IQR and quotes the most extreme value only wi
 })
 
 test_that("the most extreme outlier is the one farthest from the quartiles, not the largest number (#340)", {
-	extreme <- function(x) rule_findings(data.frame(x = x), "outliers")$evidence[[1L]]$extreme
+	extreme <- function(x) as.numeric(rule_findings(data.frame(x = x), "outliers")$evidence[[1L]]$extreme)
 	x <- c(rep(c(98, 99, 100, 101, 102), 20))
 	expect_identical(extreme(c(x, 1, 2, 112)), 1)
 	expect_identical(extreme(c(x, 200, 2, 112)), 200)
@@ -339,8 +366,12 @@ test_that("a column whose quartiles are equal is said to be mostly one value, no
 	e <- rule_findings(data.frame(x = x), "outliers")$evidence[[1L]]
 	expect_identical(anyDuplicated(unlist(e[c("value", "other_min", "other_max")])), 0L)
 	expect_identical(said(c(rep(0.1, 90), rep(0.1 + 1e-10, 5), rep(Inf, 5))), "x is 0.1 in 90% of its rows; another 5% are 0.1000000001.")
-	## A share under 1% is none, as before
-	expect_identical(nrow(rule_findings(data.frame(x = c(rep(10, 995), 1:5)), "outliers")), 0L)
+	## Without a spread to compare with, a few other values are as notable as many (#354)
+	expect_identical(said(c(rep(10, 995), 1:5)), "x is 10 in 99.5% of its rows; the other 0.5% run from 1 to 5.")
+	expect_identical(said(c(rep(10, 99998), 1, 2)), "x is 10 in 99.998% of its rows; the other 0.002% run from 1 to 2.")
+	## A column with a spread is judged by its own quartiles, not by those of another
+	d <- data.frame(x = c(rep(0, 600), 1:396, 5000:5003), other = c(rep(0, 900), 1:100))
+	expect_false("x" %in% unlist(rule_findings(d, "outliers")$columns))
 })
 
 test_that("many_zeros speaks for a column whose quartiles are both 0 (#340)", {
@@ -800,4 +831,99 @@ test_that("the rest of a capped rule counts each column once, without the respon
 	expect_identical(f$evidence[[1]]$pairs, 5L)
 	expect_identical(anyDuplicated(f$columns[[1]]), 0L)
 	expect_match(more(pairs[-1L], "strong_correlation")$statement, "^1 more pair: strongly correlated; .* lists it\\.$")
+})
+
+test_that("shares are of the rows with a value, and never round to all of them (#354)", {
+	expect_identical(.pct(c(1 / 3, 1, 0, 0.07, 2e-6)), c("33.3%", "100%", "0%", "7%", "0.0002%"))
+	expect_identical(.pct(c(0.9996, 0.99999)), c("99.96%", "99.999%"))
+	expect_false("100%" %in% .pct(1 - 10^-(4:9)))
+	set.seed(1)
+	d <- data.frame(
+		a = c(rep("x", 190), letters[1:10], rep(NA, 800)), fee = c(rep(0, 18), stats::runif(12), rep(NA, 970)),
+		num = c(rep("N/A", 80), seq_len(920))
+	)
+	said <- function(id, d) rule_findings(d, id)$statement
+	expect_identical(said("dominant_level", d), "a is 95% 'x' among the rows with a value.")
+	f <- rule_findings(d, "rare_levels")
+	expect_match(f$statement, "^a has 10 rare levels \\(each under 1% of the rows with a value\\) holding 5% of rows with a value; ")
+	expect_identical(f$evidence[[1L]]$rows_with_value, 200L)
+	f <- rule_findings(d, "many_zeros")
+	expect_identical(f$statement, "fee is 60% zeros among the rows with a value.")
+	expect_identical(f$evidence[[1L]]$rows_with_value, 30L)
+	f <- rule_findings(d, "text_number")
+	expect_identical(f$statement, "num is text but 100% of its values are numbers, leaving out 80 rows with text that may mean missing.")
+	expect_identical(f$evidence[[1L]]$values, 920L)
+	expect_identical(said("duplicate_rows", data.frame(x = c(1, 1, 2, 2, 3))), "2 rows (40%) repeat an earlier row.")
+	## Without a missing value nothing is added
+	expect_identical(said("many_zeros", data.frame(fee = c(rep(0, 60), 1:40))), "fee is 60% zeros.")
+})
+
+test_that("levels that look like numbers or dates are not advised to be pooled (#354)", {
+	set.seed(1)
+	n <- 1000
+	d <- data.frame(
+		money = sprintf("$%.2f", sample(300, n, TRUE) + 0.5), day = format(as.Date("2020-01-01") + sample(300, n, TRUE), "%m/%d/%Y"),
+		room = sprintf("d%03d", sample(300, n, TRUE)), few = rep(c("a", "b"), n / 2)
+	)
+	f <- rule_findings(d, "high_cardinality")
+	said <- stats::setNames(f$statement, unlist(f$columns))
+	expect_match(said[c("money", "day")], ": they look like numbers or dates, so check that before pooling them\\.$")
+	expect_match(said[["room"]], ": group_category\\(\\) can pool the smallest\\.$")
+	f <- rule_findings(data.frame(size = c(rep("1,000", 900), sprintf("%d,%03d", 2:21, 100 + 2:21), rep("1,500", 80))), "rare_levels")
+	expect_match(f$statement, "; they look like numbers or dates, so check that before pooling them.", fixed = TRUE)
+})
+
+test_that("a date far from the others that often stands for missing is named (#354)", {
+	days <- as.Date("2020-01-01") + 0:99
+	said <- function(when, id = "date_range", ...) {
+		statement <- rule_findings(data.frame(when = when, y = seq_along(when)), id, ...)$statement
+		sub("^[^;]*(; )?", "", statement)
+	}
+	first <- as.Date(rep("1900-01-01", 3))
+	expect_identical(said(c(first, days)), "1900-01-01 (3 rows) is far from the other dates and may stand for missing.")
+	expect_identical(said(c(first, days, as.Date("9999-12-31"))),
+	                 "1900-01-01 (3 rows) and 9999-12-31 (1 row) are far from the other dates and may stand for missing.")
+	expect_identical(said(c(first, days), values = FALSE), "one of its ends (3 rows) is far from the other dates and may stand for missing.")
+	expect_identical(said(c(as.POSIXct("1970-01-01", tz = "America/Chicago"), as.POSIXct("2020-01-01", tz = "America/Chicago") + 86400 * (1:99))),
+	                 "1970-01-01 (1 row) is far from the other dates and may stand for missing.")
+	expect_match(said(c(first, days), "time_column", goal = "forecast", response = "y"), "1900-01-01 (3 rows) is far", fixed = TRUE)
+	## Among other dates of the time, or another date far from them
+	expect_identical(said(as.Date("1899-06-01") + 30 * (0:99)), "")
+	expect_identical(said(c(as.Date("1900-01-02"), days)), "")
+	expect_identical(said(rep(as.Date("1900-01-01"), 100)), "")
+})
+
+test_that("components of two features are not described, nor by a feature with a small loading (#354)", {
+	set.seed(1)
+	x <- stats::rnorm(200)
+	d <- data.frame(a = x, b = x + stats::rnorm(200))
+	expect_identical(nrow(rule_findings(d, "pca_drivers")), 0L)
+	d$z <- stats::rnorm(200)
+	f <- rule_findings(d, "pca_drivers")
+	expect_match(f$statement[1L], "^PC1 \\([0-9.]+% of the variance\\) loads most on (a, b|b, a)\\.$")
+	expect_match(f$statement[2L], "^PC2 \\([0-9.]+% of the variance\\) loads most on z\\.$")
+	expect_length(f$evidence[[2L]]$loadings, 1L)
+})
+
+test_that("the most extreme outlier is written in full, however many digits it has (#354)", {
+	f <- rule_findings(data.frame(x = c(1:98, 2024001, 2024007) + 0), "outliers")
+	expect_match(f$statement, "the most extreme is 2024007.", fixed = TRUE)
+	expect_equal(f$evidence[[1L]]$extreme, 2024007)
+})
+
+test_that("years and other measures in a narrow range stay in the baseline (#354)", {
+	set.seed(1)
+	d <- data.frame(year = 1960:2019, gdp = 100 + 3 * (0:59) + stats::rnorm(60, 0, 6), rate = stats::rnorm(60))
+	kept <- function(d) {
+		f <- agent_report(d, response = names(d)[2L], goal = "predict", max_findings = 100L)$findings
+		expect_false("id_like" %in% f$rule)
+		f$evidence[[which(f$rule == "baseline_fit")]]$r2
+	}
+	expect_gt(kept(d), 0.9)
+	expect_gt(kept(transform(d, year = as.numeric(year))), 0.9)
+	expect_gt(kept(data.frame(temperature = as.numeric(21:80), load = 3 * (21:80) + stats::rnorm(60))), 0.9)
+	## By its values or by its name
+	expect_false(any(.is_identifier(1960:2019, "x"), .is_identifier(1:60, "day")))
+	expect_false(.is_identifier(1:60, "months_open"))
+	expect_true(all(.is_identifier(1:60, "row"), .is_identifier(2001:2060, "order_id"), .is_identifier(2050:2150, "x")))
 })

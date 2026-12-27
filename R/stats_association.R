@@ -74,6 +74,72 @@
 	list(value = sqrt(max(0, 1 - (1 - eta2) * (df + k - 1) / df)), p = .p_ratio(eta2, length(x), k, absorbed))
 }
 
+#' P-value of Welch's test
+#'
+#' The one-way test that does not assume equal variances, as \code{oneway.test}. Where a small group varies more than the others
+#' the F test, and that of the ranks, call equal means different several times as often as they should.
+#' @param x,g as in \code{.eta_test}.
+#' @return the p-value; \code{NA} when a group has one value, or no spread.
+#' @noRd
+.p_welch <- function(x, g) {
+	if (!length(x)) return(NA_real_)
+	x <- .near_one(x)
+	x <- x - mean(x)
+	sums <- rowsum(cbind(rep(1, length(x)), x, x^2), g)
+	n <- sums[, 1L]
+	if (length(n) < 2L) return(NA_real_)
+	m <- sums[, 2L] / n
+	k <- length(n)
+	v <- (sums[, 3L] - n * m^2) / (n - 1)
+	## What is left of equal values is rounding error
+	if (any(n < 2) || any(v <= 1e-12 * sums[, 3L] / n) || !all(is.finite(v))) return(NA_real_)
+	w <- n / v
+	lost <- sum((1 - w / sum(w))^2 / (n - 1)) / (k^2 - 1)
+	f <- sum(w * (m - sum(w * m) / sum(w))^2) / ((k - 1) * (1 + 2 * (k - 2) * lost))
+	stats::pf(f, k - 1, 1 / (3 * lost), lower.tail = FALSE)
+}
+
+#' P-value of Welch's test where some groups are tiny
+#'
+#' A group of 2 rows says next to nothing about its own spread, and Welch's test of all the groups then misses what two large
+#' ones show. So it runs twice, on the groups of at least \code{.agent_thresholds$welch_rows} rows and on all those of 2 or
+#' more: the first sees what the large ones show, the second what a small one does.
+#' @param x,g as in \code{.eta_test}.
+#' @return the smaller p-value, times the number of tests; \code{NA} when neither can run.
+#' @noRd
+.p_unequal <- function(x, g) {
+	rows <- tabulate(g)
+	least <- .agent_thresholds$welch_rows
+	if (all(rows == 0L | rows >= least)) return(.p_welch(x, g))
+	p <- vapply(c(least, 2L), function(n) {
+		keep <- rows[g] >= n
+		.p_welch(x[keep], g[keep])
+	}, 0)
+	p <- p[!is.na(p)]
+	if (length(p)) min(1, length(p) * min(p)) else NA_real_
+}
+
+#' How well a number separates two classes
+#' @param x a numeric vector without missing values.
+#' @param g class codes, 1 or 2.
+#' @return the rank-biserial correlation, |2 AUC - 1|: 0 when the number is as often larger in one class as in the other, 1 when
+#' always. Unlike the correlation ratio, it does not depend on how rare a class is. \code{NA} when a class is empty.
+#' \code{.p_biserial} gives its p-value, which is about the ranks too: the tests of averages see little of a skewed number.
+#' It is the larger one of the F test's, close to Wilcoxon's test and right in few rows, and of Welch's, right when the classes
+#' differ in spread.
+#' @noRd
+.rank_biserial <- function(x, g) {
+	first <- g == 1L
+	n <- sum(first)
+	pairs <- as.numeric(n) * (length(x) - n)
+	if (pairs == 0) return(NA_real_)
+	auc <- (sum(frank(x)[first]) - n * (n + 1) / 2) / pairs
+	abs(2 * auc - 1)
+}
+
+#' @noRd
+.p_biserial <- function(x, g) max(.p_rank_ratio(x, g), .p_unequal(frank(x), g), na.rm = TRUE)
+
 #' Cramer's V, corrected for bias
 #'
 #' Bergsma's (2013) correction: without it, V grows with the number of levels whether or not the columns are related.
@@ -163,11 +229,52 @@
 	if (a$discrete) .p_rank_ratio(y, x) else if (b$discrete) .p_rank_ratio(x, y) else .p_spearman(x, y)
 }
 
+#' Read a numeric column of few values as classes
+#' @param a output of \code{.assoc_column}.
+#' @return \code{a} with a code for each value, or \code{NULL} for a discrete column, or one with fewer than 3 values or more
+#' than \code{.agent_thresholds$classes}, the most that the baseline takes for classes.
+#' @noRd
+.as_classes <- function(a) {
+	if (a$discrete) return(NULL)
+	u <- unique(a$value[!a$na])
+	if (length(u) < 3L || length(u) > .agent_thresholds$classes) return(NULL)
+	list(discrete = TRUE, value = match(a$value, u), na = a$na, levels = length(u))
+}
+
+#' Measure one association
+#' @param a,b two columns from \code{.assoc_column} or \code{.as_classes}.
+#' @return a list with \code{measure}, \code{value}, \code{sign}, \code{p} and \code{uncorrected} (see
+#' \code{.stats_association}).
+#' @noRd
+.associate <- function(a, b) {
+	keep <- !a$na & !b$na
+	x <- a$value[keep]
+	y <- b$value[keep]
+	out <- list(measure = NA_character_, value = NA_real_, sign = NA_real_, p = NA_real_, uncorrected = NA_real_)
+	if (length(x) < 2L) return(out)
+	if (a$discrete && b$discrete) {
+		out$measure <- "cramers_v"
+		out[c("value", "p", "uncorrected")] <- .cramers_v_test(x, y, a$levels, b$levels)
+	} else if (a$discrete || b$discrete) {
+		out$measure <- "eta"
+		number <- if (a$discrete) y else x
+		group <- if (a$discrete) x else y
+		out[c("value", "p")] <- .eta_test(number, group)
+		out$p <- max(out$p, .p_unequal(number, group), na.rm = !is.na(out$p))
+	} else {
+		out$measure <- "pearson"
+		r <- suppressWarnings(stats::cor(.near_one(x), .near_one(y)))
+		out[c("value", "sign", "p")] <- list(abs(r), sign(r), .p_correlation(r, length(x)))
+	}
+	out
+}
+
 #' Association statistics
 #'
 #' Measure how strongly each feature goes with the target: Pearson correlation for two numeric columns, the
 #' correlation ratio for a numeric and a discrete one, Cramer's V for two discrete ones, the last two corrected for
-#' the number of levels.
+#' the number of levels. A number of few values can be a code for classes, whose order says nothing: where reading it so
+#' gives an association higher by \code{.agent_thresholds$classes_gain}, that one is given.
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param target name of the target column.
@@ -176,7 +283,10 @@
 #' (in [0, 1]; the absolute correlation for \code{pearson}), \code{n} (rows where both are present), \code{sign}
 #' (+1 or -1 for \code{pearson}, \code{NA} otherwise), \code{p_adjusted} (the p-value of the t, F or chi-squared
 #' test, adjusted over all the features in the table; see \code{.adjust_p}) and \code{uncorrected} (Cramer's V without
-#' the correction, \code{NA} for the other measures and for features with too few rows per level). A few extreme
+#' the correction, \code{NA} for the other measures and for features with too few rows per level), \code{separation} (see
+#' \code{.rank_biserial}, for a numeric feature and a target of two classes, where it is higher than \code{value}),
+#' \code{p_separated} (\code{p_adjusted}, with the p-values of these) and \code{classes} (the name of a numeric column
+#' read as classes, or \code{NA}). The F test is confirmed by Welch's: the larger p-value counts. A few extreme
 #' values can make the t and F tests significant by chance: where the same test on ranks, adjusted too, is not
 #' significant, its p-value is given instead. Sorted by \code{value} descending, ties in column order.
 #' Features whose value cannot be computed are left out. Skips when no feature qualifies.
@@ -190,36 +300,47 @@
 	ok <- ok & !(meta$kind == "discrete" & meta$n_unique > maxcat)
 	features <- meta$name[ok]
 	if (!length(features)) .stats_skip(paste0("No features to compare with ", target, "."))
+	few <- meta$name[meta$n_unique <= .agent_thresholds$classes]
+	classes_of <- function(a, name) if (name %in% few) .as_classes(a)
+	tg_classes <- classes_of(tg, target)
 	rows <- lapply(features, function(f) {
 		ft <- .assoc_column(dt, meta, f)
-		keep <- !ft$na & !tg$na
-		n <- sum(keep)
-		out <- list(feature = f, measure = NA_character_, value = NA_real_, n = n, sign = NA_real_, p_adjusted = NA_real_,
-		            uncorrected = NA_real_)
-		if (n < 2L) return(out)
-		fv <- ft$value[keep]
-		tv <- tg$value[keep]
-		if (ft$discrete && tg$discrete) {
-			out$measure <- "cramers_v"
-			out[c("value", "p_adjusted", "uncorrected")] <- .cramers_v_test(fv, tv, ft$levels, tg$levels)
-		} else if (ft$discrete || tg$discrete) {
-			out$measure <- "eta"
-			out[c("value", "p_adjusted")] <- if (ft$discrete) .eta_test(tv, fv) else .eta_test(fv, tv)
-		} else {
-			out$measure <- "pearson"
-			r <- suppressWarnings(stats::cor(.near_one(fv), .near_one(tv)))
-			out$value <- abs(r)
-			out$sign <- sign(r)
-			out$p_adjusted <- .p_correlation(r, n)
+		best <- .associate(ft, tg)
+		## The other column can be a number too, or discrete; two codes at once are left to their correlation
+		others <- list(if (!is.null(tg_classes)) .associate(ft, tg_classes), if (!is.null(k <- classes_of(ft, f))) .associate(k, tg))
+		tried <- 1L + sum(lengths(others) > 0L)
+		read <- NA_character_
+		for (i in which(lengths(others) > 0L)) {
+			if (isTRUE(others[[i]]$value > best$value + if (is.na(read)) .agent_thresholds$classes_gain else 0)) {
+				best <- others[[i]]
+				read <- c(target, f)[i]
+			}
 		}
-		out
+		## For the measures tried, also when the first is kept: the larger one was taken
+		best$p <- min(1, best$p * tried)
+		keep <- !ft$na & !tg$na
+		two <- tg$discrete && tg$levels == 2L && best$measure %in% "eta"
+		separation <- if (two) .rank_biserial(ft$value[keep], tg$value[keep]) else NA_real_
+		if (!isTRUE(separation > best$value)) separation <- NA_real_
+		list(
+			feature = f, measure = best$measure, value = best$value, n = sum(keep), sign = best$sign, p_adjusted = best$p,
+			uncorrected = best$uncorrected, separation = separation,
+			p_separated = if (is.na(separation)) best$p else .p_biserial(ft$value[keep], tg$value[keep]), classes = read
+		)
 	})
 	tbl <- rbindlist(rows)
 	tbl <- tbl[!is.na(value)]
 	tbl <- tbl[order(-value)]
-	set(tbl, j = "p_adjusted", value = .adjust_p(tbl$p_adjusted))
-	i <- which(.beyond_chance(tbl$p_adjusted) & tbl$measure != "cramers_v")
-	p <- vapply(tbl$feature[i], function(f) .p_ranks(.assoc_column(dt, meta, f), tg), 0)
-	set(tbl, j = "p_adjusted", value = .confirm_p(tbl$p_adjusted, i, p))
+	on_ranks <- function(j) {
+		a <- .assoc_column(dt, meta, tbl$feature[j])
+		.p_ranks(if (tbl$classes[j] %in% tbl$feature[j]) .as_classes(a) else a, if (tbl$classes[j] %in% target) tg_classes else tg)
+	}
+	settle <- function(p) {
+		p <- .adjust_p(p)
+		i <- which(.beyond_chance(p) & tbl$measure != "cramers_v")
+		.confirm_p(p, i, vapply(i, on_ranks, 0))
+	}
+	set(tbl, j = "p_adjusted", value = settle(tbl$p_adjusted))
+	set(tbl, j = "p_separated", value = if (all(is.na(tbl$separation))) tbl$p_adjusted else settle(tbl$p_separated))
 	new_de_stats(list(association = tbl))
 }

@@ -74,11 +74,25 @@
 #' @noRd
 .count <- function(n) format(n, scientific = FALSE, trim = TRUE)
 
-#' Format a share as a percentage
-#' @param x a share in [0, 1].
-#' @return e.g. "33.3\%".
+#' Format shares as percentages
+#' @param x shares in [0, 1].
+#' @return e.g. "33.3\%", without an exponent; a share a little under 1 has the digits that tell it from "100\%".
 #' @noRd
-.pct <- function(x) paste0(signif(100 * x, 3), "%")
+.pct <- function(x) {
+	percent <- function(p) {
+		if (is.na(p)) return("NA%")
+		digits <- 3
+		while (p < 100 && signif(p, digits) >= 100 && digits < 15) digits <- digits + 1
+		paste0(.in_digits(signif(p, digits), 15), "%")
+	}
+	vapply(100 * x, percent, "", USE.NAMES = FALSE)
+}
+
+#' Words for what a share of a column's values is of
+#' @param n_missing the column's rows without a value.
+#' @return "rows", or "rows with a value" when some have none.
+#' @noRd
+.rows_words <- function(n_missing) if (n_missing > 0L) "rows with a value" else "rows"
 
 #' Count things in words
 #' @param n counts.

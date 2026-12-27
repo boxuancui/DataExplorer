@@ -8,6 +8,6 @@ Each case study takes a well-known dataset and a one-line request, as a user wou
 | Dataset | Size | Goal | Headline findings | Case study |
 |---|---|---|---|---|
 | `AmesHousing::ames_raw` | 2,930 × 82 | explore, then predict `SalePrice` | `Pool QC` (99.6%), `Alley` and `Fence` mostly missing; the five garage columns missing for the same houses; one garage built in 2207; `SalePrice` skewed (1.74); `Order` and `PID` are identifiers | [House prices](case-ames-housing.html) |
-| `nycflights13::flights` | 336,776 × 19 | predict `arr_delay` | `dep_delay` almost determines `arr_delay` (r = 0.915), so it may leak the outcome; `arr_delay` skewed; near-duplicate columns | [Flight delays](case-flight-delays.html) |
+| `nycflights13::flights` | 336,776 × 19 | predict `arr_delay` | `dep_delay` almost determines `arr_delay` (r = 0.915), so it may leak the outcome; `arr_delay` skewed; almost perfectly correlated columns | [Flight delays](case-flight-delays.html) |
 | `datasets::penguins_raw` | 344 × 17 | cluster | `Body Mass (g)` has 1,450 times the standard deviation of `Delta 15 N (o/oo)`; `Sample Number` only counts up and is left out; two groups, weakly separated (silhouette 0.463); `Comments` 84.3% missing; two constant columns | [Penguin groups](case-penguins.html) |
 | `nycflights13::weather` | 26,115 × 15 | forecast `temp` | three airports' series in one table; uneven hourly steps with gaps; one wind speed of 1,048; the hour of the day explains 46.7% of `temp`'s variance within a day; `wind_gust` 79.6% missing | [Weather forecast](case-weather-forecast.html) |

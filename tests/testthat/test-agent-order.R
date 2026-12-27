@@ -149,6 +149,9 @@ cases <- list(
 	)
 )
 
+## The same under the other goals
+cases$response_missing <- utils::modifyList(cases$missing_by_target, list(args = list(goal = "explore")))
+
 test_that("every rule that can sum up findings has a case here", {
 	summed <- names(Filter(function(rule) !is.na(rule$summary), .agent_rules))
 	## None of these is worse than another, so they come in the order of the columns; the last gives at most 5

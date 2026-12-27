@@ -64,10 +64,13 @@
 	text_share = 0.95, # least share of a text column's values that are numbers (text_number) or dates (text_date)
 	date_chars = 80L, # most bytes, without outer spaces, of a text that may be a date, with its time and zone
 	id_min_rows = 20L, # least rows of the data for id_like, and least values of a column for high_cardinality
+	id_range = 2, # widest range of whole numbers that count up, over the rows; wider ones need the name of an identifier
+	years = c(1700, 2100), # whole numbers that all lie between these can be years, which count up without being identifiers
 
 	## Missing
 	missing_heavy = 0.2, # least share of a column missing
 	missing_together = 0.9, # least Jaccard index of the missing rows of each pair of columns in a group
+	missing_together_gain = 0.5, # least share of the way from the index of columns missing at random to 1 that it goes
 	missing_together_share = 0.05, # least share missing of each of them
 	missing_full = 0.05, # share of the rows with codes or text for missing from which their rules score highest
 	coded_missing = c(-9, -99, -999, -9999, -99999, 99, 999, 9999, 99999), # numbers that may be codes for missing
@@ -94,6 +97,7 @@
 	outlier_iqr = 3, # how many IQRs beyond the quartiles a value is one
 	many_zeros = 0.5, # least share of zeros
 	lone_rows = 5L, # most rows at one end of a column with values far from all the others (lone_values)
+	lone_rows_share = 1e-5, # or this share of its values, when that is more
 	lone_share = 0.001, # and largest share of its values, so a column needs 1,000
 	lone_gap = 1, # least gap to the others, over their range
 	## Chance alone leaves such a gap in 6 to 9% of columns of lognormal numbers, as the greatest values of a long tail are far
@@ -103,6 +107,9 @@
 	lone_next = 20L, # how many values further on that step ends
 	lone_unique = 10L, # least distinct values among the others
 	gap_steps = 1.5, # a gap in time is a step of at least this many times the usual one: at least one is missing
+	placeholder_dates = c( # dates that may stand for missing when far from all the others
+		"0001-01-01", "1899-12-30", "1900-01-01", "1970-01-01", "2099-12-31", "2999-12-31", "9999-12-31"
+	),
 	usual_steps = 0.5, # least share of the steps about as long as the usual one: with fewer, no gaps are counted
 
 	## Categories
@@ -113,6 +120,7 @@
 	high_cardinality = 0.5, # more levels than this share of the values are very many; so are more than bar_maxcat
 	bar_maxcat = 50L, # plot_bar's default maxcat: beyond it calls are left out, and so are associations with the response
 	variants_shown = 3L, # most spellings of a level quoted
+	digit_levels = 0.5, # share of the levels of digits and signs only from which they are not advised to be pooled
 
 	## Correlation and principal components
 	strong_correlation = 0.7, # least absolute correlation of a pair of numeric columns
@@ -122,7 +130,8 @@
 	pca_variance = 0.8, # share of the variance up to which components are kept: plot_prcomp's default variance_cap
 	pca_rows = 0.5, # share of the rows without a missing value under which pca_compact and pca_structure say it
 	pca_components = 2L, # components pca_drivers describes
-	pca_features = 3L, # features it names for each
+	pca_features = 3L, # most features it names for each
+	pca_loading = 0.5, # least loading of these over the largest one
 
 	## Response
 	response_strongest = 0.3, # least association with the response
@@ -136,9 +145,13 @@
 
 	## Predict
 	classes = 10L, # most classes of a response; a numeric one with more values is a number (also for likely targets)
+	welch_rows = 5L, # least rows of a group for its spread to count beside larger ones
+	classes_gain = 0.1, # how much higher an association is at least with a number read as classes for it to be given
 	target_balance = 0.1, # largest share of the smallest class of a discrete response
+	target_even = 0.5, # the same as a share of what it would hold if all classes were of one size: counts with 6 or more
 	target_skew = 1, # least absolute skewness of a numeric one
-	leakage = 0.9, # least association with the response of a feature suspected of leaking it
+	leakage = 0.9, # least association with the response of a feature suspected of leaking it (also for missing_by_target)
+	leakage_rank_biserial = 0.99, # the same for a number and two classes, measured by the ranks: an AUC of 0.995
 	leakage_level_rows = 3, # least rows per level of the feature for Cramer's V to count without its correction
 	top_predictors = 0.2, # least association of a predictor (also for no_predictors, uncertain_predictors and reversal)
 	predictors_top = 5L, # most predictors listed, and most features of baseline_importance
@@ -218,6 +231,7 @@
 	cluster_starts = 5L, # random starts of k-means for each
 	cluster_strong = 0.5, # least mean silhouette of strong cluster structure
 	cluster_weak = 0.25, # and of weak
+	cluster_gap = 0.5, # most rows halfway between two centres, over those at the emptier centre, for a gap between the groups
 	cluster_references = 19L, # data sets without clusters whose silhouettes the data's must beat: 1 time in 20 by chance
 	cluster_reference_rows = 300L, # most rows of each
 	cluster_left_out = 3L, # most columns named that were left out for the same reason
@@ -272,7 +286,8 @@
 	     fun = ".rule_missing_heavy", summary = paste0(100 * .agent_thresholds$missing_heavy, "% or more missing")),
 	list(id = "missing_together",     section = "missing",      score = 0.5,
 	     fun = ".rule_missing_together", summary = "in groups missing together", in_order = TRUE),
-	list(id = "coded_missing",        section = "missing",      score = c(from = 0.5, to = 0.75),
+	## On the response, as lone_values
+	list(id = "coded_missing",        section = "missing",      score = c(from = 0.5, to = 0.75, response = 1),
 	     fun = ".rule_coded_missing", summary = "with likely codes for missing", in_order = TRUE),
 	list(id = "text_encoding",        section = "missing",      score = 0.75,
 	     fun = ".rule_text_encoding", summary = "with text that is not valid UTF-8", in_order = TRUE),
@@ -306,7 +321,7 @@
 	list(id = "strong_correlation",   section = "correlation",  score = 0.7,
 	     fun = ".rule_strong_correlation", summary = "strongly correlated", pairs = TRUE),
 	list(id = "near_duplicate",       section = "correlation",  score = 0.85,
-	     fun = ".rule_near_duplicate", summary = "near duplicates", pairs = TRUE, in_order = TRUE),
+	     fun = ".rule_near_duplicate", summary = "almost perfectly correlated", pairs = TRUE, in_order = TRUE),
 	list(id = "pca_compact",          section = "pca",          score = 0.3,
 	     fun = ".rule_pca_compact", summary = NA_character_),
 	list(id = "pca_drivers",          section = "pca",          score = 0.3,
@@ -314,6 +329,9 @@
 	## Under the predict goal, top_predictors and leakage take its place
 	list(id = "response_strongest",   section = "response",     score = 0.8, when = ".when_not_predict",
 	     fun = ".rule_response_strongest", summary = "associated with the response"),
+	## Under the predict goal, missing_by_target takes its place
+	list(id = "response_missing",     section = "response",     score = 0.6, when = ".when_not_predict",
+	     fun = ".rule_response_missing", summary = "missing where the response differs", in_order = TRUE),
 	## Gives level_shift findings, for a date response
 	list(id = "response_level_shift", section = "response",     score = 0.75, when = ".when_date_response",
 	     fun = ".rule_response_level_shift", summary = "that jump at one date", summary_one = "that jumps at one date", in_order = TRUE),
@@ -330,7 +348,7 @@
 	     fun = ".rule_reversal", summary = NA_character_),
 	list(id = "top_predictors",       section = "predict",      score = 0.8, when = ".when_predict",
 	     fun = ".rule_top_predictors", summary = NA_character_),
-	list(id = "no_predictors",        section = "predict",      score = 0.7, when = ".when_predict",
+	list(id = "no_predictors",        section = "predict",      score = c(missing = 0.5, none = 0.7), when = ".when_predict",
 	     fun = ".rule_no_predictors", summary = NA_character_),
 	list(id = "uncertain_predictors", section = "predict",      score = 0.3, when = ".when_predict",
 	     fun = ".rule_uncertain_predictors", summary = NA_character_),
@@ -388,8 +406,8 @@ names(.agent_rules) <- vapply(.agent_rules, `[[`, "", "id")
 .score <- function(id, by = 1, plus = 0, case = NULL) {
 	score <- .agent_rules[[id]]$score
 	if (!is.null(case)) score <- score[[case]]
-	from <- if (length(score) == 2L) score[["from"]] else 0
-	to <- score[[length(score)]]
+	from <- if ("from" %in% names(score)) score[["from"]] else 0
+	to <- if ("to" %in% names(score)) score[["to"]] else score[[length(score)]]
 	min(1, from + (to - from) * min(1, by) + plus)
 }
 

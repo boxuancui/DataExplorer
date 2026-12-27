@@ -504,7 +504,7 @@ test_that("scale_spread fires when standard deviations differ 100-fold", {
 
 test_that("a column that ids_to_drop names has no finding of its own as an identifier (#357)", {
 	set.seed(1)
-	d <- data.frame(replicate(7, sample(1e6L, 300)))
+	d <- data.frame(replicate(7, paste0("u", sample(1e6L, 300))))
 	names(d) <- paste0("k", 1:7)
 	d$row1 <- 1:300
 	d$row2 <- 301:600
@@ -743,14 +743,14 @@ test_that("a column that counts up is described the same way as integers and as 
 	expect_identical(statement(key = 61:1), "key looks like an identifier (unique per row); leave it out of the clustering.")
 	expect_identical(statement(year = 1960:2020, no = as.numeric(1:61), key = 61:1, id = paste0("bird", 1:61)), paste(
 		"key, id look like identifiers (unique per row); leave them out of the clustering.",
-		"year and no count up by one from row to row; leave them out of the clustering unless they are real measures."
+		"no and year count up by one from row to row; leave them out of the clustering unless they are real measures."
 	))
-	## The other goals and the table say what they said
-	d <- data.frame(year = 1960:2020, a = withr::with_seed(1, stats::rnorm(61)))
-	expect_true("id_like" %in% agent_report(d, goal = "explore", max_findings = 100L)$findings$rule)
+	## The other goals and the table call the row numbers an identifier, and the years not
+	d <- data.frame(row = 1:61, year = 1960:2020, a = withr::with_seed(1, stats::rnorm(61)))
+	expect_identical(rule_findings(d, "id_like", goal = "explore")$columns, list("row"))
 	n <- agent_section(d, "cluster", goal = "cluster")
-	expect_identical(n$id_like, c(TRUE, FALSE))
-	expect_identical(n$counts_rows, c(TRUE, FALSE))
+	expect_identical(n$id_like, c(TRUE, FALSE, FALSE))
+	expect_identical(n$counts_rows, c(TRUE, TRUE, FALSE))
 })
 
 test_that("a column that the clustering leaves out is in no group and no near duplicate (#323)", {
@@ -769,7 +769,7 @@ test_that("a column that the clustering leaves out is in no group and no near du
 	expect_gt(abs(strong$evidence[[1]]$r), .agent_thresholds$near_duplicate)
 	expect_match(strong$statement[1L], "^no and x are strongly correlated \\(r = [0-9.]+\\)[.]$")
 	expect_equal(strong$score[1L], 1.3 * 0.7 * abs(strong$evidence[[1]]$r))
-	expect_false(any(grepl("near duplicate|keep one", f$statement)))
+	expect_false(any(grepl("almost perfectly correlated|keep one", f$statement)))
 	## Two columns and the counter were a group of three
 	expect_true(all(is.na(agent_section(d, "cluster", goal = "cluster")$correlated_group)))
 	d$z <- d$x + noise[, 3]
@@ -792,8 +792,8 @@ test_that("a column that the clustering leaves out is in no group and no near du
 	f <- report(d[c("no", "x", "a")], response = "x")
 	pair <- f[vapply(f$columns, setequal, TRUE, c("no", "x"))]
 	expect_identical(pair$rule, "response_strongest")
-	expect_no_match(pair$statement, "near duplicate")
-	expect_match(report(d[c("no", "x", "a")], "explore", response = "x")[rule == "response_strongest"]$statement[1L], "near duplicates")
+	expect_no_match(pair$statement, "almost perfectly correlated")
+	expect_match(report(d[c("no", "x", "a")], "explore", response = "x")[rule == "response_strongest"]$statement[1L], "almost perfectly correlated")
 	## The report doesn't say that the correlations hold nothing notable
 	r <- agent_report(infert, goal = "cluster", max_findings = 100L)
 	expect_true(list(c("stratum", "pooled.stratum")) %in% r$findings$columns[r$findings$rule == "strong_correlation"])
@@ -1042,4 +1042,103 @@ test_that("a target suggested without a hint in its name is given as a guess, af
 	d <- data.frame(price = rexp(100), area = rexp(100), rooms = rep(1:4, 25), note = rnorm(100))
 	f <- rule_findings(d, "likely_targets")
 	expect_identical(sub(" \\(.*", "", f$statement), c("price looks like an outcome", "note could be an outcome, judging only by its position and type"))
+})
+
+test_that("a rare class does not hide what separates it (#354)", {
+	set.seed(1)
+	n <- 20000
+	fraud <- stats::rbinom(n, 1, 0.01)
+	d <- data.frame(risk = stats::rnorm(n) + 2.1 * fraud, z = stats::rnorm(n), leak = stats::runif(n) + 1.01 * fraud, fraud = fraud)
+	f <- agent_report(d, response = "fraud", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "leakage"], "^leak almost determines fraud \\(AUC 1\\)")
+	expect_match(f$statement[f$rule == "top_predictors"], "^risk helps predict fraud \\(AUC 0\\.9[0-9]+\\)\\.$")
+	expect_false("no_predictors" %in% f$rule)
+	expect_identical(agent_section(d, "predict", response = "fraud")$measure[1L], "rank_biserial")
+	## An AUC of 0.97 is no leak
+	two <- iris[51:150, ]
+	two$Species <- factor(two$Species)
+	expect_identical(nrow(rule_findings(two, "leakage", response = "Species")), 0L)
+	## The other goals keep the measure of the section's numbers
+	expect_no_match(rule_findings(d, "response_strongest", response = "fraud", goal = "explore")$statement, "AUC")
+})
+
+test_that("a response of numeric codes is read as the classes the baseline takes it for (#354)", {
+	set.seed(1)
+	n <- 1000
+	segment <- sample(4, n, TRUE, c(5, 5, 5, 0.5))
+	d <- data.frame(x = stats::rnorm(n) + 4 * (segment == 2), z = stats::rnorm(n), segment = segment)
+	f <- agent_report(d, response = "segment", max_findings = 100L)$findings
+	expect_match(f$statement[f$rule == "top_predictors"], "^x helps predict segment \\(correlation ratio 0\\.[89][0-9]*, reading the values of segment as classes\\)\\.$")
+	expect_match(f$statement[f$rule == "target_balance"], "^segment is imbalanced: its smallest class, '4', holds [0-9.]+% of rows\\.$")
+	## By an even share, eight even classes are balanced
+	d <- data.frame(x = stats::rnorm(1200), month = rep(month.abb, 100))
+	expect_identical(nrow(rule_findings(d, "target_balance", response = "month", goal = "predict")), 0L)
+	d$month[d$month == "Jan"][1:70] <- "Feb"
+	expect_identical(nrow(rule_findings(d, "target_balance", response = "month", goal = "predict")), 1L)
+})
+
+test_that("no_predictors names the columns that were not compared (#354)", {
+	set.seed(1)
+	n <- 1000
+	d <- data.frame(shop = paste0("s", sample(80, n, TRUE)), z = stats::rnorm(n), open = as.Date("2020-01-01") + sample(400, n, TRUE),
+	                y = stats::rnorm(n))
+	expect_identical(rule_findings(d, "no_predictors", response = "y")$statement, paste0(
+		"The 1 column compared with y does not show a straight-line relationship beyond chance; a curved relationship is not ruled out. ",
+		"Not compared: shop (over 50 levels), open (a date)."
+	))
+	d <- data.frame(a = rep(c("u", "v"), n / 2), b = rep(c("u", "v", "w", "x"), each = n / 4), y = sample(c("s", "t"), n, TRUE))
+	expect_identical(rule_findings(d, "no_predictors", response = "y")$statement,
+	                 "None of the 2 columns compared with y shows a difference in the mix of classes beyond chance; each was tested on its own.")
+})
+
+test_that("a column filled only after the outcome is said to be so (#354)", {
+	set.seed(1)
+	left <- stats::rbinom(1000, 1, 0.3)
+	d <- data.frame(fee = ifelse(left == 1, stats::runif(1000), NA), z = stats::rnorm(1000), left = c("no", "yes")[left + 1])
+	expect_match(rule_findings(d, "missing_by_target", response = "left")$statement,
+	             "; fee may only be filled after the outcome, so check it before using it as a predictor.", fixed = TRUE)
+	d$fee[sample(1000, 400)] <- 1
+	expect_no_match(rule_findings(d, "missing_by_target", response = "left")$statement, "outcome")
+})
+
+test_that("y beside x and z is no outcome (#354)", {
+	expect_true(.outcome_name("y", c("x1", "x2", "y")))
+	expect_false(.outcome_name("y", c("carat", "x", "y", "z")))
+	expect_true(.outcome_name("price", c("price", "x", "y", "z")))
+})
+
+test_that("k-means groups without a gap between them are not called clusters (#354)", {
+	set.seed(1)
+	said <- function(d) rule_findings(d, "cluster_tendency", goal = "cluster")
+	x <- stats::runif(400, -1, 1)
+	f <- said(data.frame(a = x, b = x^2 + stats::rnorm(400) / 20))
+	expect_match(f$statement, paste0(
+		", but there is no clear gap between the groups: a curved relationship or a spread that grows looks like this too, ",
+		"so plot it before calling them clusters."
+	), fixed = TRUE)
+	expect_equal(f$score, 0.4 * 1.5)
+	expect_false(f$evidence[[1L]]$gap)
+	f <- said(faithful)
+	expect_match(f$statement, ": strong cluster structure.", fixed = TRUE)
+	expect_true(f$evidence[[1L]]$gap)
+	expect_null(f$evidence[[1L]]$rows_share)
+})
+
+test_that("the clustering says of how many rows it is (#354)", {
+	d <- iris[1:4]
+	d$Petal.Width[1:75] <- NA
+	f <- rule_findings(d, "cluster_tendency", goal = "cluster")
+	expect_match(f$statement, "with mean silhouette [0-9.]+ in the 50% of rows with a value in all the columns clustered[:,]")
+	expect_identical(f$evidence[[1L]]$rows_share, 0.5)
+})
+
+test_that("a predictor of a skewed amount is not called chance beside its AUC (#354)", {
+	skip_if_not_installed("ggplot2")
+	f <- agent_report(as.data.frame(ggplot2::midwest), response = "inmetro", goal = "predict", max_findings = 100L)$findings
+	expect_false("popother" %in% unlist(f$columns[f$rule == "uncertain_predictors"]))
+	set.seed(2)
+	y <- stats::rbinom(900, 1, 0.2)
+	d <- data.frame(amount = stats::rlnorm(900, 4 + 0.8 * y, 1.8), z = stats::rnorm(900), y = y)
+	expect_match(rule_findings(d, "top_predictors", response = "y")$statement, "^amount helps predict y \\(AUC 0\\.[67][0-9]*\\)\\.$")
+	expect_identical(nrow(rule_findings(d, "no_predictors", response = "y")), 0L)
 })

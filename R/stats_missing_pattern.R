@@ -4,9 +4,11 @@
 #' @param dt input data.table.
 #' @param meta output of \code{.col_meta(dt)}.
 #' @param target \code{NULL}, or the name of the target column.
+#' @param coded \code{dt}, or the same rows with \code{NA} in the place of likely codes for missing too: \code{by_target} is about these.
 #' @return a \code{de_stats} object with tables \code{together}: pairs of columns with a share missing of at least
 #' \code{.agent_thresholds$missing_together_share} (all-missing columns excluded) and \code{jaccard} (rows missing in both
-#' over rows missing in either) of at least \code{.agent_thresholds$missing_together}, sorted descending; and, when
+#' over rows missing in either) of at least \code{.agent_thresholds$missing_together}, and further than chance by
+#' \code{.agent_thresholds$missing_together_gain} of what is left to 1, sorted descending; and, when
 #' \code{target} is given, \code{by_target}: for each other column with at least
 #' \code{.agent_thresholds$missing_by_target_share} missing (of all rows) and both missing and present values among the
 #' rows where the target is present, \code{feature}, \code{pct_missing}, \code{target_when_missing},
@@ -15,7 +17,7 @@
 #' they are the share of its most common level, and \code{difference} is the total variation distance between the two
 #' class distributions.
 #' @noRd
-.stats_missing_pattern <- function(dt, meta, target = NULL) {
+.stats_missing_pattern <- function(dt, meta, target = NULL, coded = dt) {
 	jaccard <- NULL
 	if (!is.null(target)) .check_target(dt, target)
 	n_rows <- nrow(dt)
@@ -31,14 +33,21 @@
 		first <- pairs[, "col"]
 		second <- pairs[, "row"]
 		jac <- both[pairs] / (counts[first] + counts[second] - both[pairs])
-		keep <- which(jac >= .agent_thresholds$missing_together)
+		## Two columns missing at random share most of their rows when both are nearly empty
+		shared <- counts[first] * counts[second] / n_rows
+		by_chance <- shared / (counts[first] + counts[second] - shared)
+		keep <- which(jac >= .agent_thresholds$missing_together &
+			jac - by_chance >= .agent_thresholds$missing_together_gain * (1 - by_chance))
 		if (length(keep)) {
 			together <- data.table(feature_1 = pair_cols[first[keep]], feature_2 = pair_cols[second[keep]], jaccard = jac[keep])
 			together <- together[order(-jaccard)]
 		}
 	}
 	tables <- list(together = together)
-	if (!is.null(target)) tables$by_target <- .missing_by_target(dt, meta, target, share)
+	if (!is.null(target)) {
+		if (!identical(coded, dt)) share <- vapply(meta$name, function(f) mean(.is_na(coded[[f]])), 0, USE.NAMES = FALSE)
+		tables$by_target <- .missing_by_target(coded, meta, target, share)
+	}
 	new_de_stats(tables)
 }
 

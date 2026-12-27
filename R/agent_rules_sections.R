@@ -128,7 +128,8 @@
 		is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$skewed & t$n_unique >= .agent_thresholds$skewed_unique
 	},
 	heavy_tails = function(t) is.finite(t$kurtosis) & t$kurtosis >= .agent_thresholds$heavy_tails,
-	outliers = function(t) !is.na(t$pct_outlier) & t$pct_outlier >= .agent_thresholds$outliers,
+	## With equal quartiles these are the rows without the column's one common value: few of them say that it hardly varies
+	outliers = function(t) !is.na(t$pct_outlier) & t$pct_outlier >= ifelse(t$q1 < t$q3, .agent_thresholds$outliers, 1e-12),
 	## A numeric response; lone_values has no finding on one with two values, which counts as classes
 	target_balance = function(t) is.finite(t$skewness) & abs(t$skewness) >= .agent_thresholds$target_skew
 )
@@ -188,8 +189,8 @@
 			far <- which(is.finite(x) & beyond > 0)
 			if (length(far)) {
 				extreme <- x[far[which.max(beyond[far])]]
-				statement <- paste0(statement, "; the most extreme is ", .num(extreme))
-				evidence$extreme <- extreme
+				statement <- paste0(statement, "; the most extreme is ", .lone_text(extreme))
+				evidence$extreme <- .in_full(extreme)
 			}
 		}
 		.finding(
@@ -198,6 +199,30 @@
 		)
 	})
 }
+
+#' Words for a share of the rows with a value
+#' @param n_missing the column's rows without a value.
+#' @return "" when there are none.
+#' @noRd
+.among_values <- function(n_missing) if (n_missing > 0L) " among the rows with a value" else ""
+
+#' The rows a share is of, for the evidence
+#' @param t a row of a table with \code{n} and \code{n_missing}.
+#' @return a list with \code{rows_with_value}, empty when all rows have one.
+#' @noRd
+.with_value <- function(t) if (t$n_missing > 0L) list(rows_with_value = t$n) else list()
+
+#' What makes each of several levels rare, in words
+#' @param n_missing the column's rows without a value.
+#' @noRd
+.each_rare <- function(n_missing) {
+	few <- .pct(.agent_thresholds$rare_level)
+	if (n_missing > 0L) paste("each under", few, "of the rows with a value") else paste("under", few, "of rows each")
+}
+
+#' What to do with rare levels made up of digits, instead of pooling them
+#' @noRd
+.digits_advice <- "they look like numbers or dates, so check that before pooling them"
 
 #' Are both quartiles of a column 0?
 #'
@@ -241,7 +266,7 @@
 	col <- t$feature
 	x <- ctx$sample[[col]]
 	infinite <- if (is.double(x)) sum(is.infinite(x)) / sum(!is.na(x)) else 0
-	of <- paste0(" in ", .pct(1 - t$pct_outlier - infinite), " of its rows", if (t$n_missing > 0L) " with a value")
+	of <- paste0(" in ", .pct(1 - t$pct_outlier - infinite), " of its ", .rows_words(t$n_missing))
 	evidence <- list(pct_outlier = t$pct_outlier)
 	if (nrow(ctx$sample) == nrow(ctx$dt)) evidence$other_rows <- as.integer(round(t$pct_outlier * t$n))
 	others <- if (isTRUE(ctx$values)) .other_range(ctx, col, t$q1)
@@ -271,13 +296,13 @@
 	t <- t[!is.na(t$pct_zero) & t$pct_zero >= .agent_thresholds$many_zeros]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
-		evidence <- list(pct_zero = t$pct_zero[i])
+		evidence <- c(list(pct_zero = t$pct_zero[i]), .with_value(t[i]))
 		## The numbers that outliers leaves to this finding; none when the others are infinite
 		others <- if (isTRUE(ctx$values) && .only_zeros(t[i])) .other_range(ctx, col, 0)
 		if (length(others)) evidence <- c(evidence, .apart_in_full(others)[c("other_min", "other_max")])
 		.finding(
 			"distribution", "many_zeros", .score("many_zeros", t$pct_zero[i]),
-			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros."),
+			paste0(col, " is ", .pct(t$pct_zero[i]), " zeros", .among_values(t$n_missing[i]), "."),
 			evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
@@ -294,15 +319,58 @@
 		statement <- if (isTRUE(ctx$values)) {
 			evidence$min <- as.character(t$min[i])
 			evidence$max <- as.character(t$max[i])
-			paste0(col, " runs from ", evidence$min, " to ", evidence$max, " (", .days(t$span_days[i]), ").")
+			paste0(col, " runs from ", evidence$min, " to ", evidence$max, " (", .days(t$span_days[i]), ")")
 		} else {
-			paste0(col, " spans ", .days(t$span_days[i]), ".")
+			paste0(col, " spans ", .days(t$span_days[i]))
 		}
+		placeholder <- .placeholder_dates(ctx$dt[[col]])
+		if (length(placeholder)) {
+			if (isTRUE(ctx$values)) evidence$placeholder <- names(placeholder)
+			evidence$placeholder_rows <- unname(placeholder)
+			statement <- paste0(statement, "; ", .placeholder_words(evidence))
+		}
+		statement <- paste0(statement, ".")
 		.finding(
 			"distribution", "date_range", .score("date_range"), statement, evidence, col,
 			call = .finding_call("plot_histogram", ctx, col)
 		)
 	})
+}
+
+#' Ends of a date column that may stand for missing
+#' @param x a date or date-time column.
+#' @return the rows of its first and its last date, named by the date, for those that are one of
+#' \code{.agent_thresholds$placeholder_dates} and further from the other dates than these are apart.
+#' @noRd
+.placeholder_dates <- function(x) {
+	x <- x[!is.na(x)]
+	if (!length(x)) return(integer())
+	ends <- range(x)
+	tz <- attr(x, "tzone")[1L]
+	days <- if (inherits(x, "Date")) as.Date(ends) else as.Date(ends, tz = if (is.null(tz)) "" else tz)
+	at <- match(days, as.Date(.agent_thresholds$placeholder_dates))
+	ends <- as.numeric(ends)
+	x <- as.numeric(x)
+	others <- x[!(x %in% ends[!is.na(at)])]
+	if (!length(others)) return(integer())
+	others <- range(others)
+	far <- !is.na(at) & c(others[1L] - ends[1L], ends[2L] - others[2L]) > diff(others)
+	stats::setNames(vapply(ends[far], function(v) sum(x == v), 0L), .agent_thresholds$placeholder_dates[at[far]])
+}
+
+#' Such dates in words
+#' @param evidence the evidence of date_range, with \code{placeholder} (the dates, unless values are left out) and
+#' \code{placeholder_rows}.
+#' @return the words, or \code{NULL} when it has none.
+#' @noRd
+.placeholder_words <- function(evidence) {
+	rows <- evidence$placeholder_rows
+	if (is.null(rows)) return(NULL)
+	one <- length(rows) == 1L
+	dates <- evidence[["placeholder"]]
+	who <- if (!is.null(dates)) dates else if (one) "one of its ends" else c("its first date", "its last date")
+	paste0(.join_words(paste0(who, " (", .n_of(rows, "row"), ")")), if (one) " is" else " are",
+	       " far from the other dates and may stand for missing")
 }
 
 .rule_date_gaps <- function(ctx) {
@@ -365,12 +433,12 @@
 	t <- t[!is.na(t$top_share) & t$top_share >= .agent_thresholds$dominant_level & t$n_levels >= 2L]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
-		evidence <- list(top_share = t$top_share[i], levels = t$n_levels[i])
+		evidence <- c(list(top_share = t$top_share[i], levels = t$n_levels[i]), .with_value(t[i]))
 		statement <- if (isTRUE(ctx$values)) {
 			evidence$top_level <- .short_level(t$top_level[i])
-			paste0(col, " is ", .pct(t$top_share[i]), " '", evidence$top_level, "'.")
+			paste0(col, " is ", .pct(t$top_share[i]), " '", evidence$top_level, "'", .among_values(t$n_missing[i]), ".")
 		} else {
-			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of rows.")
+			paste0(col, " has one level covering ", .pct(t$top_share[i]), " of ", .rows_words(t$n_missing[i]), ".")
 		}
 		.finding("categories", "dominant_level", .score("dominant_level", t$top_share[i]), statement, evidence, col,
 		         call = .bar_call(ctx, col))
@@ -401,11 +469,13 @@
 	t <- t[order(-t$rare_share)]
 	.per_row(t, function(i) {
 		col <- t$feature[i]
+		digits <- .digit_levels(ctx, col)
 		.finding(
 			"categories", "rare_levels", .score("rare_levels"),
-			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (under ", .pct(th$rare_level), " of rows each) holding ", .pct(t$rare_share[i]),
-			       " of rows; group_category() can pool them."),
-			list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), col,
+			paste0(col, " has ", .n_of(t$n_rare[i], "rare level"), " (", .each_rare(t$n_missing[i]), ") holding ", .pct(t$rare_share[i]),
+			       " of ", .rows_words(t$n_missing[i]), "; ", if (digits) .digits_advice else "group_category() can pool them", "."),
+			c(list(rare_levels = t$n_rare[i], rare_share = t$rare_share[i], levels = t$n_levels[i]), .with_value(t[i]),
+			  if (digits) list(digit_levels = TRUE)), col,
 			call = .bar_call(ctx, col)
 		)
 	})
@@ -509,12 +579,12 @@
 		m <- as.matrix(m)
 		i <- which(upper.tri(m), arr.ind = TRUE)
 		p <- data.frame(feature_1 = rownames(m)[i[, 1L]], feature_2 = colnames(m)[i[, 2L]], r = m[i],
-		                p_adjusted = .p_correlation(m[i], .pair_rows(ctx$sample, colnames(m))[i]))
+		                p_adjusted = .p_correlation(m[i], .pair_rows(.without_codes(ctx), colnames(m))[i]))
 		p <- p[is.finite(p$r), , drop = FALSE]
 		p$p_adjusted <- .adjust_p(p$p_adjusted)
 		i <- which(abs(p$r) >= min(.agent_thresholds$strong_correlation, .agent_thresholds$correlated_groups) &
 			.beyond_chance(p$p_adjusted))
-		p$p_adjusted <- .confirm_p(p$p_adjusted, i, .p_rank_pairs(ctx$sample, p[i, ]))
+		p$p_adjusted <- .confirm_p(p$p_adjusted, i, .p_rank_pairs(.without_codes(ctx), p[i, ]))
 		p[order(match(p$feature_1, colnames(m)), match(p$feature_2, colnames(m))), , drop = FALSE]
 	})
 }
@@ -585,7 +655,10 @@
 #' @noRd
 .no_pairs <- function(ctx) {
 	if (length(.cols(ctx$meta, "continuous")) < 2L) return("Fewer than two numeric columns.")
-	"No two numeric columns have enough rows in common, and values that vary in them, to test a correlation."
+	infinite <- .infinite_counts(ctx)
+	infinite <- names(infinite)[infinite > 0L]
+	paste0("No two numeric columns ", if (length(infinite)) paste0("without infinite values (", .name_list(infinite), if (length(infinite) == 1L) " has" else " have", " some) "),
+	       "have enough rows in common, and values that vary in them, to test a correlation.")
 }
 
 #' Findings of a correlation rule
@@ -612,13 +685,13 @@
 	p <- p[made, , drop = FALSE]
 	f <- .per_row(p, function(i) {
 		cols <- c(p$feature_1[i], p$feature_2[i])
+		## The plot's own settings, so it shows the same r, but for the codes for missing
+		call <- .finding_call("plot_correlation", ctx, cols, list(type = "continuous", cor_args = list(use = "pairwise.complete.obs")))
 		.finding(
 			"correlation", rule, score(abs(p$r[i])),
-			paste0(cols[1L], " and ", cols[2L], " ", describe, " (r = ", .num(p$r[i]), ")."),
+			paste0(cols[1L], " and ", cols[2L], " ", describe, " (r = ", .num(p$r[i]), .without_codes_words(ctx, cols, !is.na(call)), ")."),
 			list(r = p$r[i]), cols,
-			## The plot's own settings, so it shows the same r
-			call = .finding_call("plot_correlation", ctx, cols,
-			                     list(type = "continuous", cor_args = list(use = "pairwise.complete.obs")))
+			call = call
 		)
 	})
 	if (nrow(more)) setattr(f, "more", Map(c, more$feature_1, more$feature_2, USE.NAMES = FALSE))
@@ -632,7 +705,7 @@
 
 .rule_near_duplicate <- function(ctx) {
 	.correlation_rule(ctx, "near_duplicate", function(p) .near_duplicates(ctx, p), function(r) .score("near_duplicate"),
-	                  "are near duplicates")
+	                  "are almost perfectly correlated")
 }
 
 ## Principal components
@@ -751,16 +824,19 @@
 	feat <- .pca_features(ctx)
 	if (is.null(v) || is.null(rot)) return(.no_findings())
 	th <- .agent_thresholds
+	## Of two features every component has both
+	if (nrow(rot) < 3L) return(.no_findings())
 	pcs <- seq_len(min(th$pca_components, ncol(rot) - 1L))
 	## A component without variance is rounding: its loadings mean nothing
 	pcs <- pcs[v$pct[pcs] > 1e-12]
 	rbindlist(lapply(pcs, function(j) {
 		load <- rot[[j + 1L]]
 		top <- order(-abs(load), seq_along(load))[seq_len(min(th$pca_features, length(load)))]
+		top <- top[abs(load[top]) >= th$pca_loading * abs(load[top[1L]])]
 		labels <- feat$label[top]
 		.finding(
 			"pca", "pca_drivers", .score("pca_drivers"),
-			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) is driven by ", paste(labels, collapse = ", "), "."),
+			paste0("PC", j, " (", .pct(v$pct[j]), " of the variance) loads most on ", paste(labels, collapse = ", "), "."),
 			list(variance_share = v$pct[j], features = paste(labels, collapse = ", "), loadings = load[top]),
 			unique(feat$source[top]),
 			call = .prcomp_call(ctx)
@@ -813,20 +889,25 @@
 
 #' Words naming the association measures
 #' @noRd
-.agent_measure_words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V")
+.agent_measure_words <- c(pearson = "correlation", eta = "correlation ratio", cramers_v = "Cramer's V", rank_biserial = "AUC")
 
 #' An association in words
+#' @param ctx the report's context.
 #' @param t rows of the association table.
-#' @return the measure and its signed value, one string per row, e.g. "correlation -0.41".
+#' @param charted see \code{.without_codes_words}.
+#' @return the measure and its signed value, one string per row, e.g. "correlation -0.41", and how the columns were read.
 #' @noRd
-.association_words <- function(t) {
-	r <- ifelse(t$measure == "pearson", t$sign * t$value, t$value)
+.association_words <- function(ctx, t, charted = FALSE) {
+	r <- ifelse(t$measure == "pearson", t$sign * t$value, ifelse(t$measure == "rank_biserial", (1 + t$value) / 2, t$value))
 	words <- paste(.agent_measure_words[t$measure], vapply(r, .num, ""))
 	## A leak by the uncorrected V alone gives both
 	leak <- which(t$uncorrected >= .agent_thresholds$leakage & t$value < .agent_thresholds$leakage & .leaks(t))
 	words[leak] <- paste0(.agent_measure_words["cramers_v"], " ", vapply(t$uncorrected[leak], .num, ""), ", or ",
 	                      vapply(r[leak], .num, ""), " corrected for the number of levels")
-	words
+	paste0(
+		words, vapply(t$feature, function(f) .without_codes_words(ctx, c(f, ctx$response), charted), "", USE.NAMES = FALSE),
+		ifelse(is.na(t$classes), "", paste0(", reading the values of ", t$classes, " as classes"))
+	)
 }
 
 #' Evidence of an association
@@ -844,12 +925,49 @@
 
 #' The response's associations, for a rule to check
 #' @param ctx the report's context.
-#' @return the table of \code{.response_table}, or \code{.not_checked} when no column was tested against the response.
+#' @param t the table of \code{.response_table} or \code{.predictor_table}.
+#' @return \code{t}, or \code{.not_checked} when no column was tested against the response.
 #' @noRd
-.associations_to_check <- function(ctx) {
-	t <- .response_table(ctx)
+.associations_to_check <- function(ctx, t = .response_table(ctx)) {
 	if (any(!is.na(t$p_adjusted))) return(t)
-	.not_checked(paste0("No column could be tested against ", ctx$response, ": too few rows with both, or values that do not vary in them."))
+	left <- .not_compared(ctx, t, ids = TRUE)
+	.not_checked(if (!length(left)) {
+		paste0("No other column has values that vary, to compare with ", ctx$response, ".")
+	} else if (all(names(left) == "a date")) {
+		paste0("There is no column besides dates to compare with ", ctx$response, ".")
+	} else {
+		paste0("No column could be tested against ", ctx$response, ": ", .not_compared_words(left), ".")
+	})
+}
+
+#' Columns that were not compared with the response
+#' @param ctx the report's context.
+#' @param t the association table.
+#' @param ids count identifiers too?
+#' @return the names of the columns with values that vary that are not in the table, named by the reason.
+#' @noRd
+.not_compared <- function(ctx, t, ids = FALSE) {
+	meta <- ctx$meta[ctx$meta$kind != "all_missing" & !(ctx$meta$constant %in% TRUE)]
+	s <- .agent_structure(ctx)
+	meta <- meta[!(meta$name %in% c(ctx$response, t$feature, if (!ids) s$name[s$id_like]))]
+	maxcat <- .agent_thresholds$bar_maxcat
+	why <- ifelse(
+		meta$kind %in% c("date", "datetime"), "a date",
+		ifelse(meta$kind == "discrete" & meta$n_unique > maxcat, paste("over", maxcat, "levels"),
+		       paste("too few different values where", ctx$response, "has one"))
+	)
+	stats::setNames(meta$name, why)
+}
+
+#' Such columns in words
+#' @param left output of \code{.not_compared}.
+#' @return e.g. "closed (a date), store, city (over 50 levels)".
+#' @noRd
+.not_compared_words <- function(left) {
+	paste(vapply(unique(names(left)), function(why) {
+		columns <- left[names(left) == why]
+		paste0(.name_list(columns), " (", if (why == "a date" && length(columns) > 1L) "dates" else why, ")")
+	}, ""), collapse = ", ")
 }
 
 .rule_response_strongest <- function(ctx) {
@@ -859,14 +977,13 @@
 	compared <- nrow(t)
 	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]
 	t <- t[seq_len(min(nrow(t), th$response_top))]
-	words <- .association_words(t)
 	.per_row(t, function(i) {
 		f <- t$feature[i]
+		call <- .response_call(ctx, f)
 		.finding(
 			"response", "response_strongest", .score("response_strongest", t$value[i]),
-			paste0(f, " goes with ", ctx$response, " (", words[i], ")."),
-			.association_evidence(t, i, compared), c(f, ctx$response),
-			call = .response_call(ctx, f)
+			paste0(f, " goes with ", ctx$response, " (", .association_words(ctx, t[i], !is.na(call)), ")."),
+			.association_evidence(t, i, compared), c(f, ctx$response), call = call
 		)
 	})
 }
@@ -964,8 +1081,22 @@
 
 .numbers_response <- function(ctx) {
 	t <- .response_table(ctx)
-	if (is.null(t)) return(data.frame())
-	out <- as.data.frame(t)[setdiff(names(t), "uncorrected")]
+	missing <- .missing_by_response(ctx)
+	if (is.null(t)) {
+		if (!NROW(missing)) return(data.frame())
+		## Dates alone are not compared by their values, but may be missing by the response
+		t <- data.frame(feature = character(), measure = character(), value = numeric(), n = integer(), sign = numeric(), p_adjusted = numeric())
+	}
+	out <- as.data.frame(t)[setdiff(names(t), c("uncorrected", "separation", "p_separated", "classes"))]
+	if (NROW(missing)) {
+		features <- union(out$feature, missing$feature)
+		out <- out[match(features, out$feature), ]
+		out$feature <- features
+		rownames(out) <- NULL
+		k <- match(features, missing$feature)
+		out$missing_difference <- missing$difference[k]
+		out$missing_p_adjusted <- missing$p_adjusted[k]
+	}
 	over_time <- .response_over_time(ctx)
 	if (is.null(over_time)) return(out)
 	i <- match(out$feature, over_time$all$feature)

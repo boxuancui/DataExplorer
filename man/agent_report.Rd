@@ -170,8 +170,8 @@ only while the text with it still fits.
   given, the likely targets too, so an agent can guess the goal.}
   \item{predict}{Needs a response: the response's balance or skew, features that may leak it, the features predicting
   it best (or that none does), numeric features whose relationship with it reverses within the groups of a category,
-  and missing values that differ by it. \code{response_strongest} does not run, as
-  \code{top_predictors} and \code{leakage} take its place. A response without any value or with a single value cannot
+  and missing values that differ by it. \code{response_strongest} and \code{response_missing} do not
+  run, as \code{top_predictors}, \code{leakage} and \code{missing_by_target} take their place. A response without any value or with a single value cannot
   be predicted: the predict, baseline and response sections are skipped, saying so. The baseline section fits a
   baseline model on automatically cleaned features (see \link{agent_baseline}, which reproduces it): how much the
   features explain of the response on held-out rows, which ones matter, and whether one carries nearly all of it,
@@ -221,7 +221,8 @@ Findings are sorted by rank score, then by section in the order above, then by r
 several columns the same score, the worst comes first (the most skewed, the one with the most rows of a code, the
 strongest correlation), and otherwise the order is that of the columns; components keep their order. A rule finding
 more than 5 columns gives the 5 worst and one finding summing up the rest, whose call lists them all. The finding of lone_values on the response takes the goal's largest
-weight, so it comes first: most other findings on the response are computed with these values.
+weight, so it comes first: most other findings on the response are computed with these values. So does that of coded_missing on
+the response, as the baseline is computed with the codes.
 
 A finding that says what another one says is left out, and the other one takes the numbers it lacks: a correlation
 with the response that leakage, top_predictors or response_strongest names, the skewness of a response in
@@ -229,7 +230,7 @@ target_balance, the skew (also of the response, in target_balance), heavy tails 
 because of the values in lone_values, baseline_importance of the column in baseline_dominant, pca_compact beside
 pca_structure, id_like beside ids_to_drop, date_range beside time_column, date_gaps beside irregular_time and
 rare_levels beside high_cardinality. The statement of high_cardinality then says how many levels are rare, and that
-of response_strongest that two columns are near duplicates. The finding of lone_values never ranks lower than one it
+of response_strongest that two columns are almost perfectly correlated. The finding of lone_values never ranks lower than one it
 stands for. The numbers left out stay in their section. A section all of whose findings are left
 out so is named under the findings.
 }
@@ -238,7 +239,7 @@ out so is named under the findings.
 
 A rule that claims a relationship needs two things: an effect of at least the size given below, and a test saying
 that it is beyond chance, with an adjusted p-value of at most 0.05. These rules are response_strongest,
-response_time_trend, leakage, top_predictors, reversal, missing_by_target, strong_correlation, near_duplicate,
+response_missing, response_time_trend, leakage, top_predictors, reversal, missing_by_target, strong_correlation, near_duplicate,
 correlated_groups, trend and seasonality. P-values are adjusted (Benjamini and Hochberg) for everything the rule
 compared, not only what it reports: all the features with the response, all the pairs of numeric columns, all the
 columns with missing values, all the pairs of a predictor and a category, or the trend and the seasons together. So
@@ -246,8 +247,10 @@ about 1 report in 20 on data without any relationship still has a false finding 
 a real but modest relationship in few rows may be missed: uncertain_predictors names such columns. The tests are:
 \itemize{
   \item{the t test of a Pearson correlation (on each pair's own complete rows) or of a Spearman one;}
-  \item{the one-way F test of a correlation ratio, and the chi-squared test of Cramer's V. Both measures are
-  corrected for the number of levels (epsilon squared, and Bergsma's correction), as many levels look related to
+  \item{the one-way F test of a correlation ratio, confirmed by Welch's test, which allows for groups of unequal spread (the larger
+  p-value counts), and the chi-squared test of Cramer's V. Beside groups of under 5 rows Welch's test runs without these and
+  with them, and twice the smaller p-value counts. An AUC is tested on ranks, by the F test and Welch's test, and the larger
+  p-value counts. The correlation ratio and Cramer's V are corrected for the number of levels (epsilon squared, and Bergsma's correction), as many levels look related to
   anything. Where a few extreme values alone make a t or F test significant, and the same test on ranks, adjusted
   too, is not, the p-value is that of the ranks. Pairs of numeric columns are confirmed in the same way;}
   \item{for reversal, the t test of the pooled correlation within groups: the correlation left after taking out each
@@ -269,25 +272,33 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{constant (overview, score 0.7)}{Columns with a single value (missing values aside).}
   \item{duplicate_rows (overview, score 0.4 to 0.9)}{Rows repeating an earlier row. The score is
   0.4 + 0.5 x min(1, share / 0.05), highest from 5\% of rows.}
-  \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers.
-  Call: \code{plot_bar}, or \code{plot_histogram} of the numbers for more than 50 different texts.}
-  \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, as
-  "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
+  \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers, text
+  that may mean missing aside (see text_missing). Call: \code{plot_bar}, or \code{plot_histogram} of the numbers for more than 50 different texts.}
+  \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, text
+  that may mean missing aside, as "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
-  \item{id_like (structure, score 0.5)}{Text, factor, logical or integer columns with a different value in
-  every row, in data with at least 20 rows.}
+  \item{id_like (structure, score 0.5)}{Text and factor columns with a different value in every row, in data with at
+  least 20 rows. Whole numbers that all differ can be a measure, such as an income or a price, so for them there must be
+  another sign. The name says so: it has the word id, ids, pid, uid, uuid, guid, identifier, ssn or sku, as in "customer_id"
+  and "customerID", ends in the word key, code, no, nr, num or number, starts with the word index, or is "order". Or they are
+  stored as integers and count up without wide gaps, in any order (their range is at most 2 times the number of rows), and
+  are no time: not all between 1700 and 2100, as years, and without the word year, yr, quarter, month, week or day in the name.}
   \item{missing_heavy (missing, score = share missing)}{Columns with at least 20\% of values missing, except
   all-missing ones. Call: \code{plot_missing}.}
   \item{missing_together (missing, score 0.5)}{Groups of columns, each at least 5\%
   missing, in which every pair's missing rows overlap with a Jaccard index of at least 0.9: one finding per
-  group, such as a house's garage columns. In a chain (a with b, b with c, but not a with c) b joins one group,
+  group, such as a house's garage columns. As two columns that are nearly empty share most of their missing rows anyway, the
+  index must also be at least halfway from the one of rows missing at random to 1. In a chain (a with b, b with c, but not a with c) b joins one group,
   and its pair with the other column is not reported separately. Call: \code{plot_missing} on the group.}
   \item{coded_missing (missing, score 0.5 to 0.75)}{Numeric columns with likely codes for missing: -9, -99, -999, -9999,
   -99999, 99, 999, 9999 or 99999, in at least 3 rows, beyond the other values and far from them: further than their
   whole range, or than 3 times their IQR when that is larger, and not the next step of a scale of whole numbers. The
   distance must also be at least a quarter of the code's size (99 beside values up to 74, not beside 95 and 96), or
   half of it from a single other value. Codes do not count as other values. One finding names all of a column's codes.
-  The score is 0.5 + 0.25 x min(1, share of rows / 0.05).
+  The score is 0.5 + 0.25 x min(1, share of rows / 0.05), and 1 for the response, where the statement says what is computed
+  with the codes. Correlations and associations are computed without the likely codes, and say so, though their charts show them;
+  missing_by_target and response_missing compare the response where a column has them. The principal components, the clustering and the baseline
+  are computed with them.
 
   Negative codes need no such distance when no other value is negative; the statement then gives that as the reason.
   Whole numbers that run on from one of them are then codes too, such as -98 and -97 beside -99: at most 3 in a row,
@@ -317,14 +328,15 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{outliers (distribution, score 0.3 + share)}{Numeric columns with at least 1\% of values beyond 3 IQR from
   the quartiles, infinite ones aside (see infinite_values). With \code{values = TRUE} the statement quotes the most
   extreme value, the one farthest beyond. When the quartiles are equal their IQR is zero, and every other value would be an
-  outlier: the statement then says instead how common that one value is and, with \code{values = TRUE}, from where to where
+  outlier: the statement then says instead, however few the others are, how common that one value is and, with \code{values = TRUE}, from where to where
   the others run. When both quartiles are zero only many_zeros has a finding. Call: \code{plot_histogram}.}
-  \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero.
+  \item{many_zeros (distribution, score 0.5 x share)}{Numeric columns with at least half of their values zero, of
+  the rows with a value.
   With \code{values = TRUE} the evidence has the ends of the other values where both quartiles are zero. Call:
   \code{plot_histogram}.}
   \item{lone_values (distribution, score 1 for the response, 0.65 for others)}{Numeric columns with a few values far
   from all the others, such as an impossible wind speed or a mistyped year: at the high or the low end, at most 5
-  rows and at most 0.1\% of the values, so a column needs 1,000. The gap to the others is at least as wide as their
+  rows (or 0.001\% of the values, when that is more) and at most 0.1\% of the values, so a column needs 1,000. The gap to the others is at least as wide as their
   whole range. As the greatest values of a long tail are far apart too, the gap must also be out of line with them:
   on a log scale of the distances from the median, the step to such a value is at least 3 times the one from the next
   value to the 20th after that. The others have at least 10 distinct values. Identifiers, infinite values and the
@@ -339,7 +351,9 @@ the jump does the work of a test: random values, random walks and straight lines
   from it instead). Associations with a response and the baselines read them as missing. No call, as the plots leave
   them out.}
   \item{date_range (distribution, score 0.35)}{Each date column: its span in days, and with \code{values = TRUE}
-  its first and last date. Call: \code{plot_histogram}.}
+  its first and last date. The statement says so when one of these may stand for missing: one of 0001-01-01, 1899-12-30,
+  1900-01-01, 1970-01-01, 2099-12-31, 2999-12-31 and 9999-12-31, further from the other dates than their whole range.
+  Call: \code{plot_histogram}.}
   \item{date_gaps (distribution, score 0.5)}{Date columns with gaps, places where at least one step is missing: their
   number, and the longest time from one row to the next. A gap is a step of at least 1.5 times the usual one, the median
   (the lower of the two middle ones). In a series of one row per hour, 6 hours from one row to the next are one gap, with 5
@@ -352,12 +366,14 @@ the jump does the work of a test: random values, random walks and straight lines
   usual one (over 0.5 and under 1.5 times), such as the times of events: nothing is missing there. Nor are gaps counted in
   such a series beside others, and the statement says that it is left out. Call: \code{plot_histogram}.}
   \item{dominant_level (categories, score 0.6 x share)}{Discrete columns with at least 2 levels, one covering at
-  least 90\% of rows; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
+  least 90\% of the rows with a value; \code{values = TRUE} names the level. Call: \code{plot_bar}.}
   \item{high_cardinality (categories, score 0.45)}{Discrete columns with more than 50 levels or more than half as
   many levels as values, in data with at least 20 rows, except identifier-like columns. No call, as
   \code{plot_bar} drops such columns.}
   \item{rare_levels (categories, score 0.35)}{Discrete columns, except identifier-like ones, whose levels under 1\%
-  of rows hold at least 5\% of rows or number at least 10; the statement suggests \code{group_category}. Call:
+  of the rows with a value (so none in 100 rows or fewer) hold at least 5\% of these rows or number at least 10. The
+  statement suggests \code{group_category}, or to check first that they are no numbers or dates when at least half of
+  the levels have digits and signs but no letter, as "$1,007.69" or "10/05/2020". Call:
   \code{plot_bar}, left out for more than 50 levels.}
   \item{spelling_variants (categories, score 0.7)}{Text and factor columns, except identifier-like ones, with levels
   that become the same without their case, outer spaces and repeated inner spaces. The statement counts the groups of
@@ -365,10 +381,11 @@ the jump does the work of a test: random values, random walks and straight lines
   look the same once cut to 40 characters. Call:
   \code{plot_bar}, left out for more than 50 levels.}
   \item{strong_correlation (correlation, score 0.7 x |r|)}{Each pair of numeric columns with |r| from 0.7 up to 0.98,
-  beyond chance, one finding per pair; r is the plot's (pairwise complete rows). To cluster by, pairs with a column of
+  beyond chance, one finding per pair; r is the plot's (pairwise complete rows), but for
+  the likely codes for missing, which it leaves out, as the statement then says. To cluster by, pairs with a column of
   ids_to_drop are here also with a higher |r|. Call: \code{plot_correlation} on the pair.}
   \item{near_duplicate (correlation, score 0.85)}{Each pair with |r| of at least 0.98, beyond chance, but to
-  cluster by not those with a column of ids_to_drop. Call as above.}
+  cluster by not those with a column of ids_to_drop. Such columns can be copies of each other, or only share a trend. Call as above.}
   \item{pca_compact (pca, score 0.3)}{Always, when the section runs: how many components \code{plot_prcomp} keeps
   (up to 80\% of the variance, at least one) of all, and the share they explain. The analysis is the plot's: the
   complete rows, discrete columns dummified. The response is left out, and to cluster by the columns of ids_to_drop.
@@ -376,15 +393,19 @@ the jump does the work of a test: random values, random walks and straight lines
   Over 200 columns with at least twice as many rows, the same components come from the correlation matrix, which is
   faster. Call: \code{plot_prcomp}, with the missing values omitted when there are any, and with \code{values = FALSE}
   inside \code{suppressWarnings} when a discrete column has one level in the rows used, as its warning would name it.}
-  \item{pca_drivers (pca, score 0.3)}{PC1 and PC2: the 3 features with the largest absolute loadings. With
+  \item{pca_drivers (pca, score 0.3)}{With at least 3 features, PC1 and PC2: up to 3 features with the largest absolute loadings,
+  those of at least half the largest one. With
   \code{values = FALSE} a dummy column is named by its source column and the level's index ("Species [level 1]"),
   as level names are values.}
   \item{response_strongest (response, score 0.8 x association)}{Unless the goal is predict: the 5 features most
   associated with the response, with an association of at least 0.3, beyond chance: the absolute correlation, the
-  correlation ratio or Cramer's V, as in the section's numbers. The evidence says how many columns were compared.
+  correlation ratio or Cramer's V, as in the section's numbers. A number with 3 to 10 different values, the response or the
+  feature, can be a code for classes: where reading it so gives a value higher by at least 0.1 that one counts, and the
+  statement says so. For such a number the p-value is doubled either way (tripled when both have so few), as two were tried. The evidence says how many columns were compared.
   Call: \code{plot_boxplot} (a number against a discrete response, or a discrete feature against a number),
   \code{plot_scatterplot} (two numbers) or \code{plot_bar} (two discrete columns); left out when the plot cannot draw
   the pair (a discrete feature with more than 50 levels, or against a date).}
+  \item{response_missing (response, score 0.6)}{Unless the goal is predict: the same findings as missing_by_target.}
   \item{response_time_trend (response, score 0.5)}{When the response is a date or a date-time: each numeric column
   with a Spearman correlation of at least 0.3 in absolute value with it, beyond chance, unless level_shift describes
   it. Call: \code{plot_scatterplot}.}
@@ -393,16 +414,20 @@ the jump does the work of a test: random values, random walks and straight lines
   outcome is a guess from its position and type: the statement says so, and the finding scores 0.01.
   Call: \code{plot_histogram} for a number with more than 2 values, otherwise \code{plot_bar}, left out for more than 50
   levels.}
-  \item{target_balance (predict, score 0.8)}{A discrete response whose smallest class holds under 10\% of rows
+  \item{target_balance (predict, score 0.8)}{A discrete response, or a numeric one of at most 10 different values,
+  whose smallest class holds under 10\% of the rows with a value, and under half of an even share, which with 6 classes or more is less; a likely code for missing is no class
   (with \code{values = TRUE} the class is named), or a numeric response with |skewness| of at least 1. Call:
   \code{plot_bar} or \code{plot_histogram}.}
   \item{leakage (predict, score 0.95)}{Features with an association of at least 0.9 with the response, beyond
-  chance (as in response_strongest): they may only be known after the outcome. Cramer's V counts here without its
+  chance (as in response_strongest): they may only be known after the outcome. A number beside a response of two classes is
+  measured as in top_predictors, and counts from 0.99, an AUC of 0.995. Cramer's V counts here without its
   correction too, which keeps a column with more levels than the response has classes under 1 even when it determines
   the response; the statement then gives both. That takes at least 3 rows per level on average: with fewer, V
   without the correction is high by itself. Call as for response_strongest.}
   \item{top_predictors (predict, score 0.8 x association)}{The 5 features most associated with the response, with
-  an association of at least 0.2, beyond chance, leakage suspects aside. The evidence says how many columns were
+  an association of at least 0.2, beyond chance, leakage suspects aside. For a number beside a response of two classes it is
+  the rank-biserial correlation, |2 AUC - 1|, when that is higher, as the correlation ratio is low whenever a class is rare: the
+  statement then gives the AUC (0.5 for none, 1 when the classes do not overlap). The evidence says how many columns were
   compared. Call as for response_strongest.}
   \item{reversal (predict, score 0.85)}{For a numeric response with more than 2 distinct values: a numeric feature
   related to it one way overall and the other way within every group of a category (Simpson's paradox), so
@@ -420,14 +445,19 @@ the jump does the work of a test: random values, random walks and straight lines
   tell, so the statement asks. Call: \code{plot_scatterplot} of the pair, coloured by group.}
   \item{no_predictors (predict, score 0.7)}{No feature is a top predictor or a leakage suspect: none is related to
   the response beyond chance, or those that are have an association under 0.2, and the strongest is named. Each
-  feature is tested on its own, so features that matter only together are not ruled out.}
+  feature is tested on its own, so features that matter only together are not ruled out. Nor is a curved relationship: the tests
+  look for a straight line between two numbers, or for a difference in averages between classes. The statement says which
+  columns were read without their likely codes for missing, and names the columns that were not compared: dates, and
+  discrete columns of more than 50 levels. When missing_by_target has a finding, the statement names its columns too, and
+  the score is 0.5, below that finding.}
   \item{uncertain_predictors (predict, score 0.3)}{The features with an association of at least 0.2 that could be
-  chance: one finding naming the 5 strongest. It is not a claim that they are related.}
+  chance: one finding naming the 5 strongest. It is not a claim that they are related. Where a class of the response is
+  rare it is often noise: of 20 such rows and 10 unrelated numbers, one is this far apart in most data.}
   \item{missing_by_target (predict, score 0.6)}{Features where the response differs between rows with the feature
-  missing and present, by at least 0.2: the difference of its means over its standard deviation for a numeric
+  missing and present, a likely code for missing (see coded_missing) counting as missing, by at least 0.2: the difference of its means over its standard deviation for a numeric
   response, the total variation distance of its classes for a discrete one, beyond chance. Features at least 1\%
-  missing. Call: \code{plot_boxplot} or, for a discrete response, \code{plot_bar}, of the response by a column that the call
-  adds, which says whether the feature is missing; left out for a date.}
+  missing. From a distance of 0.9 the statement says that the feature may only be filled after the outcome. Call: \code{plot_boxplot} or, for a discrete response, \code{plot_bar}, of the response by a column that the call
+  adds, which says whether the feature is missing; left out for a date, and for a feature with codes when \code{values = FALSE}.}
   \item{baseline_fit (baseline, score 0.9)}{Under the predict goal, with a usable response and at least 50 rows
   where it is not missing: a baseline on the cleaned features (up to 100,000 rows, sampled with seed 1) and its
   score on a random 20\% of rows held out: a linear regression (R-squared and RMSE against predicting the mean)
@@ -474,7 +504,11 @@ the jump does the work of a test: random values, random walks and straight lines
   statement and the call name them. The best k has the highest mean silhouette, which says whether the cluster
   structure is strong (at least 0.5), weak (0.25 to 0.5) or not clear (under 0.25). It is not clear either unless the
   silhouette beats \code{chance_silhouette}, the best of 19 data sets without clusters: up to 300 rows spread evenly
-  over the range of the data's principal components (seed 1). A column with one value in at least 20\% of the rows or
+  over the range of the data's principal components (seed 1). And as k-means also cuts a curve, or a cloud that widens, into
+  such groups, the statement says that they may be no clusters, with score 0.4, unless there is a gap between them: the middle fifth of the way from
+  each centre to the nearest one must hold under half as many rows as a stretch of that width around the emptier centre. A steep
+  curve can pass, and real groups that touch or are very unequal in size can fail. The statement gives the share of the rows
+  clustered when some have a missing value. A column with one value in at least 20\% of the rows or
   at most 15 distinct values, or with an absolute skewness of at least 1 (0.7 after \code{log1p}) or an excess
   kurtosis of at least 7, forms groups by itself, such as zeros and non-zeros, or weekdays. The other columns are
   therefore clustered without such columns first: when they have structure, the finding is about them alone, and

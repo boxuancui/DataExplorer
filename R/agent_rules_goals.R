@@ -49,10 +49,12 @@
 #' _flag. Short outcome words (y) match whole words only. Those of \code{.agent_outcome_alone} count only when every word of the
 #' name is one, as in "class" or "Labels"; "target_class" has another outcome word.
 #' @param name a column name.
+#' @param others the names of the data's columns: beside "x" and "z", "y" is a coordinate or a width.
 #' @return \code{TRUE} or \code{FALSE}.
 #' @noRd
-.outcome_name <- function(name) {
+.outcome_name <- function(name, others = character()) {
 	words <- .name_words(name)
+	if (identical(words, "y") && all(c("x", "z") %in% tolower(others))) return(FALSE)
 	says <- function(outcomes) {
 		long <- outcomes[nchar(outcomes) >= .agent_thresholds$outcome_chars]
 		vapply(words, function(w) w %in% outcomes || any(startsWith(w, long)), TRUE)
@@ -95,7 +97,7 @@
 			kind <- meta$kind[j]
 			k <- meta$n_unique[j]
 			terms <- c()
-			if (.outcome_name(name)) {
+			if (.outcome_name(name, meta$name)) {
 				terms <- c(terms, "name looks like an outcome" = points[["name"]])
 			}
 			if (j == p) terms <- c(terms, "last column" = points[["last"]])
@@ -142,7 +144,7 @@
 	t <- t[seq_len(min(nrow(t), th$likely_targets_top)), , drop = FALSE]
 	.per_row(t, function(i) {
 		## The last column is suggested without a hint in its name too: a guess, which comes after the findings about the data
-		named <- .outcome_name(t$feature[i])
+		named <- .outcome_name(t$feature[i], ctx$meta$name)
 		looks <- if (named) " looks like an outcome (" else " could be an outcome, judging only by its position and type ("
 		.finding(
 			"targets", "likely_targets", if (named) t$score[i] else .score("likely_targets", case = "guess"),
@@ -158,33 +160,47 @@
 	y <- ctx$response
 	meta <- ctx$meta
 	th <- .agent_thresholds
-	if (.assoc_discrete(meta, y)) {
-		a <- .assoc_column(ctx$dt, meta, y)
+	a <- .assoc_column(ctx$dt, meta, y)
+	codes <- .all_codes(ctx, y)
+	## The baseline reads a number of few values as classes too
+	if (!a$discrete && meta$n_unique[match(y, meta$name)] <= th$classes && !.when_date_response(ctx)) a <- .as_classes(a)
+	if (isTRUE(a$discrete)) {
+		## A code for missing is no class
+		if (length(codes)) a$na <- a$na | as.numeric(ctx$dt[[y]]) %in% codes
 		counts <- tabulate(a$value[!a$na], a$levels)
+		present <- which(counts > 0L)
+		counts <- counts[present]
 		share <- counts / sum(counts)
 		j <- which.min(share)
-		if (share[j] >= th$target_balance) return(.no_findings())
-		evidence <- list(smallest_share = share[j], classes = length(counts))
+	}
+	if (isTRUE(a$discrete) && share[j] < min(th$target_balance, th$target_even / length(counts))) {
+		evidence <- c(list(smallest_share = share[j], classes = length(counts)), if (any(a$na)) list(rows_with_value = sum(counts)))
+		of <- paste0(" of ", if (length(codes)) "rows without the likely codes for missing" else .rows_words(sum(a$na)), ".")
 		statement <- if (isTRUE(ctx$values)) {
 			x <- ctx$dt[[y]]
-			level <- unique(x[!a$na])[j]
+			level <- unique(x[!a$na & a$value %in% present[j]])[1L]
 			level <- if (is.list(level)) paste(format(level[[1L]]), collapse = ",") else as.character(level)
 			level <- .short_level(level)
 			evidence$smallest_class <- level
-			paste0(y, " is imbalanced: its smallest class, '", level, "', holds ", .pct(share[j]), " of rows.")
+			paste0(y, " is imbalanced: its smallest class, '", level, "', holds ", .pct(share[j]), of)
 		} else {
-			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), " of rows.")
+			paste0(y, " is imbalanced: its smallest class holds ", .pct(share[j]), of)
 		}
-		return(.finding("predict", "target_balance", .score("target_balance"), statement, evidence, y, call = .bar_call(ctx, y)))
+		return(.finding("predict", "target_balance", .score("target_balance"), statement, evidence, y, call = .column_call(ctx, y)))
 	}
+	if (.assoc_discrete(meta, y)) return(.no_findings())
 	t <- .agent_table(ctx, "shape", "numeric")
 	if (is.null(t) || !(y %in% t$feature)) return(.no_findings())
 	t <- t[t$feature == y]
+	if (length(codes)) {
+		x <- as.numeric(.without_codes(ctx)[[y]])
+		t$skewness <- .skew(x[is.finite(x)])
+	}
 	if (!.shape_flags$target_balance(t)) return(.no_findings())
 	skew <- t$skewness
 	.finding(
 		"predict", "target_balance", .score("target_balance"),
-		paste0(y, " is skewed to the ", if (skew > 0) "right" else "left", " (skewness ", .num(skew), ")."),
+		paste0(y, " is skewed to the ", if (skew > 0) "right" else "left", " (skewness ", .num(skew), .without_codes_words(ctx, y, TRUE), ")."),
 		list(skewness = skew), y,
 		call = .finding_call("plot_histogram", ctx, y)
 	)
@@ -199,15 +215,33 @@
 #' @param compared see \code{.association_evidence}.
 #' @noRd
 .association_findings <- function(ctx, t, rule, score, describe, compared = NULL) {
-	words <- .association_words(t)
 	.per_row(t, function(i) {
 		f <- t$feature[i]
+		call <- .response_call(ctx, f)
 		.finding(
-			"predict", rule, score(t$value[i]), describe(f, words[i]), .association_evidence(t, i, compared),
-			c(f, ctx$response),
-			call = .response_call(ctx, f)
+			"predict", rule, score(t$value[i]), describe(f, .association_words(ctx, t[i], !is.na(call))),
+			.association_evidence(t, i, compared), c(f, ctx$response), call = call
 		)
 	})
+}
+
+#' The association of each feature with the response, to predict it
+#'
+#' As \code{.response_table}, but a number is measured by how well its ranks separate a response of two classes where that
+#' is higher: the correlation ratio of a column without any overlap can be 0.3 when a class is rare. It is lower where many rows
+#' are tied, as zeros. A correlation ratio that makes the column a leakage suspect stays.
+#' @param ctx the report's context.
+#' @return the table, by \code{value}, with \code{measure} "rank_biserial" for these.
+#' @noRd
+.predictor_table <- function(ctx) {
+	t <- .response_table(ctx)
+	i <- which(!is.na(t$separation) & t$value < .agent_thresholds$leakage)
+	if (!length(i)) return(t)
+	t <- copy(t)
+	set(t, j = "p_adjusted", value = t$p_separated)
+	set(t, i, "value", t$separation[i])
+	set(t, i, "measure", "rank_biserial")
+	t[order(-t$value)]
 }
 
 #' Which features may leak the response?
@@ -216,14 +250,17 @@
 #' determines the response, so V counts without it too when the column has enough rows per level (see
 #' \code{.cramers_v_test}).
 #' @param t the association table.
-#' @return a logical vector: an association of at least \code{.agent_thresholds$leakage}, beyond chance.
+#' @return a logical vector: an association of at least \code{.agent_thresholds$leakage} (\code{leakage_rank_biserial} for that
+#' measure, as an AUC of 0.95 is no leak), beyond chance.
 #' @noRd
 .leaks <- function(t) {
-	pmax(t$value, t$uncorrected, na.rm = TRUE) >= .agent_thresholds$leakage & .beyond_chance(t$p_adjusted)
+	th <- .agent_thresholds
+	least <- ifelse(t$measure == "rank_biserial", th$leakage_rank_biserial, th$leakage)
+	pmax(t$value, t$uncorrected, na.rm = TRUE) >= least & .beyond_chance(t$p_adjusted)
 }
 
 .rule_leakage <- function(ctx) {
-	t <- .associations_to_check(ctx)
+	t <- .associations_to_check(ctx, .predictor_table(ctx))
 	if (.is_not_checked(t)) return(t)
 	t <- t[.leaks(t)]
 	t <- t[order(-pmax(t$value, t$uncorrected, na.rm = TRUE))]
@@ -234,7 +271,7 @@
 }
 
 .rule_top_predictors <- function(ctx) {
-	t <- .associations_to_check(ctx)
+	t <- .associations_to_check(ctx, .predictor_table(ctx))
 	if (.is_not_checked(t)) return(t)
 	th <- .agent_thresholds
 	compared <- nrow(t)
@@ -269,7 +306,8 @@
 	t <- t[t$measure == "pearson" & t$value >= th$top_predictors & .beyond_chance(t$p_adjusted)]
 	categories <- setdiff(which(.assoc_discrete(meta, meta$name) & meta$n_unique %in% 2:th$reversal_levels), y)
 	if (!nrow(t) || !length(categories)) return(NULL)
-	column <- function(i) .assoc_column(ctx$sample, meta, meta$name[i])
+	data <- .without_codes(ctx)
+	column <- function(i) .assoc_column(data, meta, meta$name[i])
 	numbers <- function(i) {
 		x <- column(i)
 		ifelse(x$na, NA_real_, x$value)
@@ -415,42 +453,62 @@
 	})
 }
 
+#' What the tests of a number can show
+#' @noRd
+.agent_shape_words <- c(
+	pearson = "a straight-line relationship", eta = "a difference in averages", rank_biserial = "a difference in averages"
+)
+
 .rule_no_predictors <- function(ctx) {
-	t <- .associations_to_check(ctx)
+	t <- .associations_to_check(ctx, .predictor_table(ctx))
 	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
+	measures <- t$measure
+	columns <- t$feature
+	left <- .not_compared(ctx, t)
 	## Sorted by value, so the first is the strongest
 	t <- t[.beyond_chance(t$p_adjusted)]
 	related <- nrow(t)
 	if (related && (t$value[1L] >= .agent_thresholds$top_predictors || any(.leaks(t)))) return(.no_findings())
 	with_y <- paste0("compared with ", y)
+	## The tests see a straight line, or averages that differ, and no other shape
+	shapes <- measures %in% names(.agent_shape_words)
+	curves <- any(measures == "pearson")
+	coded <- intersect(c(y, columns), names(.coded_values(ctx)))
 	statement <- if (!related) {
-		if (compared == 1L) {
-			paste0("The 1 column ", with_y, " is not related to it beyond what chance would give.")
-		} else {
-			paste0("None of the ", .count(compared), " columns ", with_y, " is related to it beyond what chance would give; ",
-			       "each was tested on its own.")
-		}
+		what <- .join_words(unique(c(.agent_shape_words[measures[shapes]], if (!all(shapes)) "a difference in the mix of classes")), " or ")
+		paste0(
+			if (compared == 1L) paste("The 1 column", with_y, "does not show") else paste("None of the", .count(compared), "columns", with_y, "shows"),
+			" ", what, " beyond chance", if (compared > 1L) "; each was tested on its own",
+			if (curves) paste0(if (compared > 1L) ", and" else ";", " a curved relationship is not ruled out")
+		)
 	} else {
-		closest <- .association_words(t[1L])
-		if (compared == 1L) {
-			paste0("The 1 column ", with_y, " is related to it beyond chance, but weakly (", closest, ").")
-		} else if (related == 1L) {
-			paste0("Of the ", .count(compared), " columns ", with_y, ", 1 is related to it beyond chance, but weakly (",
-			       t$feature[1L], ", ", closest, ").")
-		} else {
-			paste0("Of the ", .count(compared), " columns ", with_y, ", ", .count(related), " are related to it beyond chance, ",
-			       "but all weakly (the strongest is ", t$feature[1L], ", ", closest, ").")
-		}
+		closest <- .association_words(ctx, t[1L])
+		paste0(
+			if (compared == 1L) {
+				paste0("The 1 column ", with_y, " is related to it beyond chance, but weakly (", closest, ")")
+			} else if (related == 1L) {
+				paste0("Of the ", .count(compared), " columns ", with_y, ", 1 is related to it beyond chance, but weakly (",
+				       t$feature[1L], ", ", closest, ")")
+			} else {
+				paste0("Of the ", .count(compared), " columns ", with_y, ", ", .count(related), " are related to it beyond chance, ",
+				       "but all weakly (the strongest is ", t$feature[1L], ", ", closest, ")")
+			}, if (curves) "; a stronger curved relationship is not ruled out"
+		)
 	}
+	differs <- .missing_differs_words(ctx)
+	statement <- paste0(statement, if (length(coded)) paste0(". Likely codes for missing were left out of ", .name_list(coded)), differs, ".",
+	                    if (length(left)) paste0(" Not compared: ", .not_compared_words(left), "."))
 	## With several columns compared, the statement names the strongest
 	named <- if (related && compared > 1L) t$feature[1L]
-	.finding("predict", "no_predictors", .score("no_predictors"), statement, list(compared = compared, related = related), c(y, named))
+	## The column that missing_by_target names then comes first
+	score <- if (nzchar(differs)) "missing" else "none"
+	.finding("predict", "no_predictors", .score("no_predictors", case = score), statement, list(compared = compared, related = related), c(y, named))
 }
 
 .rule_uncertain_predictors <- function(ctx) {
-	t <- .associations_to_check(ctx)
+	t <- .associations_to_check(ctx, .predictor_table(ctx))
 	if (.is_not_checked(t)) return(t)
 	y <- ctx$response
 	compared <- nrow(t)
@@ -458,7 +516,7 @@
 	if (!nrow(t)) return(.no_findings())
 	chance <- paste0(" related to ", y, " but could be chance with this many rows and columns")
 	statement <- if (nrow(t) == 1L) {
-		paste0(t$feature, " looks", chance, " (", .association_words(t), ").")
+		paste0(t$feature, " looks", chance, " (", .association_words(ctx, t), ").")
 	} else {
 		paste0(.count(nrow(t)), " columns look", chance, ": ", .name_list(t$feature), ".")
 	}
@@ -477,18 +535,19 @@
 		if (is.null(t)) return(NULL)
 		t <- copy(t)
 		least <- .agent_thresholds$missing_by_target
-		set(t, j = "p_adjusted", value = .missing_p(ctx$sample, ctx$sample_meta, ctx$response, t, least))
+		set(t, j = "p_adjusted", value = .missing_p(.without_codes(ctx), ctx$sample_meta, ctx$response, t, least))
 		t
 	})
 }
 
 #' The call that draws the response where a feature is missing and elsewhere
 #'
-#' No plot function does it by itself, so the call adds a column that says whether the feature is missing.
+#' No plot function does it by itself, so the call adds a column that says whether the feature is missing, or has a likely code
+#' for missing.
 #' @param ctx the report's context.
 #' @param f the feature.
-#' @return a call of \code{plot_boxplot}, or of \code{plot_bar} for a discrete response; \code{NA} when there is none: for a date, or data
-#' whose columns cannot be selected.
+#' @return a call of \code{plot_boxplot}, or of \code{plot_bar} for a discrete response; \code{NA} when there is none: for a date, for
+#' codes that may not be named, or for data whose columns cannot be selected.
 #' @noRd
 .missing_call <- function(ctx, f) {
 	y <- ctx$response
@@ -496,35 +555,92 @@
 	cols <- c(f, y)
 	renamed <- .renamed(ctx, cols)
 	exact <- if (renamed) cols else .exact_names(ctx$dt, cols)
-	gone <- paste(exact[1L], "is missing")
+	codes <- .all_codes(ctx, f)
+	if (length(codes) && !isTRUE(ctx$values)) return(NA_character_)
+	gone <- paste(exact[1L], if (length(codes)) "is missing or coded" else "is missing")
 	while (gone %in% c(exact[2L], names(ctx$dt))) gone <- paste0(gone, "?")
 	discrete <- .assoc_discrete(ctx$meta, y)
 	paste0(
 		"DataExplorer::", if (discrete) "plot_bar" else "plot_boxplot", "(local({x <- ", .select_expr(ctx, cols), "; x[[", .code_text(gone),
-		"]] <- as.character(is.na(x[[1]])); x[-1]}), by = ", if (!discrete) .code_text(gone) else if (renamed) "1" else .code_text(exact[2L]), ")"
+		"]] <- as.character(is.na(x[[1]])",
+		if (length(codes)) paste0(" | as.numeric(x[[1]]) %in% ", if (length(codes) > 1L) "c(", paste(vapply(codes, .count, ""), collapse = ", "), if (length(codes) > 1L) ")"),
+		"); x[-1]}), by = ", if (!discrete) .code_text(gone) else if (renamed) "1" else .code_text(exact[2L]), ")"
 	)
 }
 
 .rule_missing_by_target <- function(ctx) {
+	.missing_findings(ctx, "predict", "missing_by_target", .score("missing_by_target"))
+}
+
+.rule_response_missing <- function(ctx) {
+	.missing_findings(ctx, "response", "response_missing", .score("response_missing"))
+}
+
+#' The rows of the table by \code{.missing_by_response} to report, the largest difference first
+#' @noRd
+.missing_differs <- function(t) {
+	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target & .beyond_chance(t$p_adjusted)]
+	t[order(-t$difference)]
+}
+
+#' Does a column have missing values, likely codes for them, or both?
+#' @param features column names.
+#' @return "missing", "coded" or "both", one for each.
+#' @noRd
+.missing_kind <- function(ctx, features) {
+	coded <- features %in% names(.coded_values(ctx))
+	ifelse(!coded, "missing", ifelse(ctx$meta$n_missing[match(features, ctx$meta$name)] > 0L, "both", "coded"))
+}
+
+#' What no_predictors adds when missing_by_target has a finding
+#' @return e.g. "; but y differs where close has one", where "one" is a likely code for missing, or "".
+#' @noRd
+.missing_differs_words <- function(ctx) {
+	t <- .missing_by_response(ctx)
+	features <- if (!is.null(t)) .missing_differs(t)$feature
+	if (!length(features)) return("")
+	groups <- split(features, factor(.missing_kind(ctx, features), c("coded", "both", "missing")), drop = TRUE)
+	where <- Map(function(kind, f) {
+		one <- length(f) == 1L
+		is <- if (one) "is missing" else "are missing"
+		has <- if (one) "has one" else "have one"
+		paste("where", .some_names(f), switch(kind, coded = has, both = paste(is, "or", has), is))
+	}, names(groups), groups)
+	paste0("; but ", ctx$response, " differs ", .join_words(unlist(where)))
+}
+
+#' Findings on a response that differs where a column is missing
+#' @param ctx the report's context.
+#' @param section,rule,score those of the findings.
+#' @noRd
+.missing_findings <- function(ctx, section, rule, score) {
 	t <- .missing_by_response(ctx)
 	if (!any(!is.na(t$difference))) return(.not_checked("No column has missing values to compare the response by."))
-	t <- t[!is.na(t$difference) & t$difference >= .agent_thresholds$missing_by_target & .beyond_chance(t$p_adjusted)]
-	t <- t[order(-t$difference)]
+	t <- .missing_differs(t)
 	y <- ctx$response
 	discrete <- .assoc_discrete(ctx$meta, y)
+	kinds <- .missing_kind(ctx, t$feature)
 	.per_row(t, function(i) {
 		f <- t$feature[i]
+		where <- paste0(y, .without_codes_words(ctx, y), " differs where ", f, switch(kinds[i],
+			missing = " is missing", coded = " has a likely code for missing", " is missing or has a likely code for missing"
+		))
+		share <- stats::setNames(list(t$pct_missing[i]), if (kinds[i] == "missing") "pct_missing" else "pct_missing_or_coded")
 		statement <- if (discrete) {
-			paste0(y, " differs where ", f, " is missing: its classes are mixed differently there (total variation ",
-			       "distance ", .num(t$difference[i]), ").")
+			paste0(where, ": its classes are mixed differently there (total variation ",
+			       "distance ", .num(t$difference[i]), ")", if (t$difference[i] >= .agent_thresholds$leakage) {
+			       	paste0("; ", f, " may only be filled after the outcome, so check it before using it as a predictor")
+			       }, ".")
+		} else if (.when_date_response(ctx)) {
+			paste0(where, ": its means there and elsewhere are ", .num(t$difference[i]), " standard deviations apart.")
 		} else {
-			paste0(y, " differs where ", f, " is missing: its mean is ", .num(t$target_when_missing[i]), " there and ",
+			paste0(where, ": its mean is ", .num(t$target_when_missing[i]), " there and ",
 			       .num(t$target_when_present[i]), " elsewhere (", .num(t$difference[i]), " standard deviations apart).")
 		}
 		.finding(
-			"predict", "missing_by_target", .score("missing_by_target"), statement,
-			list(pct_missing = t$pct_missing[i], when_missing = t$target_when_missing[i],
-			     when_present = t$target_when_present[i], difference = t$difference[i]),
+			section, rule, score, statement,
+			c(share, if (!.when_date_response(ctx)) list(when_missing = t$target_when_missing[i], when_present = t$target_when_present[i]),
+			  list(difference = t$difference[i])),
 			c(f, y), call = .missing_call(ctx, f)
 		)
 	})
@@ -751,13 +867,17 @@
 		paste0("may only separate ", paste(causes, collapse = ", or "))
 	}
 	shape <- length(r$shape) > 0L
+	left_out <- if (length(r$left_out)) paste0(" Left out, as k-means ", may_only(r$left_out, th$cluster_left_out), ".")
+	rows <- if (r$rows_share < 1) paste0(" in the ", .pct(r$rows_share), " of rows with a value in all the columns clustered")
 	verdict <- if (shape) {
 		paste0(", but it ", may_only(r$shape), ": plot it before calling the groups clusters.")
+	} else if (isFALSE(r$gap)) {
+		paste0(", but there is no clear gap between the groups: a curved relationship or a spread that grows looks like this too, ",
+		       "so plot it before calling them clusters.", left_out)
 	} else if (!r$structured) {
 		paste0(": no clear cluster structure", if (s >= th$cluster_weak) ", as data without clusters reaches that too", ".")
 	} else {
-		paste0(": ", if (s >= th$cluster_strong) "strong" else "weak", " cluster structure.",
-		       if (length(r$left_out)) paste0(" Left out, as k-means ", may_only(r$left_out, th$cluster_left_out), "."))
+		paste0(": ", if (s >= th$cluster_strong) "strong" else "weak", " cluster structure.", left_out)
 	}
 	of <- if (length(r$left_out)) paste0("of ", .name_list(r$columns), " ")
 	on <- if (length(r$logged)) paste0("on log1p of ", .name_list(r$logged), " ")
@@ -788,9 +908,11 @@
 	if (anyNA(logged) || (length(logged) && .renamed(ctx, intersect(cols, r$logged)))) call <- NA_character_
 	if (!is.null(drawn) && !is.na(call)) attr(call, "columns_drawn") <- as.integer(drawn)
 	.finding(
-		"cluster", "cluster_tendency", .score("cluster_tendency", case = if (shape) "shape" else "clusters"),
-		paste0("The best k-means split ", of, on, "is k = ", r$k, " with mean silhouette ", .num(s), verdict),
+		"cluster", "cluster_tendency", .score("cluster_tendency", case = if (shape || isFALSE(r$gap)) "shape" else "clusters"),
+		paste0("The best k-means split ", of, on, "is k = ", r$k, " with mean silhouette ", .num(s), rows, verdict),
 		c(list(k = r$k, silhouette = s, silhouette_by_k = r$by_k, chance_silhouette = r$chance),
+		  if (!is.na(r$gap)) list(gap = r$gap),
+		  if (r$rows_share < 1) list(rows_share = r$rows_share),
 		  if (length(r$logged)) list(log1p = r$logged),
 		  if (length(r$left_out)) list(left_out = unname(r$left_out)),
 		  if (shape) list(shape_only = unname(r$shape))),
@@ -803,7 +925,7 @@
 .numbers_targets <- function(ctx) .target_candidates(ctx)
 
 .numbers_predict <- function(ctx) {
-	t <- .response_table(ctx)
+	t <- .predictor_table(ctx)
 	m <- .missing_by_response(ctx)
 	if (is.null(t) && is.null(m)) return(data.frame())
 	## Dates, columns of one value and those of many levels are not compared with the response, but may be missing by it
