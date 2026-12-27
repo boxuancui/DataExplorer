@@ -96,7 +96,12 @@
 	if (used < usable) {
 		statement <- paste0(statement, " It read a sample of ", .count(used), " of the ", .count(usable), " rows with ", y, ".")
 	}
-	statement <- paste0(statement, .left_out_columns_note(b, y), .few_held_out(b, y, values))
+	statement <- paste0(statement, .left_out_columns_note(b, y), .few_held_out(b, y, values, .all_codes(ctx, y)))
+	## Of the response's own codes coded_missing says it
+	coded <- .coded_features(ctx, b)
+	if (length(coded)) {
+		statement <- paste0(statement, " It reads the likely codes for missing in ", .some_names(coded), " as values: set them to NA and run the report again.")
+	}
 	if (b$has_date) {
 		statement <- paste0(statement, " The split is random; if rows are ordered in time, a time-based split is more honest.")
 	}
@@ -138,16 +143,27 @@
 	)
 }
 
+#' The features of a baseline that have likely codes for missing
+#'
+#' The baseline reads the codes as values, while the relationships that the report gives leave them out. Those it dropped after
+#' cleaning count too: codes in the same rows make two columns near-duplicates.
+#' @param ctx the report's context.
+#' @param b a \code{de_agent_baseline}.
+#' @return their names.
+#' @noRd
+.coded_features <- function(ctx, b) intersect(b$importance$feature, names(.coded_values(ctx)))
+
 #' How little a baseline's score rests on
 #' @param b a \code{de_agent_baseline}.
 #' @param y the response's name.
 #' @param values may a class be named?
+#' @param codes likely codes for missing of the response: no classes.
 #' @return a sentence when few rows, or few rows of a class, were held out, else \code{NULL}.
 #' @noRd
-.few_held_out <- function(b, y, values) {
+.few_held_out <- function(b, y, values, codes) {
 	m <- b$metrics
 	## A class of one row is not held out at all
-	class <- b$class_rows[b$class_rows > 0L]
+	class <- b$class_rows[b$class_rows > 0L & !names(b$class_rows) %in% as.character(codes)]
 	class <- class[which.min(class)]
 	then <- "another split can give a clearly different score"
 	few <- if (m$n_test < .agent_thresholds$baseline_few_rows) {
@@ -181,6 +197,10 @@
 		return(.no_findings())
 	}
 	f <- b$importance$feature[1L]
+	## The codes of another feature that goes with the response may be what keeps it from having a share
+	t <- .predictor_table(ctx)
+	related <- t$feature[t$value >= .agent_thresholds$top_predictors & .beyond_chance(t$p_adjusted)]
+	if (length(setdiff(intersect(.coded_features(ctx, b), related), f))) return(.no_findings())
 	share <- b$importance$importance[1L]
 	split <- .arbitrary_split(b, f)
 	.finding(
@@ -213,9 +233,11 @@
 #' @param b a weak \code{de_agent_baseline}.
 #' @param y the response's values.
 #' @param name its name.
+#' @param coded the columns of the baseline with likely codes for missing.
 #' @return the end of a sentence.
 #' @noRd
-.weak_reason <- function(b, y, name) {
+.weak_reason <- function(b, y, name, coded) {
+	if (length(coded)) return(.codes_hide(coded))
 	model <- if (b$type == "multiclass") b$model[[1L]] else b$model
 	columns <- length(stats::coef(model)) - 1L
 	if (columns > .agent_thresholds$baseline_columns_many * b$metrics$n_train) {
@@ -226,6 +248,12 @@
 	if (!is.null(unordered)) return(paste0("it ", unordered))
 	paste0("the features as given carry little linear signal for ", name, "; try interactions, a non-linear model, or more data.")
 }
+
+#' What codes for missing may do to a baseline
+#' @inheritParams .weak_reason
+#' @return the end of a sentence.
+#' @noRd
+.codes_hide <- function(coded) paste0("the likely codes for missing in ", .some_names(coded), ", read as values, can hide a signal.")
 
 #' What a baseline of classes makes of a rating or a count
 #' @inheritParams .weak_reason
@@ -241,13 +269,14 @@
 	if (is.null(b)) return(.no_findings())
 	m <- b$metrics
 	classes <- b$type == "multiclass"
+	coded <- c(intersect(ctx$response, names(.coded_values(ctx))), .coded_features(ctx, b))
 	statement <- if (.baseline_weak(b)) {
 		beats <- switch(
 			b$type, regression = m$r2 > 0, binary = m$auc > 0.5,
 			multiclass = m$accuracy > m$accuracy_majority || m$balanced_accuracy > 1 / sum(b$class_rows > 0L)
 		)
 		paste0("The baseline ", if (beats) "barely beats" else "does not beat", " a trivial guess: ",
-		       .weak_reason(b, ctx$dt[[ctx$response]], ctx$response))
+		       .weak_reason(b, ctx$dt[[ctx$response]], ctx$response, coded))
 	} else if (!.beyond_chance(b$p_value)) {
 		## More data does not mend what the model cannot see
 		unordered <- .order_unused(b, ctx$dt[[ctx$response]], ctx$response)
@@ -261,7 +290,13 @@
 		       },
 		       .n_of(m$n_test, "held-out row"),
 		       if (!is.na(b$p_value)) paste0(" ", .pct(b$p_value), " of the time"),
-		       if (is.null(unordered)) "; get more data, or repeat it with other seeds, before relying on it." else paste0(". It ", unordered))
+		       if (length(coded)) {
+		       	paste0("; ", .codes_hide(coded))
+		       } else if (is.null(unordered)) {
+		       	"; get more data, or repeat it with other seeds, before relying on it."
+		       } else {
+		       	paste0(". It ", unordered)
+		       })
 	}
 	if (is.null(statement)) return(.no_findings())
 	.finding(
@@ -553,6 +588,9 @@
 		## Not beating the last value makes no random walk: values that vary around one level do so whenever their last is near it
 		paste0(neither, if (!is.null(shift)) {
 			paste0(": forecast ", y, " from its values since the jump, or from other columns")
+		} else if (y %in% names(.coded_values(ctx))) {
+			## Codes for missing make any series look like one of these; coded_missing asks for another run
+			NULL
 		} else if (!length(b$features) && !found_trend && is.null(left_out) && isTRUE(abs(r) <= min(th$forecast_unrelated, b$neighbours$edge))) {
 			paste0(": ", y, " varies around a constant average", if (m$n_series > 1L) " in each series",
 			       ", and its values show no relation to the ones before; forecast it from that average or from other columns")
