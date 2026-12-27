@@ -248,7 +248,7 @@
 		skill_seasonal = if (any(seasonal)) skill(mae_seasonal, wmean("mae_last", seasonal)) else NA_real_,
 		skill_model = skill(mae_model, wmean("mae_last")), n_train = sum(vapply(scored, function(r) r$n_train, 0L)),
 		n_test = sum(vapply(scored, function(r) r$n_test, 0L)), n_series = length(scored),
-		season = if (is.na(season)) NA_character_ else .forecast_season_info$label[match(season, .forecast_season_info$period)],
+		season = .forecast_season_info$label[match(season, .forecast_season_info$period)],
 		horizon = wmean("horizon")
 	)
 

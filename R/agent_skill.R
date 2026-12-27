@@ -55,13 +55,11 @@ agent_skill <- function(dir = NULL) {
 #' @noRd
 .agent_instructions <- function() {
 	lines <- .agent_file()
-	start <- which(lines == "<!-- note:start -->")
-	end <- which(lines == "<!-- note:end -->")
-	if (length(start) != 1L || length(end) != 1L || end <= start) stop("The instructions have no note.")
-	lines <- lines[-(start:end)]
-	if (start > 1L && start <= length(lines) + 1L && !nzchar(lines[start - 1L]) && start <= length(lines) && !nzchar(lines[start])) {
-		lines <- lines[-start]
-	}
+	note <- .note_lines(lines)
+	start <- note[1L]
+	lines <- lines[-note]
+	## One empty line stays of those before and after it
+	if (start > 1L && start <= length(lines) && !nzchar(lines[start - 1L]) && !nzchar(lines[start])) lines <- lines[-start]
 	lines
 }
 
@@ -72,10 +70,19 @@ agent_skill <- function(dir = NULL) {
 #' @noRd
 .agent_note <- function() {
 	lines <- .agent_file()
+	note <- .note_lines(lines)
+	lines[note[-c(1L, length(note))]]
+}
+
+#' Where the note is in the instructions
+#' @param lines the instructions, one element per line.
+#' @return the positions of its lines, the markers included.
+#' @noRd
+.note_lines <- function(lines) {
 	start <- which(lines == "<!-- note:start -->")
 	end <- which(lines == "<!-- note:end -->")
 	if (length(start) != 1L || length(end) != 1L || end <= start + 1L) stop("The instructions have no note.")
-	lines[(start + 1L):(end - 1L)]
+	start:end
 }
 
 #' Read the instructions file

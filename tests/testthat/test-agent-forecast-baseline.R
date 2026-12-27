@@ -548,3 +548,19 @@ test_that("a series whose key is the text \"NaN\" is forecast like the others (#
 	}
 	expect_identical(statements(d), statements(other))
 })
+
+test_that("the errors of several series are averaged over their held-out points (#359)", {
+	set.seed(4)
+	d <- do.call(rbind, Map(function(site, n, level) {
+		data.frame(site = site, day = as.Date("2024-01-01") + seq_len(n) - 1, y = level * rnorm(n))
+	}, c("a", "b"), c(300, 60), c(1, 50)))
+	m <- agent_baseline(d, "y", goal = "forecast")$metrics
+	expect_identical(m$n_series, 2L)
+	errors <- lapply(split(d$y, d$site), function(y) {
+		train <- seq_len(0.8 * length(y))
+		list(last = abs(y[-train] - y[max(train)]), mean = abs(y[-train] - mean(y[train])))
+	})
+	expect_identical(lengths(lapply(errors, `[[`, "last")), c(a = 60L, b = 12L))
+	expect_equal(m$mae_last, mean(unlist(lapply(errors, `[[`, "last"))))
+	expect_equal(m$mae_mean, mean(unlist(lapply(errors, `[[`, "mean"))))
+})

@@ -822,7 +822,7 @@
 	v <- .pca_table(ctx, "variance")
 	rot <- .pca_table(ctx, "rotation")
 	feat <- .pca_features(ctx)
-	if (is.null(v) || is.null(rot)) return(.no_findings())
+	if (is.null(v)) return(.no_findings())
 	th <- .agent_thresholds
 	## Of two features every component has both
 	if (nrow(rot) < 3L) return(.no_findings())
@@ -977,15 +977,9 @@
 	compared <- nrow(t)
 	t <- t[t$value >= th$response_strongest & .beyond_chance(t$p_adjusted)]
 	t <- t[seq_len(min(nrow(t), th$response_top))]
-	.per_row(t, function(i) {
-		f <- t$feature[i]
-		call <- .response_call(ctx, f)
-		.finding(
-			"response", "response_strongest", .score("response_strongest", t$value[i]),
-			paste0(f, " goes with ", ctx$response, " (", .association_words(ctx, t[i], !is.na(call)), ")."),
-			.association_evidence(t, i, compared), c(f, ctx$response), call = call
-		)
-	})
+	.association_findings(ctx, t, "response_strongest", function(v) .score("response_strongest", v), function(f, measure) {
+		paste0(f, " goes with ", ctx$response, " (", measure, ").")
+	}, compared)
 }
 
 #' Columns that follow a date response
@@ -1067,7 +1061,7 @@
 .numbers_pca <- function(ctx) {
 	v <- .pca_table(ctx, "variance")
 	rot <- .pca_table(ctx, "rotation")
-	if (is.null(v) || is.null(rot)) return(data.frame())
+	if (is.null(v)) return(data.frame())
 	feat <- .pca_features(ctx)
 	coded <- !is.na(ctx$stats("prcomp")$features$level)
 	feature <- feat$label

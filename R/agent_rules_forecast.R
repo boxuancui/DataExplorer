@@ -522,20 +522,20 @@
 		shared <- sub[tabulate(at)[at] > 1L]
 		## Most columns are no key, and few rows are enough to see it: with as many repeated rows among the earliest times
 		## as a key may leave in all, or too few levels to tell the rows apart
-		early <- if (nrow(shared) > rows / 5) sub[at <= at[in_order[ceiling(rows / 5)]]]
+		early <- if (nrow(shared) > th$series_key_early * rows) sub[at <= at[in_order[ceiling(th$series_key_early * rows)]]]
 		no_key <- function(keys) {
 			distinct * prod(meta$n_unique[match(keys, meta$name)] + 1) < th$series_key_unique * rows ||
 				!is.null(early) && nrow(early) - uniqueN(early, by = c(col, keys)) > (1 - th$series_key_unique) * rows + 1
 		}
-		## The rows of some levels of a column, two or more and 2.5 times as many rows as share their time; none when that is
-		## most of them
+		## The rows of some levels of a column, two or more with series_key_some times as many rows as share their time; none when
+		## that is most of them
 		some <- list()
 		some_rows <- function(k) {
 			if (is.null(some[[k]])) {
-				few <- sub[[k]][round(seq(1, rows, length.out = min(rows, 1000L)))]
+				few <- sub[[k]][round(seq(1, rows, length.out = min(rows, th$series_key_values)))]
 				level <- unique(few[!is.na(few)])
 				share <- cumsum(tabulate(match(few, level), length(level))) / length(few)
-				enough <- which(share * rows >= 2.5 * nrow(shared) & share < 0.5 & seq_along(share) > 1L)
+				enough <- which(share * rows >= th$series_key_some * nrow(shared) & share < th$series_key_most & seq_along(share) > 1L)
 				some[[k]] <<- if (length(enough)) which(sub[[k]] %in% level[seq_len(enough[1L])]) else integer()
 			}
 			some[[k]]
