@@ -128,7 +128,8 @@ test_that("forecast_drivers does not fire when the model does not beat the last 
 	expect_lte(b$metrics$skill_model, 0)
 	f <- fc_findings(d)
 	expect_false("forecast_drivers" %in% f$rule)
-	expect_match(f$statement[f$rule == "forecast_baseline"], "% worse than the last value and [0-9.]+% worse than the average\\.$")
+	expect_match(f$statement[f$rule == "forecast_baseline"],
+	             "% worse than the last value and [0-9.]+% worse than the average, and [0-9.]+% worse than repeating the last day\\.$")
 })
 
 test_that("a random walk is weak: no season, the model does not beat the last value", {
@@ -332,6 +333,195 @@ test_that("the forecast baseline compares with each yardstick that has an error"
 	expect_identical(compared(8, 10, 0), ": 20% better than the last value")
 	expect_identical(compared(0, 0, 0), "")
 	expect_identical(compared(NA_real_, 0, 16), "")
+	expect_identical(compared(10, 10, 20), ": about the same as the last value and 50% better than the average")
+	expect_identical(compared(10, 10, 10), ": about the same as the last value and as the average")
+	## Repeating the last season, only when the model is worse than it (#356)
+	seasonal <- function(model, last_season) {
+		.forecast_compared(list(mae_model = model, mae_mean = 16, skill_model = 0.2, mae_seasonal = last_season, season = "month"))
+	}
+	expect_identical(seasonal(8, 4), ": 20% better than the last value and 50% better than the average, and 100% worse than repeating the last year")
+	expect_identical(seasonal(8, 7.99), ": 20% better than the last value and 50% better than the average")
+	expect_identical(seasonal(8, 9), ": 20% better than the last value and 50% better than the average")
+})
+
+test_that("rounding errors are no skill (#356)", {
+	set.seed(1)
+	d <- data.frame(day = as.Date("2024-01-01") + 0:99, y = c(rep(0.1 + 0.2, 80), rnorm(20)))
+	expect_identical(agent_baseline(d, "y", goal = "forecast")$metrics$skill_model, 0)
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_baseline"], "average: about the same as the last value and as the average.", fixed = TRUE)
+	expect_identical(f$statement[f$rule == "forecast_weak"], paste(
+		"The model found neither a season nor a trend to use, and its mean does not beat repeating the last value by 10% or more."
+	))
+})
+
+test_that("a weak forecast is called a random walk only when the values are like one (#356)", {
+	weak <- function(y) {
+		f <- fc_findings(data.frame(day = as.Date("2024-01-01") + seq_along(y) - 1L, y = y))
+		f[f$rule == "forecast_weak"]
+	}
+	neither <- "The model found neither a season nor a trend to use, and its mean does not beat repeating the last value by 10% or more"
+	set.seed(1)
+	f <- weak(rnorm(400, 50, 5))
+	expect_identical(f$statement, paste0(
+		neither, ": y varies around a constant average, and its values show no relation to the ones before; forecast it from that ",
+		"average or from other columns."
+	))
+	expect_lt(abs(f$evidence[[1]]$autocorrelation), 0.1)
+	set.seed(1)
+	f <- weak(cumsum(rnorm(400)))
+	expect_match(f$statement, "by 10% or more: y behaves close to a random walk at this horizon; forecast it from its recent values or from other columns.", fixed = TRUE)
+	expect_gt(f$evidence[[1]]$autocorrelation, 0.9)
+	## Related, but not as in a random walk: neither can be said
+	said <- vapply(1:40, function(i) {
+		set.seed(i)
+		c(weak(as.numeric(stats::arima.sim(list(ar = 0.6), 300)))$statement, NA)[1L]
+	}, "")
+	said <- said[!is.na(said)]
+	expect_gt(length(said), 5L)
+	expect_match(said, "repeating the last value by 10% or more.", fixed = TRUE)
+	expect_false(any(grepl("random walk|constant average", said)))
+	## Each series around its own
+	set.seed(5)
+	d <- expand.grid(day = as.Date("2024-01-01") + 0:199, site = c("a", "b", "c"))
+	d$y <- 10 * as.integer(d$site) + rnorm(600)
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_weak"], ": y varies around a constant average in each series, and", fixed = TRUE)
+})
+
+test_that("a trend does not hide the season from the baseline (#356)", {
+	d <- data.frame(when = seq(as.Date("1949-01-01"), by = "month", length.out = 144), y = as.numeric(AirPassengers))
+	m <- agent_baseline(d, "y", goal = "forecast")$metrics
+	expect_identical(m$season, "month")
+	## lm(y ~ time + month) on the first 115 months, and the values of the last 12 of them
+	train <- 1:115
+	month <- factor(rep_len(1:12, 144))
+	fit <- lm(y ~ day + month, data.frame(y = d$y, day = as.numeric(d$when), month = month), subset = train)
+	expect_equal(m$mae_model, mean(abs(d$y[-train] - predict(fit, data.frame(day = as.numeric(d$when), month = month))[-train])))
+	expect_equal(m$mae_seasonal, mean(abs(d$y[-train] - d$y[104:115][(116:144 - 104) %% 12 + 1])))
+})
+
+## A line, a season of a year, and noise
+grown <- function(n, slope = 30, season = 5, noise = 2, by = 1L) {
+	k <- seq(1L, by = by, length.out = n)
+	data.frame(day = as.Date("2022-01-01") + k - 1L, y = slope * k / 365 + season * sin(2 * pi * k / 365) + stats::rnorm(n, 0, noise))
+}
+
+test_that("finding the yearly season does not cost the model its trend (#356)", {
+	## 2.5 to 3.1 years, as days and as weeks
+	for (d in list(quote(grown(913)), quote(grown(1095)), quote(grown(130, by = 7L)), quote(grown(156, by = 7L)))) {
+		set.seed(1)
+		b <- agent_baseline(eval(d), "y", goal = "forecast")
+		expect_true("trend" %in% b$features)
+		expect_gt(b$metrics$skill_model, 0.2)
+	}
+})
+
+test_that("a yearly season without a trend is found in 2 years of training data (#356)", {
+	found <- vapply(1:20, function(i) {
+		set.seed(i)
+		agent_baseline(grown(131, slope = 0, season = 3, by = 7L), "y", goal = "forecast")$metrics$season
+	}, "")
+	expect_gte(sum(found %in% "month"), 18L)
+})
+
+test_that("a series too short for the yearly season is scored without it (#356)", {
+	set.seed(1)
+	d <- grown(890)
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(unname(b$features), "trend")
+	expect_true(is.na(b$metrics$season))
+	expect_true(is.na(b$metrics$mae_seasonal))
+	expect_gt(b$metrics$skill_model, 0.3)
+	## Beside longer ones, which keep it
+	set.seed(1)
+	d <- do.call(rbind, lapply(1:8, function(i) cbind(site = letters[i], grown(if (i == 1) 1460 else 400))))
+	b <- agent_baseline(d, "y", goal = "forecast")
+	expect_identical(b$metrics$n_series, 8L)
+	expect_identical(b$metrics$season, "month")
+	expect_identical(vapply(b$series, function(s) is.finite(s$mae_seasonal), TRUE), rep(c(TRUE, FALSE), c(1, 7)))
+	## Each month comes once in a short series, so taking the months out would take its trend
+	expect_true(all(vapply(b$series, function(s) s$use_trend, TRUE)))
+	expect_gt(b$metrics$skill_model, 0.3)
+	expect_match(b$recipe$action, "season left out of 7 of 8 series: fewer than 2 full seasons of training data", fixed = TRUE, all = FALSE)
+	## The last season is compared on the series that have one
+	expect_equal(b$metrics$mae_seasonal, b$series[[1]]$mae_seasonal)
+	expect_equal(b$metrics$skill_seasonal, 1 - b$series[[1]]$mae_seasonal / b$series[[1]]$mae_last)
+	f <- fc_findings(d)$statement[1]
+	expect_match(f, " a trend + month-of-year model (the month in 1 of 8 series) forecasts y ", fixed = TRUE)
+	expect_match(f, " repeating the last year (in 1 of 8 series), and ", fixed = TRUE)
+	expect_false(grepl("left out", f))
+	out <- utils::capture.output(print(b))
+	expect_true("Season: month (mae_seasonal and skill_seasonal are those of the 1 of 8 series that have it)" %in% out)
+	set.seed(1)
+	expect_true("Season: month" %in% utils::capture.output(print(agent_baseline(grown(1460), "y", goal = "forecast"))))
+})
+
+test_that("a season left out as too short is not called missing (#356)", {
+	short <- " The yearly season is left out, as the training data has fewer than 2 full seasons."
+	for (values in c(TRUE, FALSE)) {
+		set.seed(2)
+		r <- agent_report(grown(876, slope = 0, season = 1.5), response = "y", goal = "forecast", max_findings = 100L, values = values)
+		f <- r$findings
+		expect_match(f$statement[f$rule == "seasonality"], "month of the year", fixed = TRUE)
+		expect_true(endsWith(f$statement[f$rule == "forecast_baseline"], short))
+		expect_match(f$statement[f$rule == "forecast_weak"], paste(
+			"^The model has no trend and leaves out the yearly season, and its mean does not beat repeating the last value by 10% or more"
+		))
+		expect_false(any(grepl("neither a season|constant average", f$statement)))
+	}
+	## With a trend, and in each of several series
+	set.seed(1)
+	d <- grown(876)
+	expect_true(endsWith(fc_findings(d)$statement[1], short))
+	set.seed(1)
+	d <- rbind(cbind(site = "a", grown(876)), cbind(site = "b", grown(860)))
+	expect_true(endsWith(
+		fc_findings(d)$statement[1],
+		" The yearly season is left out, as the training data of each series has fewer than 2 full seasons."
+	))
+})
+
+test_that("a weak forecast of plain growth is no random walk (#356)", {
+	weak <- function(d) {
+		f <- fc_findings(d)
+		f$statement[f$rule == "forecast_weak"]
+	}
+	quarter <- seq(as.Date("1960-01-01"), by = "quarter", length.out = 84)
+	expect_match(weak(data.frame(day = quarter, y = as.numeric(JohnsonJohnson))), "repeating the last value by 10% or more\\.$")
+	set.seed(1)
+	d <- data.frame(day = as.Date("2022-01-01") + 0:399, y = 50 * (1:400 / 400)^3 + rnorm(400))
+	expect_match(weak(d), "repeating the last value by 10% or more\\.$")
+	## No correlation is above 1
+	expect_lte(.neighbour_relation(list(1:60 + 0))$value, 1)
+})
+
+test_that("the statement says that the error is that of averages when times repeat without a key (#356)", {
+	set.seed(1)
+	d <- data.frame(day = rep(as.Date("2024-01-01") + 0:199, 60), y = rnorm(12000, 100, 20))
+	d$y[1] <- NA
+	f <- fc_findings(d)
+	expect_match(f$statement[f$rule == "forecast_baseline"],
+	             " model forecasts the mean of y at each time (11999 rows over 200 times) with mean absolute error ", fixed = TRUE)
+	expect_match(fc_findings(d[2:200, ])$statement[1], " model forecasts y with ", fixed = TRUE)
+	expect_match(fc_findings(series_data())$statement[1], " model forecasts y with ", fixed = TRUE)
+})
+
+test_that("the order of the rows does not choose the series scored (#356)", {
+	set.seed(1)
+	d <- expand.grid(day = as.Date("2024-01-01") + 0:99, site = sprintf("s%02d", 1:20), stringsAsFactors = FALSE)
+	d$y <- rnorm(2000, sd = rep(1:20, each = 100))
+	first <- agent_baseline(d[d$site <= "s10", ], "y", goal = "forecast")$metrics
+	expect_equal(agent_baseline(d, "y", goal = "forecast")$metrics, first)
+	expect_equal(agent_baseline(d[sample(nrow(d)), ], "y", goal = "forecast")$metrics, first)
+	expect_match(fc_findings(d)$statement[1], "per series across 10 of 20 series)", fixed = TRUE)
+})
+
+test_that("a model without parts prints no empty table (#356)", {
+	d <- data.frame(year = seq(as.Date("1871-01-01"), by = "year", length.out = 100), y = as.numeric(Nile))
+	out <- utils::capture.output(print(agent_baseline(d, "y", goal = "forecast")))
+	expect_true("The model has no parts: it predicts the training average" %in% out)
+	expect_false(any(grepl("0 rows|Share of what", out)))
 })
 
 test_that("rows that never have both the response and a time are the reason given", {

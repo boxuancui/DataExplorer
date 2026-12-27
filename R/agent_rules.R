@@ -178,6 +178,7 @@
 	level_shift_autocorrelation = 0.45, # autocorrelation of neighbouring values around the levels from which it is no jump
 	level_shift_series = 0.8, # least share of the values in series with enough points on both sides of the jump
 	seasonality = 0.1, # least share of the response's variance between months or weekdays
+	seasonality_drift = 2, # times the p-value of a season beside a line, as over few years a random walk often seems to have one
 	seasonality_months = 24L, # least months of data
 	seasonality_weeks = 4L, # least weeks of data
 	seasonality_days = 14L, # least days of data with steps under a day
@@ -219,11 +220,13 @@
 	forecast_holdout = 0.2, # share of each series' time points held out
 	forecast_min_holdout = 10L, # least held-out points for a series to be scored
 	forecast_max_series = 10L, # most series scored, those with the most rows
-	forecast_train_seasons = 2L, # least full seasons of training data a series needs when a season is found
-	forecast_min_train = 20L, # least training points when none is
+	forecast_train_seasons = 2L, # least full seasons of training data a series needs to have the season in its model
 	forecast_driver_share = 0.1, # least share of the model's gain for forecast_drivers
 	forecast_drivers_top = 3L, # most terms it lists
 	forecast_weak_skill = 0.1, # skill against the last value under which forecast_weak fires
+	forecast_unrelated = 0.2, # largest autocorrelation of neighbouring values that are called unrelated, and of the changes of a random walk
+	forecast_walk = 0.8, # least one of a series called close to a random walk
+	forecast_walk_error = 0.9, # and the most error of its last value, as a share of the average's
 	forecast_same_error = 0.01, # difference from the average's error under which the model does about the same
 
 	## Clusters

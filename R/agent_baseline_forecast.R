@@ -8,14 +8,15 @@
 	label = c("hour of day", "weekday", "month"),
 	## The length of the season in days: a year is 12 months, a little under 365 days so that month n - 12 falls out
 	days = c(1, 7, 360),
-	word = c("day", "week", "year")
+	word = c("day", "week", "year"),
+	adjective = c("daily", "weekly", "yearly")
 )
 
 #' A series cut into training and holdout
 #' @param x times, with the series' rows (any order).
 #' @param y the response.
 #' @return a list with \code{x} (distinct times, sorted), \code{t} (the same in days), \code{y} (the mean response at
-#' each), \code{n} and \code{n_test}.
+#' each), \code{n}, \code{n_test} and \code{rows}, how many were averaged.
 #' @noRd
 .forecast_series <- function(x, y) {
 	ord <- order(x)
@@ -26,7 +27,28 @@
 	y <- as.vector(tapply(y, group, mean))
 	x <- x[first]
 	n <- length(x)
-	list(x = x, t = .time_days(x), y = y, n = n, n_test = as.integer(round(.agent_thresholds$forecast_holdout * n)))
+	list(x = x, t = .time_days(x), y = y, n = n, n_test = as.integer(round(.agent_thresholds$forecast_holdout * n)), rows = length(ord))
+}
+
+#' How far does each value follow the one before?
+#' @param values a list with the training values of each series, in time order.
+#' @return a list with the autocorrelation of neighbouring values (\code{value}) and that of the changes between them
+#' (\code{change}), over all the series and corrected for their length (\code{NA} when none varies), and \code{edge}, how
+#' far from 0 they can be by chance.
+#' @noRd
+.neighbour_relation <- function(values) {
+	correlation <- function(values) {
+		## Each series around its own mean, and none counting for more for its scale
+		values <- lapply(values, function(v) {
+			v <- .near_one(v - mean(v))
+			v / max(sqrt(sum(v^2)), 1e-300)
+		})
+		left <- sum(unlist(values)^2)
+		if (left <= 0) return(NA_real_)
+		r <- sum(vapply(values, function(v) sum(v[-1L] * v[-length(v)]), 0)) / left
+		min(1, .unbiased_autocorrelation(r, mean(lengths(values))))
+	}
+	list(value = correlation(values), change = correlation(lapply(values, diff)), edge = 2 / sqrt(sum(lengths(values))))
 }
 
 #' Fit the trend + season model on one series and score all the yardsticks
@@ -64,19 +86,14 @@
 		list(model = .without_frame(model), mae = mean(abs(s$y[te] - pred)), terms = c(if ("trend" %in% used) "trend", keep))
 	}
 	## The form is chosen on the training part alone: its last part (forecast_holdout) validates a model with and one without the trend,
-	## both fitted on the rest; too short a rest and the trend is left out
-	th <- .agent_thresholds
-	n_val <- as.integer(round(th$forecast_holdout * length(train)))
+	## both fitted on the rest. That is over 1.5 of the longest season, enough to tell a trend from the season: leaving the trend out
+	## of a growing series costs far more than a rough estimate of it
+	n_val <- as.integer(round(.agent_thresholds$forecast_holdout * length(train)))
 	inner <- train[seq_len(length(train) - n_val)]
 	validation <- setdiff(train, inner)
-	long_enough <- if (is.na(season)) {
-		length(inner) >= th$forecast_min_train
-	} else {
-		diff(range(s$t[inner])) >= th$forecast_train_seasons * .forecast_season_info$days[match(season, .forecast_season_info$period)]
-	}
 	val_trend <- val_level <- trend_slope <- NA_real_
 	use_trend <- FALSE
-	if (trend && n_val >= 1L && long_enough) {
+	if (trend) {
 		checked <- fit_mae(c("trend", seasons), inner, validation)
 		val_trend <- checked$mae
 		trend_slope <- stats::coef(checked$model)[["t"]]
@@ -103,7 +120,7 @@
 		mae_last = mae(rep(s$y[max(train)], length(test))), mae_seasonal = seasonal, mae_model = full$mae,
 		mae_mean = mae(rep(mean(s$y[train]), length(test))), increase = increase, model = full$model,
 		found_trend = trend, use_trend = use_trend, val_trend = val_trend, val_level = val_level, trend_slope = trend_slope,
-		n_train = length(train), n_test = length(test), horizon = s$t[n] - s$t[test[1L]],
+		n_train = length(train), n_test = length(test), rows = s$rows, horizon = s$t[n] - s$t[test[1L]],
 		train_time = s$t[train], test_time = s$t[test]
 	)
 }
@@ -151,13 +168,15 @@
 		ok <- ok & Reduce(`&`, keyed)
 		label <- do.call(paste, c(lapply(parts, function(p) p[ok]), sep = "\r"))
 		sid <- rep(NA_integer_, length(x))
-		sid[ok] <- match(label, unique(label))
+		## In the order of the keys, so that the order of the rows does not choose which series are scored
+		sid[ok] <- match(label, sort(unique(label), method = "radix"))
 	}
 	rows_dropped <- sum(!ok)
 	dropped_for <- c(y, time, key)[!vapply(usable, all, TRUE)]
 	counts <- table(sid[ok])
 	counts <- counts[order(-as.integer(counts), as.integer(names(counts)))]
 	ids <- as.integer(names(counts))
+	series_total <- length(ids)
 	skipped <- character()
 	if (length(ids) > th$forecast_max_series) {
 		skipped <- c(skipped, rep(paste0("not among the ", th$forecast_max_series, " series with the most rows"),
@@ -186,47 +205,48 @@
 		})
 	}
 
-	## The season: the strongest the existing detector finds in the training rows (each series around its own mean)
+	## The season: the strongest the existing detector finds in the training rows
 	train_of <- function(s) seq_len(s$n - s$n_test)
 	px <- do.call(c, lapply(series, function(s) s$x[train_of(s)]))
-	py <- unlist(lapply(series, function(s) s$y[train_of(s)] - mean(s$y[train_of(s)])))
+	py <- unlist(lapply(series, function(s) s$y[train_of(s)]))
+	of <- rep(seq_along(series), vapply(series, function(s) length(train_of(s)), 0L))
 	steps <- vapply(series, function(s) stats::median(diff(s$t[train_of(s)])), 0)
 	span <- diff(range(.time_days(px)))
-	found <- .detect_seasons(px, py, NA, span, stats::median(steps), length(series) - 1)
+	found <- .detect_seasons(px, py, NA, span, stats::median(steps), series = of)
 	## The seasons and each series' trend are one family of tests, as in the report's trend and seasonality rules
-	p <- .adjust_p(c(found$p, vapply(series, .p_trend, 0, seasons = found$period)))
+	## A series too short for a season is tested and scored without it: a season seen once takes the trend with it
+	days <- .forecast_season_info$days[match(found$period, .forecast_season_info$period)]
+	seasons <- lapply(series, function(s) found$period[diff(range(s$t[train_of(s)])) >= th$forecast_train_seasons * days])
+	p <- .adjust_p(c(found$p, unlist(Map(.p_trend, series, seasons))))
 	found$p_adjusted <- p[seq_len(nrow(found))]
 	trends <- .beyond_chance(p[nrow(found) + seq_along(series)])
 	found <- .clear_seasons(found)
-	seasons <- found$period
+	seasons <- lapply(seasons, intersect, found$period)
+	too_short <- vapply(found$period, function(p) sum(!vapply(seasons, function(own) p %in% own, TRUE)), 0L)
+	left_out <- found$period[too_short == length(series)]
+	found <- found[too_short < length(series), , drop = FALSE]
 	season <- if (nrow(found)) found$period[which.max(found$share)] else NA_character_
-	period_days <- if (is.na(season)) NA_real_ else .forecast_season_info$days[match(season, .forecast_season_info$period)]
-	need <- function(s) {
-		span_train <- diff(range(s$t[train_of(s)]))
-		if (is.na(season)) length(train_of(s)) >= th$forecast_min_train else span_train >= th$forecast_train_seasons * period_days
-	}
-	long <- vapply(series, need, TRUE)
-	skipped <- c(skipped, rep(
-		if (is.na(season)) paste0("fewer than ", th$forecast_min_train, " training points")
-		else paste0("fewer than ", th$forecast_train_seasons, " full seasons of training data"),
-		sum(!long)
-	))
-	series <- series[long]
-	trends <- trends[long]
-	if (!length(series)) none(paste(unique(skipped), collapse = "; "))
 	## For lone_values: were they among the rows scored?
-	ctx$memo("forecast_rows", function() which(ok & sid %in% ids[long]))
+	ctx$memo("forecast_rows", function() which(ok & sid %in% ids))
 
-	scored <- Map(function(s, trend) .forecast_score_series(s, seasons, season, trend), series, trends)
+	scored <- Map(function(s, own, trend) {
+		.forecast_score_series(s, own, if (season %in% own) season else NA_character_, trend)
+	}, series, seasons, trends)
 	w <- vapply(scored, function(r) r$n_test, 0)
-	wmean <- function(f) stats::weighted.mean(vapply(scored, function(r) r[[f]], 0), w)
-	mae_last <- wmean("mae_last")
-	mae_seasonal <- if (is.na(season)) NA_real_ else wmean("mae_seasonal")
+	seasonal <- vapply(scored, function(r) !is.na(r$mae_seasonal), TRUE)
+	wmean <- function(f, of = TRUE) stats::weighted.mean(vapply(scored[of], function(r) r[[f]], 0), w[of])
+	mae_seasonal <- if (any(seasonal)) wmean("mae_seasonal", seasonal) else NA_real_
 	mae_model <- wmean("mae_model")
-	skill <- function(m) if (is.na(m) || !is.finite(mae_last) || mae_last == 0) NA_real_ else 1 - m / mae_last
+	skill <- function(m, mae_last) {
+		if (is.na(m) || !is.finite(mae_last) || mae_last == 0) return(NA_real_)
+		s <- 1 - m / mae_last
+		## The same but for rounding errors
+		if (abs(s) < 1e-10) 0 else s
+	}
 	metrics <- data.frame(
-		mae_last = mae_last, mae_seasonal = mae_seasonal, mae_model = mae_model, mae_mean = wmean("mae_mean"),
-		skill_seasonal = skill(mae_seasonal), skill_model = skill(mae_model), n_train = sum(vapply(scored, function(r) r$n_train, 0L)),
+		mae_last = wmean("mae_last"), mae_seasonal = mae_seasonal, mae_model = mae_model, mae_mean = wmean("mae_mean"),
+		skill_seasonal = if (any(seasonal)) skill(mae_seasonal, wmean("mae_last", seasonal)) else NA_real_,
+		skill_model = skill(mae_model, wmean("mae_last")), n_train = sum(vapply(scored, function(r) r$n_train, 0L)),
 		n_test = sum(vapply(scored, function(r) r$n_test, 0L)), n_series = length(scored),
 		season = if (is.na(season)) NA_character_ else .forecast_season_info$label[match(season, .forecast_season_info$period)],
 		horizon = wmean("horizon")
@@ -266,10 +286,8 @@
 		paste0("validation MAE ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_trend, 0), w[checked])),
 		       " with it vs ", .num(stats::weighted.mean(vapply(scored[checked], function(r) r$val_level, 0), w[checked])),
 		       " without")
-	} else if (!any(trends)) {
-		"no trend beyond chance in the training part"
 	} else {
-		"the training part is too short to validate it"
+		"no trend beyond chance in the training part"
 	}
 	choice <- if (all(used_trend)) {
 		paste0("model: ", paste(c("trend", vapply(season_terms, label_of, "")), collapse = " + "), " (trend kept: ", val, ")")
@@ -285,6 +303,12 @@
 			column = label_of(p), action = "season term: a factor with a level for each one in training"
 		))
 	}
+	for (p in names(too_short)[too_short > 0L]) {
+		recipe <- rbind(recipe, data.frame(column = label_of(p), action = paste0(
+			"season left out", if (length(scored) > 1L) paste(" of", too_short[[p]], "of", length(scored), "series"), ": fewer than ",
+			th$forecast_train_seasons, " full seasons of training data"
+		)))
+	}
 	if (length(skipped)) {
 		tab <- table(skipped)
 		recipe <- rbind(recipe, data.frame(
@@ -299,9 +323,10 @@
 		rows_dropped = rows_dropped, dropped_for = dropped_for,
 		seed = seed, split = paste("time-based: the last", .pct(th$forecast_holdout), "of each series"),
 		response = y, features = vapply(all_terms, label_of, ""), time = time, key = key,
-		series = lapply(scored, function(r) r[c("n_train", "n_test", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
+		series_total = series_total, left_out = left_out, neighbours = .neighbour_relation(lapply(series, function(s) s$y[train_of(s)])),
+		series = lapply(scored, function(r) c(list(terms = vapply(names(r$increase), label_of, "")), r[c("n_train", "n_test", "rows", "mae_last", "mae_seasonal", "mae_model", "mae_mean",
 		                                         "train_time", "test_time", "found_trend", "use_trend", "val_trend", "val_level",
-		                                         "trend_slope")]),
+		                                         "trend_slope")])),
 		positive = NULL, majority = NULL, note = NULL, has_date = TRUE
 	), class = "de_agent_baseline")
 }
@@ -335,9 +360,15 @@
 	season <- m$season
 	m <- m[setdiff(names(m), c("n_train", "n_test", "season"))]
 	print(data.frame(lapply(m, function(v) signif(v, 3))), row.names = FALSE)
-	cat("Season: ", if (is.na(season)) "none" else season, "\n", sep = "")
+	## Beside the skill of the model, which is that of all the series
+	own <- sum(vapply(x$series, function(s) !is.na(s$mae_seasonal), TRUE))
+	cat("Season: ", if (is.na(season)) "none" else season, if (own > 0L && own < m$n_series) {
+		paste0(" (mae_seasonal and skill_seasonal are those of the ", own, " of ", m$n_series, " series that have it)")
+	}, "\n", sep = "")
 	top <- x$importance
-	if (nrow(top) == 1L) {
+	if (!nrow(top)) {
+		cat("\nThe model has no parts: it predicts the training average\n")
+	} else if (nrow(top) == 1L) {
 		cat("\nThe model has one part: ", top$feature, "\n", sep = "")
 	} else {
 		cat("\nShare of what the model gains over its parts\n")

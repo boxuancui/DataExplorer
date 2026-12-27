@@ -209,6 +209,40 @@
 
 .forecast_seasons <- function(ctx) .time_patterns(ctx)$seasons
 
+#' The response over the time column, from the sample
+#' @param ctx the report's context.
+#' @return a list with \code{x} (times), \code{y} and \code{series} (integer codes from 1, those of the series key), for the rows with
+#' all of them, or \code{NULL} without a numeric response or a time column.
+#' @noRd
+.forecast_values <- function(ctx) {
+	ctx$memo("forecast_values", function() {
+		y <- .forecast_response(ctx)
+		t <- .time_columns(ctx)
+		if (is.null(y) || is.null(t)) return(NULL)
+		x <- ctx$sample[[t$feature[1L]]]
+		yv <- as.numeric(ctx$sample[[y]])
+		ok <- is.finite(as.numeric(x)) & is.finite(yv)
+		key <- .series_key(ctx)$key
+		series <- if (length(key)) {
+			ok <- ok & stats::complete.cases(ctx$sample[, key, with = FALSE])
+			frankv(ctx$sample[ok, key, with = FALSE], ties.method = "dense")
+		} else {
+			rep(1L, sum(ok))
+		}
+		list(x = x[ok], y = yv[ok], series = series)
+	})
+}
+
+#' The series of the response in words
+#' @param ctx the report's context.
+#' @return a list with \code{n}, how many series the trend and the seasons are those of, and \code{of}, such as
+#' "3 series of store".
+#' @noRd
+.forecast_series_words <- function(ctx) {
+	n <- max(.forecast_values(ctx)$series, 1L)
+	list(n = n, of = paste(.count(n), "series of", .join_words(.series_key(ctx)$key)))
+}
+
 #' Spearman correlation over the rows where both values are finite
 #' @param x,y numeric vectors.
 #' @return a list with \code{rho} (\code{NA} with fewer than 3 such rows), \code{n}, these rows, and \code{p}, its p-value.
@@ -223,15 +257,16 @@
 
 #' Trend of the response over the time column
 #' @param ctx the report's context.
-#' @return a list with \code{rho} (Spearman), \code{n} and \code{p}, its p-value, or \code{NULL} without a numeric
-#' response or a time column.
+#' @return a list with \code{rho} (Spearman; with several series the average of those within each, see
+#' \code{.spearman_within}), \code{n} and \code{p}, its p-value, or \code{NULL} without a numeric response or a time column.
 #' @noRd
 .time_trend <- function(ctx) {
-	y <- .forecast_response(ctx)
-	t <- .time_columns(ctx)
-	if (is.null(y) || is.null(t)) return(NULL)
-	## A correlation: from the sample
-	.rank_correlation(as.numeric(ctx$sample[[y]]), as.numeric(ctx$sample[[t$feature[1L]]]))
+	v <- .forecast_values(ctx)
+	if (is.null(v)) return(NULL)
+	t <- as.numeric(v$x)
+	if (max(v$series, 1L) == 1L) return(.rank_correlation(v$y, t))
+	s <- .spearman_within(t, v$y, v$series)
+	list(rho = s$value, n = length(t), p = s$p)
 }
 
 #' The response's change of level
@@ -243,21 +278,10 @@
 #' @noRd
 .forecast_shift <- function(ctx) {
 	ctx$memo("level_shift", function() {
-		y <- .forecast_response(ctx)
+		v <- .forecast_values(ctx)
+		if (is.null(v)) return(NULL)
 		t <- .time_columns(ctx)
-		if (is.null(y) || is.null(t)) return(NULL)
-		## From the sample, as the trend
-		x <- ctx$sample[[t$feature[1L]]]
-		yv <- as.numeric(ctx$sample[[y]])
-		ok <- is.finite(as.numeric(x)) & is.finite(yv)
-		key <- .series_key(ctx)$key
-		series <- if (length(key)) {
-			ok <- ok & stats::complete.cases(ctx$sample[, key, with = FALSE])
-			frankv(ctx$sample[ok, key, with = FALSE], ties.method = "dense")
-		} else {
-			rep(1L, sum(ok))
-		}
-		s <- .level_shift(x[ok], yv[ok], series, .months_of_data(ctx), t$span_days[1L], t$step_days[1L])
+		s <- .level_shift(v$x, v$y, v$series, .months_of_data(ctx), t$span_days[1L], t$step_days[1L])
 		if (.is_level_shift(s)) s else NULL
 	})
 }
@@ -346,18 +370,20 @@
 	if (!is.null(.forecast_shift(ctx))) return(.no_findings())
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
+	s <- .forecast_series_words(ctx)
+	several <- s$n > 1L
 	.finding(
 		"forecast", "trend", .score("trend"),
-		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, " (Spearman rho ", .num(tr$rho), ")",
-		       .trend_caveat(.report_forecast_baseline(ctx), tr$rho), "."),
-		list(rho = tr$rho, n = tr$n), c(y, col),
+		paste0(y, " trends ", if (tr$rho > 0) "upward" else "downward", " over ", col, if (several) paste0(", on average within the ", s$of),
+		       " (Spearman rho ", .num(tr$rho), ")", .trend_caveat(.report_forecast_baseline(ctx), tr$rho), "."),
+		c(list(rho = tr$rho, n = tr$n), if (several) list(series = s$n)), c(y, col),
 		call = .finding_call("plot_scatterplot", ctx, c(y, col), list(by = col))
 	)
 }
 
 #' Seasonality of the response
 #'
-#' The share of the response's variance between months of the year (with at least \code{seasonality_months} of data, see
+#' The share of the response's variance around a straight line for each series between months of the year (with at least \code{seasonality_months} of data, see
 #' \code{.agent_thresholds}), between days of the week (with at least \code{seasonality_weeks} of data, and steps under a
 #' week) and, for a date-time time column with steps under a day and at least \code{seasonality_days} of data, the share
 #' of its variance within a day (around each calendar day's mean, in the column's time zone) between hours of the day.
@@ -368,13 +394,10 @@
 #' enough data; \code{NULL} without a numeric response or a time column.
 #' @noRd
 .time_seasons <- function(ctx) {
-	y <- .forecast_response(ctx)
+	v <- .forecast_values(ctx)
+	if (is.null(v)) return(NULL)
 	t <- .time_columns(ctx)
-	if (is.null(y) || is.null(t)) return(NULL)
-	x <- ctx$sample[[t$feature[1L]]]
-	yv <- as.numeric(ctx$sample[[y]])
-	ok <- is.finite(as.numeric(x)) & is.finite(yv)
-	.detect_seasons(x[ok], yv[ok], .months_of_data(ctx), t$span_days[1L], t$step_days[1L])
+	.detect_seasons(v$x, v$y, .months_of_data(ctx), t$span_days[1L], t$step_days[1L], series = v$series)
 }
 
 #' Months of data with a response
@@ -396,7 +419,12 @@
 	s <- .clear_seasons(s)
 	y <- ctx$response
 	col <- .time_columns(ctx)$feature[1L]
-	around <- if (is.null(.forecast_shift(ctx))) "" else " around the levels before and after the jump"
+	series <- .forecast_series_words(ctx)
+	around <- if (!is.null(.forecast_shift(ctx))) {
+		" around the levels before and after the jump"
+	} else {
+		if (series$n > 1L) paste0(" around the straight-line trends of the ", series$of, ", taken together,") else " around a straight-line trend"
+	}
 	.per_row(s, function(i) {
 		period <- s$period[i]
 		statement <- switch(period,

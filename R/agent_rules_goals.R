@@ -682,8 +682,8 @@
 
 #' Does a column that counts up start again, and is every other step one up?
 #'
-#' It starts again where it falls to a number that was there before and goes on from there with the next one, as a sample number
-#' does at the next species. A late row, blocks in another order or a code such as 0 between the numbers is no new start (#340).
+#' It starts again where it falls and goes on from there with the next number, and comes to a number that was there before, as a
+#' sample number does at the next species. A late row, blocks in another order or a code such as 0 between the numbers is no new start (#340).
 #' @param x a numeric vector for which \code{.counts_rows} holds.
 #' @return a logical vector: \code{again}, and \code{all_rows}, \code{TRUE} when every step but those to a new start is 1. Rows with a
 #' missing value do not count when the numbers go on after them.
@@ -698,7 +698,9 @@
 	kept <- which(c(TRUE, step != 0))
 	step <- diff(x[kept])
 	start <- which(step[-length(step)] < 0 & step[-1L] == 1) + 1L
-	again <- any(duplicated(x[kept])[start])
+	## It may start again below the first number there was, such as 1 to 150 after 20 to 200
+	run <- cumsum(c(TRUE, step != 1))
+	again <- any(run[duplicated(x[kept])] %in% run[start])
 	if (again) even[kept[start] - 1L] <- TRUE
 	c(again = again, all_rows = all(even))
 }

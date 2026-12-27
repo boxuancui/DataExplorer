@@ -713,6 +713,9 @@ test_that("late, swapped and missing rows are no new start of a count (#340)", {
 	}
 	## Also when the smallest number comes with a later group
 	expect_identical(of(no = c(30:100, 1:100, 30:100))$statement, again)
+	## Or when the first fall goes below all numbers so far; not when none comes again
+	expect_identical(of(no = c(20:200, 1:150))$statement, again)
+	expect_identical(of(no = c(200:365, 1:50))$statement, nearly)
 	## Also when some rows are out of line
 	for (x in list(c(late, late), c(1:40, late), c(1:50, 1:49, 51:100), c(1:40, 1, 1:40), datasets::infert$stratum)) {
 		expect_identical(of(no = as.numeric(x))$statement, nearly_again)
@@ -895,6 +898,56 @@ test_that("seasonality fires by month over 2 years, and monthly steps are regula
 	expect_false("irregular_time" %in% r$findings$rule)
 	## Fewer than 24 months: no seasonality by month
 	expect_identical(nrow(rule_findings(d[1:20, ], "seasonality", goal = "forecast", response = "sales")), 0L)
+})
+
+test_that("a trend does not hide a season, and is none (#356)", {
+	month <- function(n) seq(as.Date("1949-01-01"), by = "month", length.out = n)
+	d <- data.frame(month = month(144), y = as.numeric(AirPassengers))
+	s <- rule_findings(d, "seasonality", goal = "forecast", response = "y")
+	## The share that the months explain of what is left around lm(y ~ time), corrected for their number
+	left <- function(...) deviance(lm(..., data = transform(d, t = as.numeric(month), m = factor(rep_len(1:12, 144)))))
+	share <- 1 - (left(y ~ t + m) / 131) / (left(y ~ t) / 142)
+	expect_equal(s$evidence[[1]]$share, share, tolerance = 0.01)
+	expect_match(s$statement, "% of its variance around a straight-line trend lies between months.", fixed = TRUE)
+	## The hours of a straight line are no daily cycle
+	when <- as.POSIXct("2021-03-01", tz = "UTC") + 3600 * (0:999)
+	expect_identical(nrow(rule_findings(data.frame(when = when, y = (0:999) / 7), "seasonality", goal = "forecast", response = "y")), 0L)
+	## No season in most random walks over 2 years
+	found <- vapply(1:60, function(i) {
+		set.seed(i)
+		s <- .detect_seasons(as.Date("2022-01-01") + 0:729, cumsum(rnorm(730)), NA, 729, 1, series = rep(1L, 730))
+		nrow(.clear_seasons(transform(s, p_adjusted = p))) > 0L
+	}, TRUE)
+	expect_lte(sum(found), 6L)
+})
+
+test_that("with several series, the trend and the seasons are those within each (#356)", {
+	set.seed(1)
+	day <- as.Date("2024-01-01") + 0:399
+	stores <- function(levels, starts, value) {
+		do.call(rbind, lapply(seq_along(levels), function(i) {
+			d <- day[starts[i]:400]
+			data.frame(day = d, store = letters[i], y = levels[i] + value(d) + rnorm(length(d)))
+		}))
+	}
+	both <- function(d) {
+		r <- agent_report(d, goal = "forecast", response = "y", max_findings = 100L)
+		r$findings[r$findings$rule %in% c("trend", "seasonality")]
+	}
+	## Later stores at higher levels: no store trends
+	expect_identical(nrow(both(stores(c(10, 20, 20), c(1, 200, 200), function(d) 0))), 0L)
+	## Each falls, but later ones start higher
+	d <- stores(c(10, 30, 50, 70), c(1, 60, 120, 180), function(d) -as.numeric(d - day[1]) / 20)
+	f <- both(d)
+	expect_identical(f$rule, "trend")
+	rho <- vapply(split(d, d$store), function(s) cor(as.numeric(s$day), s$y, method = "spearman"), 0)
+	expect_equal(f$evidence[[1]]$rho, weighted.mean(rho, table(d$store) - 1))
+	expect_identical(f$statement, paste0("y trends downward over day, on average within the 4 series of store (Spearman rho ", signif(f$evidence[[1]]$rho, 3), ")."))
+	## Levels far apart do not hide a weekday effect
+	f <- both(stores(c(20, 200), c(1, 1), function(d) 6 * (as.POSIXlt(d)$wday %in% c(0, 6))))
+	expect_identical(f$rule, "seasonality")
+	expect_match(f$statement, "variance around the straight-line trends of the 2 series of store, taken together, lies between weekdays.", fixed = TRUE)
+	expect_gt(f$evidence[[1]]$share, 0.8)
 })
 
 test_that("seasonality fires by weekday over 4 weeks or more", {

@@ -97,8 +97,8 @@ numbers are:
   \code{time_column}, \code{span_days}, \code{step_days}, \code{min_step_days}, \code{max_step_days}, \code{n_gaps},
   \code{n_weekend_gaps}, \code{longest_gap_days}, \code{regular} (these as in distribution), and for the time column with a numeric response \code{trend_rho},
   \code{month_share}, \code{weekday_share} and \code{hour_share} (the shares of the response's variance between
-  months and weekdays, and within a day between hours, when there is enough data; around the two levels when level_shift
-  finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
+  months and weekdays, and within a day between hours, when there is enough data; around a straight line for each series,
+  or around the two levels when level_shift finds a jump), each with its p-value adjusted over them all, or over the seasons alone beside a jump
   (\code{trend_p_adjusted}, \code{month_p_adjusted}, \code{weekday_p_adjusted} and \code{hour_p_adjusted}), when
   level_shift finds a jump its \code{jump_sd}, \code{jump_share_before} (the share of the values before it),
   \code{jump_date}, \code{jump_before} and \code{jump_after}, and \code{series_key}: when the time column repeats,

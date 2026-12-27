@@ -20,7 +20,7 @@
 #'   \item{before, after: the levels, seasons aside, averaged over the series; without a season, the values' own means.}
 #'   \item{jump_sd: the jump in standard deviations within the levels, below 0 for a jump down; averaged over the series.}
 #'   \item{least_sd: the smallest jump of a series, counted in the direction of \code{jump_sd}.}
-#'   \item{line_ratio: the variance left around the levels, over that left around the lines.}
+#'   \item{line_ratio: the variance left around the levels, over that left around the lines; 1 when the lines leave nothing.}
 #'   \item{autocorrelation: that of neighbouring times around the levels, corrected for its bias in short series.}
 #'   \item{flat: does no level hold a trend or a second jump (see \code{.flat_levels} and \code{.second_jump})?}
 #'   \item{seasons: those of \code{.detect_seasons} around the two levels, with \code{p_adjusted}, which counts them alone.}
@@ -104,18 +104,24 @@
 	left <- by_series(r^2)
 	jump_sd <- jump / sqrt(left / pmax(1, colSums(count) - 2 - absorbed / m))
 	jump_sd[jump == 0] <- 0
-	about_y <- z - stats::ave(z, code)
-	about_t <- when - stats::ave(when, code)
-	line <- sum(about_y^2) - sum(by_series(about_y * about_t)^2 / by_series(about_t^2))
+	## The line gets the seasons around itself, as those around the levels hold a part of a slope. In turns, as over few years
+	## each of the two takes a part of the other: what is left converges to what a fit of both leaves
+	line <- .around_lines(scaled[rows], when, code)
+	line_left <- sum(line^2)
+	for (pass in seq_len(if (length(periods)) 25L else 0L)) {
+		for (p in periods) line <- line - stats::ave(line, .season_index(x[rows], p))
+		line <- .around_lines(line, when, code)
+		before <- line_left
+		line_left <- sum(line^2)
+		if (line_left > 0.99 * before) break
+	}
 	## Of neighbouring times, so that the values of one time do not count as each other's neighbours
 	point <- cumsum(c(TRUE, diff(when) != 0 | diff(side) != 0))
 	total <- rowsum(r, point)[, 1L] / sqrt(tabulate(point))
 	of_side <- side[!duplicated(point)]
 	i <- which(of_side[-1L] == of_side[-length(of_side)])
 	neighbours <- if (sum(left) > 0) sum(total[i] * total[i + 1L]) / sum(left) else 0
-	## An estimate from k times is about (1 + 4 r) / k too low, which hides a random walk in 10 of them
-	k_side <- length(of_side) / (2 * m)
-	neighbours <- (neighbours + 1 / k_side) / (1 - 4 / k_side)
+	neighbours <- .unbiased_autocorrelation(neighbours, length(of_side) / (2 * m))
 	## Scaled back only where a season was taken out, as that leaves rounding errors
 	levels <- if (length(periods)) {
 		first <- match(compared, series)
@@ -127,12 +133,20 @@
 	levels[abs(levels) <= 1e-8 * abs(diff(levels))] <- 0
 	list(
 		time = x[k + 1L], share_before = k / n, before = levels[1L], after = levels[2L],
-		jump_sd = mean(jump_sd), least_sd = min(jump_sd * sign(mean(jump_sd))), line_ratio = sum(left) / line,
+		jump_sd = mean(jump_sd), least_sd = min(jump_sd * sign(mean(jump_sd))), line_ratio = if (line_left > 1e-16 * length(line)) sum(left) / line_left else 1,
 		autocorrelation = neighbours,
 		flat = .flat_levels(when, r, code, side %% 2L == 0L) && !.second_jump(when, r, side, abs(jump)),
 		seasons = seasons, periods = periods, series = m, series_total = max(series), share = length(rows) / n
 	)
 }
+
+#' Correct an autocorrelation of neighbouring values for its bias
+#'
+#' An estimate from k times is about (1 + 4 r) / k too low, which hides a random walk in 10 of them.
+#' @param r the autocorrelation around the mean of the values.
+#' @param k the number of times, more than 4.
+#' @noRd
+.unbiased_autocorrelation <- function(r, k) (r + 1 / k) / (1 - 4 / k)
 
 #' The variance a break after each value explains
 #' @param z the values, in time order within each group.
