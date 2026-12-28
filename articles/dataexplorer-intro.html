@@ -18,7 +18,27 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Introduction to DataExplorer">
-<!-- Google tag (gtag.js) --><script async src="https://www.googletagmanager.com/gtag/js?id=G-WEZQEP9LD5"></script><script>
+<meta name="description" content="A tour of DataExplorer: describe a dataset, plot distributions, missing values, correlations and principal components, treat the data and build a report.
+">
+<meta property="og:description" content="A tour of DataExplorer: describe a dataset, plot distributions, missing values, correlations and principal components, treat the data and build a report.
+">
+<meta property="og:image" content="https://boxuancui.github.io/DataExplorer/reference/figures/card.png">
+<meta property="og:image:alt" content="DataExplorer, Agentic EDA. Give your data to an AI assistant. Get insights, not code. No R knowledge needed. Or one line of R, if you like.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "DataExplorer",
+  "description": "Automates exploratory data analysis so that anyone can go from raw data to clear insights quickly. Hand a dataset to an AI assistant and get back prioritized findings about its quality, structure and relationships, with concrete next steps for whatever you want to learn from it, including a first model to beat when there is something to predict. No knowledge of R is needed: the assistant runs the analysis in the background and explains the results in plain language. R users get the same exploration, with reports, charts and data treatment, in one line of code.",
+  "url": "https://boxuancui.github.io/DataExplorer/",
+  "codeRepository": "https://github.com/boxuancui/DataExplorer",
+  "programmingLanguage": "R",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": {"@type": "Person", "name": "Boxuan Cui"},
+  "keywords": ["agentic EDA", "exploratory data analysis", "AI assistants", "R", "data profiling", "data visualization", "missing values", "correlation", "principal component analysis", "AI agents"]
+}
+</script><!-- Google tag (gtag.js) --><script async src="https://www.googletagmanager.com/gtag/js?id=G-WEZQEP9LD5"></script><script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
@@ -34,7 +54,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">DataExplorer</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.10.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +65,24 @@
       <ul class="navbar-nav me-auto">
 <li class="active nav-item"><a class="nav-link" href="../articles/dataexplorer-intro.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>AI agents</h6></li>
+    <li><a class="dropdown-item" href="../articles/for-ai-agents.html">For AI agents</a></li>
+    <li><a class="dropdown-item" href="../articles/agents.html">Using DataExplorer with AI agents</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Case studies</h6></li>
+    <li><a class="dropdown-item" href="../articles/case-studies.html">Case studies</a></li>
+    <li><a class="dropdown-item" href="../articles/case-ames-housing.html">Case study: what sets the price of a house in Ames?</a></li>
+    <li><a class="dropdown-item" href="../articles/case-flight-delays.html">Case study: what predicts a flight's arrival delay?</a></li>
+    <li><a class="dropdown-item" href="../articles/case-penguins.html">Case study: are there natural groups among the Palmer penguins?</a></li>
+    <li><a class="dropdown-item" href="../articles/case-weather-forecast.html">Case study: is New York's hourly weather ready for a temperature forecast?</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
+  </ul>
+</li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -66,7 +104,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Introduction to DataExplorer</h1>
                         <h4 data-toc-skip class="author">Boxuan Cui</h4>
             
-            <h4 data-toc-skip class="date">2026-12-13</h4>
+            <h4 data-toc-skip class="date">2026-12-28</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/boxuancui/DataExplorer/blob/master/vignettes/dataexplorer-intro.Rmd" class="external-link"><code>vignettes/dataexplorer-intro.Rmd</code></a></small>
       <div class="d-none name"><code>dataexplorer-intro.Rmd</code></div>
@@ -74,7 +112,7 @@
 
     
     
-<p>This document introduces the package <a href="http://boxuancui.github.io/DataExplorer/">DataExplorer</a>, and
+<p>This document introduces the package <a href="https://boxuancui.github.io/DataExplorer/">DataExplorer</a>, and
 shows how it can help you with different tasks throughout your data
 exploration process.</p>
 <p>There are 3 main goals for <strong>DataExplorer</strong>:</p>
@@ -106,11 +144,11 @@ please do the following:</p>
 <p>If you want to quickly visualize the structure of all, you may do the
 following:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://boxuancui.github.io/DataExplorer/">DataExplorer</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://boxuancui.github.io/DataExplorer/">DataExplorer</a></span><span class="op">)</span></span>
 <span><span class="va">data_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">airlines</span>, <span class="va">airports</span>, <span class="va">flights</span>, <span class="va">planes</span>, <span class="va">weather</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_str.html">plot_str</a></span><span class="op">(</span><span class="va">data_list</span><span class="op">)</span></span></code></pre></div>
 <div id="htmlwidget-ac96cb3ee4656e2e9ec3" style="width:800px;height:800px;" class="diagonalNetwork html-widget"></div>
-<script type="application/json" data-for="htmlwidget-ac96cb3ee4656e2e9ec3">{"x":{"root":{"name":"root (List of 5)","children":[{"name":"X (tibble [16 × 2] (S3)","children":[{"name":"carrier (chr)"},{"name":"name (chr)"}]},{"name":"X.1 (tibble [1,458 × 8] (S3)","children":[{"name":"faa (chr)"},{"name":"name (chr)"},{"name":"lat (num)"},{"name":"lon (num)"},{"name":"alt (num)"},{"name":"tz (num)"},{"name":"dst (chr)"},{"name":"tzone (chr)"}]},{"name":"X.2 (tibble [336,776 × 19] (S3)","children":[{"name":"year (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"carrier (chr)"},{"name":"flight (int)"},{"name":"tailnum (chr)"},{"name":"origin (chr)"},{"name":"dest (chr)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"}]},{"name":"X.3 (tibble [3,322 × 9] (S3)","children":[{"name":"tailnum (chr)"},{"name":"year (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"speed (int)"},{"name":"engine (chr)"}]},{"name":"X.4 (tibble [26,115 × 15] (S3)","children":[{"name":"origin (chr)"},{"name":"year.1 (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"hour (int)"},{"name":"temp (num)"},{"name":"dewp (num)"},{"name":"humid (num)"},{"name":"wind_dir (num)"},{"name":"wind_speed (num)"},{"name":"wind_gust (num)"},{"name":"precip (num)"},{"name":"pressure (num)"},{"name":"visib (num)"},{"name":"time_hour (POSIXct, format)"}]}]},"options":{"height":800,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>You may also try <code>plot_str(data_list, type = "r")</code> for a
+<script type="application/json" data-for="htmlwidget-ac96cb3ee4656e2e9ec3">{"x":{"root":{"name":"root (List of 5)","children":[{"name":"X (tibble [16 × 2] (S3)","children":[{"name":"carrier (chr)"},{"name":"name (chr)"}]},{"name":"X.1 (tibble [1,458 × 8] (S3)","children":[{"name":"faa (chr)"},{"name":"name.1 (chr)"},{"name":"lat (num)"},{"name":"lon (num)"},{"name":"alt (num)"},{"name":"tz (num)"},{"name":"dst (chr)"},{"name":"tzone (chr)"}]},{"name":"X.2 (tibble [336,776 × 19] (S3)","children":[{"name":"year (int)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"carrier.1 (chr)"},{"name":"flight (int)"},{"name":"tailnum (chr)"},{"name":"origin (chr)"},{"name":"dest (chr)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"}]},{"name":"X.3 (tibble [3,322 × 9] (S3)","children":[{"name":"tailnum.1 (chr)"},{"name":"year.1 (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"speed (int)"},{"name":"engine (chr)"}]},{"name":"X.4 (tibble [26,115 × 15] (S3)","children":[{"name":"origin.1 (chr)"},{"name":"year.2 (int)"},{"name":"month.1 (int)"},{"name":"day.1 (int)"},{"name":"hour.1 (int)"},{"name":"temp (num)"},{"name":"dewp (num)"},{"name":"humid (num)"},{"name":"wind_dir (num)"},{"name":"wind_speed (num)"},{"name":"wind_gust (num)"},{"name":"precip (num)"},{"name":"pressure (num)"},{"name":"visib (num)"},{"name":"time_hour.1 (POSIXct, format)"}]}]},"options":{"height":800,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>You may also try <code>plot_str(data_list, type = "r")</code> for a
 radial network.</p>
 <hr>
 <p>Now let’s merge all tables together into one richer dataset for later
@@ -376,7 +414,7 @@ is unsurprising since departure and arrival delays are tightly coupled.
 A high PC1 score indicates a severely delayed flight.</li>
 <li>
 <strong>PC2 (~22% variance) - Long-haul route profile (JFK
-hub).</strong> <code>origin_JFK</code> (0.53), <code>air_time</code>
+hub).</strong> <code>origin_JFK</code> (0.52), <code>air_time</code>
 (0.47), and <code>seats</code> (0.36) all load positively, while
 <code>origin_LGA</code> (-0.30) loads negatively. This component
 separates JFK’s international and long-haul flights, which use larger,
@@ -389,7 +427,7 @@ contrast.</strong> <code>origin_LGA</code> (0.68) and
 <code>origin_EWR</code> (-0.64) dominate this component. Since PC2
 already isolated the JFK effect, PC3 picks up the remaining airport
 distinction: LaGuardia vs. Newark. The secondary loading on
-<code>year_planes</code> (-0.26) suggests that fleet age varies slightly
+<code>year_planes</code> (-0.25) suggests that fleet age varies slightly
 between the two airports.</li>
 <li>
 <strong>PC4 (~18% variance) - Aircraft age vs. size
@@ -472,7 +510,8 @@ seasons when each feature is broken down by
 <div class="section level3">
 <h3 id="interactive-plots">Interactive Plots<a class="anchor" aria-label="anchor" href="#interactive-plots"></a>
 </h3>
-<p>All plotting functions in <strong>DataExplorer</strong> support an
+<p>All plotting functions in <strong>DataExplorer</strong> except
+<code><a href="../reference/plot_str.html">plot_str()</a></code>, which is always interactive, support an
 optional <code>plotly = TRUE</code> argument that converts static
 <strong>ggplot2</strong> charts into interactive <a href="https://plotly.com/r/" class="external-link">plotly</a> widgets. This is especially
 useful when you are exploring large, messy datasets where hovering,
@@ -482,7 +521,7 @@ static image.</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"plotly"</span><span class="op">)</span></span></code></pre></div>
 <p><strong>Basic usage</strong>: Simply pass <code>plotly = TRUE</code>
-to any plot function:</p>
+to the plot function:</p>
 <div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_data</span>, plotly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>This produces an interactive bar chart where you can hover over each
@@ -527,10 +566,10 @@ the plotly R package.</li>
 <code>coord_flip</code> may not render identically in plotly. Hover text
 and axis labels can be swapped.</li>
 <li>
-<strong>PDF reports</strong>: The <code>plotly</code> option only
-applies to HTML output. When generating PDF reports, static
-<strong>ggplot2</strong> plots are always used regardless of the
-<code>plotly</code> argument.</li>
+<strong>Other report formats</strong>: The <code>plotly</code>
+option only applies to HTML output. Reports in other formats, such as
+PDF, Word and Markdown, always use static <strong>ggplot2</strong>
+plots.</li>
 </ul>
 </div>
 </div>
@@ -621,12 +660,16 @@ bottom 20% (by count) first:</p>
 <span><span class="co">##   manufacturer   cnt       pct   cum_pct</span></span>
 <span><span class="co">## 1       AIRBUS 88193 0.2618744 0.2618744</span></span>
 <span><span class="co">## 2       BOEING 82912 0.2461933 0.5080677</span></span>
-<span><span class="co">## 3      EMBRAER 66068 0.1961779 0.7042456</span></span></code></pre></div>
-<p>As we can see, AIRBUS, BOEING and EMBRAER would be kept, and the rest
-grouped into OTHER. If you like this threshold, add
-<code>update = TRUE</code> to get the updated data back. A data.table is
-updated in place; any other data frame comes back as a new object, so
-assign it:</p>
+<span><span class="co">## 3      EMBRAER 66068 0.1961779 0.7042456</span></span>
+<span><span class="co">## 4         &lt;NA&gt; 52606 0.1562047 0.8604503</span></span></code></pre></div>
+<p>As we can see, AIRBUS, BOEING, EMBRAER and the missing manufacturers
+(<code>&lt;NA&gt;</code>) would be kept, and the rest grouped into
+OTHER. A category is grouped only when it lies wholly in the bottom 20%.
+The first three cover 70% of the flights, so <code>&lt;NA&gt;</code>
+starts inside the top 80% and is kept, although it takes the total to
+86%. If you like this threshold, add <code>update = TRUE</code> to get
+the updated data back. A data.table is updated in place; any other data
+frame comes back as a new object, so assign it:</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"manufacturer"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, update <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_df</span><span class="op">$</span><span class="va">manufacturer</span><span class="op">)</span></span></code></pre></div>
@@ -637,13 +680,15 @@ bucket the carrier with bottom 20% distance traveled, you may do the
 following:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"name_carrier"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, measure <span class="op">=</span> <span class="st">"distance"</span><span class="op">)</span></span>
-<span><span class="co">##             name_carrier      cnt       pct   cum_pct</span></span>
-<span><span class="co">## 1  United Air Lines Inc. 89705524 0.2561422 0.2561422</span></span>
-<span><span class="co">## 2   Delta Air Lines Inc. 59507317 0.1699153 0.4260575</span></span>
-<span><span class="co">## 3        JetBlue Airways 58384137 0.1667082 0.5927657</span></span>
-<span><span class="co">## 4 American Airlines Inc. 43864584 0.1252495 0.7180152</span></span></code></pre></div>
-<p>Similarly, if you like it, add <code>update = TRUE</code> and assign
-the result:</p>
+<span><span class="co">##               name_carrier      cnt        pct   cum_pct</span></span>
+<span><span class="co">## 1    United Air Lines Inc. 89705524 0.25614224 0.2561422</span></span>
+<span><span class="co">## 2     Delta Air Lines Inc. 59507317 0.16991526 0.4260575</span></span>
+<span><span class="co">## 3          JetBlue Airways 58384137 0.16670817 0.5927657</span></span>
+<span><span class="co">## 4   American Airlines Inc. 43864584 0.12524951 0.7180152</span></span>
+<span><span class="co">## 5 ExpressJet Airlines Inc. 30498951 0.08708572 0.8051009</span></span></code></pre></div>
+<p>Here the top four carriers cover 72% of the distance, so ExpressJet,
+which takes the total past 80%, is kept as well. Similarly, if you like
+it, add <code>update = TRUE</code> and assign the result:</p>
 <div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">final_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_category.html">group_category</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">final_data</span>, feature <span class="op">=</span> <span class="st">"name_carrier"</span>, threshold <span class="op">=</span> <span class="fl">0.2</span>, measure <span class="op">=</span> <span class="st">"distance"</span>, update <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_bar.html">plot_bar</a></span><span class="op">(</span><span class="va">final_df</span><span class="op">$</span><span class="va">name_carrier</span><span class="op">)</span></span></code></pre></div>
@@ -676,7 +721,7 @@ features will be turned into binary format.</p>
 <span><span class="co">## name: 102 categories</span></span>
 <span><span class="co">## tzone_dest: 8 categories</span></span></code></pre>
 <div id="htmlwidget-e5c8c404fe174e4c81bd" style="width:800px;height:1500px;" class="diagonalNetwork html-widget"></div>
-<script type="application/json" data-for="htmlwidget-e5c8c404fe174e4c81bd">{"x":{"root":{"name":"root (List of 2)","children":[{"name":"original ('data.frame')","children":[{"name":"dest (chr)"},{"name":"origin (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"year_planes (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"engine (chr)"},{"name":"name_origin (chr)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"name (chr)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dst_dest (chr)"},{"name":"tzone_dest (chr)"}]},{"name":"dummified ('data.frame')","children":[{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"year_planes (int)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dest (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engine (chr)"},{"name":"name (chr)"},{"name":"tzone_dest (chr)"},{"name":"origin_EWR (int)"},{"name":"origin_JFK (int)"},{"name":"origin_LGA (int)"},{"name":"type_Fixed.wing.multi.engine (int)"},{"name":"type_Fixed.wing.single.engine (int)"},{"name":"type_NA (int)"},{"name":"type_Rotorcraft (int)"},{"name":"name_origin_John.F.Kennedy.Intl (int)"},{"name":"name_origin_La.Guardia (int)"},{"name":"name_origin_Newark.Liberty.Intl (int)"},{"name":"dst_dest_A (int)"},{"name":"dst_dest_N (int)"},{"name":"dst_dest_NA (int)"}]}]},"options":{"height":1500,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>Note the <code>maxcat</code> argument. If a discrete feature has more
+<script type="application/json" data-for="htmlwidget-e5c8c404fe174e4c81bd">{"x":{"root":{"name":"root (List of 2)","children":[{"name":"original ('data.frame')","children":[{"name":"dest (chr)"},{"name":"origin (chr)"},{"name":"tailnum (chr)"},{"name":"carrier (chr)"},{"name":"month (int)"},{"name":"day (int)"},{"name":"dep_time (int)"},{"name":"sched_dep_time (int)"},{"name":"dep_delay (num)"},{"name":"arr_time (int)"},{"name":"sched_arr_time (int)"},{"name":"arr_delay (num)"},{"name":"flight (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"air_time (num)"},{"name":"distance (num)"},{"name":"hour (num)"},{"name":"minute (num)"},{"name":"time_hour (POSIXct, format)"},{"name":"name_carrier (chr)"},{"name":"year_planes (int)"},{"name":"type (chr)"},{"name":"manufacturer (chr)"},{"name":"model (chr)"},{"name":"engines (int)"},{"name":"seats (int)"},{"name":"engine (chr)"},{"name":"name_origin (chr)"},{"name":"lat_origin (num)"},{"name":"lon_origin (num)"},{"name":"alt_origin (num)"},{"name":"name (chr)"},{"name":"lat_dest (num)"},{"name":"lon_dest (num)"},{"name":"alt_dest (num)"},{"name":"tz_dest (num)"},{"name":"dst_dest (chr)"},{"name":"tzone_dest (chr)"}]},{"name":"dummified ('data.frame')","children":[{"name":"month.1 (int)"},{"name":"day.1 (int)"},{"name":"dep_time.1 (int)"},{"name":"sched_dep_time.1 (int)"},{"name":"dep_delay.1 (num)"},{"name":"arr_time.1 (int)"},{"name":"sched_arr_time.1 (int)"},{"name":"arr_delay.1 (num)"},{"name":"air_time.1 (num)"},{"name":"distance.1 (num)"},{"name":"hour.1 (num)"},{"name":"minute.1 (num)"},{"name":"year_planes.1 (int)"},{"name":"engines.1 (int)"},{"name":"seats.1 (int)"},{"name":"lat_origin.1 (num)"},{"name":"lon_origin.1 (num)"},{"name":"alt_origin.1 (num)"},{"name":"lat_dest.1 (num)"},{"name":"lon_dest.1 (num)"},{"name":"alt_dest.1 (num)"},{"name":"tz_dest.1 (num)"},{"name":"dest.1 (chr)"},{"name":"tailnum.1 (chr)"},{"name":"carrier.1 (chr)"},{"name":"flight.1 (Factor w/ 3844 levels \"1\",\"2\",\"3\",\"4\",)"},{"name":"time_hour.1 (POSIXct, format)"},{"name":"name_carrier.1 (chr)"},{"name":"manufacturer.1 (chr)"},{"name":"model.1 (chr)"},{"name":"engine.1 (chr)"},{"name":"name.1 (chr)"},{"name":"tzone_dest.1 (chr)"},{"name":"origin_EWR (int)"},{"name":"origin_JFK (int)"},{"name":"origin_LGA (int)"},{"name":"type_Fixed.wing.multi.engine (int)"},{"name":"type_Fixed.wing.single.engine (int)"},{"name":"type_NA (int)"},{"name":"type_Rotorcraft (int)"},{"name":"name_origin_John.F.Kennedy.Intl (int)"},{"name":"name_origin_La.Guardia (int)"},{"name":"name_origin_Newark.Liberty.Intl (int)"},{"name":"dst_dest_A (int)"},{"name":"dst_dest_N (int)"},{"name":"dst_dest_NA (int)"}]}]},"options":{"height":1500,"width":800,"fontSize":20,"fontFamily":"serif","linkColour":"#ccc","nodeColour":"#fff","nodeStroke":"steelblue","textColour":"#111","margin":{"top":null,"right":50,"bottom":null,"left":50},"opacity":0.9}},"evals":[],"jsHooks":[]}</script><p>Note the <code>maxcat</code> argument. If a discrete feature has more
 categories than <code>maxcat</code>, it will not be dummified. As a
 result, it will be returned untouched.</p>
 </div>

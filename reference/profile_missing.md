@@ -16,12 +16,12 @@ profile_missing(data)
 
 ## Value
 
-missing value profile, such as frequency, percentage and suggested
-action.
+the number and share of missing values of each feature, in input data
+class (a data.frame for a vector, a plain tibble for a grouped one).
 
 ## See also
 
-[plot_missing](http://boxuancui.github.io/DataExplorer/reference/plot_missing.md)
+[plot_missing](https://boxuancui.github.io/DataExplorer/reference/plot_missing.md)
 
 ## Examples
 

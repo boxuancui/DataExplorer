@@ -19,12 +19,22 @@ drop_columns(data, ind)
   a vector of either names or column positions of the variables to be
   dropped.
 
+## Value
+
+The data without the columns, in the class of the input. For a
+[data.table](https://rdrr.io/pkg/data.table/man/data.table.html), which
+is changed in place, `NULL`, invisibly.
+
 ## Details
 
 **This function updates
 [data.table](https://rdrr.io/pkg/data.table/man/data.table.html) object
-directly.** Otherwise, output data will be returned matching input
-object class.
+directly.** A data.table read with `readRDS` or `load` cannot lose
+columns in place: run
+[setDT](https://rdrr.io/pkg/data.table/man/setDT.html) on it first, or
+the function stops. Otherwise, output data will be returned matching
+input object class. A vector is treated as one column named `data`, and
+returned as a vector. A grouped tibble comes back as a plain one.
 
 ## Examples
 

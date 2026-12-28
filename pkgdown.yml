@@ -2,8 +2,17 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  articles/agents: agents.html
+  articles/case-ames-housing: case-ames-housing.html
+  articles/case-flight-delays: case-flight-delays.html
+  articles/case-penguins: case-penguins.html
+  articles/case-studies: case-studies.html
+  articles/case-weather-forecast: case-weather-forecast.html
+  articles/comparison: comparison.html
   dataexplorer-intro: dataexplorer-intro.html
-last_built: 2026-12-13T23:25Z
+  articles/eda-questions: eda-questions.html
+  articles/for-ai-agents: for-ai-agents.html
+last_built: 2026-12-28T22:05Z
 urls:
-  reference: http://boxuancui.github.io/DataExplorer/reference
-  article: http://boxuancui.github.io/DataExplorer/articles
+  reference: https://boxuancui.github.io/DataExplorer/reference
+  article: https://boxuancui.github.io/DataExplorer/articles

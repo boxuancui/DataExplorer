@@ -16,7 +16,8 @@ introduce(data)
 
 ## Value
 
-Describe basic information in input data class:
+Describe basic information in input data class (a data.frame for a
+vector, a plain tibble for a grouped one):
 
 - rows: number of rows
 

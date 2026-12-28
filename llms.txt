@@ -1,10 +1,22 @@
 # DataExplorer
 
+**Agentic EDA.** Hand a dataset to your AI assistant and get back
+prioritized findings about its quality, structure and relationships,
+with concrete next steps, including a first model to beat when there is
+something to predict. You don’t need to know R: the assistant installs
+and runs DataExplorer in the background and explains the results in
+plain language. If you do use R, one line of code gives you the full
+report.
+
+AI agents: read [For AI
+agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html)
+first.
+
 [![CRAN
-Version](http://www.r-pkg.org/badges/version/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
-[![Downloads](http://cranlogs.r-pkg.org/badges/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
+Version](https://www.r-pkg.org/badges/version/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
+[![Downloads](https://cranlogs.r-pkg.org/badges/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
 [![Total
-Downloads](http://cranlogs.r-pkg.org/badges/grand-total/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
+Downloads](https://cranlogs.r-pkg.org/badges/grand-total/DataExplorer)](https://cran.r-project.org/package=DataExplorer)
 [![GitHub
 Stars](https://img.shields.io/github/stars/boxuancui/DataExplorer.svg?style=social)](https://github.com/boxuancui/DataExplorer)
 [![R-CMD-check](https://github.com/boxuancui/DataExplorer/actions/workflows/check-standard.yaml/badge.svg)](https://github.com/boxuancui/DataExplorer/actions/workflows/check-standard.yaml)
@@ -12,7 +24,52 @@ Stars](https://img.shields.io/github/stars/boxuancui/DataExplorer.svg?style=soci
 [![CII Best
 Practices](https://bestpractices.coreinfrastructure.org/projects/2053/badge)](https://bestpractices.coreinfrastructure.org/projects/2053)
 [![Contributor
-Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](http://boxuancui.github.io/DataExplorer/code_of_conduct.md)
+Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](https://boxuancui.github.io/DataExplorer/code_of_conduct.html)
+
+## Get started
+
+### With an AI assistant
+
+In [Claude Code](https://claude.com/claude-code), add the DataExplorer
+plugin:
+
+``` sh
+/plugin marketplace add boxuancui/DataExplorer
+/plugin install dataexplorer@dataexplorer
+```
+
+Then ask in your own words, for example: *“Explore sales.csv and tell me
+what to look at first.”* Your project can be in any language. The
+assistant asks once before installing R and DataExplorer, if they are
+missing.
+
+For other assistants, or to serve DataExplorer as an MCP tool, see
+[Using DataExplorer with AI
+agents](https://boxuancui.github.io/DataExplorer/articles/agents.html).
+
+### In R
+
+``` r
+
+install.packages("DataExplorer")
+DataExplorer::create_report(airquality)
+```
+
+### See it in action
+
+Four [case
+studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html)
+show a real AI agent exploring well-known data: [house prices in
+Ames](https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.html),
+[New York flight
+delays](https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.html),
+[Palmer
+penguins](https://boxuancui.github.io/DataExplorer/articles/case-penguins.html)
+and [hourly
+weather](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.html).
+[Common EDA
+questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.html)
+answers questions such as how to find missing values.
 
 ## Background
 
@@ -21,9 +78,9 @@ Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](h
 first, and an important, phase of data analysis and predictive modeling.
 During this process, analysts take a first look at the data, form
 hypotheses and decide what to do next. However, EDA can be a hassle.
-This [R](https://cran.r-project.org/) package automates most of the data
-handling and visualization, so that you can focus on studying the data
-and finding insights.
+DataExplorer automates most of the data handling and visualization, so
+that you, or your AI assistant, can focus on studying the data and
+finding insights.
 
 ## Installation
 
@@ -240,9 +297,11 @@ plot_boxplot(economics, by = "date")
 
 #### Interactive Plots
 
-All plotting functions support `plotly = TRUE` to generate interactive
-charts (requires the [plotly](https://plotly.com/r/) package). Hover,
-zoom, and pan to explore your data:
+All plotting functions except
+[`plot_str()`](https://boxuancui.github.io/DataExplorer/reference/plot_str.md),
+which is always interactive, support `plotly = TRUE` to generate
+interactive charts (requires the [plotly](https://plotly.com/r/)
+package). Hover, zoom, and pan to explore your data:
 
 ``` r
 
@@ -295,51 +354,68 @@ drop_columns(diamonds, 8:10)
 drop_columns(diamonds, "clarity")
 ```
 
+#### Agent report
+
+[`agent_report()`](https://boxuancui.github.io/DataExplorer/reference/agent_report.md)
+profiles a dataset and prints the findings as plain text for an AI
+agent: ranked, each with its numbers and the DataExplorer call that
+draws its chart. DataExplorer runs no language model itself.
+
+``` sh
+Rscript -e 'DataExplorer::agent_report(read.csv("data.csv"))'
+```
+
 ## Articles
 
-See [article wiki
-page](https://github.com/boxuancui/DataExplorer/wiki/Articles).
+The [case
+studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.html)
+and other articles are on the [package
+site](https://boxuancui.github.io/DataExplorer/). Older articles about
+DataExplorer are on the
+[wiki](https://github.com/boxuancui/DataExplorer/wiki/Articles).
 
 # Package index
 
 ## Package
 
-- [`DataExplorer`](http://boxuancui.github.io/DataExplorer/reference/DataExplorer-package.md)
-  [`DataExplorer-package`](http://boxuancui.github.io/DataExplorer/reference/DataExplorer-package.md)
-  : DataExplorer: Automate Data Exploration and Treatment
+- [`DataExplorer`](https://boxuancui.github.io/DataExplorer/reference/DataExplorer-package.md)
+  [`DataExplorer-package`](https://boxuancui.github.io/DataExplorer/reference/DataExplorer-package.md)
+  : DataExplorer: Agentic and Automated Exploratory Data Analysis
 
 ## Data Exploration
 
 Describe a dataset, then plot its distributions, missing values,
 correlations and principal components. Every plot function returns
 ggplot2 objects, one per page, and takes `plotly = TRUE` for interactive
-charts.
+charts, except
+[`plot_str()`](https://boxuancui.github.io/DataExplorer/reference/plot_str.md),
+which draws an interactive network.
 
-- [`introduce()`](http://boxuancui.github.io/DataExplorer/reference/introduce.md)
+- [`introduce()`](https://boxuancui.github.io/DataExplorer/reference/introduce.md)
   : Describe basic information
-- [`plot_bar()`](http://boxuancui.github.io/DataExplorer/reference/plot_bar.md)
+- [`plot_bar()`](https://boxuancui.github.io/DataExplorer/reference/plot_bar.md)
   : Plot bar chart
-- [`plot_boxplot()`](http://boxuancui.github.io/DataExplorer/reference/plot_boxplot.md)
+- [`plot_boxplot()`](https://boxuancui.github.io/DataExplorer/reference/plot_boxplot.md)
   : Create boxplot for continuous features
-- [`plot_correlation()`](http://boxuancui.github.io/DataExplorer/reference/plot_correlation.md)
+- [`plot_correlation()`](https://boxuancui.github.io/DataExplorer/reference/plot_correlation.md)
   : Create correlation heatmap
-- [`plot_density()`](http://boxuancui.github.io/DataExplorer/reference/plot_density.md)
+- [`plot_density()`](https://boxuancui.github.io/DataExplorer/reference/plot_density.md)
   : Plot density estimates
-- [`plot_histogram()`](http://boxuancui.github.io/DataExplorer/reference/plot_histogram.md)
+- [`plot_histogram()`](https://boxuancui.github.io/DataExplorer/reference/plot_histogram.md)
   : Plot histogram
-- [`plot_intro()`](http://boxuancui.github.io/DataExplorer/reference/plot_intro.md)
+- [`plot_intro()`](https://boxuancui.github.io/DataExplorer/reference/plot_intro.md)
   : Plot introduction
-- [`plot_missing()`](http://boxuancui.github.io/DataExplorer/reference/plot_missing.md)
+- [`plot_missing()`](https://boxuancui.github.io/DataExplorer/reference/plot_missing.md)
   : Plot missing value profile
-- [`plot_prcomp()`](http://boxuancui.github.io/DataExplorer/reference/plot_prcomp.md)
+- [`plot_prcomp()`](https://boxuancui.github.io/DataExplorer/reference/plot_prcomp.md)
   : Visualize principal component analysis
-- [`plot_qq()`](http://boxuancui.github.io/DataExplorer/reference/plot_qq.md)
+- [`plot_qq()`](https://boxuancui.github.io/DataExplorer/reference/plot_qq.md)
   : Plot QQ plot
-- [`plot_scatterplot()`](http://boxuancui.github.io/DataExplorer/reference/plot_scatterplot.md)
+- [`plot_scatterplot()`](https://boxuancui.github.io/DataExplorer/reference/plot_scatterplot.md)
   : Create scatterplot for all features
-- [`plot_str()`](http://boxuancui.github.io/DataExplorer/reference/plot_str.md)
+- [`plot_str()`](https://boxuancui.github.io/DataExplorer/reference/plot_str.md)
   : Visualize data structure
-- [`profile_missing()`](http://boxuancui.github.io/DataExplorer/reference/profile_missing.md)
+- [`profile_missing()`](https://boxuancui.github.io/DataExplorer/reference/profile_missing.md)
   : Profile missing values
 
 ## Feature Engineering
@@ -347,17 +423,17 @@ charts.
 Fix what the plots reveal: fill missing values, group sparse categories,
 dummify, update or drop columns. A data.table is updated by reference.
 
-- [`drop_columns()`](http://boxuancui.github.io/DataExplorer/reference/drop_columns.md)
+- [`drop_columns()`](https://boxuancui.github.io/DataExplorer/reference/drop_columns.md)
   : Drop selected variables
-- [`dummify()`](http://boxuancui.github.io/DataExplorer/reference/dummify.md)
+- [`dummify()`](https://boxuancui.github.io/DataExplorer/reference/dummify.md)
   : Dummify discrete features to binary columns
-- [`group_category()`](http://boxuancui.github.io/DataExplorer/reference/group_category.md)
+- [`group_category()`](https://boxuancui.github.io/DataExplorer/reference/group_category.md)
   : Group categories for discrete features
-- [`set_missing()`](http://boxuancui.github.io/DataExplorer/reference/set_missing.md)
+- [`set_missing()`](https://boxuancui.github.io/DataExplorer/reference/set_missing.md)
   : Set all missing values to indicated value
-- [`split_columns()`](http://boxuancui.github.io/DataExplorer/reference/split_columns.md)
+- [`split_columns()`](https://boxuancui.github.io/DataExplorer/reference/split_columns.md)
   : Split data into discrete and continuous parts
-- [`update_columns()`](http://boxuancui.github.io/DataExplorer/reference/update_columns.md)
+- [`update_columns()`](https://boxuancui.github.io/DataExplorer/reference/update_columns.md)
   : Update variable types or values
 
 ## Reporting
@@ -365,14 +441,103 @@ dummify, update or drop columns. A data.table is updated by reference.
 Put the whole exploration into one HTML, PDF or GitHub Markdown report,
 and choose which sections it includes.
 
-- [`configure_report()`](http://boxuancui.github.io/DataExplorer/reference/configure_report.md)
+- [`configure_report()`](https://boxuancui.github.io/DataExplorer/reference/configure_report.md)
   : Configure report template
-- [`create_report()`](http://boxuancui.github.io/DataExplorer/reference/create_report.md)
+- [`create_report()`](https://boxuancui.github.io/DataExplorer/reference/create_report.md)
   : Create report
+
+## AI agents
+
+Give AI agents the findings in plain text, ranked, with the numbers
+behind each one and the call that draws its chart.
+
+- [`agent_report()`](https://boxuancui.github.io/DataExplorer/reference/agent_report.md)
+  : Findings for AI agents
+- [`agent_section()`](https://boxuancui.github.io/DataExplorer/reference/agent_section.md)
+  : A section's full details
+- [`agent_baseline()`](https://boxuancui.github.io/DataExplorer/reference/agent_baseline.md)
+  : Baseline model
+- [`agent_tools()`](https://boxuancui.github.io/DataExplorer/reference/agent_tools.md)
+  : Tools for AI agents
+- [`agent_skill()`](https://boxuancui.github.io/DataExplorer/reference/agent_skill.md)
+  : Print or save the instructions for AI agents
 
 # Articles
 
-### All vignettes
+### AI agents
+
+- [For AI
+  agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.md):
+
+  Instructions for AI agents on profiling a dataset with DataExplorer:
+  check for R, get the data, run agent_report(), interpret the findings
+  and build the report.
+
+- [Using DataExplorer with AI
+  agents](https://boxuancui.github.io/DataExplorer/articles/agents.md):
+
+  How to give an AI agent a dataset profile from DataExplorer: the R
+  shell and MCP routes, the Claude Code plugin and the skill, Python
+  users and sensitive data.
+
+### Exploring data
+
+- [Exploring data in R: common
+  questions](https://boxuancui.github.io/DataExplorer/articles/eda-questions.md):
+
+  Twelve questions people ask when they explore a new dataset in R, such
+  as how to see missing values, distributions and correlations for every
+  column, each answered with one line of DataExplorer code and its
+  chart.
+
+- [DataExplorer and other EDA
+  tools](https://boxuancui.github.io/DataExplorer/articles/comparison.md):
+
+  A feature table comparing DataExplorer with the R packages skimr,
+  summarytools and dlookr, and the Python libraries ydata-profiling and
+  sweetviz, with what each does that the others do not.
+
+### Introduction
 
 - [Introduction to
-  DataExplorer](http://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.md):
+  DataExplorer](https://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.md):
+
+  A tour of DataExplorer: describe a dataset, plot distributions,
+  missing values, correlations and principal components, treat the data
+  and build a report.
+
+### Case studies
+
+- [Case
+  studies](https://boxuancui.github.io/DataExplorer/articles/case-studies.md):
+
+  Four well-known datasets, what agent_report() finds in each, and what
+  an AI agent did with the findings.
+
+- [Case study: what sets the price of a house in
+  Ames?](https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.md):
+
+  agent_report() and Claude Code on the raw Ames housing data: the
+  likely target, missing values that mean none, a garage built in 2207
+  and the identifiers.
+
+- [Case study: what predicts a flight's arrival
+  delay?](https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.md):
+
+  agent_report() and Claude Code on 336,776 New York flights: a column
+  that leaks the outcome, a skewed target and almost perfectly
+  correlated columns.
+
+- [Case study: are there natural groups among the Palmer
+  penguins?](https://boxuancui.github.io/DataExplorer/articles/case-penguins.md):
+
+  agent_report() and Claude Code on the raw Palmer penguins data:
+  columns on very different scales, a row counter and a mostly missing
+  comments column before clustering.
+
+- [Case study: is New York's hourly weather ready for a temperature
+  forecast?](https://boxuancui.github.io/DataExplorer/articles/case-weather-forecast.md):
+
+  agent_report() and Claude Code on the nycflights13 weather data: three
+  stations in one table, gaps in the hourly steps, an impossible wind
+  speed and a daily temperature cycle.

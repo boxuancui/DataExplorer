@@ -72,12 +72,15 @@ plot_qq(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 
   if `TRUE`, convert to interactive plotly object (requires the plotly
-  package). Default is `FALSE`.
+  package). Default is `FALSE`. The QQ lines are then drawn as paths
+  through each sample's range (unless `geom_qq_line_args` gives a
+  `geom`), since plotly cannot convert the default `abline` in these
+  facets.
 
 ## Value
 

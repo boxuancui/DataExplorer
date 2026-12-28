@@ -71,7 +71,7 @@ plot_prcomp(
 
 - parallel:
 
-  enable parallel? Default is `FALSE`.
+  deprecated and ignored; plots are built serially. Default is `FALSE`.
 
 - plotly:
 
@@ -96,14 +96,24 @@ Date and date-time features are left out.
 ## Note
 
 Discrete features will be
-[dummify](http://boxuancui.github.io/DataExplorer/reference/dummify.md)-ed
+[dummify](https://boxuancui.github.io/DataExplorer/reference/dummify.md)-ed
 first before passing to [prcomp](https://rdrr.io/r/stats/prcomp.html).
 
 Missing values may create issues in
 [prcomp](https://rdrr.io/r/stats/prcomp.html). Consider
 [na.omit](https://rdrr.io/r/stats/na.fail.html) your input data first.
 
+The sign of a component says nothing. Its loading farthest from 0 is
+always shown as positive, so the same data in another order of the rows
+gives the same chart; the signs of
+[prcomp](https://rdrr.io/r/stats/prcomp.html) can be the opposite.
+
 Features with zero variance are dropped.
+
+Infinite values stop the analysis, and the error names their columns:
+replace them with `NA` first. So do values from about 1e155 on, whose
+variance is infinite, and values under about 1e-160, whose variance is
+0: rescale them first.
 
 ## Examples
 

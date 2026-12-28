@@ -1,7 +1,7 @@
 # Introduction to DataExplorer
 
 This document introduces the package
-[DataExplorer](http://boxuancui.github.io/DataExplorer/), and shows how
+[DataExplorer](https://boxuancui.github.io/DataExplorer/), and shows how
 it can help you with different tasks throughout your data exploration
 process.
 
@@ -351,7 +351,7 @@ past the 90% cap. Let’s interpret the four:
   delays are tightly coupled. A high PC1 score indicates a severely
   delayed flight.
 - **PC2 (~22% variance) - Long-haul route profile (JFK hub).**
-  `origin_JFK` (0.53), `air_time` (0.47), and `seats` (0.36) all load
+  `origin_JFK` (0.52), `air_time` (0.47), and `seats` (0.36) all load
   positively, while `origin_LGA` (-0.30) loads negatively. This
   component separates JFK’s international and long-haul flights, which
   use larger, wide-body aircraft, from LaGuardia’s shorter domestic
@@ -361,7 +361,7 @@ past the 90% cap. Let’s interpret the four:
   (0.68) and `origin_EWR` (-0.64) dominate this component. Since PC2
   already isolated the JFK effect, PC3 picks up the remaining airport
   distinction: LaGuardia vs. Newark. The secondary loading on
-  `year_planes` (-0.26) suggests that fleet age varies slightly between
+  `year_planes` (-0.25) suggests that fleet age varies slightly between
   the two airports.
 - **PC4 (~18% variance) - Aircraft age vs. size trade-off.**
   `year_planes` (0.51) loads positively while `seats` (-0.47) and
@@ -444,12 +444,13 @@ plot_scatterplot(arr_delay_df2, by = "arr_delay", sampled_rows = 1000L)
 
 ### Interactive Plots
 
-All plotting functions in **DataExplorer** support an optional
-`plotly = TRUE` argument that converts static **ggplot2** charts into
-interactive [plotly](https://plotly.com/r/) widgets. This is especially
-useful when you are exploring large, messy datasets where hovering,
-zooming, and panning can reveal patterns that are hard to see in a
-static image.
+All plotting functions in **DataExplorer** except
+[`plot_str()`](https://boxuancui.github.io/DataExplorer/reference/plot_str.md),
+which is always interactive, support an optional `plotly = TRUE`
+argument that converts static **ggplot2** charts into interactive
+[plotly](https://plotly.com/r/) widgets. This is especially useful when
+you are exploring large, messy datasets where hovering, zooming, and
+panning can reveal patterns that are hard to see in a static image.
 
 To use this feature, install the **plotly** package:
 
@@ -458,7 +459,7 @@ To use this feature, install the **plotly** package:
 install.packages("plotly")
 ```
 
-**Basic usage**: Simply pass `plotly = TRUE` to any plot function:
+**Basic usage**: Simply pass `plotly = TRUE` to the plot function:
 
 ``` r
 
@@ -509,9 +510,9 @@ there are known limitations:
   package.
 - **`coord_flip` translation**: Charts using `coord_flip` may not render
   identically in plotly. Hover text and axis labels can be swapped.
-- **PDF reports**: The `plotly` option only applies to HTML output. When
-  generating PDF reports, static **ggplot2** plots are always used
-  regardless of the `plotly` argument.
+- **Other report formats**: The `plotly` option only applies to HTML
+  output. Reports in other formats, such as PDF, Word and Markdown,
+  always use static **ggplot2** plots.
 
 ### Presentations
 
@@ -610,12 +611,17 @@ group_category(data = final_data, feature = "manufacturer", threshold = 0.2)
 ## 1       AIRBUS 88193 0.2618744 0.2618744
 ## 2       BOEING 82912 0.2461933 0.5080677
 ## 3      EMBRAER 66068 0.1961779 0.7042456
+## 4         <NA> 52606 0.1562047 0.8604503
 ```
 
-As we can see, AIRBUS, BOEING and EMBRAER would be kept, and the rest
-grouped into OTHER. If you like this threshold, add `update = TRUE` to
-get the updated data back. A data.table is updated in place; any other
-data frame comes back as a new object, so assign it:
+As we can see, AIRBUS, BOEING, EMBRAER and the missing manufacturers
+(`<NA>`) would be kept, and the rest grouped into OTHER. A category is
+grouped only when it lies wholly in the bottom 20%. The first three
+cover 70% of the flights, so `<NA>` starts inside the top 80% and is
+kept, although it takes the total to 86%. If you like this threshold,
+add `update = TRUE` to get the updated data back. A data.table is
+updated in place; any other data frame comes back as a new object, so
+assign it:
 
 ``` r
 
@@ -633,14 +639,17 @@ following:
 ``` r
 
 group_category(data = final_data, feature = "name_carrier", threshold = 0.2, measure = "distance")
-##             name_carrier      cnt       pct   cum_pct
-## 1  United Air Lines Inc. 89705524 0.2561422 0.2561422
-## 2   Delta Air Lines Inc. 59507317 0.1699153 0.4260575
-## 3        JetBlue Airways 58384137 0.1667082 0.5927657
-## 4 American Airlines Inc. 43864584 0.1252495 0.7180152
+##               name_carrier      cnt        pct   cum_pct
+## 1    United Air Lines Inc. 89705524 0.25614224 0.2561422
+## 2     Delta Air Lines Inc. 59507317 0.16991526 0.4260575
+## 3          JetBlue Airways 58384137 0.16670817 0.5927657
+## 4   American Airlines Inc. 43864584 0.12524951 0.7180152
+## 5 ExpressJet Airlines Inc. 30498951 0.08708572 0.8051009
 ```
 
-Similarly, if you like it, add `update = TRUE` and assign the result:
+Here the top four carriers cover 72% of the distance, so ExpressJet,
+which takes the total past 80%, is kept as well. Similarly, if you like
+it, add `update = TRUE` and assign the result:
 
 ``` r
 

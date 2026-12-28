@@ -12,9 +12,7 @@ set_missing(data, value, exclude = NULL)
 
 - data:
 
-  input data, in
-  [data.table](https://rdrr.io/pkg/data.table/man/data.table.html)
-  format only.
+  input data
 
 - value:
 
@@ -24,17 +22,38 @@ set_missing(data, value, exclude = NULL)
 
   column index or name to be excluded.
 
+## Value
+
+The data with its missing values set, in the class of the input. For a
+[data.table](https://rdrr.io/pkg/data.table/man/data.table.html), which
+is changed in place, `NULL`, invisibly.
+
 ## Details
 
 The class of `value` will determine what type of columns to be set,
 e.g., if `value` is 0, then missing values for continuous features will
-be set. When supplying a list of two values, only one numeric and one
-non-numeric is allowed.
+be set. Each type of value fills only these column types: a number fills
+double columns, and integer columns only if it is a whole number; a
+character value fills character and factor columns and list columns that
+hold only text (a factor gains the value as a new level when it is not
+one already, and the message says so); a logical value fills logical
+columns; a [Date](https://rdrr.io/r/base/Dates.html), date-time
+([POSIXct](https://rdrr.io/r/base/DateTimeClasses.html)),
+[difftime](https://rdrr.io/r/base/difftime.html) or complex value fills
+columns of its type. A factor is read as its label. A message names the
+columns left missing that you may expect to be filled: integer columns,
+when the number is not whole or too large; text columns, for a logical
+value; list columns that do not hold only text, for a character value;
+and date-time columns for a date, or the reverse. A missing `value`
+fills nothing. Other columns are left unchanged and not reported. When
+supplying a list of two values, only one numeric and one non-numeric is
+allowed.
 
 **This function updates
 [data.table](https://rdrr.io/pkg/data.table/man/data.table.html) object
 directly.** Otherwise, output data will be returned matching input
-object class.
+object class. A vector is treated as one column named `data`, and
+returned as a vector. A grouped tibble comes back as a plain one.
 
 ## Examples
 
@@ -54,7 +73,7 @@ set_missing(dt2, list(0L, "unknown"))
 #> Column [Sepal.Width]: Set 60 missing values to 0
 #> Column [Petal.Length]: Set 90 missing values to 0
 #> Column [Petal.Width]: Set 120 missing values to 0
-#> Column [Species]: Set 25 missing values to unknown
+#> Column [Species]: Set 25 missing values to unknown (added as a new level)
 
 # Set missing numerical values to 0L
 dt3 <- copy(dt)
@@ -67,7 +86,7 @@ set_missing(dt3, 0L)
 # Set missing discrete values to unknown
 dt4 <- copy(dt)
 set_missing(dt4, "unknown")
-#> Column [Species]: Set 25 missing values to unknown
+#> Column [Species]: Set 25 missing values to unknown (added as a new level)
 
 # Set missing values excluding some columns
 dt5 <- copy(dt)

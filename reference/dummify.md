@@ -27,13 +27,23 @@ dummify(data, maxcat = 50L, select = NULL)
 ## Value
 
 dummified dataset (discrete features only) preserving original features.
-However, column order might be different.
+However, column order might be different. The output class will match
+the class of input data, except that a dummified vector (one column
+named `data`) is a matrix with a column per category, e.g., `data_a`,
+and a grouped tibble comes back as a plain one.
 
 ## Details
 
 Continuous features will be ignored if added in `select`.
 
 `select` features will be ignored if categories exceed `maxcat`.
+
+Characters that column names cannot hold become dots, and categories
+that would then share a name get a suffix in sorted order: `"A+"` and
+`"A-"` of `grade` become `grade_A.` and `grade_A..1`. So a name depends
+on the categories present, and `grade_A.` can mean another category in
+other data. To use a model on new data, dummify the training data and
+the new data together.
 
 ## Note
 
@@ -56,7 +66,7 @@ str(dummify(iris))
 #>  $ Species_setosa    : int  1 1 1 1 1 1 1 1 1 1 ...
 #>  $ Species_versicolor: int  0 0 0 0 0 0 0 0 0 0 ...
 #>  $ Species_virginica : int  0 0 0 0 0 0 0 0 0 0 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x55adf5d81550> 
 
 ## Dummify diamonds dataset ignoring features with more than 5 categories
 data("diamonds", package = "ggplot2")
@@ -79,7 +89,7 @@ str(dummify(diamonds, maxcat = 5))
 #>  $ cut_Ideal    : int [1:53940] 1 0 0 0 0 0 0 0 0 0 ...
 #>  $ cut_Premium  : int [1:53940] 0 1 0 1 0 0 0 0 0 0 ...
 #>  $ cut_Very.Good: int [1:53940] 0 0 0 0 0 1 1 1 0 1 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x55adf5d81550> 
 str(dummify(diamonds, select = c("cut", "color")))
 #> tibble [53,940 × 20] (S3: tbl_df/tbl/data.frame)
 #>  $ carat        : num [1:53940] 0.23 0.21 0.23 0.29 0.31 0.24 0.24 0.26 0.22 0.23 ...
@@ -102,5 +112,5 @@ str(dummify(diamonds, select = c("cut", "color")))
 #>  $ color_H      : int [1:53940] 0 0 0 0 0 0 0 1 0 1 ...
 #>  $ color_I      : int [1:53940] 0 0 0 1 0 0 1 0 0 0 ...
 #>  $ color_J      : int [1:53940] 0 0 0 0 1 1 0 0 0 0 ...
-#>  - attr(*, ".internal.selfref")=<pointer: 0x637b4bb49570> 
+#>  - attr(*, ".internal.selfref")=<pointer: 0x55adf5d81550> 
 ```
