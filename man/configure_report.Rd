@@ -87,6 +87,9 @@ configure_report(
 
 \item{global_theme_config}{global setting for \link[ggplot2]{theme}. Default is \code{list()}.}
 }
+\value{
+A named list with the arguments of each function to include in the report, for the \code{config} argument of \link{create_report}.
+}
 \description{
 This function configures the content of the to-be-generated data profiling report.
 }

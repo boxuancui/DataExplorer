@@ -8,9 +8,6 @@
 #' @param \dots other arguments to be passed to plotting functions. See \link[networkD3]{diagonalNetwork} and \link[networkD3]{radialNetwork}.
 #' @keywords plot_str
 #' @return input data structure in nested list. Could be transformed to json format with most JSON packages.
-#' @import data.table
-#' @importFrom networkD3 diagonalNetwork radialNetwork
-#' @importFrom utils capture.output str
 #' @export
 #' @seealso \link[utils]{str}
 #' @examples
@@ -38,7 +35,7 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
   i <- idx <- parent <- NULL
   ## Capture str output, with the characters the parser splits on hidden in names (#230)
   str_output_raw <- capture.output(str(.hide_name_chars(data), vec.len = 0, give.attr = FALSE, give.length = FALSE, list.len = 2e9L))
-  str_output <- unlist(lapply(str_output_raw, function(x) {gsub("\ \\.{2}\\@", "\\$\\@", x)}))
+  str_output <- gsub("\ \\.{2}\\@", "\\$\\@", str_output_raw)
   n <- length(str_output)
   ## Split to calculate nested levels
   base_split <- tstrsplit(str_output[2:n], "\\$")
@@ -59,8 +56,6 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
     max_level <- max(nest_level)
   } else if (max_level <= 0 | max_level > max(nest_level)) {
     stop(paste0("max_level should be between 1 and ", max(nest_level)))
-  } else {
-    max_level <- max_level
   }
   ## Split to retrieve level components: the name runs to the first colon (names have theirs hidden), and the
   ## type from there to str's next separator; a value may hold "$" and ":" too (#230)
@@ -127,7 +122,8 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 #' Replace ":", "$" and spaces in the names of a list, and of the lists nested in it, with
 #' \code{.name_placeholders}, so the parser in plot_str splits a str line only where str does (#230). Lists are
 #' read without their class, so no method (such as POSIXlt's \code{[[}) runs; a list is returned as it is unless a
-#' name changed.
+#' name changed. Columns with value labels are given as their plain values (see \code{.plain_values}), and names and
+#' levels of factors as valid UTF-8 (see \code{.valid_text}).
 #' @param x any object.
 #' @return \code{x}, with those characters in its names replaced.
 #' @noRd
@@ -137,6 +133,13 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 	changed <- FALSE
 	for (i in seq_along(y)) {
 		el <- y[[i]]
+		## str would print the values and value labels of such a column (#313), and it prints a level of a factor (#307)
+		plain <- .plain_values(el)
+		if (is.factor(plain)) plain <- .valid_text(plain)
+		if (!identical(class(plain), class(el)) || !identical(levels(plain), levels(el))) {
+			y[[i]] <- plain
+			changed <- TRUE
+		}
 		if (is.list(el) && !isS4(el)) {
 			hidden <- .hide_name_chars(el)
 			if (!identical(hidden, el)) {
@@ -146,6 +149,11 @@ plot_str <- function(data, type = c("diagonal", "radial"), max_level = NULL, pri
 		}
 	}
 	nm <- names(y)
+	if (length(nm) && !all(.is_valid_text(nm))) {
+		nm <- .valid_text(nm)
+		names(y) <- nm
+		changed <- TRUE
+	}
 	if (any(grepl("[:$ ]", nm))) {
 		for (ch in names(.name_placeholders)) nm <- gsub(ch, .name_placeholders[[ch]], nm, fixed = TRUE)
 		names(y) <- nm

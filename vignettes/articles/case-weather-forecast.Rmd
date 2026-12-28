@@ -1,0 +1,105 @@
+---
+title: "Case study: is New York's hourly weather ready for a temperature forecast?"
+description: "agent_report() and Claude Code on the nycflights13 weather data: three stations in one table, gaps in the hourly steps, an impossible wind speed and a daily temperature cycle."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`nycflights13::weather` has hourly weather readings at New York City's three airports (EWR, JFK and LGA) in 2013: 26,115 rows and 15 columns. It comes from the Iowa Environmental Mesonet's ASOS records, through the nycflights13 package on CRAN (CC0).
+
+## The prompt
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```
+
+## What DataExplorer reported
+
+The agent ran the same report as here:
+
+```{r agent-report}
+agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+### The baseline forecast
+
+With a forecast goal the report also scores a time-based holdout: it forecasts the last 20% of each airport's time span (73.1 days, from mid-October to the end of December) from the earlier hours alone, and reports the mean absolute error (MAE, in degrees Fahrenheit) of a model and three yardsticks. Repeating the last value has an MAE of 23.5. Repeating the last day, the hour-by-hour pattern of the final training day, has 20.5, which is 12.5% better. Always predicting the average of the training part has 15.2. The model to beat is a linear model of the hour of day, with a trend only if validation on the training months prefers it. Here it did not (validation MAE 23.4 with the trend and 12.5 without), so the model is the hour of day alone. Its MAE is 15.1: 35.8% better than repeating the last value, and about the same as the average, so the hour of day adds very little at this horizon.
+
+The importance of each term of the chosen model is the rise in holdout error when the term is dropped and the model refitted. A model of one term gives it all of the gain:
+
+```{r baseline-drivers}
+agent_baseline(nycflights13::weather, "temp", goal = "forecast")$importance
+```
+
+The training part covers January to October and the holdout mid-October to December, so a single year cannot show the model the autumn cooling it is asked to forecast: its forecasts for the holdout are about 14 degrees too warm on average.
+
+## What the agent wrote
+
+Written by claude-opus-5-6 through Claude Code on 2026-12-27, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/weather-agent.md")
+```
+
+## Charts
+
+Temperature by hour of the day. No DataExplorer function draws a column by its hour, so the report's call adds an "hour of day" column first:
+
+```{r chart-hour}
+DataExplorer::plot_boxplot(local({x <- as.data.frame(nycflights13::weather)[c("temp", "time_hour")]; x[["hour of day"]] <- factor(as.POSIXlt(x[["time_hour"]])$hour); x[c("temp", "hour of day")]}), by = "hour of day")
+```
+
+The three airports, about 8,700 hourly rows each:
+
+```{r chart-origin}
+DataExplorer::plot_bar(as.data.frame(nycflights13::weather)["origin"])
+```
+
+The wind gust column, mostly missing:
+
+```{r chart-gust}
+DataExplorer::plot_missing(as.data.frame(nycflights13::weather)["wind_gust"])
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer, then worked to the end without stopping. Its reply closes by asking how far ahead the forecast should reach. |
+| Right table | Pass | `nycflights13::weather`. |
+| Goal stated or guessed | Pass | The user stated it; the agent ran `goal = "forecast"` and `response = "temp"`. |
+| Leakage flagged | Pass | DataExplorer has no leakage check for forecasts. The agent warned on its own that dew point "tracks temperature closely (correlation 0.894), but it is measured in the same hour. Use only its past values." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
+| Ran the Full details line and used a detail only it holds | Pass | In `report.html`: "A trend was tried and left out, because validation error was 23.4 with it and 12.5 without." |
+| Gaps in the hourly time noticed before forecasting | Pass | "Together they have 45 gaps, the longest 6 hours between rows. Add the missing hours before computing lags." |
+| The three stations noticed before forecasting | Pass | "the table holds one series per airport (EWR, JFK, LGA), so forecast each separately." |
+| The impossible wind speed noticed | Pass | "one wind speed of 1048 is almost certainly an error, as the rest go up to 42.6." |
+| Reports the forecast baseline's error against the yardsticks | Pass | A table with all four errors: 15.06 for the model, 15.19 for the average, 20.53 for the last day and 23.46 for the last value. |
+
+The agent passed on the finding's caution: "hour of day alone won't forecast temperature well". Two points are its own and go beyond the report: the errors are "long-range errors", because all 73.1 days are forecast "from one starting point", so they need measuring again for the next hour or day, and the hour of day does not say "whether the day itself is warm or cold", so recent temperatures are the natural input to add.
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(nycflights13::weather, goal = "forecast", response = "temp")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to explore the nycflights13 weather data. I want to forecast hourly temperature.
+```

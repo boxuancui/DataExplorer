@@ -6,51 +6,58 @@
 #' @param maxcat maximum categories allowed for each discrete feature.
 #' @param prcomp_args a list of other arguments to \link[stats]{prcomp}.
 #' @param variance_cap maximum cumulative explained variance of the components kept in \code{rotation}.
-#' @param call the call errors carry, usually the plot function's; \code{NULL} looks up the caller's call.
+#' @param call the call errors carry, usually the plot function's.
+#' @param wide use \code{.prcomp_wide} for more than \code{.agent_thresholds$pca_wide} features and at least twice as many rows? Only the agent report
+#' does, with \code{scale. = TRUE}: \code{plot_prcomp} keeps its results to the last digit.
 #' @return a \code{de_stats} object with tables:
 #' \itemize{
 #'   \item{variance: \code{pc}, \code{var}, \code{pct} and \code{cum_pct} of every principal component, and
 #'   whether it is \code{kept} under \code{variance_cap}}
 #'   \item{rotation: \code{Feature} and the rotation of the kept components}
-#'   \item{dropped: \code{name} of the features dropped for zero variance}
 #' }
-#' and, when features are dropped, the zero-variance warning as a note.
-#' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, or when
-#' prcomp fails on missing values; other prcomp errors are not caught.
+#' When features are dropped, the zero-variance warning is signalled as a note.
+#' Stops with a \code{dataexplorer_skip} error when there are no features, when no feature has variance, when a
+#' feature that has variance has infinite values or values too large or too small for it, or when prcomp fails on
+#' missing values; other prcomp errors are not caught.
 #' @noRd
-#' @import data.table
-#' @importFrom stats prcomp
-.stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL) {
-	## Errors carry the plot function's call, as they always have; without one, look up the caller's
-	if (is.null(call)) call <- sys.call(sys.parent())
-	notes <- character()
+.stats_prcomp <- function(dt, maxcat, prcomp_args, variance_cap, call = NULL, wide = FALSE) {
 	## Leave dates out (dummify classifies the columns it gets). The report planner has a twin of these rules,
 	## .nothing_to_analyse() in plan_sections.R: change them together.
 	data <- .drop_dates(dt)
-	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call, "prcomp", notes)
+	if (ncol(data) == 0) .stats_skip("No continuous or discrete features found!", call)
 	## Dummify data
 	pc_data <- suppressWarnings(.dummified_numbers(data, maxcat))
 	zv_search <- sapply(pc_data, function(x) length(unique(x)) == 1)
 	if (any(zv_search)) {
-		notes <- c(notes, .stats_note(paste0(c(
+		.stats_note(paste0(c(
 			"The following features are dropped due to zero variance:\n",
 			paste0("\t* ", names(zv_search)[which(zv_search)], "\n")
-		), collapse = ""), "warning"))
+		), collapse = ""), "warning")
 		set(pc_data, j = which(zv_search), value = NULL)
 	}
-	dropped <- if (any(zv_search)) names(zv_search)[which(zv_search)] else character(0)
 	## Nothing left to analyse (#226). The planner's twin is .nothing_to_analyse(variance = TRUE): change them together.
-	if (ncol(pc_data) == 0) .stats_skip("No features with variance left for PCA", call, "prcomp", notes)
-	prcomp_args_list <- list("x" = pc_data, "retx" = FALSE)
+	if (ncol(pc_data) == 0) .stats_skip("No features with variance left for PCA", call)
+	## prcomp cannot use infinite values (#294), or a variance that is infinite. The planner's twin is
+	## .nothing_to_analyse(variance = TRUE).
+	reason <- .no_pca_reason(pc_data)
+	if (!is.null(reason)) .stats_skip(reason, call)
+	## By name, so that an error shows the call without the data
+	prcomp_args_list <- list("x" = quote(pc_data), "retx" = FALSE)
 	## Analyze principal components: missing values skip the section, other errors stop as they are (#226)
 	pca <- tryCatch(
-		do.call("prcomp", c(prcomp_args_list, prcomp_args)),
+		if (wide && ncol(pc_data) > .agent_thresholds$pca_wide && nrow(pc_data) >= 2L * ncol(pc_data) && !anyNA(pc_data)) {
+			.prcomp_wide(pc_data)
+		} else {
+			do.call("prcomp", .with_defaults(prcomp_args, prcomp_args_list))
+		},
 		error = function(e) {
 			if (!grepl("missing", e$message)) stop(e)
-			notes <<- c(notes, .stats_note(e$message))
-			.stats_skip("\nConsider passing `na.omit(data)` as input.", sys.call(), "prcomp", notes)
+			.stats_note(e$message)
+			.stats_skip("\nConsider passing `na.omit(data)` as input.", call)
 		}
 	)
+
+	pca$rotation <- .fixed_signs(pca$rotation)
 
 	## Calculate principal components standard deviation
 	var_exp <- pca$sdev ^ 2
@@ -70,9 +77,128 @@
 		"Feature" = rownames(pca$rotation),
 		data.table(pca$rotation)[, seq.int(nrow(pc_var2)), with = FALSE]
 	)
-	new_de_stats(
-		"prcomp",
-		tables = list(variance = pc_var, rotation = rotation_dt, dropped = data.table(name = dropped)),
-		notes = notes
+	new_de_stats(list(variance = pc_var, rotation = rotation_dt))
+}
+
+#' Principal components of many columns from their correlation matrix
+#'
+#' What \code{prcomp(x, retx = FALSE, scale. = TRUE)} gives, for at least twice as many rows as columns, without a singular
+#' value decomposition of all the rows, which takes minutes for 100,000 rows of 800 columns (#317).
+#' @param x a data.frame of numeric columns that vary, without missing values.
+#' @return a list with \code{sdev} and \code{rotation}, whose signs say nothing (see \code{.fixed_signs}).
+#' @noRd
+.prcomp_wide <- function(x) {
+	n <- nrow(x)
+	p <- ncol(x)
+	features <- names(x)
+	x <- as.matrix(x)
+	flag <- colSums(x * (x - 1) != 0) == 0
+	## Flags keep their 0s and 1s, for .cross_products
+	mean <- colMeans(x)
+	unit <- sqrt(vapply(seq_len(p), function(j) sum((x[, j] - mean[j])^2), 0) / (n - 1))
+	for (j in which(!flag)) x[, j] <- (x[, j] - mean[j]) / unit[j]
+	mean[!flag] <- 0
+	unit[!flag] <- 1
+	m <- (.cross_products(x, flag) - n * tcrossprod(mean)) / tcrossprod(unit)
+	e <- eigen(m, symmetric = TRUE)
+	if (min(e$values) > 1e-9 * max(e$values)) {
+		s <- La.svd(chol(m), 0L, p)
+		sdev <- s$d / sqrt(n - 1)
+		rotation <- t(s$vt)
+	} else {
+		sdev <- sqrt(pmax(e$values, 0) / (n - 1))
+		rotation <- e$vectors
+	}
+	dimnames(rotation) <- list(features, paste0("PC", seq_len(p)))
+	list(sdev = sdev, rotation = rotation)
+}
+
+#' Loadings with signs that depend on the components alone
+#'
+#' A component and its opposite are the same, and which of the two \code{prcomp} gives depends on the order of the rows and on
+#' the platform. Here the largest loading of each is positive, the first one when several are as large but for rounding (#340).
+#' @param rotation a matrix of loadings, a column for each component.
+#' @return the matrix with the signs of some columns changed.
+#' @noRd
+.fixed_signs <- function(rotation) {
+	for (j in seq_len(ncol(rotation))) {
+		size <- abs(rotation[, j])
+		if (isTRUE(rotation[which(size >= max(size) * (1 - 1e-6))[1L], j] < 0)) rotation[, j] <- -rotation[, j]
+	}
+	rotation
+}
+
+#' Cross products of columns, many of which are 0/1
+#'
+#' Flags of which no row has two, as those of a category, are one grouping of the rows, and the sums of its groups are
+#' their cross products with every column: 30 times faster than \code{crossprod}.
+#' @param x a numeric matrix.
+#' @param flag which columns hold only 0 and 1?
+#' @return \code{crossprod(x)}.
+#' @noRd
+.cross_products <- function(x, flag) {
+	out <- matrix(0, ncol(x), ncol(x))
+	add <- function(code, columns) {
+		## Rows of no flag are group 0
+		sums <- rowsum(x, code)
+		sums <- sums[match(columns, as.integer(rownames(sums))), , drop = FALSE]
+		out[columns, ] <<- sums
+		out[, columns] <<- t(sums)
+	}
+	code <- integer(nrow(x))
+	columns <- integer()
+	for (j in which(flag)) {
+		rows <- which(x[, j] == 1)
+		if (any(code[rows] > 0L)) {
+			add(code, columns)
+			code <- integer(nrow(x))
+			columns <- integer()
+		}
+		code[rows] <- j
+		columns <- c(columns, j)
+	}
+	if (length(columns)) add(code, columns)
+	if (!all(flag)) out[!flag, !flag] <- crossprod(x[, !flag, drop = FALSE])
+	out
+}
+
+#' Why the values of some features stop principal components
+#'
+#' From about 1e154 on, the squares of the values are infinite, so \code{prcomp} divides the feature by an infinite
+#' standard deviation: it becomes all zeros, or \code{NaN} (#307).
+#' @param data a data.frame or list of features.
+#' @return \code{NULL} when no numeric feature has infinite values or values that large, otherwise the reason, naming some
+#' of them (see \code{.name_list}).
+#' @noRd
+.no_pca_reason <- function(data) {
+	data <- Filter(is.numeric, as.list(data))
+	infinite <- names(data)[vapply(data, function(x) any(is.infinite(x)), TRUE)]
+	if (length(infinite)) {
+		return(paste0("Infinite values in ", .name_list(infinite), ". Replace them with NA to include them."))
+	}
+	large <- vapply(data, .too_large, TRUE)
+	small <- vapply(data, .too_small, TRUE)
+	if (!any(large, small)) return(NULL)
+	paste0(
+		"Values in ", .name_list(names(data)[if (any(large)) large else small]), " are too ",
+		if (any(large)) "large" else "small", " to compute their variance. Rescale them to include them."
 	)
+}
+
+#' Are values too large to compute their variance?
+#' @param x a numeric vector without infinite values.
+#' @noRd
+.too_large <- function(x) {
+	x <- as.numeric(x[!is.na(x)])
+	!is.finite(sum((x - mean(x))^2))
+}
+
+#' Are values that vary too small to compute their variance?
+#'
+#' From about 1e-162 down the squares are 0, and \code{prcomp} stops at a standard deviation of 0.
+#' @param x a numeric vector without infinite values.
+#' @noRd
+.too_small <- function(x) {
+	x <- as.numeric(x[!is.na(x)])
+	length(x) > 1L && any(x != x[1L]) && isTRUE(stats::sd(x) == 0)
 }

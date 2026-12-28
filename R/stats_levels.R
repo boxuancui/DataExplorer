@@ -1,0 +1,31 @@
+#' Level statistics
+#'
+#' Summarise the levels of each discrete column in one row: how many, the most common, the rare ones.
+#' @param dt input data.table.
+#' @param meta output of \code{.col_meta(dt)}.
+#' @return a \code{de_stats} object with table \code{discrete}: one row per discrete column with \code{feature},
+#' \code{n} (non-missing values), \code{n_missing}, \code{n_levels} (\code{NA} is not a level), \code{top_level}
+#' (character), \code{top_share}, \code{n_rare} (levels with a share below
+#' \code{.agent_thresholds$rare_level}), \code{rare_share} (their combined share) and \code{high_cardinality} (more
+#' levels than \code{.agent_thresholds$bar_maxcat}, or than \code{.agent_thresholds$high_cardinality} times \code{n}). Shares are of \code{n}. Skips when there are no discrete columns.
+#' @noRd
+.stats_levels <- function(dt, meta) {
+	features <- .cols(meta, "discrete")
+	if (!length(features)) .stats_skip("No discrete features!")
+	rows <- lapply(features, function(f) {
+		x <- dt[[f]]
+		x <- x[!.is_na(x)]
+		n <- length(x)
+		counts <- data.table(v = x)[, .N, by = "v"]
+		n_levels <- nrow(counts)
+		top <- which.max(counts$N)
+		rare <- counts$N / n < .agent_thresholds$rare_level
+		list(
+			feature = f, n = n, n_missing = meta$n_missing[match(f, meta$name)], n_levels = n_levels,
+			top_level = as.character(counts$v[top]), top_share = counts$N[top] / n,
+			n_rare = sum(rare), rare_share = sum(counts$N[rare]) / n,
+			high_cardinality = n_levels > .agent_thresholds$bar_maxcat || n_levels > .agent_thresholds$high_cardinality * n
+		)
+	})
+	new_de_stats(list(discrete = rbindlist(rows)))
+}

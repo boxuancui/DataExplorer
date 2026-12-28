@@ -6,7 +6,6 @@ out <- file.path(tempdir(), "dataexplorer-review")
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ## Do not let create_report() open each report itself, as it does in interactive sessions; they are opened together below
 old <- options(browser = function(url) invisible(url))
-on.exit(options(old), add = TRUE)
 
 aq_config <- list(introduce = list(), plot_intro = list(), plot_missing = list(),
                   plot_histogram = list(nrow = 1L, ncol = 2L))

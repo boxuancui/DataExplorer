@@ -20,12 +20,12 @@
 #' @details Date and date-time features are left out.
 #' @note Discrete features will be \link{dummify}-ed first before passing to \link[stats]{prcomp}.
 #' @note Missing values may create issues in \link[stats]{prcomp}. Consider \link[stats]{na.omit} your input data first.
+#' @note The sign of a component says nothing. Its loading farthest from 0 is always shown as positive, so the same data in
+#' another order of the rows gives the same chart; the signs of \link[stats]{prcomp} can be the opposite.
 #' @note Features with zero variance are dropped.
-#' @import data.table
-#' @import ggplot2
-#' @importFrom scales percent
-#' @importFrom stats prcomp
-#' @importFrom htmltools tagList
+#' @note Infinite values stop the analysis, and the error names their columns: replace them with \code{NA} first.
+#' So do values from about 1e155 on, whose variance is infinite, and values under about 1e-160, whose variance is 0:
+#' rescale them first.
 #' @export
 #' @examples
 #' plot_prcomp(na.omit(airquality), nrow = 2L, ncol = 2L)
@@ -58,7 +58,7 @@ plot_prcomp <- function(data,
     labs(x = "Principal Components", y = "% Variance Explained")
   geom_label_args_list <- list("mapping" = aes(label = percent(cum_pct)))
   varexp_plot <- varexp_plot +
-    do.call("geom_label", c(geom_label_args_list, geom_label_args))
+    do.call("geom_label", .with_defaults(geom_label_args, geom_label_args_list))
   ## Format rotation data
   melt_rotation_dt <- melt.data.table(rotation_dt, id.vars = "Feature")
   ## Create list of ggplot objects

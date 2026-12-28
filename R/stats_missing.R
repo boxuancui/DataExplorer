@@ -6,7 +6,6 @@
 #' @return a \code{de_stats} object with table \code{profile}: one row per column with \code{feature} (a factor whose
 #' levels run from most to least missing), \code{num_missing} and \code{pct_missing}.
 #' @noRd
-#' @import data.table
 .stats_missing <- function(dt, meta) {
 	## Declare variable first to pass R CMD check
 	feature <- num_missing <- pct_missing <- NULL
@@ -16,5 +15,5 @@
 	missing_value <- data.table("feature" = names(dt), "num_missing" = meta$n_missing)
 	missing_value[, feature := factor(feature, levels = feature[order(-rank(num_missing))])]
 	missing_value[, pct_missing := num_missing / nrow(dt)][]
-	new_de_stats("missing", tables = list(profile = missing_value))
+	new_de_stats(list(profile = missing_value))
 }

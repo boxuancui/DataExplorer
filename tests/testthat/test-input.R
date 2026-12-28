@@ -2,8 +2,7 @@
 
 test_that("integer64 columns do not corrupt other numeric columns (#219)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(a = bit64::as.integer64(c(1, 5, 10, 20, 100)), b = c(2, 1, 4, 3, 5))
   values <- function(p, feature) {
     page <- p[[1]]$data
@@ -39,8 +38,7 @@ test_that("integer64 columns are returned unchanged by functions returning data 
 
 test_that("missing integer64 values are counted (#219)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(a = bit64::as.integer64(c(1, NA, 3, 4)), b = c(1, 2, NA, 4))
   intro <- introduce(d)
   expect_identical(intro$total_missing_values, 2L)
@@ -105,8 +103,7 @@ test_that("reports on data with integer64 columns render without warnings (#219)
 })
 
 test_that("list columns count as discrete (#227)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- data.frame(x = c(1.5, 2, 3.5, 4), g = c("a", "b", "a", "b"))
   d$l <- list(1:3, "a", NULL, NA)
   intro <- introduce(d)
@@ -193,8 +190,7 @@ test_that("duplicated column names stop every function that selects columns by n
 
 test_that("converting list and integer64 columns leaves a data.table argument as it is (#219, #227)", {
   skip_if_not_installed("bit64")
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   dt <- data.table::data.table(a = bit64::as.integer64(c(1, 5, 10, 20)), b = c(2, 1, 4, 3), g = c("x", "y", "x", "y"))
   dt$l <- list(1:3, "a", NULL, NA)
   before <- data.table::copy(dt)
@@ -219,8 +215,7 @@ odd_names <- function() {
 }
 
 test_that("plot_bar uses original column names in `by`, `with` and labels (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(facet_names(plot_bar(d)), list(page_1 = c("c-d", "e f")))
   by <- plot_bar(d, by = "c-d")
@@ -239,8 +234,7 @@ test_that("plot_bar uses original column names in `by`, `with` and labels (#222)
 })
 
 test_that("distribution plots use original column names (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(facet_names(plot_histogram(d)), list(page_1 = c("a b", "1x")))
   expect_identical(facet_names(plot_histogram(d, by = "a b")), list(page_1 = "1x"))
@@ -252,8 +246,7 @@ test_that("distribution plots use original column names (#222)", {
 })
 
 test_that("plot_boxplot and plot_scatterplot use original column names in `by` (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   ## `by` is not plotted against itself
   expect_identical(facet_names(plot_boxplot(d, by = "a b")), list(page_1 = "1x"))
@@ -280,8 +273,7 @@ test_that("dummify selects and keeps original column names (#222)", {
 })
 
 test_that("correlation and principal components label features with original names (#222)", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   d <- odd_names()
   expect_identical(axis_labels(plot_correlation(d, type = "continuous"), "x"), c("a b", "1x"))
   expect_true(all(c("a b", "1x", "c.d_p") %in% plot_prcomp(d)[[2]]$data$Feature))
@@ -400,6 +392,22 @@ test_that("NULL data stops with a clear message in every function that takes dat
   }
 })
 
+test_that("columns of raw bytes work in the data functions and the agent report (#357)", {
+  d <- data.frame(a = 1:4, r = as.raw(c(1, 255, 1, 2)))
+  intro <- introduce(d)
+  expect_identical(intro$discrete_columns, 1L)
+  expect_identical(intro$complete_rows, 4L)
+  expect_identical(profile_missing(d)$num_missing, c(0L, 0L))
+  p <- plot_bar(d)
+  expect_setequal(as.character(p[[1L]]$data[[1L]]), "r")
+  expect_true("r_ff" %in% names(dummify(d)))
+  expect_type(set_missing(d, "x")$r, "raw")
+  expect_identical(agent_section(d, "categories")$top_level, "01")
+  local_device()
+  for (call in stats::na.omit(agent_report(d)$findings$call)) expect_no_error(suppressWarnings(eval(parse(text = call))))
+  expect_s3_class(agent_baseline(data.frame(y = rnorm(80), r = as.raw(1:2)), "y"), "de_agent_baseline")
+})
+
 test_that("a one-dimensional table is read like a matrix, giving data.tables (#251)", {
   x <- table(c("a", "b", "a", "c"))
   intro <- introduce(x)
@@ -412,4 +420,81 @@ test_that("a one-dimensional table is read like a matrix, giving data.tables (#2
   expect_identical(names(split_columns(x)$continuous), "N")
   ## As a two-dimensional table has always been
   expect_s3_class(introduce(table(mtcars$cyl, mtcars$am)), "data.table")
+})
+
+test_that("the make.names() form of a column's name still selects it (#353)", {
+  local_device()
+  d <- odd_names()
+  expect_identical(dummify(d, select = c("c.d", "e f")), dummify(d, select = c("c-d", "e f")))
+  ## The names split_columns() gives select in dummify()
+  expect_identical(dummify(d, select = names(split_columns(d)$discrete)), dummify(d))
+  expect_identical(facet_names(plot_bar(d, by = "c.d")), list(page_1 = "e f"))
+  expect_identical(plot_boxplot(d, by = "X1x")[[1]]$labels$x, "1x")
+  expect_identical(group_category(d, "c.d", 0.2), group_category(d, "c-d", 0.2))
+  plan <- .plan_sections(d, "c.d", configure_report())
+  expect_true("Bar Chart (by c-d)" %in% vapply(plan, "[[", "", "heading"))
+  ## A column of exactly that name comes first, and a form that several names share selects none
+  exact <- data.frame("a b" = c("x", "y"), "a.b" = c("p", "q"), check.names = FALSE)
+  expect_named(dummify(exact, select = "a.b"), c("a b", "a.b_p", "a.b_q"))
+  shared <- data.frame("a b" = c("x", "y"), "a-b" = c("p", "q"), n = 1:2, check.names = FALSE)
+  expect_error(plot_boxplot(shared, by = "a.b"), "`by` is not a column: a.b", fixed = TRUE)
+  expect_error(dummify(shared, select = "a.b"), "object 'a.b' not found", fixed = TRUE)
+  ## Also when a name is not valid UTF-8
+  bad <- data.frame(1:3, c("x", "y", "x"))
+  names(bad) <- c("a\xe9", "my g")
+  expect_identical(names(dummify(bad, select = "my.g"))[2:3], c("my.g_x", "my.g_y"))
+  expect_identical(legend_levels(plot_boxplot(bad, by = "my.g")[[1]]), c("x", "y"))
+})
+
+test_that("a data.table with a column called \"\" is plotted and dummified, as V and its position (#353)", {
+  local_device()
+  d <- data.table::data.table(c(1.5, 2, 3, 4), g = c("a", "b", "a", "b"), h = c("u", "u", "v", "v"))
+  data.table::setnames(d, c("", "g", "h"))
+  expect_identical(facet_names(plot_histogram(d)), list(page_1 = "V1"))
+  expect_identical(plot_bar(d, with = "")[[1]]$labels$y, "V1")
+  expect_identical(names(d), c("", "g", "h"))
+  data.table::setnames(d, c("x", "", "h"))
+  for (by in list("", "V2", 2L)) expect_identical(plot_boxplot(d, by = by)[[1]]$labels$x, "V2")
+  expect_named(dummify(d), c("x", "V2_a", "V2_b", "h_u", "h_v"))
+  expect_true("V2_a" %in% axis_labels(plot_correlation(d), "x"))
+})
+
+test_that("a grouped tibble comes back as a plain one (#353)", {
+  g <- structure(
+    data.frame(g = c("a", "b", "a"), x = c(1, NA, 3)), class = c("grouped_df", "tbl_df", "tbl", "data.frame"),
+    groups = data.frame(g = c("a", "b"))
+  )
+  plain <- c("tbl_df", "tbl", "data.frame")
+  results <- suppressMessages(list(
+    introduce(g), profile_missing(g), set_missing(g, 0), update_columns(g, "x", as.character), drop_columns(g, "x"), dummify(g),
+    split_columns(g)$discrete, group_category(g, "g", 0.2), group_category(g, "g", 0.2, update = TRUE)
+  ))
+  for (result in results) expect_identical(class(result), plain)
+  class(g)[1L] <- "rowwise_df"
+  expect_identical(class(drop_columns(g, "x")), plain)
+})
+
+test_that("an array of more than two dimensions stops with a clear message (#353)", {
+  for (f in list(introduce, plot_bar, profile_missing, dummify, create_report, agent_report)) {
+    expect_error(f(iris3), "`data` has 3 dimensions: give a data frame, a matrix or a vector.", fixed = TRUE)
+  }
+  ## Tables of any dimension are read, one row per cell
+  expect_identical(introduce(HairEyeColor)$rows, 32L)
+})
+
+test_that("complex and raw columns count as discrete (#353)", {
+  local_device()
+  d <- data.frame(x = c(1.5, 2, 3, NA), z = c(1i, 1i, 2i, NA), r = as.raw(c(1, 2, 2, 3)))
+  expect_identical(introduce(d)[c("discrete_columns", "continuous_columns", "complete_rows")],
+                   introduce(data.frame(x = d$x, z = as.character(d$z), r = "a"))[c("discrete_columns", "continuous_columns", "complete_rows")])
+  bars <- plot_bar(d, by = "r")[[1]]
+  expect_identical(facet_names(list(bars)), list("z"))
+  expect_identical(legend_levels(bars), c("01", "02", "03"))
+  expect_identical(axis_labels(plot_boxplot(d[1:3, ], by = "z")[[1]], "y"), c("0+1i", "0+2i"))
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  d <- data.frame(x = as.numeric(1:40), v = (1:40)^2, z = rep(c(1i, 2i), 20), r = as.raw(rep(1:4, 10)))
+  m <- render_manifest(d, y = "z")
+  expect_length(m$errors, 0)
+  expect_true("#### Bar Chart (by z)" %in% m$sections)
 })

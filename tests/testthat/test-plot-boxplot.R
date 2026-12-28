@@ -36,7 +36,6 @@ test_that("a constant numeric or date `by` is one group (#226)", {
 test_that("no continuous features is a skip, naming plot_boxplot (#217)", {
   err <- expect_error(plot_boxplot(data.frame(g = letters[1:5], b = c(0, 1, 0, 1, 0)), by = "g"),
                       "No Continuous Features!", fixed = TRUE, class = "dataexplorer_skip")
-  expect_identical(err$section, "boxplot")
   expect_identical(conditionCall(err)[[1]], quote(plot_boxplot))
 })
 

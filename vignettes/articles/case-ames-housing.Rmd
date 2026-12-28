@@ -1,0 +1,120 @@
+---
+title: "Case study: what sets the price of a house in Ames?"
+description: "agent_report() and Claude Code on the raw Ames housing data: the likely target, missing values that mean none, a garage built in 2207 and the identifiers."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+The Ames housing data describes 2,930 house sales in Ames, Iowa, from 2006 to 2010, with 82 columns, and is the data behind the Kaggle "House Prices" competition. Dean De Cock compiled it (Journal of Statistics Education, 2011), and the AmesHousing package on CRAN (GPL-2) has it in two forms: `ames_raw`, the table as published, and `make_ames()`, a processed copy with cleaner names, no identifier columns and no missing values.
+
+## The prompt
+
+```text
+Use DataExplorer to analyze the Ames housing dataset.
+```
+
+## What DataExplorer reported
+
+Without a goal, the report looks for columns that could be the outcome:
+
+```{r agent-report}
+agent_report(AmesHousing::ames_raw)
+```
+
+Its first likely target is `SalePrice`. The agent assumed that goal from the start and ran this report:
+
+```{r agent-report-predict}
+agent_report(AmesHousing::ames_raw, goal = "predict", response = "SalePrice")
+```
+
+### The baseline model
+
+With a response, the report also fits a plain baseline model on automatically cleaned columns and scores it on held-out rows, a yardstick for what the columns carry before any modelling. Here a linear regression on 77 cleaned columns explains R² = 0.863 of the price (RMSE 31,200, against 84,300 for guessing the average), and no column is flagged as leaking it. Its top five features by share of the permutation importance:
+
+```{r baseline-importance}
+head(agent_baseline(AmesHousing::ames_raw, "SalePrice")$importance, 5)
+```
+
+The importance is spread over correlated size columns (`2nd Flr SF`, `1st Flr SF`, `Total Bsmt SF`) ahead of quality (`Overall Qual`, 5.2%), so read it as a share among related columns, not a ranking of causes. The baseline's recipe, in `agent_section(report, "baseline")` (where `report` is the result of the call above), says what it left out: the identifiers `Order` and `PID`, `Pool Area` (99.6% zeros) and `Pool QC` (every level rare), and one level of `Bldg Type` that the fit could not estimate. Columns missing in the same houses share one missing flag, such as the garage's year, finish, quality and condition.
+
+## What the agent wrote
+
+Written by claude-opus-5-6 through Claude Code on 2026-12-27, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/ames-agent.md")
+```
+
+## Charts
+
+The price, skewed to the right:
+
+```{r chart-price}
+DataExplorer::plot_histogram(as.data.frame(AmesHousing::ames_raw)["SalePrice"])
+```
+
+The five garage columns, missing for the 157 houses without a garage (four of them for two more houses):
+
+```{r chart-garage}
+DataExplorer::plot_missing(as.data.frame(AmesHousing::ames_raw)[c("Garage Type", "Garage Yr Blt", "Garage Finish", "Garage Qual", "Garage Cond")])
+```
+
+The garage build year, whose axis one value of 2207 stretches:
+
+```{r chart-garage-year}
+DataExplorer::plot_histogram(as.data.frame(AmesHousing::ames_raw)["Garage Yr Blt"])
+```
+
+The strongest predictor:
+
+```{r chart-quality}
+DataExplorer::plot_scatterplot(as.data.frame(AmesHousing::ames_raw)[c("Overall Qual", "SalePrice")], by = "SalePrice")
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer and AmesHousing, then installed them. |
+| Right table | Pass | The raw table; when it asked to install, it said "because the cleaned version hides data quality problems." |
+| Goal stated or guessed | Partly | It said what it assumed: "As you didn't name a goal, I looked at what predicts `SalePrice`." But it took the goal from what is usual for this dataset and skipped the first report without a goal, which the instructions ask for. |
+| Leakage checked | Pass | DataExplorer flags no column. The agent added its own doubt: "Before using `Sale Type` and `Sale Condition`, check that you'd know them at prediction time." |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 8 charts, all drawn from the findings' calls. |
+| Ran the Full details line and used a detail only it holds | Pass | `report.html` names the nine columns without any importance in the baseline, such as `Utilities` and `Land Slope`, and says that the baseline keeps at most the 10 most common of the 28 neighborhoods. |
+| Target chosen and stated | Pass | `SalePrice`, stated as an assumption. |
+| Missing pool, alley and fence mean "none", not "drop the column" | Pass | "Many 'missing' values probably mean the house lacks that feature." It inferred this from the matching shares (99.6% of `Pool QC` is missing, and 99.6% of the houses have a pool area of 0) and from the lower prices of houses without a garage type. DataExplorer does not check what a blank means. |
+| Garage missing values explained together | Partly | `report.html` advises "None" for the garage columns too, but neither it nor the reply says that they are missing in the same rows, which DataExplorer reported. |
+| The garage built in 2207 noticed | Pass | "One garage has a build year of 2207". |
+| Log of the price suggested | Pass | The next steps say to "model the log of price"; `report.html` gives the skewness of 1.74. |
+| Identifier columns left out | Pass | In `report.html`: "Leave out the identifiers Order and PID, as the baseline did." |
+| Reports the baseline's metric and its top feature | Pass | R² = 0.863 and an RMSE of about 31,200, against 84,300 for guessing the mean. `report.html` gives the importance of `2nd Flr SF` and `1st Flr SF`, and the reply warns not to rank them, because they add up exactly to the living area. |
+
+The guess about the blanks holds exactly for three columns that the table lets you check: `Pool QC` is missing exactly where the pool area is 0, `Fireplace Qu` exactly where a house has no fireplace, and `Garage Type` exactly where the garage area is 0. `Alley` and `Fence` have no such column. The agent said "probably", which is as far as its evidence went.
+
+The "three very large houses that sold cheaply" are its own finding, read off a chart: they have more than 4,500 square feet and sold for under $200,000. DataExplorer has no finding on them.
+
+## Reproduce it
+
+In R:
+
+```r
+DataExplorer::agent_report(AmesHousing::ames_raw)
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to analyze the Ames housing dataset.
+```

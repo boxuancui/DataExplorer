@@ -276,3 +276,77 @@ test_that("a date y without values does not stop the report", {
   expect_length(m$errors, 0)
   expect_false(any(grepl("plot_response_scatterplot", m$sections)))
 })
+
+test_that("only HTML reports have interactive charts (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  skip_if_not_installed("plotly")
+  dir <- withr::local_tempdir()
+  render <- function(format, file, config = list(plot_str = list(), plot_histogram = list(), plot_bar = list())) {
+    create_report(iris, output_format = format, output_file = file, output_dir = dir, plotly = TRUE, config = config, quiet = TRUE)
+  }
+  markdown <- readLines(render("github_document", "report.md"))
+  expect_length(grep("^!\\[\\]\\(", markdown), 2L)
+  expect_false(any(grepl("<script|html-widget|Data Structure", markdown)))
+  files <- utils::unzip(render("word_document", "report.docx"), list = TRUE)$Name
+  expect_length(grep("media/.*png$", files), 2L)
+  ## A setting of one plot wins over `plotly`, but not over the format
+  html <- function(...) sum(grepl('class="plotly html-widget', readLines(render(rmarkdown::html_document(), "report.html", list(...)), warn = FALSE)))
+  expect_identical(html(plot_histogram = list(), plot_bar = list(plotly = FALSE)), 1L)
+  expect_length(grep("html-widget", readLines(render("github_document", "report.md", list(plot_bar = list(plotly = TRUE))))), 0L)
+})
+
+test_that("a PDF report with `plotly` has static charts (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  skip_if_not_installed("plotly")
+  skip_if(!nzchar(Sys.which("pdflatex")), "LaTeX is required to render a PDF report")
+  dir <- withr::local_tempdir()
+  path <- create_report(iris, output_format = "pdf_document", output_dir = dir, plotly = TRUE, config = list(plot_intro = list()), quiet = TRUE)
+  expect_identical(basename(path), "report.pdf")
+  expect_gt(file.size(path), 1000)
+})
+
+test_that("a report title may hold quotes and backslashes (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  title <- function(text) {
+    m <- render_manifest(data.frame(a = 1:3), report_title = text, config = list(introduce = list()))
+    grep("^title:", m$text, value = TRUE)
+  }
+  expect_identical(title('Sales "2024"'), 'title: "Sales \\"2024\\""')
+  expect_identical(title("Sales\n\n2024\r\nNorth"), 'title: "Sales 2024 North"')
+  dir <- withr::local_tempdir()
+  html <- readLines(create_report(data.frame(a = 1:3), report_title = 'C:\\data "new"', config = list(introduce = list()), output_dir = dir, quiet = TRUE), warn = FALSE)
+  expect_match(html, "<title>C:\\data \u201cnew\u201d</title>", fixed = TRUE, all = FALSE)
+})
+
+test_that("warnings in reports show a short call, not the data (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  config <- list(plot_correlation = list(), plot_prcomp = list(ggtheme = quote(theme_light()), title = NULL))
+  m <- render_manifest(cbind(iris[1:4], k = 1), config = config)
+  expect_identical(m$errors[1L], "## Warning in cor(x = final_data): the standard deviation is zero")
+  expect_match(m$text, "^## Warning in plot_prcomp\\(data = data", all = FALSE)
+  expect_false(any(grepl("structure(", m$text, fixed = TRUE)))
+})
+
+test_that("a report with `by` in every plot's arguments renders (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  by <- list(by = "Species")
+  config <- list(plot_bar = by, plot_histogram = by, plot_density = by)
+  for (y in list(NULL, "Species")) {
+    m <- render_manifest(iris, y = y, config = config)
+    expect_length(m$errors, 0)
+    expect_true(all(c("#### Bar Chart (with frequency)", "#### Histogram (by Species)", "#### Density Estimates (by Species)") %in% m$sections))
+  }
+})
+
+test_that("a report with a numeric `by` for bars renders (#353)", {
+  skip_on_cran()
+  skip_if_not(rmarkdown::pandoc_available(), "Pandoc is required to render a report")
+  m <- render_manifest(iris, config = list(plot_bar = list(by = "Sepal.Length")))
+  expect_length(m$errors, 0)
+  expect_match(m$notes, "`Sepal.Length` is not a discrete or date feature. Skipping bar chart (by Sepal.Length).", fixed = TRUE, all = FALSE)
+})

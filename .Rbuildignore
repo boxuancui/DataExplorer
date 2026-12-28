@@ -12,7 +12,15 @@
 ^report_files$
 ^README\.Rmd$
 ^pkgdown$
-^CODE_OF_CONDUCT\.md$
 ^code_of_conduct\.md$
 ^CRAN-SUBMISSION$
 ^dev$
+^skills$
+^\.claude-plugin$
+^vignettes/articles$
+^CITATION\.cff$
+^CONTRIBUTING\.md$
+^LICENSE\.md$
+^\.claude$
+^\.superpowers$
+(^|/)Rplots\.pdf$

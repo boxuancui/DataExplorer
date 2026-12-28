@@ -6,7 +6,6 @@
 #' @param n number of features.
 #' @return a list of integer feature indices, named "Page 1", "Page 2", ...; an empty list when \code{n} is 0.
 #' @noRd
-#' @importFrom stats setNames
 .page_layout <- function(nrow, ncol, n) {
 	if (n == 0) return(list())
 	pp <- nrow * ncol
@@ -34,14 +33,15 @@
 
 #' Rows of one page
 #'
-#' Select the rows of long data whose \code{variable} is one of the page's features.
+#' Select the rows of long data whose \code{variable} (or \code{column}) is one of the page's features.
 #' The rows are computed outside \code{[}, so data.table never reads \code{features} as a column of the same name.
-#' @param dt long data.table with a \code{variable} column.
+#' @param dt long data.table.
 #' @param features features of the page.
+#' @param column name of the column of \code{dt} holding the features.
 #' @return the matching rows of \code{dt}.
 #' @noRd
-.page_rows <- function(dt, features) {
-	rows <- dt[["variable"]] %in% features
+.page_rows <- function(dt, features, column = "variable") {
+	rows <- dt[[column]] %in% features
 	dt[rows]
 }
 
@@ -58,28 +58,23 @@
 #' @return invisibly return the ggplot objects named "page_1", "page_2", ...,
 #' or a \code{tagList} of plotly objects for plotly in knitr.
 #' @noRd
-#' @import ggplot2
-#' @importFrom stats setNames
-#' @importFrom utils capture.output
 .present_pages <- function(plots, layout, facet_wrap_args = list(), title, ggtheme, theme_config, plotly = FALSE) {
 	n <- length(layout)
 	plot_list <- lapply(setNames(seq.int(n), paste0("page_", seq.int(n))), function(i) {
 		plots[[i]] +
 			do.call("facet_wrap", facet_wrap_args) +
 			labs(title = title, caption = ifelse(n > 1, names(layout)[i], "")) +
-			ggtitle(title) +
 			eval(ggtheme) +
 			do.call(theme, theme_config)
 	})
 	if (plotly) {
-		.check_plotly()
-		pl_list <- lapply(plot_list, function(p) suppressWarnings(plotly::ggplotly(p)))
+		pl_list <- lapply(plot_list, .as_plotly)
 		if (isTRUE(getOption("knitr.in.progress"))) {
 			return(do.call(htmltools::tagList, pl_list))
 		}
-		invisible(lapply(pl_list, print))
+		lapply(pl_list, print)
 	} else {
-		invisible(capture.output(print(plot_list)))
+		capture.output(print(plot_list))
 	}
 	invisible(plot_list)
 }
@@ -94,15 +89,13 @@
 #' @param plotly convert to an interactive plotly object?
 #' @return invisibly return the ggplot object, or the plotly object for plotly in knitr.
 #' @noRd
-#' @import ggplot2
 .present_single <- function(plot, title, ggtheme, theme_config, plotly = FALSE) {
 	plot <- plot +
 		ggtitle(title) +
 		eval(ggtheme) +
 		do.call(theme, theme_config)
 	if (plotly) {
-		.check_plotly()
-		pl <- suppressWarnings(plotly::ggplotly(plot))
+		pl <- .as_plotly(plot)
 		if (isTRUE(getOption("knitr.in.progress"))) return(pl)
 		print(pl)
 	} else {
@@ -111,12 +104,20 @@
 	invisible(plot)
 }
 
-#' Check that plotly is installed
+#' Convert a plot to an interactive plotly chart
+#'
+#' Without the formulas plotly keeps in it for its own R functions (\code{x$attrs}): the browser does not read them, and
+#' jsonlite 2.1.0 or later warns about each when the chart is written (#329).
+#' @param plot a ggplot object.
+#' @return a plotly object. Stops when plotly is not installed.
 #' @noRd
-.check_plotly <- function() {
+.as_plotly <- function(plot) {
 	if (!requireNamespace("plotly", quietly = TRUE)) {
 		stop("Package \"plotly\" is required for plotly = TRUE. Install it with install.packages(\"plotly\").")
 	}
+	chart <- suppressWarnings(plotly::ggplotly(plot))
+	chart$x$attrs <- NULL
+	chart
 }
 
 ## Deprecation warnings already given in this session

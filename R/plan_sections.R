@@ -22,12 +22,17 @@
 #' \code{.bar_draws} mirrors \code{.stats_bar}, and \code{.nothing_to_analyse} mirrors \code{.stats_correlation},
 #' \code{.stats_prcomp} and \code{dummify}. Change them together.
 #' @noRd
-#' @import data.table
-#' @importFrom stats na.omit
 .plan_sections <- function(data, response, config) {
 	## Sections draw the data as it is; the rules see them converted as the plots see them (#219, #227)
 	input <- .as_dt(data)$dt
 	dt <- .plottable(input)
+	## A column given by position, or by a name that .plottable changed, by its name in `dt` (#307); what is no column is left
+	## for the plot function to refuse
+	column_name <- function(x) tryCatch(.check_column(dt, x, "by"), error = function(e) x)
+	if (is.character(response)) response <- column_name(response)
+	for (fun in intersect(names(config), c("plot_bar", "plot_histogram", "plot_density", "plot_qq", "plot_boxplot", "plot_scatterplot"))) {
+		for (name in intersect(names(config[[fun]]), c("by", "with"))) config[[fun]][name] <- list(column_name(config[[fun]][[name]]))
+	}
 	meta <- .col_meta(dt)
 	has <- function(fun) fun %in% names(config)
 	## Arguments configured for `fun`, leaving out those named in `drop`
@@ -81,6 +86,17 @@
 	plan <- list()
 	add_section <- function(x) plan[[length(plan) + 1L]] <<- x
 	add <- function(...) add_section(section(...))
+	## Sections of the features (continuous ones by default) broken down by y, and by the configured `by`
+	add_by <- function(fun, label, add_to = add, features = continuous(fun)) {
+		if (has_y && besides(features, response)) {
+			add_to(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
+			       c(list(data = input, by = response), opts(fun, "by")))
+		}
+		by <- config[[fun]][["by"]]
+		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
+			add_to(sub("plot_", "plot_by_", fun, fixed = TRUE), paste0(label, " (by ", by, ")"), 4L, fun, c(list(data = input), opts(fun)))
+		}
+	}
 
 	## Basic statistics
 	if (has("introduce")) {
@@ -109,38 +125,36 @@
 		if (length(features) > 0) {
 			add(fun, label, 4L, fun, c(list(data = input), opts(fun, "by")))
 		}
-		if (has_y && besides(features, response)) {
-			add(sub("plot_", "plot_response_", fun, fixed = TRUE), paste0(label, " (by ", response, ")"), 4L, fun,
-			    c(list(data = input, by = response), opts(fun, "by")))
-		}
+		add_by(fun, label, features = features)
 	}
 	## Features plot_bar draws as bars: with its `binary_as_factor`, also numbers with at most two values (#246)
 	bars <- .cols(kinds("plot_bar"), "discrete")
 	if (has("plot_bar") && length(bars) > 0) {
 		if (bar_draws()) {
-			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
+			add("plot_frequency_bar", "Bar Chart (with frequency)", 4L, "plot_bar", c(list(data = input), opts("plot_bar", c("with", "by"))))
 		}
 		## Bars broken down by a discrete or date y, when there are other discrete features
 		if (has_y && (response %in% bars || is_date(response)) && besides(bars, response) && bar_draws(response)) {
 			add("plot_response_bar", paste0("Bar Chart (by ", response, ")"), 4L, "plot_bar",
-			    c(list(data = input, by = response), opts("plot_bar", "with")))
+			    c(list(data = input, by = response), opts("plot_bar", c("with", "by"))))
+		}
+		by <- config[["plot_bar"]][["by"]]
+		if (identical(by %in% names(dt), TRUE) && !(by %in% bars || .isDate(dt[[by]]))) {
+			## plot_bar would stop the report
+			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar",
+			    reason = paste0("`", by, "` is not a discrete or date feature. Skipping bar chart (by ", by, ")."))
+			config[["plot_bar"]][["by"]] <- by <- NULL
+		} else if (!is.null(by) && !identical(response, by) && bar_draws(by)) {
+			add("plot_by_bar", paste0("Bar Chart (by ", by, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar", "with")))
 		}
 		with <- config[["plot_bar"]][["with"]]
-		if (!is.null(with) && !identical(response, with) && bar_draws(with)) {
+		if (!is.null(with) && !identical(response, with) && bar_draws(c(with, by))) {
 			add("plot_with_bar", paste0("Bar Chart (with ", with, ")"), 4L, "plot_bar", c(list(data = input), opts("plot_bar")))
 		}
 	}
 	if (has("plot_qq") && length(continuous("plot_qq")) > 0) {
-		features <- continuous("plot_qq")
 		add("plot_normal_qq", "QQ Plot", 4L, "plot_qq", c(list(data = input), opts("plot_qq", "by")))
-		if (has_y && besides(features, response)) {
-			add("plot_response_qq", paste0("QQ Plot (by ", response, ")"), 4L, "plot_qq",
-			    c(list(data = input, by = response), opts("plot_qq", "by")))
-		}
-		by <- config[["plot_qq"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add("plot_by_qq", paste0("QQ Plot (by ", by, ")"), 4L, "plot_qq", c(list(data = input), opts("plot_qq")))
-		}
+		add_by("plot_qq", "QQ Plot")
 	}
 
 	## Correlation analysis
@@ -159,31 +173,9 @@
 	## Bivariate distribution, broken down by y or by a configured feature
 	bivariate <- list()
 	add_bivariate <- function(...) bivariate[[length(bivariate) + 1L]] <<- section(...)
-	if (has("plot_boxplot")) {
-		features <- continuous("plot_boxplot")
-		if (has_y && besides(features, response)) {
-			add_bivariate("plot_response_boxplot", paste0("Boxplot (by ", response, ")"), 4L, "plot_boxplot",
-			              c(list(data = input, by = response), opts("plot_boxplot", "by")))
-		}
-		by <- config[["plot_boxplot"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add_bivariate("plot_by_boxplot", paste0("Boxplot (by ", by, ")"), 4L, "plot_boxplot",
-			              c(list(data = input), opts("plot_boxplot")))
-		}
-	}
-	if (has("plot_scatterplot")) {
-		## plot_scatterplot draws the continuous features other than `by` only (#220), against a `by` with values
-		features <- continuous("plot_scatterplot")
-		if (has_y && besides(features, response)) {
-			add_bivariate("plot_response_scatterplot", paste0("Scatterplot (by ", response, ")"), 4L, "plot_scatterplot",
-			              c(list(data = input, by = response), opts("plot_scatterplot", "by")))
-		}
-		by <- config[["plot_scatterplot"]][["by"]]
-		if (!is.null(by) && besides(features, by) && !identical(response, by)) {
-			add_bivariate("plot_by_scatterplot", paste0("Scatterplot (by ", by, ")"), 4L, "plot_scatterplot",
-			              c(list(data = input), opts("plot_scatterplot")))
-		}
-	}
+	if (has("plot_boxplot")) add_by("plot_boxplot", "Boxplot", add_bivariate)
+	## plot_scatterplot draws the continuous features other than `by` only (#220), against a `by` with values
+	if (has("plot_scatterplot")) add_by("plot_scatterplot", "Scatterplot", add_bivariate)
 	if (any(has(c("plot_boxplot", "plot_scatterplot"))) && (has_y || length(bivariate) > 0)) {
 		add("bivariate_distribution_header", "Bivariate Distribution", 3L)
 	}
@@ -216,7 +208,8 @@
 #'
 #' The planner's twin of the rules of \code{.stats_correlation} and \code{.stats_prcomp}: they leave dates out, and
 #' \code{dummify} leaves out discrete features with more than \code{maxcat} categories; \code{.stats_prcomp} also
-#' needs a feature with variance (#226). Change them together.
+#' needs a feature with variance (#226), and in one no infinite value (#294) or values too large for it (#307). Change
+#' them together.
 #' @param data data to analyse (complete rows).
 #' @param maxcat maximum categories.
 #' @param type features to analyse: "all", "discrete" or "continuous" (plot_correlation's \code{type}).
@@ -243,6 +236,8 @@
 		if (!any(vapply(data[numeric], varies, TRUE)) && !any(vapply(data[!numeric], dummy_varies, TRUE))) {
 			return("No features with variance left for PCA")
 		}
+		## Features without variance are dropped before prcomp, whatever they hold (#294)
+		return(.no_pca_reason(Filter(varies, data[numeric])))
 	}
 	NULL
 }

@@ -12,7 +12,6 @@
 #' @param plotly if \code{TRUE}, convert to interactive plotly object (requires the \pkg{plotly} package). Default is \code{FALSE}.
 #' @return invisibly return the ggplot object
 #' @keywords plot_missing
-#' @import ggplot2
 #' @export
 #' @seealso \link{profile_missing}
 #' @examples
@@ -43,8 +42,8 @@ plot_missing <- function(data,
   num_missing <- pct_missing <- Band <- NULL
   ## Profile missing values as profile_missing does, but keep the data.table: restoring the input's class turned
   ## the profile of a vector into a vector (#237)
-  input <- .as_dt(data)
-  missing_value <- .stats_missing(input$dt, .col_meta(input$dt, unique = FALSE))$tables$profile
+  dt <- .with_valid_names(.as_dt(data)$dt)
+  missing_value <- .stats_missing(dt, .col_meta(dt, unique = FALSE))$tables$profile
   if (missing_only) missing_value <- missing_value[num_missing > 0]
   ## Sort group based on value
   group <- group[sort.list(unlist(group))]
@@ -57,11 +56,8 @@ plot_missing <- function(data,
     missing_value[pct_missing > lower & pct_missing <= upper, Band := names(group)[i]]
   }))
   
-  ## Determine ordinal levels from group supplied
-  ordinal_levels <- names(group[sort.list(unlist(group))])
-  
   ## Convert character to ordered factor to support ordinal legend
-  missing_value[, Band := factor(Band, levels = ordinal_levels, ordered = TRUE)]
+  missing_value[, Band := factor(Band, levels = names(group), ordered = TRUE)]
   
   ## Determine bar fill color
   if (length(setdiff(names(group), names(group_color))) > 0) {
@@ -81,7 +77,7 @@ plot_missing <- function(data,
     "show.legend" = FALSE
   )
   output <- output +
-    do.call("geom_label", c(geom_label_args_list, geom_label_args))
+    do.call("geom_label", .with_defaults(geom_label_args, geom_label_args_list))
   ## Plot object
   .present_single(
     plot = output,

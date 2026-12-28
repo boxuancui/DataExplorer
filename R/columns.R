@@ -27,15 +27,18 @@
 #' names. A one-dimensional array (other than a table) is a vector, given back without its dim attribute.
 #'
 #' A table of any dimension is read as a matrix is (#251): by data.table, as one row per cell with a count column
-#' \code{N}, and results are data.tables. \code{NULL} stops: there is nothing to explore (#251).
+#' \code{N}, and results are data.tables. \code{NULL} stops: there is nothing to explore (#251). So does any other array of
+#' more than two dimensions.
 #'
 #' Stops when column names are duplicated (#227): columns are selected by name, so a duplicated name would
 #' silently stand for its first column only. drop_columns, update_columns and set_missing pass
 #' \code{unique_names = FALSE}: they work by position or in place, so they can repair such data.
 #' @noRd
-#' @import data.table
 .as_dt <- function(data, plottable = FALSE, vector_name = "data", unique_names = TRUE) {
 	.check_not_null(data)
+	if (length(dim(data)) > 2L && !is.table(data)) {
+		stop("`data` has ", length(dim(data)), " dimensions: give a data frame, a matrix or a vector.", call. = FALSE)
+	}
 	## A one-dimensional array is a vector with a dim attribute; a table keeps data.table's reading of it (counts)
 	if (length(dim(data)) == 1L && !is.table(data)) data <- stats::setNames(as.vector(data), dimnames(data)[[1L]])
 	if (is.data.table(data) || is.matrix(data) || is.table(data)) {
@@ -47,7 +50,8 @@
 		setnames(dt, vector_name)
 		out <- list(dt = dt, restore = function(x) .as_vector(x, data, vector_name), table = as.data.frame)
 	} else {
-		data_class <- class(data)
+		## Without the groups, whose rows are no longer known (#353)
+		data_class <- setdiff(class(data), c("grouped_df", "rowwise_df"))
 		restore <- function(x) {
 			class(x) <- data_class
 			x
@@ -87,7 +91,8 @@
 #' Plot functions check this before anything else, so a wrong value gives one of these messages and no note first
 #' (#251). It is a user error, not a \code{dataexplorer_skip}. A column is given by name (a factor is read as its
 #' label) or by position: a whole number from 1 to the number of columns, as several plot functions have always
-#' taken it, becomes that column's name.
+#' taken it, becomes that column's name. A name that was not valid UTF-8 may be given as it was or as \code{.plottable}
+#' made it, and any other also in its \code{make.names} form (see \code{.match_syntactic}).
 #' @param dt input data.table.
 #' @param x value of the argument.
 #' @param arg name of the argument, for the message.
@@ -103,8 +108,13 @@
 		if (!(x >= 1 && x <= ncol(dt) && x == round(x))) stop("`", arg, "` is not a column: ", format(x), call. = FALSE)
 		return(names(dt)[x])
 	}
-	if (!(x %in% names(dt))) stop("`", arg, "` is not a column: ", x, call. = FALSE)
-	x
+	i <- match(x, attr(dt, "given_names", exact = TRUE))
+	if (!is.na(i)) return(names(dt)[i])
+	if (!(x %in% names(dt))) x <- .valid_text(x)
+	if (x %in% names(dt)) return(x)
+	i <- .match_syntactic(x, names(dt))
+	if (is.na(i)) stop("`", arg, "` is not a column: ", x, call. = FALSE)
+	names(dt)[i]
 }
 
 #' Give data back as a vector
@@ -133,18 +143,22 @@
 #'
 #' Convert the columns plots and statistics cannot use as they are:
 #' \itemize{
+#'   \item{columns with value labels (haven's) become their plain values, see \code{.plain_values} (#313).}
 #'   \item{integer64 (as \code{data.table::fread} reads large integers) becomes double: data.table reshaping
 #'   reinterprets the bits of other numeric columns molten with it (#219). Values beyond 2^53 lose precision, which
 #'   plots and statistics do not need; bit64's warning about it is muffled. Without bit64 (needed to read the
 #'   values) the column is left as it is.}
 #'   \item{list columns (such as nested tibbles) become character, one deparsed value per row, as dummify labels
 #'   them, so they can be counted as discrete features (#227). Missing values stay missing.}
+#'   \item{complex and raw columns, which data.table cannot reshape, become character (#353).}
+#'   \item{text and column names that are not valid UTF-8 are made so, see \code{.valid_text} (#307) and \code{.valid_names}.}
 #' }
 #' @param dt input data.table.
 #' @return \code{dt} when nothing needs converting; otherwise a new data.table sharing the other columns, so the
-#' input is not modified.
+#' input is not modified. It has an attribute \code{given_names}, the names as they were, when some were not valid,
+#' \code{invalid_text}, the rows of each column whose text was not, \code{labelled}, the class of each column with
+#' value labels (or another class of vctrs), and \code{integer64}, \code{TRUE} for each such column, when there are any.
 #' @noRd
-#' @import data.table
 .plottable <- function(dt) {
 	convert <- function(x) {
 		if (is.list(x)) {
@@ -153,12 +167,54 @@
 			return(chr)
 		}
 		if (inherits(x, "integer64") && requireNamespace("bit64", quietly = TRUE)) return(suppressWarnings(as.double(x)))
-		x
+		if (is.complex(x) || is.raw(x)) return(as.character(x))
+		.plain_values(x)
 	}
-	if (!any(vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE))) return(dt)
-	cols <- lapply(dt, convert)
+	unusable <- vapply(dt, function(x) is.list(x) || is.complex(x) || is.raw(x) || inherits(x, c("integer64", "haven_labelled", "vctrs_vctr")), TRUE)
+	cols <- lapply(dt, function(x) x)
+	if (any(unusable)) cols[unusable] <- lapply(cols[unusable], convert)
+	valid <- vapply(cols, function(x) {
+		if (is.factor(x)) x <- levels(x)
+		!is.character(x) || all(.is_valid_text(x))
+	}, TRUE)
+	given <- names(dt)
+	valid_names <- all(.is_valid_name(given))
+	if (!any(unusable) && all(valid) && valid_names) return(dt)
+	if (!valid_names) names(cols) <- .valid_names(given)
+	invalid <- vapply(cols[!valid], .invalid_rows, 0L)
+	if (!all(valid)) cols[!valid] <- lapply(cols[!valid], .valid_text)
 	setDT(cols)
+	if (!valid_names) setattr(cols, "given_names", given)
+	labelled <- vapply(dt, function(x) {
+		if (inherits(x, "haven_labelled")) return("haven_labelled")
+		if (inherits(x, "vctrs_vctr") && !is.list(x)) "vctrs_vctr" else ""
+	}, "")
+	names(labelled) <- names(cols)
+	if (any(nzchar(labelled))) setattr(cols, "labelled", labelled[nzchar(labelled)])
+	if (any(invalid > 0L)) setattr(cols, "invalid_text", invalid[invalid > 0L])
+	integer64 <- vapply(dt, inherits, TRUE, "integer64")
+	names(integer64) <- names(cols)
+	if (any(integer64)) setattr(cols, "integer64", integer64[integer64])
 	cols
+}
+
+#' Read a column with value labels by its plain values
+#'
+#' haven gives columns read from SPSS, Stata and SAS files a class of the vctrs package, whose methods refuse
+#' conversions that plots and statistics need, and those of haven, once it is loaded, count SPSS's user-defined missing
+#' values as missing. So the values are read as they are stored, without either package (#313). Other columns of that
+#' kind are read in the same way.
+#' @param x a column.
+#' @return \code{x} without its class and attributes when it has such a class; dates and times stay what they are. A
+#' list, and any other column, is returned as it is.
+#' @noRd
+.plain_values <- function(x) {
+	if (!inherits(x, c("haven_labelled", "vctrs_vctr")) || is.list(x)) return(x)
+	kept <- list(tzone = attr(x, "tzone", exact = TRUE), units = attr(x, "units", exact = TRUE))
+	class <- intersect(oldClass(x), c("IDate", "Date", "POSIXct", "POSIXt", "hms", "difftime"))
+	attributes(x) <- NULL
+	if (length(class)) attributes(x) <- c(kept[lengths(kept) > 0L], list(class = class))
+	x
 }
 
 #' Find missing values
@@ -176,15 +232,14 @@
 
 #' Find complete rows
 #'
-#' \link[stats]{complete.cases}, which refuses list columns and does not see missing integer64 values: an element
-#' of those columns is missing when \code{.is_na} says so (#227, #219). An element of a list column is missing when
+#' \link[stats]{complete.cases}, which refuses list and raw columns and does not see missing integer64 values: an element
+#' of those columns is missing when \code{.is_na} says so (#227, #219, #353). An element of a list column is missing when
 #' it is a single \code{NA}.
 #' @param dt input data.table.
 #' @return a logical vector, one element per row.
 #' @noRd
-#' @importFrom stats complete.cases
 .complete_cases <- function(dt) {
-	special <- vapply(dt, function(x) is.list(x) || inherits(x, "integer64"), TRUE)
+	special <- vapply(dt, function(x) is.list(x) || is.raw(x) || inherits(x, "integer64"), TRUE)
 	if (!any(special)) return(complete.cases(dt))
 	complete <- if (all(special)) rep(TRUE, nrow(dt)) else complete.cases(dt[, !special, with = FALSE])
 	for (x in dt[, special, with = FALSE]) complete <- complete & !.is_na(x)
@@ -197,25 +252,24 @@
 #' @param dt input data.table.
 #' @param binary_as_factor treat numeric columns with at most two distinct values as discrete?
 #' @param unique count distinct values? Skipping that pass is much faster on large character columns;
-#' \code{n_unique}, \code{binary} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
+#' \code{n_unique} and \code{constant} are then \code{NA} (\code{binary_as_factor} needs them).
 #' @return a data.table with one row per column, in input order:
 #' \itemize{
 #'   \item{name: original column name}
 #'   \item{kind: "all_missing" (every value missing, including no rows), "date" (Date), "datetime" (POSIXt),
 #'   "continuous" (numeric) or "discrete" (anything else, and numeric columns with at most two distinct values
 #'   when \code{binary_as_factor} is \code{TRUE})}
-#'   \item{binary: exactly two distinct values?}
 #'   \item{n_missing: number of missing values (\code{is.na}; see \code{.is_na} for integer64)}
 #'   \item{n_unique: number of distinct values other than \code{NA}; \code{NaN} counts as a value}
 #'   \item{constant: exactly one distinct value?}
 #' }
 #' @noRd
-#' @import data.table
 .col_meta <- function(dt, binary_as_factor = FALSE, unique = TRUE) {
 	if (binary_as_factor && !unique) stop("`binary_as_factor` needs `unique = TRUE`.")
 	count_unique <- unique
 	n_rows <- nrow(dt)
 	cols <- lapply(dt, function(x) {
+		x <- .plain_values(x)
 		## .is_na loads bit64 for integer64 columns, so unique() below also uses its method (#219)
 		n_missing <- sum(.is_na(x))
 		n_unique <- if (count_unique) {
@@ -241,7 +295,6 @@
 	data.table(
 		name = names(dt),
 		kind = vapply(cols, "[[", "", "kind", USE.NAMES = FALSE),
-		binary = n_unique == 2L,
 		n_missing = vapply(cols, "[[", 0L, "n_missing", USE.NAMES = FALSE),
 		n_unique = n_unique,
 		constant = n_unique == 1L
@@ -266,7 +319,6 @@
 #' @param kinds kinds of columns to keep.
 #' @return a data.table.
 #' @noRd
-#' @import data.table
 .select_cols <- function(dt, meta, kinds) {
 	ind <- which(meta$kind %in% kinds)
 	is_num <- vapply(ind, function(j) is.numeric(dt[[j]]), TRUE)
@@ -302,7 +354,6 @@
 #' @param dt input data.table.
 #' @return a data.table.
 #' @noRd
-#' @import data.table
 .drop_dates <- function(dt) dt[, !vapply(dt, .isDate, TRUE), with = FALSE]
 
 #' Drop date columns, keeping column metadata in step
@@ -326,7 +377,6 @@
 #' @param meta output of \code{.col_meta}.
 #' @return a modified copy of \code{meta}.
 #' @noRd
-#' @import data.table
 .binary_as_discrete <- function(meta) {
 	meta <- copy(meta)
 	set(meta, i = which(meta$kind == "continuous" & meta$n_unique <= 2L), j = "kind", value = "discrete")

@@ -91,3 +91,55 @@ test_that("a feature or measure that is not a column stops (#251)", {
   ## The data is untouched
   expect_identical(names(dt), c("a", "b"))
 })
+
+test_that("an infinite value in measure stops before anything changes (#294)", {
+  message <- "Infinite values in m. Replace them with NA to use it as the measure."
+  for (values in list(c(1, 2, Inf, 4), c(1, 2, -Inf, 4), c(1, Inf, -Inf, 4))) {
+    for (update in c(FALSE, TRUE)) {
+      data <- data.table::data.table(g = factor(c("a", "b", "c", "d")), m = values)
+      before <- data.table::copy(data)
+      expect_error(group_category(data, "g", 0.2, measure = "m", update = update), message, fixed = TRUE)
+      expect_identical(data, before)
+      expect_error(group_category(as.data.frame(before), "g", 0.2, measure = "m", update = update), message, fixed = TRUE)
+    }
+  }
+})
+
+test_that("a missing value in measure is still left out of the sums (#294)", {
+  data <- data.frame(g = c("a", "b", "c"), m = c(8, 2, NA))
+  expect_identical(group_category(data, "g", 0.1, measure = "m")$cnt, c(8, 2))
+  expect_identical(group_category(data, "g", 0.1, measure = "m", update = TRUE)$g, c("a", "b", "OTHER"))
+})
+
+test_that("columns may have any name (#304)", {
+  base <- data.table(k = rep(c("a", "b", "c", "d"), c(10, 5, 2, 1)), m = 18:1, n = 1:18)
+  run <- function(d, feature, measure = NULL, update = FALSE) {
+    args <- list(data = d, feature = feature, threshold = 0.2, update = update, exclude = "d")
+    if (!is.null(measure)) args$measure <- measure
+    out <- do.call(group_category, args)
+    if (update) d else out
+  }
+  names_try <- c("feature", "measure", "category_name", "exclude", "threshold", "top_cat", "cnt", "pct", "cum_pct",
+                 ".measure", "keep", "data")
+  for (measure in list(NULL, "m")) {
+    for (update in c(FALSE, TRUE)) {
+      expected <- run(copy(base), "k", measure, update)
+      for (name in names_try) {
+        info <- paste(name, deparse(measure), update)
+        ## The feature, the measure and a column that is neither take the name in turn
+        for (col in names(base)) {
+          if (col == "m" && is.null(measure)) next
+          d <- setnames(copy(base), col, name)
+          actual <- run(d, if (col == "k") name else "k", if (col == "m") name else measure, update)
+          want <- copy(expected)
+          if (update || col == "k") setnames(want, col, name, skip_absent = TRUE)
+          ## The counts make way for a feature of their name
+          if (!update && col == "k" && name %in% c("cnt", "pct", "cum_pct")) {
+            setnames(want, c(name, make.unique(c(name, c("cnt", "pct", "cum_pct")))[-1L]))
+          }
+          expect_identical(as.data.frame(actual), as.data.frame(want), info = paste(col, info))
+        }
+      }
+    }
+  }
+})

@@ -1,8 +1,5 @@
 ---
 params:
-  data: data
-  report_config: report_config
-  response: response
   set_title: report_title
   plotly: false
   sections: null
@@ -34,18 +31,25 @@ if (knitr::is_latex_output()) {
 }
 
 ## Get the sections create_report planned, each with the call drawing it
-use_plotly <- if (!is.null(params$plotly)) params$plotly else FALSE
 sections <- params$sections
-if (!knitr::is_html_output()) sections <- Filter(function(section) !isTRUE(section$html_only), sections)
+## Only HTML shows widgets. knitr counts Markdown and e-books as HTML too
+is_html <- knitr::is_html_output(excludes = c("markdown", "gfm", "epub", "epub2"))
+if (!is_html) sections <- Filter(function(section) !isTRUE(section$html_only), sections)
 
 ## Draw a section, calling DataExplorer's function by name (inject plotly for functions that have it)
 ns <- asNamespace("DataExplorer")
 draw_section <- function(section) {
   args <- section$args
-  if ("plotly" %in% names(formals(get(section$fun, envir = ns)))) args <- c(args, list("plotly" = use_plotly))
+  if ("plotly" %in% names(formals(get(section$fun, envir = ns)))) {
+    args[["plotly"]] <- is_html && isTRUE(if (is.null(args[["plotly"]])) params$plotly else args[["plotly"]])
+  }
   if (section$fun == "introduce") return(knitr::kable(intro_table(do.call("introduce", args, envir = ns))))
   if (section$fun == "plot_str") return(draw_structure(args))
-  do.call(section$fun, args, envir = ns)
+  ## Call with the names of the arguments, so that warnings do not show the data; a theme given as a call stays one
+  arg_names <- lapply(stats::setNames(nm = names(args)), function(name) {
+    if (is.language(args[[name]])) args[[name]] else as.name(name)
+  })
+  eval(as.call(c(as.name(section$fun), arg_names)), args, ns)
 }
 ## Basic statistics, formatted
 intro_table <- function(intro) {

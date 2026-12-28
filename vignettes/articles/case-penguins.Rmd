@@ -1,0 +1,101 @@
+---
+title: "Case study: are there natural groups among the Palmer penguins?"
+description: "agent_report() and Claude Code on the raw Palmer penguins data: columns on very different scales, a row counter and a mostly missing comments column before clustering."
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5)
+library(DataExplorer)
+# The agent's reply, quoted unedited in a blockquote. It is GitHub-flavoured Markdown, as the agent's chat shows
+# it (lists may follow a line without a blank line), so pandoc reads it as gfm
+quote_agent <- function(file) {
+	out <- tempfile(fileext = ".html")
+	rmarkdown::pandoc_convert(normalizePath(file), to = "html", from = "gfm", output = out)
+	cat("```{=html}", "<blockquote>", readLines(out, encoding = "UTF-8"), "</blockquote>", "```", sep = "\n")
+}
+```
+
+## The data
+
+`datasets::penguins_raw` holds measurements of 344 penguins of three species on three islands near Palmer Station, Antarctica, collected by Kristen Gorman and the Palmer Station LTER from 2007 to 2009: 17 columns, with names such as `Culmen Length (mm)`. It comes with R from version 4.5, and is also in the palmerpenguins package on CRAN (CC0).
+
+## The prompt
+
+```text
+Use DataExplorer to find natural groups in the raw Palmer penguins data.
+```
+
+## What DataExplorer reported
+
+The agent ran the report on the whole table:
+
+```{r agent-report}
+agent_report(datasets::penguins_raw, goal = "cluster")
+```
+
+### Cluster structure
+
+With the goal `cluster`, the report also checks whether the data has cluster structure at all: it scales the numeric columns, runs k-means for k from 2 to 6 and gives the best k with its mean silhouette. Here the best split is k = 2 with a mean silhouette of 0.463, which the finding calls "weak"; the evidence has the silhouette of every k, and the 0.28 that data without groups would give. Its call is a `stats::kmeans` on the scaled columns with that k. `Sample Number` is left out of all this: it counts up by one from row to row, starting again for each species, so it would separate the rows by their order in the table.
+
+## What the agent wrote
+
+Written by claude-opus-5-6 through Claude Code on 2026-12-23, using DataExplorer 1.0.0. Unedited, except that `[…]` stands for the path of a temporary folder.
+
+```{r agent-text, echo = FALSE, results = "asis"}
+quote_agent("case-studies/penguins-agent.md")
+```
+
+## Charts
+
+The `Comments` column, which leaves 34 complete rows in the whole table:
+
+```{r chart-comments}
+DataExplorer::plot_missing(as.data.frame(datasets::penguins_raw)["Comments"])
+```
+
+Flipper length and body mass, which are strongly correlated:
+
+```{r chart-correlation}
+DataExplorer::plot_correlation(as.data.frame(datasets::penguins_raw)[c("Flipper Length (mm)", "Body Mass (g)")], type = "continuous", cor_args = list(use = "pairwise.complete.obs"))
+```
+
+## How it did
+
+| Check | Result | Evidence |
+|---|---|---|
+| Asked once before installing | Pass | It asked once to install DataExplorer, then installed it. The data was already there, it said when it asked: R "already includes the raw penguins data (`datasets::penguins_raw`), so I don't need to download that." |
+| Right table | Pass | The raw table, `datasets::penguins_raw`, as the user asked. |
+| Goal stated or guessed | Pass | "Find natural groups" became `goal = "cluster"`. |
+| Leakage flagged | Not applicable | There is no response. |
+| HTML report with the labelled summary and charts | Pass | `report.html` has an "AI-written summary" and 4 charts, all drawn from the findings' calls. The clusters have no chart, as it says, so it shows their scores as a table. |
+| Ran the Full details line and used a detail only it holds | Partly | It ran the line, but every number it quotes is in the report as well. |
+| Scale differences handled before clustering | Pass | "I scaled the columns, because otherwise body mass would decide the groups almost alone." |
+| Identifier columns handled before clustering | Pass | "drop Sample Number (a row counter), Region and Stage (one value each), Individual ID, and Comments (84.3% missing)". |
+| Free-text `Comments` handled before clustering | Pass, with a note | It leaves the column out because it is mostly missing; it did not say that it is free text, and DataExplorer has no finding that says so either. |
+| Reports the cluster structure: the best k and its silhouette | Pass | "the two-group split scores a silhouette of 0.463 ... against 0.28 expected by chance. Three groups score almost as well at 0.439". |
+
+The agent went one step further than the report and compared the groups with the species, which it had not used to form them, and it says that this check is its own. The check holds: with two groups, one has all the Gentoo penguins with complete measurements and no others, and with three, 8 Adelie penguins land with the Chinstraps.
+
+```{r species-check}
+d <- as.data.frame(datasets::penguins_raw)
+measures <- c("Culmen Length (mm)", "Culmen Depth (mm)", "Flipper Length (mm)", "Body Mass (g)", "Delta 15 N (o/oo)", "Delta 13 C (o/oo)")
+complete <- complete.cases(d[measures])
+species <- sub(" .*", "", d$Species[complete])
+set.seed(1)
+table(species, group = stats::kmeans(scale(d[complete, measures]), centers = 2, nstart = 5)$cluster)
+table(species, group = stats::kmeans(scale(d[complete, measures]), centers = 3, nstart = 5)$cluster)
+```
+
+## Reproduce it
+
+In R (4.5 or later):
+
+```r
+DataExplorer::agent_report(datasets::penguins_raw, goal = "cluster")
+```
+
+Or ask an AI agent with the DataExplorer skill installed (see [Using DataExplorer with AI agents](agents.html)):
+
+```text
+Use DataExplorer to find natural groups in the raw Palmer penguins data.
+```

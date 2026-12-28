@@ -36,3 +36,15 @@ test_that("heatmap keeps every pair of features in column order", {
   ## Coefficient of a (x = 2) against b (y = 1)
   expect_equal(as.numeric(labels$label[labels$x == 2 & labels$y == 1]), round(cor(dt$a, dt$b), 2))
 })
+
+test_that("an all-missing text column beside numbers is left out (#353)", {
+  d <- data.frame(a = c(1, 2, 4), b = c(3, 1, 2), empty = NA_character_)
+  expect_identical(axis_labels(plot_correlation(d), "x"), c("a", "b"))
+  expect_error(plot_correlation(d["empty"]), "No continuous or discrete features found!", class = "dataexplorer_skip")
+})
+
+test_that("a warning from cor() does not print the data (#353)", {
+  warning <- tryCatch(plot_correlation(data.frame(a = c(1, 2, 4), b = 1)), warning = identity)
+  expect_match(conditionMessage(warning), "standard deviation is zero")
+  expect_identical(deparse1(conditionCall(warning)), "cor(x = final_data)")
+})

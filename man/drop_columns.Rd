@@ -11,11 +11,14 @@ drop_columns(data, ind)
 
 \item{ind}{a vector of either names or column positions of the variables to be dropped.}
 }
+\value{
+The data without the columns, in the class of the input. For a \link[data.table]{data.table}, which is changed in place, \code{NULL}, invisibly.
+}
 \description{
 Quickly drop variables by either column names or positions.
 }
 \details{
-\bold{This function updates \link[data.table]{data.table} object directly.} Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector.
+\bold{This function updates \link[data.table]{data.table} object directly.} A data.table read with \code{readRDS} or \code{load} cannot lose columns in place: run \link[data.table]{setDT} on it first, or the function stops. Otherwise, output data will be returned matching input object class. A vector is treated as one column named \code{data}, and returned as a vector. A grouped tibble comes back as a plain one.
 }
 \examples{
 # Load packages

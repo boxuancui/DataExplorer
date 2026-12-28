@@ -1,0 +1,111 @@
+---
+title: "Exploring data in R: common questions"
+description: >
+  Twelve questions people ask when they explore a new dataset in R, such as how
+  to see missing values, distributions and correlations for every column, each
+  answered with one line of DataExplorer code and its chart.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4.5, dpi = 96)
+library(DataExplorer)
+library(ggplot2)
+```
+
+Each question below is answered in its first sentence, then with one line of R and its chart. The examples use datasets that come with R and ggplot2, so you can paste any of them as it is. The [introduction](dataexplorer-intro.html) goes through every function in more detail.
+
+## How do I see missing values for every column in R?
+
+Call `plot_missing()`, which draws the share of missing values in each column and flags the worst ones.
+
+```{r missing}
+plot_missing(airquality)
+```
+
+## How do I get a quick overview of a data frame's size, column types and missing values in R?
+
+Call `introduce()` for the numbers or `plot_intro()` for the chart: rows, columns, how many columns are discrete or continuous, and how many values are missing.
+
+```{r intro}
+plot_intro(airquality)
+```
+
+## How do I plot the distribution of every numeric column at once in R?
+
+Call `plot_histogram()`, which draws one histogram for each numeric column; `plot_density()` does the same with density curves.
+
+```{r histogram}
+plot_histogram(iris)
+```
+
+## How do I see how often each category occurs in every categorical column in R?
+
+Call `plot_bar()`, which draws a bar chart of the counts for each discrete column.
+
+```{r bar}
+plot_bar(diamonds)
+```
+
+## How do I check the correlations between all columns in R?
+
+Call `plot_correlation()`, which draws a correlation heat map and includes discrete columns by turning them into indicator columns.
+
+```{r correlation}
+plot_correlation(mtcars)
+```
+
+## How do I compare a numeric column across groups in R?
+
+Call `plot_boxplot()` with `by` set to the grouping column, which draws one box plot per numeric column for each group.
+
+```{r boxplot}
+plot_boxplot(iris, by = "Species")
+```
+
+## How do I plot every column against one column in R?
+
+Call `plot_scatterplot()` with `by` set to the column to plot against.
+
+```{r scatterplot}
+plot_scatterplot(mtcars[, c("mpg", "wt", "hp", "disp")], by = "mpg")
+```
+
+## How do I check whether my columns are normally distributed in R?
+
+Call `plot_qq()`, which draws a quantile-quantile plot of each numeric column against the normal distribution; points off the line show skew or heavy tails.
+
+```{r qq}
+plot_qq(iris)
+```
+
+## How do I run a principal component analysis on a data frame and plot it in R?
+
+Call `plot_prcomp()`, which draws how much variance each principal component explains and which columns load on the first ones.
+
+```{r prcomp}
+plot_prcomp(mtcars)
+```
+
+## How do I replace missing values in R?
+
+Call `set_missing()` with the value to use for each type of column, then plot again to check that nothing is left.
+
+```{r set-missing}
+plot_missing(set_missing(airquality, 0L))
+```
+
+## How do I get a ranked list of what matters in a dataset, to hand to an AI agent?
+
+Call `agent_report()`, which prints the findings as plain text, ranked, each with the numbers behind it and the line of R that draws its chart; the [AI agents article](agents.html) explains how to use it.
+
+```{r agent-report}
+agent_report(airquality)
+```
+
+## How do I make an HTML report that profiles a dataset in R?
+
+Call `create_report()`, which writes one HTML file with the sections above for the data frame you give it; it draws nothing here because it writes the file instead.
+
+```{r report, eval = FALSE}
+create_report(airquality)
+```

@@ -11,8 +11,7 @@ deprecated_pages <- function() {
 }
 
 test_that("plotDataExplorer() warns and returns the themed single plot", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   p <- deprecated_plot()
   class(p) <- c("single", class(p))
   expect_warning(
@@ -26,8 +25,7 @@ test_that("plotDataExplorer() warns and returns the themed single plot", {
 })
 
 test_that("plotDataExplorer() warns once per call", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   p <- deprecated_plot()
   class(p) <- c("single", class(p))
   n <- 0L
@@ -42,8 +40,7 @@ test_that("plotDataExplorer() warns once per call", {
 })
 
 test_that("plotDataExplorer() warns and returns the named pages for multiple plots", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   pages <- deprecated_pages()
   class(pages) <- c("multiple", class(pages))
   expect_warning(
@@ -61,8 +58,7 @@ test_that("plotDataExplorer() warns and returns the named pages for multiple plo
 })
 
 test_that("plotDataExplorer methods warn when called directly", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   p <- deprecated_plot()
   expect_warning(
     out <- plotDataExplorer.single(p, title = "t", ggtheme = theme_gray(), theme_config = list()),
@@ -91,8 +87,7 @@ test_that("plotDataExplorer methods warn when called directly", {
 })
 
 test_that("plotDataExplorer() warns and dispatches grid-classed plots", {
-  pdf(NULL)
-  on.exit(dev.off())
+  local_device()
   p <- deprecated_plot()
   plots <- list(p, p)
   class(plots) <- c("grid", class(plots))
@@ -115,11 +110,8 @@ test_that("plotDataExplorer() warns and dispatches grid-classed plots", {
 })
 
 test_that("parallel = TRUE warns once per session and is ignored", {
-  pdf(NULL)
-  on.exit(dev.off())
-  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
-  reset()
-  withr::defer(reset())
+  local_device()
+  local_warned_once()
   expect_warning(
     out <- plot_histogram(iris, parallel = TRUE),
     "`parallel` is deprecated and ignored; plots are built serially.",
@@ -131,11 +123,8 @@ test_that("parallel = TRUE warns once per session and is ignored", {
 })
 
 test_that("parallel = FALSE never warns", {
-  pdf(NULL)
-  on.exit(dev.off())
-  reset <- function() rm(list = ls(.warned_once), envir = .warned_once)
-  reset()
-  withr::defer(reset())
+  local_device()
+  local_warned_once()
   expect_no_warning(plot_qq(iris, parallel = FALSE))
   expect_no_warning(plot_boxplot(iris, by = "Species"))
 })

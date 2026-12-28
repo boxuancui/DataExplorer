@@ -14,7 +14,7 @@ dummify(data, maxcat = 50L, select = NULL)
 \item{select}{names of selected features to be dummified. Default is \code{NULL}.}
 }
 \value{
-dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}.
+dummified dataset (discrete features only) preserving original features. However, column order might be different. The output class will match the class of input data, except that a dummified vector (one column named \code{data}) is a matrix with a column per category, e.g., \code{data_a}, and a grouped tibble comes back as a plain one.
 }
 \description{
 Data dummification is also known as one hot encoding or feature binarization. It turns each category to a distinct column with binary (numeric) values.
@@ -23,6 +23,8 @@ Data dummification is also known as one hot encoding or feature binarization. It
 Continuous features will be ignored if added in \code{select}.
 
 \code{select} features will be ignored if categories exceed \code{maxcat}.
+
+Characters that column names cannot hold become dots, and categories that would then share a name get a suffix in sorted order: \code{"A+"} and \code{"A-"} of \code{grade} become \code{grade_A.} and \code{grade_A..1}. So a name depends on the categories present, and \code{grade_A.} can mean another category in other data. To use a model on new data, dummify the training data and the new data together.
 }
 \note{
 This is different from \link[stats]{model.matrix}, where the latter aims to create a full rank matrix for regression-like use cases. If your intention is to create a design matrix, use \link[stats]{model.matrix} instead.

@@ -3,8 +3,7 @@
 #' Analyze missing value profile
 #' @param data input data
 #' @keywords profile_missing
-#' @return missing value profile, such as frequency, percentage and suggested action, in input data class (a data.frame for a vector).
-#' @import data.table
+#' @return the number and share of missing values of each feature, in input data class (a data.frame for a vector, a plain tibble for a grouped one).
 #' @export profile_missing
 #' @seealso \link{plot_missing}
 #' @examples
