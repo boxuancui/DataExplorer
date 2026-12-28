@@ -2,7 +2,7 @@
 
 test_that("a response without a goal means predict, and leakage is flagged (nycflights)", {
 	skip_if_not_installed("nycflights13")
-	f <- as.data.frame(nycflights13::flights)[c("dep_delay", "arr_delay", "distance", "carrier", "month")]
+	f <- as.data.frame(nycflights13::flights)[seq(1, 336776, by = 100), c("dep_delay", "arr_delay", "distance", "carrier", "month")]
 	r <- agent_report(f, response = "arr_delay", data_expr = "nycflights13::flights")
 	expect_identical(r$header$goal, "predict")
 	expect_true(r$header$goal_assumed)

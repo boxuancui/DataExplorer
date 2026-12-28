@@ -47,4 +47,7 @@ BugReports: https://github.com/boxuancui/DataExplorer/issues
 RoxygenNote: 7.3.3
 Encoding: UTF-8
 Config/testthat/edition: 3
+Config/testthat/parallel: true
+Config/testthat/start-first: agent-goals, agent-rules, agent-report,
+    agent-values, agent-interface
 VignetteBuilder: knitr
