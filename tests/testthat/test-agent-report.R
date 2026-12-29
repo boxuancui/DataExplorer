@@ -473,14 +473,13 @@ test_that("a predict report ends with the Full details call of its goal's sectio
 })
 
 test_that("the flights report names the response, predict and baseline sections in its Full details call", {
-	skip_on_cran()
 	skip_if_not_installed("nycflights13")
-	flights7 <- nycflights13::flights[seq(1, nrow(nycflights13::flights), by = 7), ]
-	r <- agent_report(flights7, goal = "predict", response = "arr_delay")
+	flights100 <- nycflights13::flights[seq(1, nrow(nycflights13::flights), by = 100), ]
+	r <- agent_report(flights100, goal = "predict", response = "arr_delay")
 	out <- format(r)
 	expect_lte(sum(nchar(out)) + length(out), 8000)
 	block <- full_details(out)
-	expect_true(startsWith(block[1], 'Full details: DataExplorer::agent_section(flights7, c("response", "predict", "baseline"'))
+	expect_true(startsWith(block[1], 'Full details: DataExplorer::agent_section(flights100, c("response", "predict", "baseline"'))
 	expect_true(endsWith(block[1], '), goal = "predict", response = "arr_delay")'))
 	numbers <- eval(parse(text = sub("^Full details: ", "", block[1])))
 	expect_true(all(c("response", "predict", "baseline") %in% names(numbers)))
