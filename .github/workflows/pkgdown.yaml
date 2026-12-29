@@ -44,6 +44,9 @@ jobs:
       - name: Build llms-full.txt
         run: Rscript dev/build-llms-full.R docs
 
+      - name: Add canonical links and clean the sitemap
+        run: Rscript dev/finish-site.R docs
+
       - name: Deploy to GitHub pages 🚀
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4.9.0
