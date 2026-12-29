@@ -1,8 +1,5 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
-<url><loc>https://boxuancui.github.io/DataExplorer/404.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/CONTRIBUTING.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/LICENSE-text.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/LICENSE.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/agents.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/case-ames-housing.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/case-flight-delays.html</loc></url>
@@ -13,11 +10,11 @@
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/dataexplorer-intro.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/eda-questions.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/articles/index.html</loc></url>
+<url><loc>https://boxuancui.github.io/DataExplorer/articles/</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/authors.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/code_of_conduct.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/index.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/news/index.html</loc></url>
+<url><loc>https://boxuancui.github.io/DataExplorer/</loc></url>
+<url><loc>https://boxuancui.github.io/DataExplorer/news/</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/DataExplorer-package.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/agent_baseline.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/agent_report.html</loc></url>
@@ -29,7 +26,7 @@
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/drop_columns.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/dummify.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/group_category.html</loc></url>
-<url><loc>https://boxuancui.github.io/DataExplorer/reference/index.html</loc></url>
+<url><loc>https://boxuancui.github.io/DataExplorer/reference/</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/introduce.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/plotDataExplorer.grid.html</loc></url>
 <url><loc>https://boxuancui.github.io/DataExplorer/reference/plotDataExplorer.html</loc></url>

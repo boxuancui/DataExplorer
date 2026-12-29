@@ -43,7 +43,7 @@
 
   gtag('config', 'G-WEZQEP9LD5');
 </script>
-</head>
+<link rel="canonical" href="https://boxuancui.github.io/DataExplorer/articles/agents.html"></head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
@@ -156,9 +156,23 @@ installed to the finished HTML report.</li>
 </ul>
 </div>
 <div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>The functions for agents need DataExplorer 1.0.0 or later.
+<code>packageVersion("DataExplorer")</code> shows which version you
+have. Install it from CRAN:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"DataExplorer"</span><span class="op">)</span></span></code></pre></div>
+<p>If that gives you an older version, CRAN does not have 1.0.0 yet.
+Install it from GitHub instead:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"boxuancui/DataExplorer"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="an-example">An example<a class="anchor" aria-label="anchor" href="#an-example"></a>
 </h2>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/agent_report.html">agent_report</a></span><span class="op">(</span><span class="va">airquality</span>, response <span class="op">=</span> <span class="st">"Ozone"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; DataExplorer findings, ranked, with the numbers and the call that draws each chart.</span></span>
 <span><span class="co">#&gt; When you present them: lead with a summary labelled "AI-written summary".</span></span>
@@ -226,7 +240,7 @@ installed to the finished HTML report.</li>
 <h2 id="the-shell-route">The shell route<a class="anchor" aria-label="anchor" href="#the-shell-route"></a>
 </h2>
 <p>Any agent that can run commands can run R:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'DataExplorer::agent_report(read.csv("data.csv"), response = "price")'</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'DataExplorer::agent_report(read.csv("data.csv"), response = "price")'</span></span></code></pre></div>
 <p><code><a href="../reference/agent_report.html">agent_report()</a></code> takes a data frame, so read the file
 first. Nothing else is needed: the agent gets the text on its standard
 output.</p>
@@ -239,20 +253,20 @@ server through the mcptools package
 (<code>install.packages("mcptools")</code>). The agent names a CSV, TSV
 or Parquet file, and the server returns the same text.</p>
 <p>Claude Code:</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="ex">claude</span> mcp add dataexplorer <span class="at">--</span> Rscript <span class="at">-e</span> <span class="st">"mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">claude</span> mcp add dataexplorer <span class="at">--</span> Rscript <span class="at">-e</span> <span class="st">"mcptools::mcp_server(tools = DataExplorer::agent_tools(), session_tools = FALSE)"</span></span></code></pre></div>
 <p>Claude Desktop (<code>claude_desktop_config.json</code>) and Cursor
 (<code>.cursor/mcp.json</code>) take the entry below. They may start the
 server outside your project, so name the folder with your data as
 <code>root</code>, with its full path (on Windows with forward
 slashes):</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>    <span class="dt">"dataexplorer"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"Rscript"</span><span class="fu">,</span></span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-e"</span><span class="ot">,</span> <span class="st">"mcptools::mcp_server(tools = DataExplorer::agent_tools(root = '/path/to/your/data'), session_tools = FALSE)"</span><span class="ot">]</span></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>    <span class="fu">}</span></span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>    <span class="dt">"dataexplorer"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"Rscript"</span><span class="fu">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-e"</span><span class="ot">,</span> <span class="st">"mcptools::mcp_server(tools = DataExplorer::agent_tools(root = '/path/to/your/data'), session_tools = FALSE)"</span><span class="ot">]</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p>The server reads files only under the tools’ <code>root</code>.
 Without one, that is the folder the server starts in, or the one set
 with <code>options(DataExplorer.agent_root = "path/to/folder")</code>.
@@ -278,7 +292,7 @@ let Claude pick it up when you ask it to explore a dataset.</p>
 <p>Codex and other coding agents read the same <code>SKILL.md</code>
 format. Save it into the skills folder your agent reads, which must
 already exist:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/agent_skill.html">agent_skill</a></span><span class="op">(</span><span class="st">"path/to/skills"</span><span class="op">)</span></span></code></pre></div>
 <p>This writes <code>path/to/skills/dataexplorer/SKILL.md</code>.
 <code><a href="../reference/agent_skill.html">agent_skill()</a></code> writes only into a folder you name; called
@@ -287,14 +301,17 @@ without one, it prints the instructions.</p>
 <div class="section level2">
 <h2 id="python">Python<a class="anchor" aria-label="anchor" href="#python"></a>
 </h2>
+<p>DataExplorer is an R package and is not on PyPI. The
+<code>dataexplorer</code> package there is an unrelated project, so do
+not install DataExplorer with <code>pip</code>.</p>
 <p>Python agents do not need an R package of their own. Call the shell
 command from a subprocess:</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="im">import</span> subprocess</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>report <span class="op">=</span> subprocess.run(</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>    [<span class="st">"Rscript"</span>, <span class="st">"-e"</span>, <span class="st">'DataExplorer::agent_report(read.csv("data.csv"))'</span>],</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>    capture_output<span class="op">=</span><span class="va">True</span>, text<span class="op">=</span><span class="va">True</span>, check<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>).stdout</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="im">import</span> subprocess</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>report <span class="op">=</span> subprocess.run(</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>    [<span class="st">"Rscript"</span>, <span class="st">"-e"</span>, <span class="st">'DataExplorer::agent_report(read.csv("data.csv"))'</span>],</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>    capture_output<span class="op">=</span><span class="va">True</span>, text<span class="op">=</span><span class="va">True</span>, check<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>).stdout</span></code></pre></div>
 <p>or connect to the MCP server above with any MCP client library.</p>
 </div>
 <div class="section level2">
@@ -304,7 +321,7 @@ command from a subprocess:</p>
 whatever the agent reads, and the agent sees only what the report
 prints. To keep values out of that text, pass
 <code>values = FALSE</code>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/agent_report.html">agent_report</a></span><span class="op">(</span><span class="va">airquality</span>, response <span class="op">=</span> <span class="st">"Ozone"</span>, values <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <p>The report then shows column names and labels, counts, shares and
 statistics such as means and correlations, but no level names, sample

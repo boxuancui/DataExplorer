@@ -40,6 +40,26 @@ agents](https://boxuancui.github.io/DataExplorer/articles/for-ai-agents.md).
   prints the instructions that tell an agent how to use all of this,
   from checking that R is installed to the finished HTML report.
 
+## Before you start
+
+The functions for agents need DataExplorer 1.0.0 or later.
+`packageVersion("DataExplorer")` shows which version you have. Install
+it from CRAN:
+
+``` r
+
+install.packages("DataExplorer")
+```
+
+If that gives you an older version, CRAN does not have 1.0.0 yet.
+Install it from GitHub instead:
+
+``` r
+
+# install.packages("pak")
+pak::pak("boxuancui/DataExplorer")
+```
+
 ## An example
 
 ``` r
@@ -187,6 +207,10 @@ writes only into a folder you name; called without one, it prints the
 instructions.
 
 ## Python
+
+DataExplorer is an R package and is not on PyPI. The `dataexplorer`
+package there is an unrelated project, so do not install DataExplorer
+with `pip`.
 
 Python agents do not need an R package of their own. Call the shell
 command from a subprocess:
