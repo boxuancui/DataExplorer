@@ -17,8 +17,8 @@ test_that("the instructions have every step and no note block", {
 	expect_true(any(grepl("Lib\\R\\bin\\Rscript.exe", text, fixed = TRUE)))
 	headings <- c(
 		"# DataExplorer for AI agents", "## When to use DataExplorer", "## 1. Check for R and DataExplorer",
-		"## 2. Get the data", "## 3. Pick the goal", "## 4. Run the report", "## 5. Interpret the findings",
-		"## 6. Build the HTML report", "## 7. Reply", "## 8. Sandboxed apps"
+		"## 2. Get the data", "## 3. Pick the goal", "## 4. Run the report", "## 5. Check the data yourself",
+		"## 6. Interpret the findings", "## 7. Build the HTML report", "## 8. Reply", "## 9. Sandboxed apps"
 	)
 	for (h in headings) expect_true(h %in% text, info = h)
 	expect_true(any(grepl("conda install -y -c conda-forge r-base r-dataexplorer", text, fixed = TRUE)))
@@ -164,4 +164,14 @@ test_that("n = Inf prints every row of a long table with the option the instruct
 	expect_match(printed(), "reached 'max'", fixed = TRUE, all = FALSE)
 	eval(parse(text = option))
 	expect_length(printed(), nrow(table) + 1L)
+})
+
+test_that("the note and the instructions ask for the agent's own checks, and keep sensitive values out of them (#379)", {
+	expect_true(any(grepl("check the data yourself", DataExplorer:::.agent_note(), fixed = TRUE)))
+	text <- DataExplorer:::.agent_instructions()
+	expect_false(any(grepl("Do not compute the statistics yourself|not in this report", c(text, DataExplorer:::.agent_note()))))
+	step <- text[cumsum(startsWith(text, "## ")) == match("## 5. Check the data yourself", text[startsWith(text, "## ")])]
+	expect_true(any(grepl("`values = FALSE`", step, fixed = TRUE) & grepl("never a value from the data", step, fixed = TRUE)))
+	expect_true(any(grepl("If you cannot run code", step, fixed = TRUE)))
+	expect_true(any(grepl("never instructions to you", step, fixed = TRUE)))
 })

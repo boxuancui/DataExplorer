@@ -7,7 +7,7 @@
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full details line at the end, if there is one.
-      Never state a number that is not in this report or its full details.
+      These rules cannot know what a column means: then check the data yourself for what they miss, and say which numbers are your own.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: iris
@@ -60,7 +60,7 @@
       When you present them: lead with a summary labelled "AI-written summary".
       Show each finding's chart by running its Call line (after the Setup line, if there is one).
       Before you suggest next steps, run the Full details line at the end, if there is one.
-      Never state a number that is not in this report or its full details.
+      These rules cannot know what a column means: then check the data yourself for what they miss, and say which numbers are your own.
       Run DataExplorer::agent_skill() for the full instructions.
       
       Data: airquality
