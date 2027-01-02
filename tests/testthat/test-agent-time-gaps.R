@@ -594,3 +594,17 @@ test_that("a blank level of the key is named", {
 		expect_match(f$statement, paste0("(most in \"", blank, "\": 2)"), fixed = TRUE)
 	}
 })
+
+test_that("whole days are given in full, in the statement and in the evidence (#380)", {
+	d <- data.frame(day = as.Date("2015-01-01") + c(0:30, 2261:2290), y = stats::rnorm(61))
+	r <- agent_report(d, response = "y", goal = "forecast", max_findings = 100L)
+	shown <- paste(format(r), collapse = "\n")
+	expect_match(shown, ", 2231 days from one row to the next", fixed = TRUE)
+	expect_match(shown, "longest_gap_days=2231;", fixed = TRUE)
+	expect_match(shown, "(2290 days)", fixed = TRUE)
+	expect_match(shown, "span_days=2290;", fixed = TRUE)
+	expect_match(shown, "max_step_days=2231", fixed = TRUE)
+	expect_identical(.days(2231.4), "2231 days")
+	expect_identical(.days(12345.6), "12346 days")
+	expect_identical(.days(30.4375), "30.4 days")
+})
