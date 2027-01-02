@@ -101,6 +101,12 @@
 #' @noRd
 .n_of <- function(n, what) paste0(vapply(n, .count, ""), " ", what, ifelse(n == 1, "", "s"))
 
+#' Digits for a number of days
+#' @param x numbers of days.
+#' @return 3, or as many as give whole days in full: 2231 is no 2230.
+#' @noRd
+.day_digits <- function(x) max(3, floor(log10(abs(x[is.finite(x) & x != 0]))) + 1)
+
 #' A time span
 #' @param x a number of days.
 #' @return e.g. "1 day" or "2.5 days", and for less than a day the largest unit it holds one of: "1 hour", "15 minutes".
@@ -113,7 +119,7 @@
 		unit <- if (any(fits)) names(size)[fits][1L] else "second"
 		x <- x * size[[unit]]
 	}
-	paste0(.num(x), " ", unit, if (!isTRUE(signif(x, 3) == 1)) "s")
+	paste0(.num(x, .day_digits(x)), " ", unit, if (!isTRUE(signif(x, 3) == 1)) "s")
 }
 
 #' Join words
@@ -144,23 +150,24 @@
 #'
 #' Integers are given in full; other numbers are rounded to 3 significant digits, so the text is stable across
 #' platforms. A vector is joined by commas: its first \code{.agent_thresholds$evidence_values} values, then how many
-#' more, such as "... (290 more)". A number with an attribute \code{digits} keeps that many digits.
+#' more, such as "... (290 more)". A number with an attribute \code{digits} keeps that many digits, and one whose name
+#' ends in "_days" its whole days.
 #' @param evidence a named list.
 #' @return a string, e.g. "rows=153; share=0.333".
 #' @noRd
 .format_evidence <- function(evidence) {
 	max_values <- .agent_thresholds$evidence_values
-	value <- function(x) {
+	value <- function(x, name) {
 		more <- length(x) - max_values
 		if (more > 0L) x <- x[seq_len(max_values)]
-		digits <- attr(x, "digits")
+		digits <- if (is.numeric(x) && endsWith(name, "_days")) .day_digits(x) else attr(x, "digits")
 		if (is.double(x)) x <- signif(as.numeric(x), if (is.null(digits)) 3 else digits)
 		if (is.numeric(x)) x <- .in_digits(x, digits)
 		x <- as.character(x)
 		if (more > 0L) x <- c(x, paste0("... (", .count(more), " more)"))
 		paste(x, collapse = ", ")
 	}
-	paste(paste0(names(evidence), "=", vapply(evidence, value, "", USE.NAMES = FALSE)), collapse = "; ")
+	paste(paste0(names(evidence), "=", mapply(value, evidence, names(evidence))), collapse = "; ")
 }
 
 ## Text from the data

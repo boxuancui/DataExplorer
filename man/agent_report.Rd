@@ -277,7 +277,7 @@ the jump does the work of a test: random values, random walks and straight lines
   \item{text_number (structure, score 0.6)}{Text columns with at least 95\% of their values numbers, text
   that may mean missing aside (see text_missing). Call: \code{plot_bar}, or \code{plot_histogram} of the numbers for more than 50 different texts.}
   \item{text_date (structure, score 0.6)}{Text columns with at least 95\% of their values dates, text
-  that may mean missing aside, as "2020-01-31" or "2020/01/31", with a year of 4 digits; a text of over 80 bytes, without the
+  that may mean missing aside, as "2020-01-31" or "2020/01/31", with a year of 4 digits and nothing but a time after the day; a text of over 80 bytes, without the
   spaces around it, is not a date (a letter with an accent has 2 bytes, a Chinese character 3).}
   \item{id_like (structure, score 0.5)}{Text and factor columns with a different value in every row, in data with at
   least 20 rows. Whole numbers that all differ can be a measure, such as an income or a price, so for them there must be
