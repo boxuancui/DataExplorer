@@ -440,8 +440,9 @@ ever have one like it.
 
   Text columns with at least 95% of their values dates, text that may
   mean missing aside, as "2020-01-31" or "2020/01/31", with a year of 4
-  digits; a text of over 80 bytes, without the spaces around it, is not
-  a date (a letter with an accent has 2 bytes, a Chinese character 3).
+  digits and nothing but a time after the day; a text of over 80 bytes,
+  without the spaces around it, is not a date (a letter with an accent
+  has 2 bytes, a Chinese character 3).
 
 - id_like (structure, score 0.5):
 
@@ -1125,7 +1126,7 @@ report
 #> When you present them: lead with a summary labelled "AI-written summary".
 #> Show each finding's chart by running its Call line (after the Setup line, if there is one).
 #> Before you suggest next steps, run the Full details line at the end, if there is one.
-#> Never state a number that is not in this report or its full details.
+#> These rules cannot know what a column means: then check the data yourself for what they miss, and say which numbers are your own.
 #> Run DataExplorer::agent_skill() for the full instructions.
 #> 
 #> Data: airquality

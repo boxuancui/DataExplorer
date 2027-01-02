@@ -64,13 +64,16 @@
   file could be read. ellmer, mcptools and nanoparquet are suggested,
   not required.
 - [\#274](https://github.com/boxuancui/DataExplorer/issues/274),
-  [\#276](https://github.com/boxuancui/DataExplorer/issues/276): New
+  [\#276](https://github.com/boxuancui/DataExplorer/issues/276),
+  [\#379](https://github.com/boxuancui/DataExplorer/issues/379): New
   [`agent_skill()`](https://boxuancui.github.io/DataExplorer/reference/agent_skill.md)
   prints, or saves to a folder you name, the instructions that tell an
   AI agent how to use DataExplorer from start to finish. In Claude Code,
   `/plugin marketplace add boxuancui/DataExplorer` and
   `/plugin install dataexplorer@dataexplorer` install the same
-  instructions.
+  instructions. The agent starts from the report, then checks the data
+  itself for what fixed rules cannot see, such as a group in another
+  unit, and says which numbers are its own.
 - [\#280](https://github.com/boxuancui/DataExplorer/issues/280): The
   website has articles on using DataExplorer with AI agents and four
   case studies on well-known datasets, each with what
