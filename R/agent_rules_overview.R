@@ -130,8 +130,9 @@
 		date_share <- share(function(u) {
 			## strptime stops for a text of over 1,000 characters (#309). It skips leading spaces, and none count here.
 			u <- gsub("^ +| +$", "", u)
-			## as.IDate takes "1-1-1" for a date in the year 1
-			short <- nchar(u, "bytes") <= th$date_chars & grepl("^[0-9]{4}[-/]", u, useBytes = TRUE)
+			## as.IDate takes "1-1-1" for a date in the year 1, and ignores what follows a date: only a time may (#380)
+			short <- nchar(u, "bytes") <= th$date_chars &
+				grepl("^[0-9]{4}([-/][0-9]{1,2}){2}([T ] *[0-9]{1,2}:?[0-9]{2}.*)?$", u, useBytes = TRUE)
 			short[short] <- Reduce(`|`, lapply(.agent_date_formats, function(f) !is.na(as.IDate(u[short], format = f))))
 			short
 		})

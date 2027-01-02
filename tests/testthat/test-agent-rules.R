@@ -106,6 +106,14 @@ test_that("text_date fires for text holding dates", {
 	expect_identical(nrow(rule_findings(data.frame(d = as.Date("2020-01-01") + 0:1), "text_date")), 0L)
 })
 
+test_that("only a time may follow the date in a text that holds dates (#380)", {
+	days <- format(as.Date("2010-10-01") + 0:29, "%Y/%m/%d")
+	fires <- function(x) nrow(rule_findings(data.frame(d = x), "text_date")) == 1L
+	for (end in c(" T", "-A", "1", "/7", " 12", " haul 12:30")) expect_false(fires(paste0(days, end)), info = end)
+	for (end in c(" 9:30", " 12:30:00", "T12:30:00Z", "T12:30:00.123+02:00", "T123000", " 12:30 PM", " 12:30:00 UTC")) expect_true(fires(paste0(days, end)), info = end)
+	expect_true(fires(c("2020-1-5", "2020-11-15")))
+})
+
 test_that("id_like fires for discrete or integer columns unique per row", {
 	d <- data.frame(id = 1:25, code = paste0("c", 1:25), x = seq(0.5, 12.5, 0.5))
 	f <- rule_findings(d, "id_like")
